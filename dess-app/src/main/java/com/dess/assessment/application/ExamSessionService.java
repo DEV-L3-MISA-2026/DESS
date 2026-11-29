@@ -59,6 +59,17 @@ public interface ExamSessionService
     ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds);
 
     /**
+     * @brief Moves a session to another room and time range.
+     * @param sessionId session id
+     * @param roomId new room id
+     * @param startsAt new start instant, converted to UTC
+     * @param endsAt new end instant, converted to UTC
+     * @return the updated session; on conflict the session stays at its old time
+     */
+    ExamSession reschedule(UUID sessionId, UUID roomId,
+                           OffsetDateTime startsAt, OffsetDateTime endsAt);
+
+    /**
      * @brief Releases the booking and removes the session.
      * @param sessionId session id
      */

@@ -79,18 +79,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
     public ExamSession withInvigilators(UUID sessionId, List<Long> invigilatorPersonIds)
     {
         ExamSession updated = find(sessionId).withInvigilators(invigilatorPersonIds);
-        requireProfessors(updated.invigilatorPersonIds());
-        List<Booking> released = activeBookings(sessionId);
-        cancelActiveBooking(sessionId);
-        try
-        {
-            reserve(updated, updated.invigilatorPersonIds());
-        }
-        catch (RuntimeException failure)
-        {
-            restoreBookings(released, failure);
-            throw failure;
-        }
+        rebook(updated);
         return repository.save(updated);
     }
 
@@ -99,6 +88,16 @@ public class ExamSessionServiceImpl implements ExamSessionService
     {
         ExamSession updated = find(sessionId).withCandidates(candidatePersonIds);
         requireRoomCapacity(updated.roomId(), updated.candidatePersonIds().size());
+        return repository.save(updated);
+    }
+
+    @Override
+    public ExamSession reschedule(UUID sessionId, UUID roomId,
+                                  OffsetDateTime startsAt, OffsetDateTime endsAt)
+    {
+        ExamSession updated = find(sessionId).withSchedule(roomId, startsAt, endsAt);
+        requireRoomCapacity(updated.roomId(), updated.candidatePersonIds().size());
+        rebook(updated);
         return repository.save(updated);
     }
 
@@ -206,6 +205,31 @@ public class ExamSessionServiceImpl implements ExamSessionService
         }
     }
 
+    /**
+     * Releases the current bookings of the session, attempts the new
+     * reservations for the updated session, and restores the released
+     * bookings when the new ones conflict, so a failed move leaves the
+     * session exactly where it was.
+     *
+     * <p>The invigilators are validated before anything is released, so
+     * an invalid list never touches the existing bookings.</p>
+     */
+    private void rebook(ExamSession updated)
+    {
+        requireProfessors(updated.invigilatorPersonIds());
+        List<Booking> released = activeBookings(updated.id());
+        cancelActiveBooking(updated.id());
+        try
+        {
+            reserve(updated, updated.invigilatorPersonIds());
+        }
+        catch (RuntimeException failure)
+        {
+            restoreBookings(released, failure);
+            throw failure;
+        }
+    }
+
     private List<Booking> activeBookings(UUID sessionId)
     {
         return bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER, sessionId).stream()
@@ -215,7 +239,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
 
     /**
      * Re-creates the released bookings after a failed re-booking, so the
-     * session keeps its previous invigilators and its room. The restored
+     * session keeps its previous room, time and invigilators. The restored
      * bookings are new rows; the cancelled ones stay cancelled. A restore
      * failure is attached to the original failure instead of hiding it.
      */
