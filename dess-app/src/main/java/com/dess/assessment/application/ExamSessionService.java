@@ -1,5 +1,6 @@
 package com.dess.assessment.application;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -72,4 +73,10 @@ public interface ExamSessionService
      * @return all stored sessions, newest first
      */
     List<ExamSession> findAll();
+
+    /**
+     * @param day UTC calendar day of the session start
+     * @return the sessions starting on that day, earliest first
+     */
+    List<ExamSession> findByDay(LocalDate day);
 }

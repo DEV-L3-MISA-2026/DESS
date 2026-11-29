@@ -1,5 +1,6 @@
 package com.dess.assessment.application.impl;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -97,6 +98,12 @@ public class ExamSessionServiceImpl implements ExamSessionService
     public List<ExamSession> findAll()
     {
         return repository.findAll();
+    }
+
+    @Override
+    public List<ExamSession> findByDay(LocalDate day)
+    {
+        return repository.findByDay(day);
     }
 
     private ExamSession find(UUID sessionId)

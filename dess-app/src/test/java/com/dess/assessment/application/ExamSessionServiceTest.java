@@ -1,5 +1,6 @@
 package com.dess.assessment.application;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -198,6 +199,23 @@ class ExamSessionServiceTest
     }
 
     @Test
+    void findByDayReturnsOnlyThatDaysSessions()
+    {
+        service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        ExamSession late = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T23:30:00Z"), date("2026-11-24T00:30:00Z"));
+        service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-24T09:00:00Z"), date("2026-11-24T11:00:00Z"));
+
+        List<ExamSession> day = service.findByDay(LocalDate.parse("2026-11-23"));
+
+        assertEquals(2, day.size());
+        assertEquals(date("2026-11-23T09:00:00Z"), day.get(0).startsAt());
+        assertTrue(day.stream().anyMatch(session -> session.id().equals(late.id())));
+    }
+
+    @Test
     void listsNewestFirst()
     {
         service.create(UUID.randomUUID(), UUID.randomUUID(),
@@ -244,6 +262,15 @@ class ExamSessionServiceTest
         {
             return sessions.values().stream()
                     .sorted(Comparator.comparing(ExamSession::startsAt).reversed())
+                    .toList();
+        }
+
+        @Override
+        public List<ExamSession> findByDay(LocalDate day)
+        {
+            return sessions.values().stream()
+                    .filter(session -> session.startsAt().toLocalDate().equals(day))
+                    .sorted(Comparator.comparing(ExamSession::startsAt))
                     .toList();
         }
 
