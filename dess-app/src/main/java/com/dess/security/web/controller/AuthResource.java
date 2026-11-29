@@ -122,14 +122,11 @@ public class AuthResource
                     .build();
         }
 
-        Optional<UserAccount> account = authenticationService.authenticate(
-                request.username(), request.password());
+        Optional<UserAccount> account = authenticationService.authenticate(request.username(), request.password());
 
         if (account.isEmpty())
         {
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(new ApiError("UNAUTHORIZED", "Invalid credentials"))
-                    .build();
+            return Response.status(Response.Status.UNAUTHORIZED).entity(new ApiError("UNAUTHORIZED", "Invalid credentials")).build();
         }
 
         UserAccount authenticated = account.get();
@@ -140,8 +137,7 @@ public class AuthResource
 
             // Rotate the identifier so a session fixed before login cannot be reused.
             httpRequest.changeSessionId();
-            session.setAttribute(SessionUser.SESSION_ATTRIBUTE,
-                    SessionUser.from(authenticated));
+            session.setAttribute(SessionUser.SESSION_ATTRIBUTE,SessionUser.from(authenticated));
         }
 
         Set<String> roleCodes = authenticated.roles().stream()

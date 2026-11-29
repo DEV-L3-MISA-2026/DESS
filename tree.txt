@@ -1,0 +1,1217 @@
+.
+├── AGENTS.md
+├── COLLABORATORS.md
+├── db-migration
+│   ├── pom.xml
+│   └── src
+│       └── main
+│           └── resources
+│               └── db
+│                   └── migration
+│                       ├── V1__initial_schema.sql
+│                       ├── V20261117_0900__scheduling_create_room_and_booking.sql
+│                       ├── V20261120_1200__program_version_optimistic_lock.sql
+│                       ├── V20261121_1200__assessment_exam_session.sql
+│                       ├── V20261121_1300__assessment_create_assessment_and_result.sql
+│                       ├── V20261123_1200__program_enrollment_optimistic_lock.sql
+│                       ├── V20261123_1400__academic_student_group.sql
+│                       ├── V20261123_1500__group_enrollment.sql
+│                       ├── V20261124_1200__case_insensitive_app_user_email.sql
+│                       ├── V20261126_1200__assessment_duration_and_result_correction.sql
+│                       ├── V2__academic_programs.sql
+│                       └── V3__academic_course.sql
+├── dess-app
+│   ├── pom.xml
+│   ├── src
+│   │   ├── main
+│   │   │   ├── java
+│   │   │   │   └── com
+│   │   │   │       └── dess
+│   │   │   │           ├── academic
+│   │   │   │           │   ├── application
+│   │   │   │           │   │   ├── CourseService.java
+│   │   │   │           │   │   ├── CreateCourseCommand.java
+│   │   │   │           │   │   ├── CreateGroupEnrollmentCommand.java
+│   │   │   │           │   │   ├── CreatePeriodCommand.java
+│   │   │   │           │   │   ├── CreateProgramCommand.java
+│   │   │   │           │   │   ├── CreateProgramVersionCommand.java
+│   │   │   │           │   │   ├── CreateStudentGroupCommand.java
+│   │   │   │           │   │   ├── EnrollStudentCommand.java
+│   │   │   │           │   │   ├── GroupEnrollmentService.java
+│   │   │   │           │   │   ├── impl
+│   │   │   │           │   │   │   ├── CourseServiceImpl.java
+│   │   │   │           │   │   │   ├── GroupEnrollmentServiceImpl.java
+│   │   │   │           │   │   │   ├── PeriodServiceImpl.java
+│   │   │   │           │   │   │   ├── ProgramEnrollmentServiceImpl.java
+│   │   │   │           │   │   │   └── ProgramServiceImpl.java
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── PeriodService.java
+│   │   │   │           │   │   ├── ProgramEnrollmentService.java
+│   │   │   │           │   │   ├── ProgramService.java
+│   │   │   │           │   │   ├── spi
+│   │   │   │           │   │   │   ├── PeriodRepository.java
+│   │   │   │           │   │   │   ├── ProgramEnrollmentRepository.java
+│   │   │   │           │   │   │   ├── ProgramRepository.java
+│   │   │   │           │   │   │   └── ProgramVersionRepository.java
+│   │   │   │           │   │   └── StudentGroupService.java
+│   │   │   │           │   ├── domain
+│   │   │   │           │   │   ├── AcademicPeriod.java
+│   │   │   │           │   │   ├── AcademicProgram.java
+│   │   │   │           │   │   ├── AcademicProgramStatus.java
+│   │   │   │           │   │   ├── Course.java
+│   │   │   │           │   │   ├── EnrollmentStatus.java
+│   │   │   │           │   │   ├── GroupEnrollment.java
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── ProgramEnrollment.java
+│   │   │   │           │   │   ├── ProgramVersion.java
+│   │   │   │           │   │   ├── ProgramVersionStatus.java
+│   │   │   │           │   │   └── StudentGroup.java
+│   │   │   │           │   ├── exception
+│   │   │   │           │   │   ├── AcademicException.java
+│   │   │   │           │   │   ├── CourseNotFoundException.java
+│   │   │   │           │   │   ├── DuplicateCourseCodeException.java
+│   │   │   │           │   │   ├── DuplicateEnrollmentException.java
+│   │   │   │           │   │   ├── DuplicatePeriodException.java
+│   │   │   │           │   │   ├── DuplicateStudentGroupException.java
+│   │   │   │           │   │   ├── EnrollmentConflictException.java
+│   │   │   │           │   │   ├── EnrollmentNotFoundException.java
+│   │   │   │           │   │   ├── InvalidEnrollmentException.java
+│   │   │   │           │   │   ├── ProgramNotFoundException.java
+│   │   │   │           │   │   └── ProgramVersionNotFoundException.java
+│   │   │   │           │   └── infrastructure
+│   │   │   │           │       ├── AcademicProgramEntity.java
+│   │   │   │           │       ├── AcademicRepository.java
+│   │   │   │           │       ├── CourseEntity.java
+│   │   │   │           │       ├── CourseRepository.java
+│   │   │   │           │       ├── GroupEnrollmentEntity.java
+│   │   │   │           │       ├── GroupEnrollmentRepository.java
+│   │   │   │           │       ├── JpaAcademicRepository.java
+│   │   │   │           │       ├── JpaCourseRepository.java
+│   │   │   │           │       ├── JpaPeriodRepository.java
+│   │   │   │           │       ├── JpaProgramEnrollmentRepository.java
+│   │   │   │           │       ├── JpaProgramRepository.java
+│   │   │   │           │       ├── JpaProgramVersionRepository.java
+│   │   │   │           │       ├── package-info.java
+│   │   │   │           │       ├── PeriodEntity.java
+│   │   │   │           │       ├── ProgramEnrollmentEntity.java
+│   │   │   │           │       ├── ProgramVersionEntity.java
+│   │   │   │           │       ├── StudentGroupEntity.java
+│   │   │   │           │       └── StudentGroupRepository.java
+│   │   │   │           ├── assessment
+│   │   │   │           │   ├── application
+│   │   │   │           │   │   ├── AssessmentService.java
+│   │   │   │           │   │   ├── CorrectResultCommand.java
+│   │   │   │           │   │   ├── CreateAssessmentCommand.java
+│   │   │   │           │   │   ├── EligibilityReason.java
+│   │   │   │           │   │   ├── EligibilityService.java
+│   │   │   │           │   │   ├── ExamSessionService.java
+│   │   │   │           │   │   ├── impl
+│   │   │   │           │   │   │   ├── AssessmentServiceImpl.java
+│   │   │   │           │   │   │   ├── EligibilityServiceImpl.java
+│   │   │   │           │   │   │   ├── ExamSessionServiceImpl.java
+│   │   │   │           │   │   │   └── ResultServiceImpl.java
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── RecordResultCommand.java
+│   │   │   │           │   │   ├── ResultService.java
+│   │   │   │           │   │   └── spi
+│   │   │   │           │   │       ├── AssessmentRepository.java
+│   │   │   │           │   │       ├── ExamSessionRepository.java
+│   │   │   │           │   │       ├── ResultCorrectionRepository.java
+│   │   │   │           │   │       └── ResultRepository.java
+│   │   │   │           │   ├── cdi
+│   │   │   │           │   │   └── AssessmentProducers.java
+│   │   │   │           │   ├── domain
+│   │   │   │           │   │   ├── Assessment.java
+│   │   │   │           │   │   ├── AssessmentType.java
+│   │   │   │           │   │   ├── ExamSessionConflictException.java
+│   │   │   │           │   │   ├── ExamSession.java
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── ResultCorrection.java
+│   │   │   │           │   │   ├── Result.java
+│   │   │   │           │   │   └── ResultStatus.java
+│   │   │   │           │   ├── exception
+│   │   │   │           │   │   ├── AssessmentException.java
+│   │   │   │           │   │   ├── AssessmentNotFoundException.java
+│   │   │   │           │   │   ├── DuplicateResultException.java
+│   │   │   │           │   │   ├── IneligibleCandidateException.java
+│   │   │   │           │   │   ├── InvalidAssessmentException.java
+│   │   │   │           │   │   ├── InvalidResultException.java
+│   │   │   │           │   │   └── ResultNotFoundException.java
+│   │   │   │           │   ├── infrastructure
+│   │   │   │           │   │   ├── AssessmentEntity.java
+│   │   │   │           │   │   ├── JpaAssessmentRepository.java
+│   │   │   │           │   │   ├── JpaResultCorrectionRepository.java
+│   │   │   │           │   │   ├── JpaResultRepository.java
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── persistence
+│   │   │   │           │   │   │   ├── entity
+│   │   │   │           │   │   │   │   └── ExamSessionEntity.java
+│   │   │   │           │   │   │   └── JpaExamSessionRepository.java
+│   │   │   │           │   │   ├── ResultCorrectionEntity.java
+│   │   │   │           │   │   └── ResultEntity.java
+│   │   │   │           │   └── presentation
+│   │   │   │           │       └── EligibilityPresentation.java
+│   │   │   │           ├── institution
+│   │   │   │           │   ├── application
+│   │   │   │           │   │   ├── AttributeService.java
+│   │   │   │           │   │   ├── ConfigurationStatus.java
+│   │   │   │           │   │   ├── CreateUnitCommand.java
+│   │   │   │           │   │   ├── HierarchyService.java
+│   │   │   │           │   │   ├── impl
+│   │   │   │           │   │   │   ├── AttributeServiceImpl.java
+│   │   │   │           │   │   │   ├── ConfigurationHolder.java
+│   │   │   │           │   │   │   ├── HierarchyServiceImpl.java
+│   │   │   │           │   │   │   ├── InstitutionServiceImpl.java
+│   │   │   │           │   │   │   ├── UnitTypeServiceImpl.java
+│   │   │   │           │   │   │   └── UnitValues.java
+│   │   │   │           │   │   ├── InstitutionInfo.java
+│   │   │   │           │   │   ├── InstitutionService.java
+│   │   │   │           │   │   ├── spi
+│   │   │   │           │   │   │   └── ConfigPersistence.java
+│   │   │   │           │   │   ├── UnitTypeService.java
+│   │   │   │           │   │   ├── UpdateUnitCommand.java
+│   │   │   │           │   │   └── ValidationReport.java
+│   │   │   │           │   ├── cdi
+│   │   │   │           │   │   └── InstitutionProducers.java
+│   │   │   │           │   ├── domain
+│   │   │   │           │   │   ├── AllowedParentChildPair.java
+│   │   │   │           │   │   ├── AttributeDefinition.java
+│   │   │   │           │   │   ├── AttributeType.java
+│   │   │   │           │   │   ├── AttributeValue.java
+│   │   │   │           │   │   ├── InstitutionConfig.java
+│   │   │   │           │   │   ├── OrganizationalUnit.java
+│   │   │   │           │   │   ├── Texts.java
+│   │   │   │           │   │   └── UnitTypeDefinition.java
+│   │   │   │           │   ├── exception
+│   │   │   │           │   │   ├── ConfigurationLoadException.java
+│   │   │   │           │   │   ├── ConfigurationSaveException.java
+│   │   │   │           │   │   ├── InstitutionException.java
+│   │   │   │           │   │   ├── MalformedXmlException.java
+│   │   │   │           │   │   ├── NotFoundException.java
+│   │   │   │           │   │   ├── NotInitializedException.java
+│   │   │   │           │   │   ├── SchemaViolationException.java
+│   │   │   │           │   │   └── ValidationException.java
+│   │   │   │           │   ├── infrastructure
+│   │   │   │           │   │   └── xml
+│   │   │   │           │   │       ├── InstitutionConfigRepository.java
+│   │   │   │           │   │       ├── SecureXml.java
+│   │   │   │           │   │       ├── XmlConfigLoader.java
+│   │   │   │           │   │       └── XmlConfigWriter.java
+│   │   │   │           │   ├── InstitutionModule.java
+│   │   │   │           │   ├── InstitutionSettings.java
+│   │   │   │           │   └── validation
+│   │   │   │           │       ├── AttributeValidator.java
+│   │   │   │           │       └── InstitutionValidator.java
+│   │   │   │           ├── people
+│   │   │   │           │   ├── application
+│   │   │   │           │   │   ├── CreateStudentCommand.java
+│   │   │   │           │   │   ├── CreateTeacherCommand.java
+│   │   │   │           │   │   ├── impl
+│   │   │   │           │   │   │   └── PeopleServiceImpl.java
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── PeopleService.java
+│   │   │   │           │   │   ├── spi
+│   │   │   │           │   │   │   ├── PersonRepository.java
+│   │   │   │           │   │   │   ├── StudentRepository.java
+│   │   │   │           │   │   │   └── TeacherRepository.java
+│   │   │   │           │   │   ├── UpdateStudentCommand.java
+│   │   │   │           │   │   └── validation
+│   │   │   │           │   │       └── StudentInputValidator.java
+│   │   │   │           │   ├── domain
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── Person.java
+│   │   │   │           │   │   ├── StudentProfile.java
+│   │   │   │           │   │   └── TeacherProfile.java
+│   │   │   │           │   ├── exception
+│   │   │   │           │   │   ├── DuplicateEmailException.java
+│   │   │   │           │   │   ├── DuplicatePersonException.java
+│   │   │   │           │   │   ├── DuplicateRegistrationNumberException.java
+│   │   │   │           │   │   ├── PeopleException.java
+│   │   │   │           │   │   ├── PersonNotFoundException.java
+│   │   │   │           │   │   └── StudentValidationException.java
+│   │   │   │           │   └── infrastructure
+│   │   │   │           │       ├── AppUserEntity.java
+│   │   │   │           │       ├── JpaPersonRepository.java
+│   │   │   │           │       ├── JpaStudentRepository.java
+│   │   │   │           │       ├── JpaTeacherRepository.java
+│   │   │   │           │       ├── package-info.java
+│   │   │   │           │       ├── StudentEntity.java
+│   │   │   │           │       └── TeacherEntity.java
+│   │   │   │           ├── platform
+│   │   │   │           │   ├── ApiExceptionMapper.java
+│   │   │   │           │   ├── DessApplication.java
+│   │   │   │           │   ├── HealthResource.java
+│   │   │   │           │   └── web
+│   │   │   │           │       ├── AcademicServlet.java
+│   │   │   │           │       ├── AssessmentPresentation.java
+│   │   │   │           │       ├── BookingPresentation.java
+│   │   │   │           │       ├── ExaminationsServlet.java
+│   │   │   │           │       ├── ExamSessionsServlet.java
+│   │   │   │           │       ├── HomeServlet.java
+│   │   │   │           │       ├── PeopleServlet.java
+│   │   │   │           │       ├── ResultProgress.java
+│   │   │   │           │       ├── ResultsServlet.java
+│   │   │   │           │       ├── SchedulingServlet.java
+│   │   │   │           │       ├── SecurityServlet.java
+│   │   │   │           │       ├── view
+│   │   │   │           │       │   ├── AcademicView.java
+│   │   │   │           │       │   ├── AccountRow.java
+│   │   │   │           │       │   ├── Badge.java
+│   │   │   │           │       │   ├── BookingRow.java
+│   │   │   │           │       │   ├── CourseRow.java
+│   │   │   │           │       │   ├── DashboardView.java
+│   │   │   │           │       │   ├── EmptyState.java
+│   │   │   │           │       │   ├── ExaminationsView.java
+│   │   │   │           │       │   ├── ExamSessionsView.java
+│   │   │   │           │       │   ├── ManagedSessionRow.java
+│   │   │   │           │       │   ├── Option.java
+│   │   │   │           │       │   ├── PageChrome.java
+│   │   │   │           │       │   ├── PageView.java
+│   │   │   │           │       │   ├── PeopleView.java
+│   │   │   │           │       │   ├── PeriodRow.java
+│   │   │   │           │       │   ├── PersonRow.java
+│   │   │   │           │       │   ├── ProgramRow.java
+│   │   │   │           │       │   ├── ResultRow.java
+│   │   │   │           │       │   ├── ResultsView.java
+│   │   │   │           │       │   ├── RoomRow.java
+│   │   │   │           │       │   ├── SchedulingView.java
+│   │   │   │           │       │   ├── SecurityView.java
+│   │   │   │           │       │   ├── SessionRow.java
+│   │   │   │           │       │   ├── StatCard.java
+│   │   │   │           │       │   └── Views.java
+│   │   │   │           │       └── Web.java
+│   │   │   │           ├── scheduling
+│   │   │   │           │   ├── application
+│   │   │   │           │   │   ├── BookingRequest.java
+│   │   │   │           │   │   ├── BookingService.java
+│   │   │   │           │   │   ├── impl
+│   │   │   │           │   │   │   ├── BookingServiceImpl.java
+│   │   │   │           │   │   │   ├── RoomServiceImpl.java
+│   │   │   │           │   │   │   └── SchedulingServiceImpl.java
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── RoomService.java
+│   │   │   │           │   │   ├── SchedulingService.java
+│   │   │   │           │   │   └── spi
+│   │   │   │           │   │       ├── BookingRepository.java
+│   │   │   │           │   │       ├── BookingSlotRepository.java
+│   │   │   │           │   │       └── RoomRepository.java
+│   │   │   │           │   ├── cdi
+│   │   │   │           │   │   └── SchedulingProducers.java
+│   │   │   │           │   ├── domain
+│   │   │   │           │   │   ├── Booking.java
+│   │   │   │           │   │   ├── BookingSlot.java
+│   │   │   │           │   │   ├── BookingStatus.java
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── ResourceRef.java
+│   │   │   │           │   │   ├── ResourceType.java
+│   │   │   │           │   │   └── Room.java
+│   │   │   │           │   └── infrastructure
+│   │   │   │           │       ├── package-info.java
+│   │   │   │           │       └── persistence
+│   │   │   │           │           ├── entity
+│   │   │   │           │           │   ├── BookingEntity.java
+│   │   │   │           │           │   ├── BookingSlotEntity.java
+│   │   │   │           │           │   └── RoomEntity.java
+│   │   │   │           │           ├── JpaBookingRepository.java
+│   │   │   │           │           ├── JpaBookingSlotRepository.java
+│   │   │   │           │           └── JpaRoomRepository.java
+│   │   │   │           ├── security
+│   │   │   │           │   ├── application
+│   │   │   │           │   │   ├── AuthenticationService.java
+│   │   │   │           │   │   ├── AuthorizationService.java
+│   │   │   │           │   │   ├── impl
+│   │   │   │           │   │   │   ├── AuthenticationServiceImpl.java
+│   │   │   │           │   │   │   ├── AuthorizationServiceImpl.java
+│   │   │   │           │   │   │   ├── LoginThrottle.java
+│   │   │   │           │   │   │   └── UserManagementServiceImpl.java
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── spi
+│   │   │   │           │   │   │   └── PasswordEncoder.java
+│   │   │   │           │   │   └── UserManagementService.java
+│   │   │   │           │   ├── domain
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── Permission.java
+│   │   │   │           │   │   ├── RoleCatalog.java
+│   │   │   │           │   │   ├── Role.java
+│   │   │   │           │   │   ├── UserAccount.java
+│   │   │   │           │   │   └── UserAccountRepository.java
+│   │   │   │           │   ├── infrastructure
+│   │   │   │           │   │   ├── package-info.java
+│   │   │   │           │   │   ├── password
+│   │   │   │           │   │   │   ├── package-info.java
+│   │   │   │           │   │   │   └── Pbkdf2PasswordEncoder.java
+│   │   │   │           │   │   ├── persistence
+│   │   │   │           │   │   │   ├── InMemoryUserAccountRepository.java
+│   │   │   │           │   │   │   └── package-info.java
+│   │   │   │           │   │   └── session
+│   │   │   │           │   │       └── package-info.java
+│   │   │   │           │   ├── package-info.java
+│   │   │   │           │   └── web
+│   │   │   │           │       ├── config
+│   │   │   │           │       │   └── package-info.java
+│   │   │   │           │       ├── controller
+│   │   │   │           │       │   ├── AuthResource.java
+│   │   │   │           │       │   └── package-info.java
+│   │   │   │           │       ├── CsrfTokens.java
+│   │   │   │           │       ├── filter
+│   │   │   │           │       │   ├── CsrfFilter.java
+│   │   │   │           │       │   ├── package-info.java
+│   │   │   │           │       │   └── SecurityFilter.java
+│   │   │   │           │       ├── package-info.java
+│   │   │   │           │       ├── servlet
+│   │   │   │           │       │   ├── LoginServlet.java
+│   │   │   │           │       │   └── LogoutServlet.java
+│   │   │   │           │       └── SessionUser.java
+│   │   │   │           └── shared
+│   │   │   │               ├── ApiError.java
+│   │   │   │               └── package-info.java
+│   │   │   ├── resources
+│   │   │   │   ├── examples
+│   │   │   │   │   ├── custom-school.xml
+│   │   │   │   │   ├── high-school.xml
+│   │   │   │   │   └── university.xml
+│   │   │   │   ├── institution-example.xml
+│   │   │   │   ├── institution.xsd
+│   │   │   │   └── META-INF
+│   │   │   │       ├── beans.xml
+│   │   │   │       ├── jboss-deployment-structure.xml
+│   │   │   │       └── persistence.xml
+│   │   │   └── webapp
+│   │   │       ├── assets
+│   │   │       │   ├── css
+│   │   │       │   │   ├── components.css
+│   │   │       │   │   ├── institution.css
+│   │   │       │   │   ├── layout.css
+│   │   │       │   │   ├── pages.css
+│   │   │       │   │   └── tokens.css
+│   │   │       │   ├── img
+│   │   │       │   │   ├── app-icon-192.png
+│   │   │       │   │   └── app-icon.png
+│   │   │       │   └── js
+│   │   │       │       └── shell.js
+│   │   │       ├── export.jsp
+│   │   │       ├── favicon.ico
+│   │   │       ├── index.jsp
+│   │   │       └── WEB-INF
+│   │   │           ├── views
+│   │   │           │   ├── academic
+│   │   │           │   │   └── index.jsp
+│   │   │           │   ├── auth
+│   │   │           │   │   └── login.jsp
+│   │   │           │   ├── components
+│   │   │           │   │   ├── breadcrumb.jspf
+│   │   │           │   │   ├── empty-state.jspf
+│   │   │           │   │   ├── flash.jsp
+│   │   │           │   │   ├── foot.jspf
+│   │   │           │   │   ├── head.jspf
+│   │   │           │   │   ├── page-header.jspf
+│   │   │           │   │   ├── sidebar.jsp
+│   │   │           │   │   ├── status-badge.jspf
+│   │   │           │   │   ├── topbar.jsp
+│   │   │           │   │   ├── user-menu.jspf
+│   │   │           │   │   └── validation-summary.jspf
+│   │   │           │   ├── dashboard
+│   │   │           │   │   └── index.jsp
+│   │   │           │   ├── errors
+│   │   │           │   │   └── error.jsp
+│   │   │           │   ├── examinations
+│   │   │           │   │   └── index.jsp
+│   │   │           │   ├── exam-sessions
+│   │   │           │   │   └── index.jsp
+│   │   │           │   ├── people
+│   │   │           │   │   └── index.jsp
+│   │   │           │   ├── results
+│   │   │           │   │   └── index.jsp
+│   │   │           │   ├── scheduling
+│   │   │           │   │   └── index.jsp
+│   │   │           │   └── security
+│   │   │           │       └── index.jsp
+│   │   │           └── web.xml
+│   │   └── test
+│   │       ├── java
+│   │       │   └── com
+│   │       │       └── dess
+│   │       │           ├── academic
+│   │       │           │   ├── application
+│   │       │           │   │   ├── CourseServiceImplTest.java
+│   │       │           │   │   ├── InMemoryEnrollmentRepository.java
+│   │       │           │   │   ├── InMemoryPeopleService.java
+│   │       │           │   │   ├── InMemoryProgramService.java
+│   │       │           │   │   ├── package-info.java
+│   │       │           │   │   ├── ProgramEnrollmentServiceImplTest.java
+│   │       │           │   │   └── ProgramServiceImplTest.java
+│   │       │           │   ├── domain
+│   │       │           │   │   └── package-info.java
+│   │       │           │   └── infrastructure
+│   │       │           │       ├── AcademicJpaRepositoryIntegrationTest.java
+│   │       │           │       ├── CourseRepositoryTest.java
+│   │       │           │       ├── GroupEnrollmentRepositoryTest.java
+│   │       │           │       ├── package-info.java
+│   │       │           │       ├── ProgramEnrollmentJpaRepositoryIntegrationTest.java
+│   │       │           │       └── StudentGroupRepositoryTest.java
+│   │       │           ├── assessment
+│   │       │           │   ├── application
+│   │       │           │   │   ├── AssessmentServiceImplTest.java
+│   │       │           │   │   ├── EligibilityServiceImplTest.java
+│   │       │           │   │   ├── ExamSessionServiceTest.java
+│   │       │           │   │   ├── package-info.java
+│   │       │           │   │   └── ResultServiceImplTest.java
+│   │       │           │   ├── domain
+│   │       │           │   │   ├── AssessmentTest.java
+│   │       │           │   │   ├── ExamSessionTest.java
+│   │       │           │   │   ├── package-info.java
+│   │       │           │   │   ├── ResultCorrectionTest.java
+│   │       │           │   │   └── ResultTest.java
+│   │       │           │   ├── infrastructure
+│   │       │           │   │   ├── AssessmentPersistenceTest.java
+│   │       │           │   │   └── package-info.java
+│   │       │           │   └── presentation
+│   │       │           │       └── EligibilityPresentationTest.java
+│   │       │           ├── institution
+│   │       │           │   ├── application
+│   │       │           │   │   ├── AllowedPairMatrixTest.java
+│   │       │           │   │   ├── AttributeServiceTest.java
+│   │       │           │   │   ├── HierarchyServiceTest.java
+│   │       │           │   │   ├── ModuleIntegrationTest.java
+│   │       │           │   │   ├── UnitCodeScopeTest.java
+│   │       │           │   │   └── UnitTypeServiceTest.java
+│   │       │           │   ├── ArchitectureTest.java
+│   │       │           │   ├── demo
+│   │       │           │   │   └── InteractiveDemo.java
+│   │       │           │   ├── domain
+│   │       │           │   │   ├── AttributeTypeTest.java
+│   │       │           │   │   └── package-info.java
+│   │       │           │   ├── infrastructure
+│   │       │           │   │   └── xml
+│   │       │           │   │       ├── XmlConfigLoaderTest.java
+│   │       │           │   │       └── XmlPersistenceTest.java
+│   │       │           │   ├── TestSupport.java
+│   │       │           │   └── validation
+│   │       │           │       └── UnitTypeRulesTest.java
+│   │       │           ├── people
+│   │       │           │   ├── application
+│   │       │           │   │   ├── package-info.java
+│   │       │           │   │   └── PeopleServiceImplTest.java
+│   │       │           │   ├── domain
+│   │       │           │   │   └── package-info.java
+│   │       │           │   └── infrastructure
+│   │       │           │       ├── package-info.java
+│   │       │           │       └── PeopleJpaRepositoryIntegrationTest.java
+│   │       │           ├── platform
+│   │       │           │   ├── ApiExceptionMapperTest.java
+│   │       │           │   ├── HealthResourceTest.java
+│   │       │           │   ├── OpenApiDocumentationTest.java
+│   │       │           │   └── web
+│   │       │           │       ├── AssessmentPresentationTest.java
+│   │       │           │       ├── BookingPresentationTest.java
+│   │       │           │       ├── ResultProgressTest.java
+│   │       │           │       └── view
+│   │       │           │           ├── AcademicViewTest.java
+│   │       │           │           ├── BadgeTest.java
+│   │       │           │           ├── DashboardViewTest.java
+│   │       │           │           ├── EmptyStateTest.java
+│   │       │           │           ├── ExamSessionsViewTest.java
+│   │       │           │           ├── OptionTest.java
+│   │       │           │           ├── PeopleViewTest.java
+│   │       │           │           ├── SecurityViewTest.java
+│   │       │           │           └── ViewsTest.java
+│   │       │           ├── scheduling
+│   │       │           │   ├── application
+│   │       │           │   │   ├── BookingServiceTest.java
+│   │       │           │   │   ├── package-info.java
+│   │       │           │   │   └── RoomServiceTest.java
+│   │       │           │   ├── domain
+│   │       │           │   │   ├── BookingContractTest.java
+│   │       │           │   │   └── package-info.java
+│   │       │           │   ├── infrastructure
+│   │       │           │   │   ├── package-info.java
+│   │       │           │   │   └── persistence
+│   │       │           │   │       └── BookingPersistenceTest.java
+│   │       │           │   └── SchedulingDomainTest.java
+│   │       │           ├── security
+│   │       │           │   ├── application
+│   │       │           │   │   ├── AuthenticationServiceTest.java
+│   │       │           │   │   ├── AuthorizationServiceTest.java
+│   │       │           │   │   ├── LoginThrottleTest.java
+│   │       │           │   │   └── UserManagementServiceImplTest.java
+│   │       │           │   ├── infrastructure
+│   │       │           │   │   └── password
+│   │       │           │   │       └── Pbkdf2PasswordEncoderTest.java
+│   │       │           │   ├── package-info.java
+│   │       │           │   └── web
+│   │       │           │       └── filter
+│   │       │           │           └── SecurityFilterTest.java
+│   │       │           └── shared
+│   │       │               ├── package-info.java
+│   │       │               └── PersistenceConfigTest.java
+│   │       └── resources
+│   │           ├── invalid
+│   │           │   ├── duplicate-code-same-parent.xml
+│   │           │   ├── duplicate-code.xml
+│   │           │   ├── duplicate-type-code.xml
+│   │           │   ├── duplicate-value-key.xml
+│   │           │   ├── forbidden-parent-child.xml
+│   │           │   ├── invalid-attribute-value.xml
+│   │           │   ├── malformed.xml
+│   │           │   ├── missing-required-attribute.xml
+│   │           │   ├── schema-violation.xml
+│   │           │   ├── self-parent-pair.xml
+│   │           │   ├── unknown-unit-type.xml
+│   │           │   └── xxe.xml
+│   │           ├── META-INF
+│   │           │   └── persistence.xml
+│   │           └── valid
+│   │               ├── custom-school.xml
+│   │               ├── high-school.xml
+│   │               ├── same-code-other-parent.xml
+│   │               └── university.xml
+│   └── target
+│       ├── classes
+│       │   ├── com
+│       │   │   └── dess
+│       │   │       ├── academic
+│       │   │       │   ├── application
+│       │   │       │   │   ├── CourseService.class
+│       │   │       │   │   ├── CreateCourseCommand.class
+│       │   │       │   │   ├── CreatePeriodCommand.class
+│       │   │       │   │   ├── CreateProgramCommand.class
+│       │   │       │   │   ├── CreateProgramVersionCommand.class
+│       │   │       │   │   ├── EnrollStudentCommand.class
+│       │   │       │   │   ├── impl
+│       │   │       │   │   │   ├── CourseServiceImpl.class
+│       │   │       │   │   │   ├── PeriodServiceImpl.class
+│       │   │       │   │   │   ├── ProgramEnrollmentServiceImpl.class
+│       │   │       │   │   │   └── ProgramServiceImpl.class
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── PeriodService.class
+│       │   │       │   │   ├── ProgramEnrollmentService.class
+│       │   │       │   │   ├── ProgramService.class
+│       │   │       │   │   └── spi
+│       │   │       │   │       ├── PeriodRepository.class
+│       │   │       │   │       ├── ProgramRepository.class
+│       │   │       │   │       └── ProgramVersionRepository.class
+│       │   │       │   ├── cdi
+│       │   │       │   ├── domain
+│       │   │       │   │   ├── AcademicPeriod.class
+│       │   │       │   │   ├── AcademicProgram.class
+│       │   │       │   │   ├── AcademicProgramStatus.class
+│       │   │       │   │   ├── Course.class
+│       │   │       │   │   ├── EnrollmentStatus.class
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── ProgramEnrollment.class
+│       │   │       │   │   ├── ProgramVersion.class
+│       │   │       │   │   └── ProgramVersionStatus.class
+│       │   │       │   ├── exception
+│       │   │       │   │   ├── AcademicException.class
+│       │   │       │   │   ├── CourseNotFoundException.class
+│       │   │       │   │   ├── DuplicateCourseCodeException.class
+│       │   │       │   │   ├── DuplicatePeriodException.class
+│       │   │       │   │   ├── EnrollmentConflictException.class
+│       │   │       │   │   ├── InvalidEnrollmentException.class
+│       │   │       │   │   ├── ProgramNotFoundException.class
+│       │   │       │   │   └── ProgramVersionNotFoundException.class
+│       │   │       │   └── infrastructure
+│       │   │       │       ├── AcademicProgramEntity.class
+│       │   │       │       ├── AcademicRepository.class
+│       │   │       │       ├── CourseEntity.class
+│       │   │       │       ├── CourseRepository.class
+│       │   │       │       ├── JpaAcademicRepository.class
+│       │   │       │       ├── JpaCourseRepository.class
+│       │   │       │       ├── JpaPeriodRepository.class
+│       │   │       │       ├── JpaProgramRepository.class
+│       │   │       │       ├── JpaProgramVersionRepository.class
+│       │   │       │       ├── package-info.class
+│       │   │       │       ├── PeriodEntity.class
+│       │   │       │       ├── ProgramEnrollmentEntity.class
+│       │   │       │       └── ProgramVersionEntity.class
+│       │   │       ├── assessment
+│       │   │       │   ├── application
+│       │   │       │   │   ├── AssessmentService.class
+│       │   │       │   │   ├── CorrectResultCommand.class
+│       │   │       │   │   ├── CreateAssessmentCommand.class
+│       │   │       │   │   ├── EligibilityService$Eligibility.class
+│       │   │       │   │   ├── EligibilityService.class
+│       │   │       │   │   ├── ExamSessionService.class
+│       │   │       │   │   ├── impl
+│       │   │       │   │   │   ├── AssessmentServiceImpl.class
+│       │   │       │   │   │   ├── EligibilityServiceImpl.class
+│       │   │       │   │   │   ├── ExamSessionServiceImpl$1.class
+│       │   │       │   │   │   ├── ExamSessionServiceImpl.class
+│       │   │       │   │   │   └── ResultServiceImpl.class
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── RecordResultCommand.class
+│       │   │       │   │   ├── ResultService.class
+│       │   │       │   │   └── spi
+│       │   │       │   │       ├── AssessmentRepository.class
+│       │   │       │   │       ├── ExamSessionRepository.class
+│       │   │       │   │       └── ResultRepository.class
+│       │   │       │   ├── cdi
+│       │   │       │   │   └── AssessmentProducers.class
+│       │   │       │   ├── domain
+│       │   │       │   │   ├── Assessment.class
+│       │   │       │   │   ├── AssessmentType.class
+│       │   │       │   │   ├── ExamSession.class
+│       │   │       │   │   ├── ExamSessionConflictException.class
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── Result.class
+│       │   │       │   │   └── ResultStatus.class
+│       │   │       │   ├── exception
+│       │   │       │   │   ├── AssessmentException.class
+│       │   │       │   │   ├── AssessmentNotFoundException.class
+│       │   │       │   │   ├── DuplicateResultException.class
+│       │   │       │   │   ├── IneligibleCandidateException.class
+│       │   │       │   │   ├── InvalidAssessmentException.class
+│       │   │       │   │   ├── InvalidResultException.class
+│       │   │       │   │   └── ResultNotFoundException.class
+│       │   │       │   └── infrastructure
+│       │   │       │       ├── AssessmentEntity.class
+│       │   │       │       ├── JpaAssessmentRepository.class
+│       │   │       │       ├── JpaResultRepository.class
+│       │   │       │       ├── package-info.class
+│       │   │       │       ├── persistence
+│       │   │       │       │   ├── entity
+│       │   │       │       │   │   └── ExamSessionEntity.class
+│       │   │       │       │   └── JpaExamSessionRepository.class
+│       │   │       │       └── ResultEntity.class
+│       │   │       ├── institution
+│       │   │       │   ├── application
+│       │   │       │   │   ├── AttributeService.class
+│       │   │       │   │   ├── ConfigurationStatus.class
+│       │   │       │   │   ├── CreateUnitCommand.class
+│       │   │       │   │   ├── HierarchyService.class
+│       │   │       │   │   ├── impl
+│       │   │       │   │   │   ├── AttributeServiceImpl.class
+│       │   │       │   │   │   ├── ConfigurationHolder$Change.class
+│       │   │       │   │   │   ├── ConfigurationHolder.class
+│       │   │       │   │   │   ├── HierarchyServiceImpl.class
+│       │   │       │   │   │   ├── InstitutionServiceImpl.class
+│       │   │       │   │   │   ├── UnitTypeServiceImpl.class
+│       │   │       │   │   │   └── UnitValues.class
+│       │   │       │   │   ├── InstitutionInfo.class
+│       │   │       │   │   ├── InstitutionService.class
+│       │   │       │   │   ├── spi
+│       │   │       │   │   │   └── ConfigPersistence.class
+│       │   │       │   │   ├── UnitTypeService.class
+│       │   │       │   │   ├── UpdateUnitCommand.class
+│       │   │       │   │   └── ValidationReport.class
+│       │   │       │   ├── cdi
+│       │   │       │   │   └── InstitutionProducers.class
+│       │   │       │   ├── domain
+│       │   │       │   │   ├── AllowedParentChildPair.class
+│       │   │       │   │   ├── AttributeDefinition.class
+│       │   │       │   │   ├── AttributeType$1.class
+│       │   │       │   │   ├── AttributeType$2.class
+│       │   │       │   │   ├── AttributeType$3.class
+│       │   │       │   │   ├── AttributeType$4.class
+│       │   │       │   │   ├── AttributeType$5.class
+│       │   │       │   │   ├── AttributeType$6.class
+│       │   │       │   │   ├── AttributeType$7.class
+│       │   │       │   │   ├── AttributeType.class
+│       │   │       │   │   ├── AttributeValue.class
+│       │   │       │   │   ├── InstitutionConfig.class
+│       │   │       │   │   ├── OrganizationalUnit.class
+│       │   │       │   │   ├── Texts.class
+│       │   │       │   │   └── UnitTypeDefinition.class
+│       │   │       │   ├── exception
+│       │   │       │   │   ├── ConfigurationLoadException.class
+│       │   │       │   │   ├── ConfigurationSaveException.class
+│       │   │       │   │   ├── InstitutionException.class
+│       │   │       │   │   ├── MalformedXmlException.class
+│       │   │       │   │   ├── NotFoundException.class
+│       │   │       │   │   ├── NotInitializedException.class
+│       │   │       │   │   ├── SchemaViolationException.class
+│       │   │       │   │   └── ValidationException.class
+│       │   │       │   ├── infrastructure
+│       │   │       │   │   └── xml
+│       │   │       │   │       ├── InstitutionConfigRepository$BeforeReplaceHook.class
+│       │   │       │   │       ├── InstitutionConfigRepository.class
+│       │   │       │   │       ├── SecureXml.class
+│       │   │       │   │       ├── XmlConfigLoader$1.class
+│       │   │       │   │       ├── XmlConfigLoader.class
+│       │   │       │   │       └── XmlConfigWriter.class
+│       │   │       │   ├── InstitutionModule.class
+│       │   │       │   ├── InstitutionSettings.class
+│       │   │       │   └── validation
+│       │   │       │       ├── AttributeValidator.class
+│       │   │       │       └── InstitutionValidator.class
+│       │   │       ├── people
+│       │   │       │   ├── application
+│       │   │       │   │   ├── CreateStudentCommand.class
+│       │   │       │   │   ├── CreateTeacherCommand.class
+│       │   │       │   │   ├── impl
+│       │   │       │   │   │   └── PeopleServiceImpl.class
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── PeopleService.class
+│       │   │       │   │   └── spi
+│       │   │       │   │       ├── PersonRepository.class
+│       │   │       │   │       ├── StudentRepository.class
+│       │   │       │   │       └── TeacherRepository.class
+│       │   │       │   ├── cdi
+│       │   │       │   ├── domain
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── Person.class
+│       │   │       │   │   ├── StudentProfile.class
+│       │   │       │   │   └── TeacherProfile.class
+│       │   │       │   ├── exception
+│       │   │       │   │   ├── DuplicateEmailException.class
+│       │   │       │   │   ├── DuplicatePersonException.class
+│       │   │       │   │   ├── DuplicateRegistrationNumberException.class
+│       │   │       │   │   ├── PeopleException.class
+│       │   │       │   │   └── PersonNotFoundException.class
+│       │   │       │   └── infrastructure
+│       │   │       │       ├── AppUserEntity.class
+│       │   │       │       ├── JpaPersonRepository.class
+│       │   │       │       ├── JpaStudentRepository.class
+│       │   │       │       ├── JpaTeacherRepository.class
+│       │   │       │       ├── package-info.class
+│       │   │       │       ├── StudentEntity.class
+│       │   │       │       └── TeacherEntity.class
+│       │   │       ├── platform
+│       │   │       │   ├── ApiExceptionMapper.class
+│       │   │       │   ├── DessApplication.class
+│       │   │       │   ├── HealthResource.class
+│       │   │       │   └── web
+│       │   │       │       ├── AcademicServlet.class
+│       │   │       │       ├── AssessmentPresentation.class
+│       │   │       │       ├── BookingPresentation.class
+│       │   │       │       ├── ExaminationsServlet.class
+│       │   │       │       ├── ExamSessionsServlet.class
+│       │   │       │       ├── HomeServlet.class
+│       │   │       │       ├── PeopleServlet.class
+│       │   │       │       ├── ResultProgress.class
+│       │   │       │       ├── ResultsServlet.class
+│       │   │       │       ├── SchedulingServlet.class
+│       │   │       │       ├── SecurityServlet.class
+│       │   │       │       ├── view
+│       │   │       │       │   ├── AcademicView.class
+│       │   │       │       │   ├── AccountRow.class
+│       │   │       │       │   ├── Badge.class
+│       │   │       │       │   ├── BookingRow.class
+│       │   │       │       │   ├── CourseRow.class
+│       │   │       │       │   ├── DashboardView.class
+│       │   │       │       │   ├── EmptyState.class
+│       │   │       │       │   ├── ExaminationsView.class
+│       │   │       │       │   ├── ExamSessionsView.class
+│       │   │       │       │   ├── ManagedSessionRow.class
+│       │   │       │       │   ├── Option.class
+│       │   │       │       │   ├── PageChrome$Builder.class
+│       │   │       │       │   ├── PageChrome.class
+│       │   │       │       │   ├── PageView.class
+│       │   │       │       │   ├── PeopleView.class
+│       │   │       │       │   ├── PeriodRow.class
+│       │   │       │       │   ├── PersonRow.class
+│       │   │       │       │   ├── ProgramRow.class
+│       │   │       │       │   ├── ResultRow.class
+│       │   │       │       │   ├── ResultsView.class
+│       │   │       │       │   ├── RoomRow.class
+│       │   │       │       │   ├── SchedulingView.class
+│       │   │       │       │   ├── SecurityView.class
+│       │   │       │       │   ├── SessionRow.class
+│       │   │       │       │   ├── StatCard.class
+│       │   │       │       │   └── Views.class
+│       │   │       │       └── Web.class
+│       │   │       ├── scheduling
+│       │   │       │   ├── application
+│       │   │       │   │   ├── BookingRequest.class
+│       │   │       │   │   ├── BookingService$ResourceRequest.class
+│       │   │       │   │   ├── BookingService.class
+│       │   │       │   │   ├── impl
+│       │   │       │   │   │   ├── BookingServiceImpl.class
+│       │   │       │   │   │   ├── RoomServiceImpl.class
+│       │   │       │   │   │   └── SchedulingServiceImpl.class
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── RoomService.class
+│       │   │       │   │   ├── SchedulingService.class
+│       │   │       │   │   └── spi
+│       │   │       │   │       ├── BookingRepository.class
+│       │   │       │   │       ├── BookingSlotRepository.class
+│       │   │       │   │       └── RoomRepository.class
+│       │   │       │   ├── cdi
+│       │   │       │   │   └── SchedulingProducers.class
+│       │   │       │   ├── domain
+│       │   │       │   │   ├── Booking.class
+│       │   │       │   │   ├── BookingSlot.class
+│       │   │       │   │   ├── BookingStatus.class
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── ResourceRef.class
+│       │   │       │   │   ├── ResourceType.class
+│       │   │       │   │   └── Room.class
+│       │   │       │   └── infrastructure
+│       │   │       │       ├── package-info.class
+│       │   │       │       └── persistence
+│       │   │       │           ├── entity
+│       │   │       │           │   ├── BookingEntity.class
+│       │   │       │           │   ├── BookingSlotEntity.class
+│       │   │       │           │   └── RoomEntity.class
+│       │   │       │           ├── JpaBookingRepository.class
+│       │   │       │           ├── JpaBookingSlotRepository.class
+│       │   │       │           └── JpaRoomRepository.class
+│       │   │       ├── security
+│       │   │       │   ├── application
+│       │   │       │   │   ├── AuthenticationService.class
+│       │   │       │   │   ├── AuthorizationService.class
+│       │   │       │   │   ├── impl
+│       │   │       │   │   │   ├── AuthenticationServiceImpl.class
+│       │   │       │   │   │   ├── AuthorizationServiceImpl.class
+│       │   │       │   │   │   ├── LoginThrottle$Attempt.class
+│       │   │       │   │   │   ├── LoginThrottle.class
+│       │   │       │   │   │   └── UserManagementServiceImpl.class
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── spi
+│       │   │       │   │   │   └── PasswordEncoder.class
+│       │   │       │   │   └── UserManagementService.class
+│       │   │       │   ├── domain
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── Permission.class
+│       │   │       │   │   ├── RoleCatalog.class
+│       │   │       │   │   ├── Role.class
+│       │   │       │   │   ├── UserAccount.class
+│       │   │       │   │   └── UserAccountRepository.class
+│       │   │       │   ├── infrastructure
+│       │   │       │   │   ├── package-info.class
+│       │   │       │   │   ├── password
+│       │   │       │   │   │   ├── package-info.class
+│       │   │       │   │   │   └── Pbkdf2PasswordEncoder.class
+│       │   │       │   │   ├── persistence
+│       │   │       │   │   │   ├── InMemoryUserAccountRepository.class
+│       │   │       │   │   │   └── package-info.class
+│       │   │       │   │   └── session
+│       │   │       │   │       └── package-info.class
+│       │   │       │   ├── package-info.class
+│       │   │       │   └── web
+│       │   │       │       ├── config
+│       │   │       │       │   └── package-info.class
+│       │   │       │       ├── controller
+│       │   │       │       │   ├── AuthResource$LoginRequest.class
+│       │   │       │       │   ├── AuthResource$LoginResponse.class
+│       │   │       │       │   ├── AuthResource$LogoutResponse.class
+│       │   │       │       │   ├── AuthResource.class
+│       │   │       │       │   └── package-info.class
+│       │   │       │       ├── CsrfTokens.class
+│       │   │       │       ├── filter
+│       │   │       │       │   ├── CsrfFilter.class
+│       │   │       │       │   ├── package-info.class
+│       │   │       │       │   └── SecurityFilter.class
+│       │   │       │       ├── package-info.class
+│       │   │       │       ├── servlet
+│       │   │       │       │   ├── LoginServlet.class
+│       │   │       │       │   └── LogoutServlet.class
+│       │   │       │       └── SessionUser.class
+│       │   │       └── shared
+│       │   │           ├── ApiError.class
+│       │   │           └── package-info.class
+│       │   ├── examples
+│       │   │   ├── custom-school.xml
+│       │   │   ├── high-school.xml
+│       │   │   └── university.xml
+│       │   ├── institution-example.xml
+│       │   ├── institution.xsd
+│       │   └── META-INF
+│       │       ├── beans.xml
+│       │       ├── jboss-deployment-structure.xml
+│       │       └── persistence.xml
+│       ├── generated-sources
+│       │   └── annotations
+│       ├── generated-test-sources
+│       │   └── test-annotations
+│       ├── maven-status
+│       │   └── maven-compiler-plugin
+│       │       ├── compile
+│       │       │   └── default-compile
+│       │       │       ├── createdFiles.lst
+│       │       │       └── inputFiles.lst
+│       │       └── testCompile
+│       │           └── default-testCompile
+│       │               ├── createdFiles.lst
+│       │               └── inputFiles.lst
+│       ├── surefire-reports
+│       │   ├── com.dess.academic.application.CourseServiceImplTest.txt
+│       │   ├── com.dess.academic.application.ProgramEnrollmentServiceImplTest.txt
+│       │   ├── com.dess.academic.application.ProgramServiceImplTest.txt
+│       │   ├── com.dess.academic.infrastructure.AcademicJpaRepositoryIntegrationTest.txt
+│       │   ├── com.dess.academic.infrastructure.CourseRepositoryTest.txt
+│       │   ├── com.dess.assessment.application.AssessmentServiceImplTest.txt
+│       │   ├── com.dess.assessment.application.EligibilityServiceImplTest.txt
+│       │   ├── com.dess.assessment.application.ExamSessionServiceTest.txt
+│       │   ├── com.dess.assessment.application.ResultServiceImplTest.txt
+│       │   ├── com.dess.assessment.domain.AssessmentTest.txt
+│       │   ├── com.dess.assessment.domain.ExamSessionTest.txt
+│       │   ├── com.dess.assessment.domain.ResultTest.txt
+│       │   ├── com.dess.assessment.infrastructure.AssessmentPersistenceTest.txt
+│       │   ├── com.dess.institution.application.AttributeServiceTest.txt
+│       │   ├── com.dess.institution.application.HierarchyServiceTest.txt
+│       │   ├── com.dess.institution.application.ModuleIntegrationTest.txt
+│       │   ├── com.dess.institution.application.UnitTypeServiceTest.txt
+│       │   ├── com.dess.institution.ArchitectureTest.txt
+│       │   ├── com.dess.institution.domain.AttributeTypeTest.txt
+│       │   ├── com.dess.institution.infrastructure.xml.XmlConfigLoaderTest.txt
+│       │   ├── com.dess.institution.infrastructure.xml.XmlPersistenceTest.txt
+│       │   ├── com.dess.people.application.PeopleServiceImplTest.txt
+│       │   ├── com.dess.people.infrastructure.PeopleJpaRepositoryIntegrationTest.txt
+│       │   ├── com.dess.platform.ApiExceptionMapperTest.txt
+│       │   ├── com.dess.platform.HealthResourceTest.txt
+│       │   ├── com.dess.platform.OpenApiDocumentationTest.txt
+│       │   ├── com.dess.platform.web.AssessmentPresentationTest.txt
+│       │   ├── com.dess.platform.web.BookingPresentationTest.txt
+│       │   ├── com.dess.platform.web.ResultProgressTest.txt
+│       │   ├── com.dess.platform.web.view.AcademicViewTest.txt
+│       │   ├── com.dess.platform.web.view.BadgeTest.txt
+│       │   ├── com.dess.platform.web.view.DashboardViewTest.txt
+│       │   ├── com.dess.platform.web.view.EmptyStateTest.txt
+│       │   ├── com.dess.platform.web.view.ExamSessionsViewTest.txt
+│       │   ├── com.dess.platform.web.view.OptionTest.txt
+│       │   ├── com.dess.platform.web.view.PeopleViewTest.txt
+│       │   ├── com.dess.platform.web.view.SecurityViewTest.txt
+│       │   ├── com.dess.platform.web.view.ViewsTest.txt
+│       │   ├── com.dess.scheduling.application.BookingServiceTest.txt
+│       │   ├── com.dess.scheduling.application.RoomServiceTest.txt
+│       │   ├── com.dess.scheduling.domain.BookingContractTest.txt
+│       │   ├── com.dess.scheduling.SchedulingDomainTest.txt
+│       │   ├── com.dess.security.application.AuthenticationServiceTest.txt
+│       │   ├── com.dess.security.application.AuthorizationServiceTest.txt
+│       │   ├── com.dess.security.application.LoginThrottleTest.txt
+│       │   ├── com.dess.security.application.UserManagementServiceImplTest.txt
+│       │   ├── com.dess.security.infrastructure.password.PasswordHasherTest.txt
+│       │   ├── com.dess.security.infrastructure.password.Pbkdf2PasswordEncoderTest.txt
+│       │   ├── com.dess.security.web.filter.SecurityFilterTest.txt
+│       │   ├── com.dess.shared.PersistenceConfigTest.txt
+│       │   ├── TEST-com.dess.academic.application.CourseServiceImplTest.xml
+│       │   ├── TEST-com.dess.academic.application.ProgramEnrollmentServiceImplTest.xml
+│       │   ├── TEST-com.dess.academic.application.ProgramServiceImplTest.xml
+│       │   ├── TEST-com.dess.academic.infrastructure.AcademicJpaRepositoryIntegrationTest.xml
+│       │   ├── TEST-com.dess.academic.infrastructure.CourseRepositoryTest.xml
+│       │   ├── TEST-com.dess.assessment.application.AssessmentServiceImplTest.xml
+│       │   ├── TEST-com.dess.assessment.application.EligibilityServiceImplTest.xml
+│       │   ├── TEST-com.dess.assessment.application.ExamSessionServiceTest.xml
+│       │   ├── TEST-com.dess.assessment.application.ResultServiceImplTest.xml
+│       │   ├── TEST-com.dess.assessment.domain.AssessmentTest.xml
+│       │   ├── TEST-com.dess.assessment.domain.ExamSessionTest.xml
+│       │   ├── TEST-com.dess.assessment.domain.ResultTest.xml
+│       │   ├── TEST-com.dess.assessment.infrastructure.AssessmentPersistenceTest.xml
+│       │   ├── TEST-com.dess.institution.application.AttributeServiceTest.xml
+│       │   ├── TEST-com.dess.institution.application.HierarchyServiceTest.xml
+│       │   ├── TEST-com.dess.institution.application.ModuleIntegrationTest.xml
+│       │   ├── TEST-com.dess.institution.application.UnitTypeServiceTest.xml
+│       │   ├── TEST-com.dess.institution.ArchitectureTest.xml
+│       │   ├── TEST-com.dess.institution.domain.AttributeTypeTest.xml
+│       │   ├── TEST-com.dess.institution.infrastructure.xml.XmlConfigLoaderTest.xml
+│       │   ├── TEST-com.dess.institution.infrastructure.xml.XmlPersistenceTest.xml
+│       │   ├── TEST-com.dess.people.application.PeopleServiceImplTest.xml
+│       │   ├── TEST-com.dess.people.infrastructure.PeopleJpaRepositoryIntegrationTest.xml
+│       │   ├── TEST-com.dess.platform.ApiExceptionMapperTest.xml
+│       │   ├── TEST-com.dess.platform.HealthResourceTest.xml
+│       │   ├── TEST-com.dess.platform.OpenApiDocumentationTest.xml
+│       │   ├── TEST-com.dess.platform.web.AssessmentPresentationTest.xml
+│       │   ├── TEST-com.dess.platform.web.BookingPresentationTest.xml
+│       │   ├── TEST-com.dess.platform.web.ResultProgressTest.xml
+│       │   ├── TEST-com.dess.platform.web.view.AcademicViewTest.xml
+│       │   ├── TEST-com.dess.platform.web.view.BadgeTest.xml
+│       │   ├── TEST-com.dess.platform.web.view.DashboardViewTest.xml
+│       │   ├── TEST-com.dess.platform.web.view.EmptyStateTest.xml
+│       │   ├── TEST-com.dess.platform.web.view.ExamSessionsViewTest.xml
+│       │   ├── TEST-com.dess.platform.web.view.OptionTest.xml
+│       │   ├── TEST-com.dess.platform.web.view.PeopleViewTest.xml
+│       │   ├── TEST-com.dess.platform.web.view.SecurityViewTest.xml
+│       │   ├── TEST-com.dess.platform.web.view.ViewsTest.xml
+│       │   ├── TEST-com.dess.scheduling.application.BookingServiceTest.xml
+│       │   ├── TEST-com.dess.scheduling.application.RoomServiceTest.xml
+│       │   ├── TEST-com.dess.scheduling.domain.BookingContractTest.xml
+│       │   ├── TEST-com.dess.scheduling.SchedulingDomainTest.xml
+│       │   ├── TEST-com.dess.security.application.AuthenticationServiceTest.xml
+│       │   ├── TEST-com.dess.security.application.AuthorizationServiceTest.xml
+│       │   ├── TEST-com.dess.security.application.LoginThrottleTest.xml
+│       │   ├── TEST-com.dess.security.application.UserManagementServiceImplTest.xml
+│       │   ├── TEST-com.dess.security.infrastructure.password.PasswordHasherTest.xml
+│       │   ├── TEST-com.dess.security.infrastructure.password.Pbkdf2PasswordEncoderTest.xml
+│       │   ├── TEST-com.dess.security.web.filter.SecurityFilterTest.xml
+│       │   └── TEST-com.dess.shared.PersistenceConfigTest.xml
+│       └── test-classes
+│           ├── com
+│           │   └── dess
+│           │       ├── academic
+│           │       │   ├── application
+│           │       │   │   ├── CourseServiceImplTest$InMemoryCourseRepository.class
+│           │       │   │   ├── CourseServiceImplTest.class
+│           │       │   │   ├── package-info.class
+│           │       │   │   ├── ProgramEnrollmentServiceImplTest$InMemoryAcademicRepository.class
+│           │       │   │   ├── ProgramEnrollmentServiceImplTest$PeopleServiceFake.class
+│           │       │   │   ├── ProgramEnrollmentServiceImplTest.class
+│           │       │   │   ├── ProgramServiceImplTest$InMemoryRepositories$InMemoryProgramRepository.class
+│           │       │   │   ├── ProgramServiceImplTest$InMemoryRepositories$InMemoryVersionRepository.class
+│           │       │   │   ├── ProgramServiceImplTest$InMemoryRepositories.class
+│           │       │   │   └── ProgramServiceImplTest.class
+│           │       │   ├── domain
+│           │       │   │   └── package-info.class
+│           │       │   └── infrastructure
+│           │       │       ├── AcademicJpaRepositoryIntegrationTest.class
+│           │       │       ├── CourseRepositoryTest.class
+│           │       │       └── package-info.class
+│           │       ├── assessment
+│           │       │   ├── application
+│           │       │   │   ├── AssessmentServiceImplTest$InMemoryAssessmentRepository.class
+│           │       │   │   ├── AssessmentServiceImplTest$StubCourseService.class
+│           │       │   │   ├── AssessmentServiceImplTest.class
+│           │       │   │   ├── EligibilityServiceImplTest$InMemoryAssessmentRepository.class
+│           │       │   │   ├── EligibilityServiceImplTest$StubEnrollmentService.class
+│           │       │   │   ├── EligibilityServiceImplTest$StubPeopleService.class
+│           │       │   │   ├── EligibilityServiceImplTest.class
+│           │       │   │   ├── ExamSessionServiceTest$FakeBookingService.class
+│           │       │   │   ├── ExamSessionServiceTest$FakeExamSessionRepository.class
+│           │       │   │   ├── ExamSessionServiceTest.class
+│           │       │   │   ├── package-info.class
+│           │       │   │   ├── ResultServiceImplTest$InMemoryAssessmentRepository.class
+│           │       │   │   ├── ResultServiceImplTest$InMemoryResultRepository.class
+│           │       │   │   ├── ResultServiceImplTest$StubEnrollmentService.class
+│           │       │   │   ├── ResultServiceImplTest$StubPeopleService.class
+│           │       │   │   └── ResultServiceImplTest.class
+│           │       │   ├── domain
+│           │       │   │   ├── AssessmentTest.class
+│           │       │   │   ├── ExamSessionTest.class
+│           │       │   │   ├── package-info.class
+│           │       │   │   └── ResultTest.class
+│           │       │   └── infrastructure
+│           │       │       ├── AssessmentPersistenceTest.class
+│           │       │       └── package-info.class
+│           │       ├── institution
+│           │       │   ├── application
+│           │       │   │   ├── AttributeServiceTest.class
+│           │       │   │   ├── HierarchyServiceTest.class
+│           │       │   │   ├── ModuleIntegrationTest$AcademicLikeConsumer.class
+│           │       │   │   ├── ModuleIntegrationTest.class
+│           │       │   │   └── UnitTypeServiceTest.class
+│           │       │   ├── ArchitectureTest.class
+│           │       │   ├── demo
+│           │       │   │   ├── InteractiveDemo$EndOfInput.class
+│           │       │   │   └── InteractiveDemo.class
+│           │       │   ├── domain
+│           │       │   │   ├── AttributeTypeTest.class
+│           │       │   │   └── package-info.class
+│           │       │   ├── infrastructure
+│           │       │   │   └── xml
+│           │       │   │       ├── XmlConfigLoaderTest.class
+│           │       │   │       └── XmlPersistenceTest.class
+│           │       │   └── TestSupport.class
+│           │       ├── people
+│           │       │   ├── application
+│           │       │   │   ├── package-info.class
+│           │       │   │   ├── PeopleServiceImplTest$InMemoryPeopleRepositories.class
+│           │       │   │   └── PeopleServiceImplTest.class
+│           │       │   ├── domain
+│           │       │   │   └── package-info.class
+│           │       │   └── infrastructure
+│           │       │       ├── package-info.class
+│           │       │       └── PeopleJpaRepositoryIntegrationTest.class
+│           │       ├── platform
+│           │       │   ├── ApiExceptionMapperTest$SimpleTestResponse.class
+│           │       │   ├── ApiExceptionMapperTest.class
+│           │       │   ├── HealthResourceTest.class
+│           │       │   ├── OpenApiDocumentationTest.class
+│           │       │   └── web
+│           │       │       ├── AssessmentPresentationTest.class
+│           │       │       ├── BookingPresentationTest.class
+│           │       │       ├── ResultProgressTest.class
+│           │       │       └── view
+│           │       │           ├── AcademicViewTest.class
+│           │       │           ├── BadgeTest.class
+│           │       │           ├── DashboardViewTest.class
+│           │       │           ├── EmptyStateTest.class
+│           │       │           ├── ExamSessionsViewTest.class
+│           │       │           ├── OptionTest.class
+│           │       │           ├── PeopleViewTest.class
+│           │       │           ├── SecurityViewTest.class
+│           │       │           └── ViewsTest.class
+│           │       ├── scheduling
+│           │       │   ├── application
+│           │       │   │   ├── BookingServiceTest$InMemoryBookingRepository.class
+│           │       │   │   ├── BookingServiceTest$InMemoryBookingSlotRepository.class
+│           │       │   │   ├── BookingServiceTest.class
+│           │       │   │   ├── package-info.class
+│           │       │   │   ├── RoomServiceTest$InMemoryRoomRepository.class
+│           │       │   │   └── RoomServiceTest.class
+│           │       │   ├── domain
+│           │       │   │   ├── BookingContractTest.class
+│           │       │   │   └── package-info.class
+│           │       │   ├── infrastructure
+│           │       │   │   └── package-info.class
+│           │       │   └── SchedulingDomainTest.class
+│           │       ├── security
+│           │       │   ├── application
+│           │       │   │   ├── AuthenticationServiceTest.class
+│           │       │   │   ├── AuthorizationServiceTest.class
+│           │       │   │   ├── LoginThrottleTest.class
+│           │       │   │   └── UserManagementServiceImplTest.class
+│           │       │   ├── infrastructure
+│           │       │   │   └── password
+│           │       │   │       └── Pbkdf2PasswordEncoderTest.class
+│           │       │   ├── package-info.class
+│           │       │   └── web
+│           │       │       └── filter
+│           │       │           └── SecurityFilterTest.class
+│           │       └── shared
+│           │           ├── package-info.class
+│           │           └── PersistenceConfigTest.class
+│           ├── invalid
+│           │   ├── duplicate-code.xml
+│           │   ├── duplicate-value-key.xml
+│           │   ├── forbidden-parent-child.xml
+│           │   ├── invalid-attribute-value.xml
+│           │   ├── malformed.xml
+│           │   ├── missing-required-attribute.xml
+│           │   ├── schema-violation.xml
+│           │   ├── unknown-unit-type.xml
+│           │   └── xxe.xml
+│           ├── META-INF
+│           │   └── persistence.xml
+│           └── valid
+│               ├── custom-school.xml
+│               ├── high-school.xml
+│               └── university.xml
+├── docs
+│   ├── architecture_farany.md
+│   ├── assessment-module.md
+│   ├── booking-service-contract.md
+│   ├── design
+│   │   ├── COMPONENT_CATALOG.md
+│   │   ├── DESIGN_TOKENS.md
+│   │   ├── PAGE_SPECIFICATIONS.md
+│   │   ├── UI_UX_DESIGN_SYSTEM.md
+│   │   └── UX_RULES.md
+│   ├── exam-management-global-arch.excalidraw.md
+│   ├── institution-dependency-graph.dot
+│   ├── institution-dependency-graph.md
+│   ├── JEE management APP.md
+│   ├── phase-1-history.md
+│   ├── PMP.md
+│   ├── roadmap
+│   │   ├── lifecycle.mmd
+│   │   ├── lifecycle.svg
+│   │   ├── mermaid-config.json
+│   │   ├── milestones.mmd
+│   │   ├── milestones.svg
+│   │   ├── mvp-days.mmd
+│   │   ├── mvp-days.svg
+│   │   ├── phases.mmd
+│   │   └── phases.svg
+│   ├── ROADMAP.md
+│   ├── security-module.md
+│   └── SI jee project.md
+├── ops
+│   ├── db
+│   │   └── migrate.sh
+│   ├── dev
+│   │   └── seed-accounts.sh
+│   ├── lib
+│   │   └── env.sh
+│   ├── postgres
+│   │   └── compose.yaml
+│   └── wildfly
+│       ├── configure-datasource.sh
+│       ├── install-postgresql-driver.sh
+│       ├── run.sh
+│       └── stop.sh
+├── pom.xml
+├── README.md
+├── skills-lock.json
+└── tree.txt
+
+267 directories, 948 files
