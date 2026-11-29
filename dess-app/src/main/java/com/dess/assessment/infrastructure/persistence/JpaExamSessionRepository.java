@@ -30,13 +30,15 @@ public class JpaExamSessionRepository implements ExamSessionRepository
         {
             entity = new ExamSessionEntity(session.id(), session.assessmentId(), session.roomId(),
                     session.startsAt(), session.endsAt(), session.candidatePersonIds(),
-                    session.invigilatorPersonIds(), session.createdAt());
+                    session.invigilatorPersonIds(), session.createdAt(), session.createdBy(),
+                    session.cancelledBy(), session.cancelledAt());
             entityManager.persist(entity);
         }
         else
         {
             entity.update(session.roomId(), session.startsAt(), session.endsAt(),
-                    session.candidatePersonIds(), session.invigilatorPersonIds());
+                    session.candidatePersonIds(), session.invigilatorPersonIds(),
+                    session.cancelledBy(), session.cancelledAt());
         }
 
         return toDomain(entity);
@@ -73,6 +75,7 @@ public class JpaExamSessionRepository implements ExamSessionRepository
     {
         return new ExamSession(entity.getId(), entity.getAssessmentId(), entity.getRoomId(),
                 entity.getStartsAt(), entity.getEndsAt(), entity.getCandidatePersonIds(),
-                entity.getInvigilatorPersonIds(), entity.getCreatedAt());
+                entity.getInvigilatorPersonIds(), entity.getCreatedAt(), entity.getCreatedBy(),
+                entity.getCancelledBy(), entity.getCancelledAt());
     }
 }

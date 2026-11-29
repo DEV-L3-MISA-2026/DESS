@@ -123,7 +123,8 @@ public class ExamSessionsServlet extends HttpServlet
             }
 
             ExamSession session = examSessionService.create(assessmentId, roomId,
-                    startsAt, endsAt, invigilators);
+                    startsAt, endsAt, invigilators,
+                    Web.currentUser(request).getUsername());
             Web.flash(request, "success", "Exam session " + session.id() + " was scheduled.");
             response.sendRedirect(request.getContextPath() + LIST_PATH);
         }
@@ -198,7 +199,7 @@ public class ExamSessionsServlet extends HttpServlet
 
         try
         {
-            examSessionService.cancel(sessionId);
+            examSessionService.cancel(sessionId, Web.currentUser(request).getUsername());
             Web.flash(request, "success", "Exam session " + sessionId + " was cancelled.");
         }
         catch (IllegalArgumentException exception)
@@ -335,7 +336,13 @@ public class ExamSessionsServlet extends HttpServlet
                         roomLabels.getOrDefault(session.roomId(), "Unknown room"),
                         session.candidatePersonIds().size(),
                         String.join(", ", session.invigilatorPersonIds()
-                                .stream().map(String::valueOf).toList())))
+                                .stream().map(String::valueOf).toList()),
+                        session.createdBy(),
+                        session.isCancelled()
+                                ? "Cancelled by " + session.cancelledBy() + " on "
+                                        + DATE_TIME.format(session.cancelledAt()) + " UTC"
+                                : "",
+                        session.isCancelled()))
                 .toList();
 
         String query = Web.param(request, "q");
@@ -345,6 +352,7 @@ public class ExamSessionsServlet extends HttpServlet
                 .toList();
 
         List<Option> selectableSessions = allSessions.stream()
+                .filter(session -> !session.isCancelled())
                 .map(session -> Option.of(session.getId(),
                         session.getStartsAt() + " - " + session.getRoom(),
                         session.getId().equals(invigilatorForm.get("sessionId"))))

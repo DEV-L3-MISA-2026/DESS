@@ -13,6 +13,8 @@ import org.junit.jupiter.api.Test;
 
 class ExamSessionTest
 {
+    private static final String CREATED_BY = "professor@example.com";
+
     @Test
     void createsSessionWithoutCandidatesOrInvigilators()
     {
@@ -21,7 +23,7 @@ class ExamSessionTest
         UUID assessmentId = UUID.randomUUID();
         UUID roomId = UUID.randomUUID();
 
-        ExamSession session = ExamSession.create(assessmentId, roomId, start, end);
+        ExamSession session = ExamSession.create(assessmentId, roomId, start, end, CREATED_BY);
 
         assertEquals(assessmentId, session.assessmentId());
         assertEquals(roomId, session.roomId());
@@ -29,6 +31,8 @@ class ExamSessionTest
         assertEquals(start.withOffsetSameInstant(ZoneOffset.UTC), session.startsAt());
         assertEquals(List.of(), session.candidatePersonIds());
         assertEquals(List.of(), session.invigilatorPersonIds());
+        assertEquals(CREATED_BY, session.createdBy());
+        assertFalse(session.isCancelled());
     }
 
     @Test
@@ -55,10 +59,10 @@ class ExamSessionTest
         ExamSession first = session();
         ExamSession overlapping = ExamSession.create(UUID.randomUUID(), UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T10:00:00Z"),
-                OffsetDateTime.parse("2026-11-23T12:00:00Z"));
+                OffsetDateTime.parse("2026-11-23T12:00:00Z"), CREATED_BY);
         ExamSession adjacent = ExamSession.create(UUID.randomUUID(), UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T11:00:00Z"),
-                OffsetDateTime.parse("2026-11-23T12:00:00Z"));
+                OffsetDateTime.parse("2026-11-23T12:00:00Z"), CREATED_BY);
 
         assertTrue(first.overlaps(overlapping));
         assertFalse(first.overlaps(adjacent));
@@ -70,7 +74,8 @@ class ExamSessionTest
         OffsetDateTime start = OffsetDateTime.parse("2026-11-23T09:00:00Z");
 
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
-                () -> ExamSession.create(UUID.randomUUID(), UUID.randomUUID(), start, start));
+                () -> ExamSession.create(UUID.randomUUID(), UUID.randomUUID(), start, start,
+                        CREATED_BY));
 
         assertEquals("startsAt must be before endsAt", exception.getMessage());
     }
@@ -81,7 +86,7 @@ class ExamSessionTest
         assertThrows(IllegalArgumentException.class,
                 () -> ExamSession.create(UUID.randomUUID(), UUID.randomUUID(),
                         OffsetDateTime.parse("2026-11-23T11:00:00Z"),
-                        OffsetDateTime.parse("2026-11-23T09:00:00Z")));
+                        OffsetDateTime.parse("2026-11-23T09:00:00Z"), CREATED_BY));
     }
 
     @Test
@@ -91,9 +96,9 @@ class ExamSessionTest
         OffsetDateTime end = OffsetDateTime.parse("2026-11-23T11:00:00Z");
 
         assertThrows(NullPointerException.class,
-                () -> ExamSession.create(null, UUID.randomUUID(), start, end));
+                () -> ExamSession.create(null, UUID.randomUUID(), start, end, CREATED_BY));
         assertThrows(NullPointerException.class,
-                () -> ExamSession.create(UUID.randomUUID(), null, start, end));
+                () -> ExamSession.create(UUID.randomUUID(), null, start, end, CREATED_BY));
     }
 
     @Test
@@ -135,10 +140,71 @@ class ExamSessionTest
         assertThrows(IllegalArgumentException.class, () -> session().withCandidates(candidates));
     }
 
+    @Test
+    void rejectsMissingOrBlankCreator()
+    {
+        OffsetDateTime start = OffsetDateTime.parse("2026-11-23T09:00:00Z");
+        OffsetDateTime end = OffsetDateTime.parse("2026-11-23T11:00:00Z");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> ExamSession.create(UUID.randomUUID(), UUID.randomUUID(), start, end, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> ExamSession.create(UUID.randomUUID(), UUID.randomUUID(), start, end, "  "));
+    }
+
+    @Test
+    void rejectsCreatorOverTwoHundredCharacters()
+    {
+        OffsetDateTime start = OffsetDateTime.parse("2026-11-23T09:00:00Z");
+        OffsetDateTime end = OffsetDateTime.parse("2026-11-23T11:00:00Z");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> ExamSession.create(UUID.randomUUID(), UUID.randomUUID(), start, end,
+                        "a".repeat(201)));
+    }
+
+    @Test
+    void cancelledCopyNamesActorAndTime()
+    {
+        OffsetDateTime at = OffsetDateTime.parse("2026-11-29T20:00:00Z");
+
+        ExamSession cancelled = session().cancelled("admin", at);
+
+        assertTrue(cancelled.isCancelled());
+        assertEquals("admin", cancelled.cancelledBy());
+        assertEquals(at, cancelled.cancelledAt());
+        assertEquals(CREATED_BY, cancelled.createdBy());
+        assertFalse(session().isCancelled());
+    }
+
+    @Test
+    void rejectsCancelledWithoutActorOrTime()
+    {
+        OffsetDateTime at = OffsetDateTime.parse("2026-11-29T20:00:00Z");
+
+        assertThrows(IllegalArgumentException.class, () -> session().cancelled(null, at));
+        assertThrows(IllegalArgumentException.class, () -> session().cancelled("admin", null));
+        assertThrows(IllegalArgumentException.class, () -> session().cancelled("  ", at));
+    }
+
+    @Test
+    void copiesKeepAuditFields()
+    {
+        OffsetDateTime at = OffsetDateTime.parse("2026-11-29T20:00:00Z");
+        ExamSession cancelled = session().cancelled("admin", at);
+
+        ExamSession updated = cancelled.withCandidates(List.of(11L));
+
+        assertEquals(CREATED_BY, updated.createdBy());
+        assertEquals("admin", updated.cancelledBy());
+        assertEquals(at, updated.cancelledAt());
+        assertTrue(updated.isCancelled());
+    }
+
     private static ExamSession session()
     {
         return ExamSession.create(UUID.randomUUID(), UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T09:00:00Z"),
-                OffsetDateTime.parse("2026-11-23T11:00:00Z"));
+                OffsetDateTime.parse("2026-11-23T11:00:00Z"), CREATED_BY);
     }
 }

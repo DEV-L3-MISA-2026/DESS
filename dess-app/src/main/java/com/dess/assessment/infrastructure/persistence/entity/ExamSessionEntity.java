@@ -58,6 +58,15 @@ public class ExamSessionEntity
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "created_by", nullable = false, updatable = false, length = 200)
+    private String createdBy;
+
+    @Column(name = "cancelled_by", length = 200)
+    private String cancelledBy;
+
+    @Column(name = "cancelled_at")
+    private OffsetDateTime cancelledAt;
+
     protected ExamSessionEntity()
     {
     }
@@ -65,7 +74,8 @@ public class ExamSessionEntity
     public ExamSessionEntity(UUID id, UUID assessmentId, UUID roomId,
                              OffsetDateTime startsAt, OffsetDateTime endsAt,
                              List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
-                             OffsetDateTime createdAt)
+                             OffsetDateTime createdAt, String createdBy,
+                             String cancelledBy, OffsetDateTime cancelledAt)
     {
         this.id = id;
         this.assessmentId = assessmentId;
@@ -75,10 +85,14 @@ public class ExamSessionEntity
         this.candidatePersonIds = new ArrayList<>(candidatePersonIds);
         this.invigilatorPersonIds = new ArrayList<>(invigilatorPersonIds);
         this.createdAt = createdAt;
+        this.createdBy = createdBy;
+        this.cancelledBy = cancelledBy;
+        this.cancelledAt = cancelledAt;
     }
 
     public void update(UUID roomId, OffsetDateTime startsAt, OffsetDateTime endsAt,
-                       List<Long> candidatePersonIds, List<Long> invigilatorPersonIds)
+                       List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
+                       String cancelledBy, OffsetDateTime cancelledAt)
     {
         this.roomId = roomId;
         this.startsAt = startsAt;
@@ -87,6 +101,8 @@ public class ExamSessionEntity
         this.candidatePersonIds.addAll(candidatePersonIds);
         this.invigilatorPersonIds.clear();
         this.invigilatorPersonIds.addAll(invigilatorPersonIds);
+        this.cancelledBy = cancelledBy;
+        this.cancelledAt = cancelledAt;
     }
 
     public UUID getId() { return id; }
@@ -97,4 +113,7 @@ public class ExamSessionEntity
     public List<Long> getCandidatePersonIds() { return candidatePersonIds; }
     public List<Long> getInvigilatorPersonIds() { return invigilatorPersonIds; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+    public String getCreatedBy() { return createdBy; }
+    public String getCancelledBy() { return cancelledBy; }
+    public OffsetDateTime getCancelledAt() { return cancelledAt; }
 }

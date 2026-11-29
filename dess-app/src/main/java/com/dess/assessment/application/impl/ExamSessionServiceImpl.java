@@ -48,17 +48,18 @@ public class ExamSessionServiceImpl implements ExamSessionService
 
     @Override
     public ExamSession create(UUID assessmentId, UUID roomId,
-                              OffsetDateTime startsAt, OffsetDateTime endsAt)
+                              OffsetDateTime startsAt, OffsetDateTime endsAt, String createdBy)
     {
-        return create(assessmentId, roomId, startsAt, endsAt, List.of());
+        return create(assessmentId, roomId, startsAt, endsAt, List.of(), createdBy);
     }
 
     @Override
     public ExamSession create(UUID assessmentId, UUID roomId,
                               OffsetDateTime startsAt, OffsetDateTime endsAt,
-                              List<Long> invigilatorPersonIds)
+                              List<Long> invigilatorPersonIds, String createdBy)
     {
-        ExamSession session = ExamSession.create(assessmentId, roomId, startsAt, endsAt);
+        ExamSession session =
+                ExamSession.create(assessmentId, roomId, startsAt, endsAt, createdBy);
         reserve(session, invigilatorPersonIds);
         return repository.save(session);
     }
@@ -66,7 +67,9 @@ public class ExamSessionServiceImpl implements ExamSessionService
     @Override
     public ExamSession withInvigilators(UUID sessionId, List<Long> invigilatorPersonIds)
     {
-        ExamSession updated = find(sessionId).withInvigilators(invigilatorPersonIds);
+        ExamSession found = find(sessionId);
+        requireActive(found);
+        ExamSession updated = found.withInvigilators(invigilatorPersonIds);
         cancelActiveBooking(sessionId);
         reserve(updated, updated.invigilatorPersonIds());
         return repository.save(updated);
@@ -75,16 +78,23 @@ public class ExamSessionServiceImpl implements ExamSessionService
     @Override
     public ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds)
     {
-        ExamSession updated = find(sessionId).withCandidates(candidatePersonIds);
+        ExamSession found = find(sessionId);
+        requireActive(found);
+        ExamSession updated = found.withCandidates(candidatePersonIds);
         return repository.save(updated);
     }
 
     @Override
-    public void cancel(UUID sessionId)
+    public void cancel(UUID sessionId, String cancelledBy)
     {
-        find(sessionId);
+        ExamSession session = find(sessionId);
+        if (session.isCancelled())
+        {
+            throw new IllegalArgumentException(
+                    "exam session is already cancelled: " + sessionId);
+        }
         cancelActiveBooking(sessionId);
-        repository.delete(sessionId);
+        repository.save(session.cancelled(cancelledBy, OffsetDateTime.now(ZoneOffset.UTC)));
     }
 
     @Override
@@ -103,6 +113,15 @@ public class ExamSessionServiceImpl implements ExamSessionService
     {
         return repository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("exam session not found: " + sessionId));
+    }
+
+    private void requireActive(ExamSession session)
+    {
+        if (session.isCancelled())
+        {
+            throw new IllegalArgumentException(
+                    "exam session is cancelled: " + session.id());
+        }
     }
 
     private void reserve(ExamSession session, List<Long> invigilatorPersonIds)

@@ -22,10 +22,11 @@ public interface ExamSessionService
      * @param roomId room id
      * @param startsAt start instant, converted to UTC
      * @param endsAt end instant, converted to UTC
+     * @param createdBy the account creating the session
      * @return the persisted session
      */
     ExamSession create(UUID assessmentId, UUID roomId,
-                       OffsetDateTime startsAt, OffsetDateTime endsAt);
+                       OffsetDateTime startsAt, OffsetDateTime endsAt, String createdBy);
 
     /**
      * @brief Creates a session and reserves its room and invigilators.
@@ -34,11 +35,12 @@ public interface ExamSessionService
      * @param startsAt start instant, converted to UTC
      * @param endsAt end instant, converted to UTC
      * @param invigilatorPersonIds person ids of the invigilators
+     * @param createdBy the account creating the session
      * @return the persisted session
      */
     ExamSession create(UUID assessmentId, UUID roomId,
                        OffsetDateTime startsAt, OffsetDateTime endsAt,
-                       List<Long> invigilatorPersonIds);
+                       List<Long> invigilatorPersonIds, String createdBy);
 
     /**
      * @brief Replaces the invigilators and their reservations.
@@ -57,10 +59,15 @@ public interface ExamSessionService
     ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds);
 
     /**
-     * @brief Releases the booking and removes the session.
+     * @brief Releases the booking and keeps the session, marked as cancelled.
+     *
+     * <p>The cancelled session stays readable and names who cancelled it
+     * and when, so the audit trail is never lost. Cancelling an already
+     * cancelled session is rejected.
      * @param sessionId session id
+     * @param cancelledBy the account cancelling the session
      */
-    void cancel(UUID sessionId);
+    void cancel(UUID sessionId, String cancelledBy);
 
     /**
      * @param id session id

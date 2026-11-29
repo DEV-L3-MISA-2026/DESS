@@ -33,12 +33,17 @@ import java.util.UUID;
  *       known, and invigilators are assigned afterwards. Use
  *       {@link #withCandidates(List)} and
  *       {@link #withInvigilators(List)} for that.</li>
+ *   <li>The audit trail is part of the session: the creating account
+ *       is recorded on creation, and cancelling records who cancelled
+ *       and when. A cancelled session keeps both, so it always names
+ *       its actor.</li>
  * </ul>
  */
 public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                           OffsetDateTime startsAt, OffsetDateTime endsAt,
                           List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
-                          OffsetDateTime createdAt)
+                          OffsetDateTime createdAt, String createdBy,
+                          String cancelledBy, OffsetDateTime cancelledAt)
 {
     public ExamSession
     {
@@ -72,9 +77,41 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                     "a person cannot be both a candidate and an invigilator");
         }
         Objects.requireNonNull(createdAt, "createdAt is required");
+        if (createdBy == null || createdBy.isBlank())
+        {
+            throw new IllegalArgumentException("createdBy is required");
+        }
+        if (createdBy.length() > 200)
+        {
+            throw new IllegalArgumentException(
+                    "createdBy must contain at most 200 characters");
+        }
+        if (cancelledBy != null)
+        {
+            cancelledBy = cancelledBy.trim();
+            if (cancelledBy.isBlank())
+            {
+                throw new IllegalArgumentException("cancelledBy must not be blank");
+            }
+            if (cancelledBy.length() > 200)
+            {
+                throw new IllegalArgumentException(
+                        "cancelledBy must contain at most 200 characters");
+            }
+        }
+        if ((cancelledBy == null) != (cancelledAt == null))
+        {
+            throw new IllegalArgumentException(
+                    "cancelledBy and cancelledAt go together");
+        }
         startsAt = startsAt.withOffsetSameInstant(ZoneOffset.UTC);
         endsAt = endsAt.withOffsetSameInstant(ZoneOffset.UTC);
         createdAt = createdAt.withOffsetSameInstant(ZoneOffset.UTC);
+        createdBy = createdBy.trim();
+        if (cancelledAt != null)
+        {
+            cancelledAt = cancelledAt.withOffsetSameInstant(ZoneOffset.UTC);
+        }
         candidatePersonIds = List.copyOf(candidatePersonIds);
         invigilatorPersonIds = List.copyOf(invigilatorPersonIds);
     }
@@ -82,26 +119,46 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     /**
      * Creates a session without candidates and without invigilators.
      * Candidates and invigilators are added later, once they are known.
+     * @param createdBy the account creating the session
      */
     public static ExamSession create(UUID assessmentId, UUID roomId,
-                                     OffsetDateTime startsAt, OffsetDateTime endsAt)
+                                     OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                     String createdBy)
     {
         return new ExamSession(UUID.randomUUID(), assessmentId, roomId, startsAt, endsAt,
-                List.of(), List.of(), OffsetDateTime.now(ZoneOffset.UTC));
+                List.of(), List.of(), OffsetDateTime.now(ZoneOffset.UTC), createdBy, null, null);
     }
 
     /** Returns a copy of this session with the given candidates. */
     public ExamSession withCandidates(List<Long> candidates)
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
-                candidates, invigilatorPersonIds, createdAt);
+                candidates, invigilatorPersonIds, createdAt, createdBy, cancelledBy, cancelledAt);
     }
 
     /** Returns a copy of this session with the given invigilators. */
     public ExamSession withInvigilators(List<Long> invigilators)
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
-                candidatePersonIds, invigilators, createdAt);
+                candidatePersonIds, invigilators, createdAt, createdBy, cancelledBy, cancelledAt);
+    }
+
+    /**
+     * Returns a copy of this session marked as cancelled by the given account.
+     * @param cancelledBy the account cancelling the session
+     * @param cancelledAt when the session was cancelled
+     */
+    public ExamSession cancelled(String cancelledBy, OffsetDateTime cancelledAt)
+    {
+        return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds, createdAt, createdBy,
+                cancelledBy, cancelledAt);
+    }
+
+    /** @return true when the session was cancelled */
+    public boolean isCancelled()
+    {
+        return cancelledAt != null;
     }
 
     /**
