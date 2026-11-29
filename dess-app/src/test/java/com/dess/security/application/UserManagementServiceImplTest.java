@@ -89,4 +89,38 @@ class UserManagementServiceImplTest
         assertEquals("alice", service.findAll().get(0).username());
         assertEquals("zoe", service.findAll().get(1).username());
     }
+
+    @Test
+    void changeOwnPasswordSucceedsWithCorrectCurrentPassword()
+    {
+        UserAccount account = service.create("user-change", "old-pass123", "User",
+                Set.of(RoleCatalog.PROFESSOR));
+
+        service.changeOwnPassword(account.id(), "old-pass123", "new-pass456");
+        UserAccount updated = service.findById(account.id()).orElseThrow();
+
+        assertNotEquals(account.passwordHash(), updated.passwordHash());
+    }
+
+    @Test
+    void changeOwnPasswordRefusesIncorrectCurrentPassword()
+    {
+        UserAccount account = service.create("user-wrong-pass", "old-pass123", "User",
+                Set.of(RoleCatalog.PROFESSOR));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                service.changeOwnPassword(account.id(), "wrong-pass", "new-pass456"));
+        assertEquals("Current password is incorrect", ex.getMessage());
+    }
+
+    @Test
+    void changeOwnPasswordRefusesShortNewPassword()
+    {
+        UserAccount account = service.create("user-short-pass", "old-pass123", "User",
+                Set.of(RoleCatalog.PROFESSOR));
+
+        IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
+                service.changeOwnPassword(account.id(), "old-pass123", "12345"));
+        assertEquals("New password must be at least 6 characters", ex.getMessage());
+    }
 }

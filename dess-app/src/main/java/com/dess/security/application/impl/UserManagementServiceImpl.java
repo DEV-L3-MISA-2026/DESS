@@ -120,6 +120,28 @@ public class UserManagementServiceImpl implements UserManagementService
     }
 
     @Override
+    public void changeOwnPassword(String id, String currentPassword, String newPassword)
+    {
+        UserAccount account = requireAccount(id);
+        requireText(currentPassword, "Current password is required");
+        requireText(newPassword, "New password is required");
+
+        if (!passwordEncoder.matches(currentPassword, account.passwordHash()))
+        {
+            throw new IllegalArgumentException("Current password is incorrect");
+        }
+
+        if (newPassword.length() < 6)
+        {
+            throw new IllegalArgumentException("New password must be at least 6 characters");
+        }
+
+        repository.save(new UserAccount(account.id(), account.username(),
+                account.displayName(), passwordEncoder.encode(newPassword),
+                account.active(), account.roles()));
+    }
+
+    @Override
     public void setActive(String id, boolean active)
     {
         UserAccount account = requireAccount(id);
