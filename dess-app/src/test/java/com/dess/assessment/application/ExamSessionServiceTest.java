@@ -618,7 +618,10 @@ class ExamSessionServiceTest
             {
                 if (!isAvailable(resource.resourceType(), resource.resourceId(), startsAt, endsAt))
                 {
-                    throw new IllegalArgumentException("resource is already booked for this time range");
+                    throw new IllegalArgumentException("the "
+                            + resource.resourceType().toLowerCase().replace('_', ' ')
+                            + " " + resource.resourceId()
+                            + " is already booked for this time range");
                 }
                 created.add(BookingSlot.create(booking.id(), resource.resourceType(),
                         resource.resourceId(), startsAt, endsAt));
