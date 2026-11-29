@@ -145,6 +145,73 @@ class ExamSessionServiceTest
     }
 
     @Test
+    void conflictingMoveKeepsOldTimeAndBooking()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        bookingService.create(BookingService.TEACHING_SESSION_OWNER, UUID.randomUUID(),
+                date("2026-11-23T12:00:00Z"), date("2026-11-23T14:00:00Z"),
+                List.of(new BookingService.ResourceRequest("ROOM", roomId)));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.reschedule(created.id(), roomId,
+                        date("2026-11-23T12:00:00Z"), date("2026-11-23T14:00:00Z")));
+
+        ExamSession kept = service.findById(created.id()).orElseThrow();
+        assertEquals(date("2026-11-23T09:00:00Z"), kept.startsAt());
+        assertEquals(date("2026-11-23T11:00:00Z"), kept.endsAt());
+        List<Booking> bookings = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id());
+        assertEquals(1, bookings.stream().filter(b -> b.status() == BookingStatus.ACTIVE).count());
+    }
+
+    @Test
+    void conflictingMoveKeepsOldInvigilatorBooking()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withInvigilators(created.id(), List.of(11L));
+        bookingService.create(BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z"),
+                List.of(new BookingService.ResourceRequest("PERSON",
+                        ResourceRef.personId(11L).id())));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.reschedule(created.id(), roomId,
+                        date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z")));
+
+        ExamSession kept = service.findById(created.id()).orElseThrow();
+        assertEquals(List.of(11L), kept.invigilatorPersonIds());
+        List<Booking> active = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id()).stream().filter(b -> b.status() == BookingStatus.ACTIVE).toList();
+        assertEquals(1, active.size());
+        List<BookingSlot> slots = bookingService.findSlotsByBookingId(active.get(0).id());
+        assertEquals(2, slots.size());
+    }
+
+    @Test
+    void successfulMoveFreesOldSlot()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+
+        ExamSession moved = service.reschedule(created.id(), roomId,
+                date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z"));
+
+        assertEquals(date("2026-11-23T13:00:00Z"), moved.startsAt());
+        assertEquals(date("2026-11-23T15:00:00Z"), moved.endsAt());
+        List<Booking> bookings = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id());
+        assertEquals(1, bookings.stream().filter(b -> b.status() == BookingStatus.CANCELLED).count());
+        assertEquals(1, bookings.stream().filter(b -> b.status() == BookingStatus.ACTIVE).count());
+        service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+    }
+
+    @Test
     void linksCandidatesWithoutChangingTheBooking()
     {
         ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),

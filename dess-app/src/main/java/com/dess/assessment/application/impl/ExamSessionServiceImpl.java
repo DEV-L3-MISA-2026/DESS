@@ -22,6 +22,7 @@ import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.ResourceRef;
+import com.dess.scheduling.domain.ResourceType;
 
 /**
  * @brief Application service of the assessment module.
@@ -67,8 +68,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
     public ExamSession withInvigilators(UUID sessionId, List<Long> invigilatorPersonIds)
     {
         ExamSession updated = find(sessionId).withInvigilators(invigilatorPersonIds);
-        cancelActiveBooking(sessionId);
-        reserve(updated, updated.invigilatorPersonIds());
+        rebook(updated);
         return repository.save(updated);
     }
 
@@ -76,6 +76,15 @@ public class ExamSessionServiceImpl implements ExamSessionService
     public ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds)
     {
         ExamSession updated = find(sessionId).withCandidates(candidatePersonIds);
+        return repository.save(updated);
+    }
+
+    @Override
+    public ExamSession reschedule(UUID sessionId, UUID roomId,
+                                  OffsetDateTime startsAt, OffsetDateTime endsAt)
+    {
+        ExamSession updated = find(sessionId).withSchedule(roomId, startsAt, endsAt);
+        rebook(updated);
         return repository.save(updated);
     }
 
@@ -142,6 +151,68 @@ public class ExamSessionServiceImpl implements ExamSessionService
                 bookingService.cancel(booking.id());
             }
         }
+    }
+
+    /**
+     * Releases the current bookings of the session, attempts the new
+     * reservations for the updated session, and restores the released
+     * bookings when the new ones conflict, so a failed move leaves the
+     * session exactly where it was.
+     */
+    private void rebook(ExamSession updated)
+    {
+        List<Booking> released = activeBookings(updated.id());
+        cancelActiveBooking(updated.id());
+        try
+        {
+            reserve(updated, updated.invigilatorPersonIds());
+        }
+        catch (RuntimeException failure)
+        {
+            restoreBookings(released, failure);
+            throw failure;
+        }
+    }
+
+    private List<Booking> activeBookings(UUID sessionId)
+    {
+        return bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER, sessionId).stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .toList();
+    }
+
+    /**
+     * Re-creates the released bookings after a failed re-booking, so the
+     * session keeps its previous room, time and invigilators. The restored
+     * bookings are new rows; the cancelled ones stay cancelled. A restore
+     * failure is attached to the original failure instead of hiding it.
+     */
+    private void restoreBookings(List<Booking> released, RuntimeException failure)
+    {
+        for (Booking booking : released)
+        {
+            try
+            {
+                List<ResourceRef> resources = bookingService.findSlotsByBookingId(booking.id())
+                        .stream().map(this::toRef).toList();
+                bookingService.create(new BookingRequest(booking.ownerType(), booking.ownerId(),
+                        booking.startsAt(), booking.endsAt(), resources));
+            }
+            catch (RuntimeException restoreFailure)
+            {
+                failure.addSuppressed(restoreFailure);
+            }
+        }
+    }
+
+    private ResourceRef toRef(BookingSlot slot)
+    {
+        return switch (ResourceType.valueOf(slot.resourceType()))
+        {
+            case ROOM -> ResourceRef.room(slot.resourceId());
+            case PERSON -> ResourceRef.person(slot.resourceId());
+            case STUDENT_GROUP -> ResourceRef.studentGroup(slot.resourceId());
+        };
     }
 
     private Booking findConflict(ResourceRef resource, OffsetDateTime startsAt,
