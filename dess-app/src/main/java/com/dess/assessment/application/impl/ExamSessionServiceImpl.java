@@ -18,6 +18,7 @@ import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
@@ -37,13 +38,16 @@ public class ExamSessionServiceImpl implements ExamSessionService
 
     private final ExamSessionRepository repository;
     private final BookingService bookingService;
+    private final RoomService roomService;
 
     @Inject
     public ExamSessionServiceImpl(ExamSessionRepository repository,
-                                  BookingService bookingService)
+                                  BookingService bookingService,
+                                  RoomService roomService)
     {
         this.repository = repository;
         this.bookingService = bookingService;
+        this.roomService = roomService;
     }
 
     @Override
@@ -59,6 +63,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
                               List<Long> invigilatorPersonIds)
     {
         ExamSession session = ExamSession.create(assessmentId, roomId, startsAt, endsAt);
+        requireRoomCapacity(session.roomId(), session.candidatePersonIds().size());
         reserve(session, invigilatorPersonIds);
         return repository.save(session);
     }
@@ -76,6 +81,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
     public ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds)
     {
         ExamSession updated = find(sessionId).withCandidates(candidatePersonIds);
+        requireRoomCapacity(updated.roomId(), updated.candidatePersonIds().size());
         return repository.save(updated);
     }
 
@@ -103,6 +109,24 @@ public class ExamSessionServiceImpl implements ExamSessionService
     {
         return repository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("exam session not found: " + sessionId));
+    }
+
+    /**
+     * The room must hold every candidate of the session. A room the
+     * scheduling module does not know cannot be compared, so the check
+     * is skipped for it; the booking service still reserves it.
+     */
+    private void requireRoomCapacity(UUID roomId, int candidateCount)
+    {
+        roomService.findById(roomId).ifPresent(room ->
+        {
+            if (candidateCount > room.capacity())
+            {
+                throw new IllegalArgumentException("room capacity is insufficient: room "
+                        + room.code() + " holds " + room.capacity() + ", "
+                        + candidateCount + " candidates");
+            }
+        });
     }
 
     private void reserve(ExamSession session, List<Long> invigilatorPersonIds)

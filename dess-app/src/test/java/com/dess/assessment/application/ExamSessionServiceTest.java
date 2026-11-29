@@ -22,15 +22,18 @@ import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.ResourceRef;
+import com.dess.scheduling.domain.Room;
 
 class ExamSessionServiceTest
 {
     private FakeExamSessionRepository repository;
     private FakeBookingService bookingService;
+    private FakeRoomService roomService;
     private ExamSessionServiceImpl service;
 
     @BeforeEach
@@ -38,7 +41,8 @@ class ExamSessionServiceTest
     {
         repository = new FakeExamSessionRepository();
         bookingService = new FakeBookingService();
-        service = new ExamSessionServiceImpl(repository, bookingService);
+        roomService = new FakeRoomService();
+        service = new ExamSessionServiceImpl(repository, bookingService, roomService);
     }
 
     @Test
@@ -159,6 +163,49 @@ class ExamSessionServiceTest
     }
 
     @Test
+    void rejectsUndersizedRoomWhenCandidatesGrow()
+    {
+        UUID roomId = UUID.randomUUID();
+        roomService.room(roomId, "A101", 2);
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        UUID bookingId = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id()).get(0).id();
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.withCandidates(created.id(), List.of(21L, 22L, 23L)));
+
+        assertEquals("room capacity is insufficient: room A101 holds 2, 3 candidates",
+                exception.getMessage());
+        assertTrue(service.findById(created.id()).orElseThrow().candidatePersonIds().isEmpty());
+        assertEquals(BookingStatus.ACTIVE, bookingService.bookings.get(bookingId).status());
+    }
+
+    @Test
+    void acceptsRoomAtExactCapacity()
+    {
+        UUID roomId = UUID.randomUUID();
+        roomService.room(roomId, "A101", 2);
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+
+        ExamSession updated = service.withCandidates(created.id(), List.of(21L, 22L));
+
+        assertEquals(List.of(21L, 22L), updated.candidatePersonIds());
+    }
+
+    @Test
+    void unknownRoomSkipsCapacityCheck()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+
+        ExamSession updated = service.withCandidates(created.id(), List.of(21L, 22L, 23L));
+
+        assertEquals(List.of(21L, 22L, 23L), updated.candidatePersonIds());
+    }
+
+    @Test
     void cancelReleasesBookingAndRemovesSession()
     {
         ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
@@ -251,6 +298,46 @@ class ExamSessionServiceTest
         public void delete(UUID id)
         {
             sessions.remove(id);
+        }
+    }
+
+    private static class FakeRoomService implements RoomService
+    {
+        private final Map<UUID, Room> rooms = new LinkedHashMap<>();
+
+        void room(UUID id, String code, int capacity)
+        {
+            rooms.put(id, new Room(id, code, "Salle " + code, capacity));
+        }
+
+        @Override
+        public Room create(String code, String name, int capacity)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Room update(UUID id, String name, int capacity)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Optional<Room> findById(UUID id)
+        {
+            return Optional.ofNullable(rooms.get(id));
+        }
+
+        @Override
+        public Optional<Room> findByCode(String code)
+        {
+            return rooms.values().stream().filter(room -> room.code().equals(code)).findFirst();
+        }
+
+        @Override
+        public List<Room> findAll()
+        {
+            return List.copyOf(rooms.values());
         }
     }
 
