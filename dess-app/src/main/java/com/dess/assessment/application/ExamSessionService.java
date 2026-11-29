@@ -52,7 +52,8 @@ public interface ExamSessionService
     /**
      * @brief Links candidates once eligibility is known.
      * @param sessionId session id
-     * @param candidatePersonIds new person ids
+     * @param candidatePersonIds new person ids; the room capacity is rechecked
+     *        against the new candidate count
      * @return the updated session
      */
     ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds);
