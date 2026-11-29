@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.domain.SeatAssignment;
 
 /**
  * @brief Exam sessions of the assessment module.
@@ -61,6 +62,22 @@ public interface ExamSessionService
      * @param sessionId session id
      */
     void cancel(UUID sessionId);
+
+    /**
+     * @brief Assigns a seat to a candidate of the session.
+     * @param sessionId session id
+     * @param personId candidate person id
+     * @param seatNumber seat number, unique within the session
+     * @return the stored assignment; assigning again moves the candidate
+     */
+    SeatAssignment assignSeat(UUID sessionId, long personId, int seatNumber);
+
+    /**
+     * @brief Seating list of one session.
+     * @param sessionId session id
+     * @return the session's assignments, lowest seat number first
+     */
+    List<SeatAssignment> seatingList(UUID sessionId);
 
     /**
      * @param id session id
