@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -44,6 +45,20 @@ class PeopleServiceImplTest {
                 new CreateTeacherCommand("teacher@dess.mg", "Rabe", "Paul", "Professeur"));
 
         assertEquals("Professeur", teacher.academicRank());
+    }
+
+    @Test
+    void teacherExistsOnlyForTeachers() {
+        InMemoryPeopleRepositories repositories = new InMemoryPeopleRepositories();
+        PeopleService service = service(repositories);
+        StudentProfile student = service.createStudent(
+                new CreateStudentCommand("student@dess.mg", "Rakoto", "Jean", "ETU001"));
+        TeacherProfile teacher = service.createTeacher(
+                new CreateTeacherCommand("teacher@dess.mg", "Rabe", "Paul", "Professeur"));
+
+        assertTrue(service.teacherExists(teacher.personId()));
+        assertFalse(service.teacherExists(student.personId()));
+        assertFalse(service.teacherExists(999L));
     }
 
     @Test
@@ -166,6 +181,7 @@ class PeopleServiceImplTest {
     private static class InMemoryPeopleRepositories implements PersonRepository, StudentRepository, TeacherRepository {
         private final Map<Long, Person> persons = new HashMap<>();
         private final Map<Long, StudentProfile> students = new HashMap<>();
+        private final Map<Long, TeacherProfile> teachers = new HashMap<>();
         private final Map<String, Long> emails = new HashMap<>();
         private final Map<String, Long> registrationNumbers = new HashMap<>();
         private long nextId = 1L;
@@ -220,7 +236,14 @@ class PeopleServiceImplTest {
             long id = nextId++;
             persons.put(id, new Person(id, email, command.lastName(), command.firstName(), true));
             emails.put(normalizedEmail, id);
-            return new TeacherProfile(id, command.academicRank());
+            TeacherProfile profile = new TeacherProfile(id, command.academicRank());
+            teachers.put(id, profile);
+            return profile;
+        }
+
+        @Override
+        public Optional<TeacherProfile> findByPersonId(long personId) {
+            return Optional.ofNullable(teachers.get(personId));
         }
 
         @Override

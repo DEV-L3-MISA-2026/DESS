@@ -16,8 +16,10 @@ import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
+import com.dess.people.application.PeopleService;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
@@ -38,13 +40,19 @@ public class ExamSessionServiceImpl implements ExamSessionService
 
     private final ExamSessionRepository repository;
     private final BookingService bookingService;
+    private final RoomService roomService;
+    private final PeopleService peopleService;
 
     @Inject
     public ExamSessionServiceImpl(ExamSessionRepository repository,
-                                  BookingService bookingService)
+                                  BookingService bookingService,
+                                  RoomService roomService,
+                                  PeopleService peopleService)
     {
         this.repository = repository;
         this.bookingService = bookingService;
+        this.roomService = roomService;
+        this.peopleService = peopleService;
     }
 
     @Override
@@ -59,7 +67,10 @@ public class ExamSessionServiceImpl implements ExamSessionService
                               OffsetDateTime startsAt, OffsetDateTime endsAt,
                               List<Long> invigilatorPersonIds)
     {
-        ExamSession session = ExamSession.create(assessmentId, roomId, startsAt, endsAt);
+        ExamSession session = ExamSession.create(assessmentId, roomId, startsAt, endsAt)
+                .withInvigilators(invigilatorPersonIds);
+        requireProfessors(invigilatorPersonIds);
+        requireRoomCapacity(session.roomId(), session.candidatePersonIds().size());
         reserve(session, invigilatorPersonIds);
         return repository.save(session);
     }
@@ -76,6 +87,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
     public ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds)
     {
         ExamSession updated = find(sessionId).withCandidates(candidatePersonIds);
+        requireRoomCapacity(updated.roomId(), updated.candidatePersonIds().size());
         return repository.save(updated);
     }
 
@@ -84,6 +96,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
                                   OffsetDateTime startsAt, OffsetDateTime endsAt)
     {
         ExamSession updated = find(sessionId).withSchedule(roomId, startsAt, endsAt);
+        requireRoomCapacity(updated.roomId(), updated.candidatePersonIds().size());
         rebook(updated);
         return repository.save(updated);
     }
@@ -112,6 +125,45 @@ public class ExamSessionServiceImpl implements ExamSessionService
     {
         return repository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("exam session not found: " + sessionId));
+    }
+
+    /**
+     * The room must hold every candidate of the session. A room the
+     * scheduling module does not know cannot be compared, so the check
+     * is skipped for it; the booking service still reserves it.
+     */
+    private void requireRoomCapacity(UUID roomId, int candidateCount)
+    {
+        roomService.findById(roomId).ifPresent(room ->
+        {
+            if (candidateCount > room.capacity())
+            {
+                throw new IllegalArgumentException("room capacity is insufficient: room "
+                        + room.code() + " holds " + room.capacity() + ", "
+                        + candidateCount + " candidates");
+            }
+        });
+    }
+
+    /**
+     * Every invigilator must be an existing person with a teacher
+     * profile. A student id or an unknown id is rejected, and the
+     * message names the offending id.
+     */
+    private void requireProfessors(List<Long> invigilatorPersonIds)
+    {
+        for (Long personId : invigilatorPersonIds)
+        {
+            if (peopleService.findById(personId).isEmpty())
+            {
+                throw new IllegalArgumentException("invigilator not found: " + personId);
+            }
+            if (!peopleService.teacherExists(personId))
+            {
+                throw new IllegalArgumentException(
+                        "invigilator " + personId + " is not a professor");
+            }
+        }
     }
 
     private void reserve(ExamSession session, List<Long> invigilatorPersonIds)
@@ -158,9 +210,13 @@ public class ExamSessionServiceImpl implements ExamSessionService
      * reservations for the updated session, and restores the released
      * bookings when the new ones conflict, so a failed move leaves the
      * session exactly where it was.
+     *
+     * <p>The invigilators are validated before anything is released, so
+     * an invalid list never touches the existing bookings.</p>
      */
     private void rebook(ExamSession updated)
     {
+        requireProfessors(updated.invigilatorPersonIds());
         List<Booking> released = activeBookings(updated.id());
         cancelActiveBooking(updated.id());
         try

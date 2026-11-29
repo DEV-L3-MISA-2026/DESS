@@ -83,4 +83,9 @@ public class PeopleServiceImpl implements PeopleService {
     public boolean studentExists(long id) {
         return studentRepository.exists(id);
     }
+
+    @Override
+    public boolean teacherExists(long id) {
+        return teacherRepository.findByPersonId(id).isPresent();
+    }
 }
