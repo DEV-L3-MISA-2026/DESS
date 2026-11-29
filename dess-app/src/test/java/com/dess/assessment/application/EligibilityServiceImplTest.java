@@ -183,6 +183,12 @@ class EligibilityServiceImplTest
         {
             return id == ELIGIBLE_STUDENT || id == NOT_ENROLLED_STUDENT;
         }
+
+        @Override
+        public boolean teacherExists(long id)
+        {
+            return false;
+        }
     }
 
     private static class StubEnrollmentService implements ProgramEnrollmentService

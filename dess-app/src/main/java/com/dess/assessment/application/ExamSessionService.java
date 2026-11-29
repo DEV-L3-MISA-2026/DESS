@@ -33,7 +33,8 @@ public interface ExamSessionService
      * @param roomId room id
      * @param startsAt start instant, converted to UTC
      * @param endsAt end instant, converted to UTC
-     * @param invigilatorPersonIds person ids of the invigilators
+     * @param invigilatorPersonIds person ids of the invigilators; every id must
+     *        belong to a professor, otherwise the call fails and nothing is stored
      * @return the persisted session
      */
     ExamSession create(UUID assessmentId, UUID roomId,
@@ -43,7 +44,7 @@ public interface ExamSessionService
     /**
      * @brief Replaces the invigilators and their reservations.
      * @param sessionId session id
-     * @param invigilatorPersonIds new person ids
+     * @param invigilatorPersonIds new person ids; every id must belong to a professor
      * @return the updated session
      */
     ExamSession withInvigilators(UUID sessionId, List<Long> invigilatorPersonIds);
