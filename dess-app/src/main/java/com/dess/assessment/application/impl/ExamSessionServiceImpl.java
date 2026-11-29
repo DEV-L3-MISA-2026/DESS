@@ -24,6 +24,7 @@ import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.ResourceRef;
+import com.dess.scheduling.domain.ResourceType;
 
 /**
  * @brief Application service of the assessment module.
@@ -79,8 +80,17 @@ public class ExamSessionServiceImpl implements ExamSessionService
     {
         ExamSession updated = find(sessionId).withInvigilators(invigilatorPersonIds);
         requireProfessors(updated.invigilatorPersonIds());
+        List<Booking> released = activeBookings(sessionId);
         cancelActiveBooking(sessionId);
-        reserve(updated, updated.invigilatorPersonIds());
+        try
+        {
+            reserve(updated, updated.invigilatorPersonIds());
+        }
+        catch (RuntimeException failure)
+        {
+            restoreBookings(released, failure);
+            throw failure;
+        }
         return repository.save(updated);
     }
 
@@ -194,6 +204,47 @@ public class ExamSessionServiceImpl implements ExamSessionService
                 bookingService.cancel(booking.id());
             }
         }
+    }
+
+    private List<Booking> activeBookings(UUID sessionId)
+    {
+        return bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER, sessionId).stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .toList();
+    }
+
+    /**
+     * Re-creates the released bookings after a failed re-booking, so the
+     * session keeps its previous invigilators and its room. The restored
+     * bookings are new rows; the cancelled ones stay cancelled. A restore
+     * failure is attached to the original failure instead of hiding it.
+     */
+    private void restoreBookings(List<Booking> released, RuntimeException failure)
+    {
+        for (Booking booking : released)
+        {
+            try
+            {
+                List<ResourceRef> resources = bookingService.findSlotsByBookingId(booking.id())
+                        .stream().map(this::toRef).toList();
+                bookingService.create(new BookingRequest(booking.ownerType(), booking.ownerId(),
+                        booking.startsAt(), booking.endsAt(), resources));
+            }
+            catch (RuntimeException restoreFailure)
+            {
+                failure.addSuppressed(restoreFailure);
+            }
+        }
+    }
+
+    private ResourceRef toRef(BookingSlot slot)
+    {
+        return switch (ResourceType.valueOf(slot.resourceType()))
+        {
+            case ROOM -> ResourceRef.room(slot.resourceId());
+            case PERSON -> ResourceRef.person(slot.resourceId());
+            case STUDENT_GROUP -> ResourceRef.studentGroup(slot.resourceId());
+        };
     }
 
     private Booking findConflict(ResourceRef resource, OffsetDateTime startsAt,

@@ -209,6 +209,54 @@ class ExamSessionServiceTest
     }
 
     @Test
+    void failedInvigilatorChangeKeepsPreviousInvigilatorsAndBooking()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withInvigilators(created.id(), List.of(11L));
+        bookingService.create(BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                List.of(new BookingService.ResourceRequest("PERSON",
+                        ResourceRef.personId(12L).id())));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.withInvigilators(created.id(), List.of(12L)));
+
+        assertEquals(List.of(11L),
+                service.findById(created.id()).orElseThrow().invigilatorPersonIds());
+        List<Booking> bookings = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id());
+        List<Booking> active = bookings.stream()
+                .filter(b -> b.status() == BookingStatus.ACTIVE).toList();
+        assertEquals(1, active.size());
+        List<BookingSlot> slots = bookingService.findSlotsByBookingId(active.get(0).id());
+        assertEquals(2, slots.size());
+        assertTrue(slots.stream().anyMatch(s -> s.resourceId().equals(roomId)));
+        assertTrue(slots.stream().anyMatch(s -> s.resourceId().equals(ResourceRef.personId(11L).id())));
+    }
+
+    @Test
+    void failedInvigilatorChangeKeepsTheRoomBooked()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withInvigilators(created.id(), List.of(11L));
+        bookingService.create(BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                List.of(new BookingService.ResourceRequest("PERSON",
+                        ResourceRef.personId(12L).id())));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.withInvigilators(created.id(), List.of(12L)));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.create(UUID.randomUUID(), roomId,
+                        date("2026-11-23T10:00:00Z"), date("2026-11-23T12:00:00Z")));
+    }
+
+    @Test
     void linksCandidatesWithoutChangingTheBooking()
     {
         ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
