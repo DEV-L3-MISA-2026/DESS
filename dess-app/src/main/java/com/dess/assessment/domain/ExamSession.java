@@ -33,12 +33,15 @@ import java.util.UUID;
  *       known, and invigilators are assigned afterwards. Use
  *       {@link #withCandidates(List)} and
  *       {@link #withInvigilators(List)} for that.</li>
+ *   <li>A cancelled session stays readable in the list, but it no
+ *       longer blocks its room or its invigilators and it cannot
+ *       be changed. Use {@link #cancelled()} for that.</li>
  * </ul>
  */
 public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                           OffsetDateTime startsAt, OffsetDateTime endsAt,
                           List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
-                          OffsetDateTime createdAt)
+                          OffsetDateTime createdAt, ExamSessionStatus status)
 {
     public ExamSession
     {
@@ -72,6 +75,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                     "a person cannot be both a candidate and an invigilator");
         }
         Objects.requireNonNull(createdAt, "createdAt is required");
+        Objects.requireNonNull(status, "status is required");
         startsAt = startsAt.withOffsetSameInstant(ZoneOffset.UTC);
         endsAt = endsAt.withOffsetSameInstant(ZoneOffset.UTC);
         createdAt = createdAt.withOffsetSameInstant(ZoneOffset.UTC);
@@ -87,21 +91,30 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                                      OffsetDateTime startsAt, OffsetDateTime endsAt)
     {
         return new ExamSession(UUID.randomUUID(), assessmentId, roomId, startsAt, endsAt,
-                List.of(), List.of(), OffsetDateTime.now(ZoneOffset.UTC));
+                List.of(), List.of(), OffsetDateTime.now(ZoneOffset.UTC),
+                ExamSessionStatus.ACTIVE);
     }
 
     /** Returns a copy of this session with the given candidates. */
     public ExamSession withCandidates(List<Long> candidates)
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
-                candidates, invigilatorPersonIds, createdAt);
+                candidates, invigilatorPersonIds, createdAt, status);
     }
 
     /** Returns a copy of this session with the given invigilators. */
     public ExamSession withInvigilators(List<Long> invigilators)
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
-                candidatePersonIds, invigilators, createdAt);
+                candidatePersonIds, invigilators, createdAt, status);
+    }
+
+    /** Returns a copy of this session marked as cancelled. */
+    public ExamSession cancelled()
+    {
+        return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds, createdAt,
+                ExamSessionStatus.CANCELLED);
     }
 
     /**

@@ -27,12 +27,7 @@ public interface ExamSessionRepository
     Optional<ExamSession> findById(UUID id);
 
     /**
-     * @return all stored sessions
+     * @return all stored sessions, cancelled ones included
      */
     List<ExamSession> findAll();
-
-    /**
-     * @param id id of the session to remove
-     */
-    void delete(UUID id);
 }

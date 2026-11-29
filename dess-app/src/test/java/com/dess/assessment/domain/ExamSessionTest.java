@@ -41,6 +41,25 @@ class ExamSessionTest
     }
 
     @Test
+    void newSessionIsActiveAndCancellationKeepsItsFields()
+    {
+        ExamSession session = session();
+
+        assertEquals(ExamSessionStatus.ACTIVE, session.status());
+
+        ExamSession cancelled = session.cancelled();
+
+        assertEquals(ExamSessionStatus.CANCELLED, cancelled.status());
+        assertEquals(session.id(), cancelled.id());
+        assertEquals(session.assessmentId(), cancelled.assessmentId());
+        assertEquals(session.roomId(), cancelled.roomId());
+        assertEquals(session.startsAt(), cancelled.startsAt());
+        assertEquals(session.endsAt(), cancelled.endsAt());
+        assertEquals(session.candidatePersonIds(), cancelled.candidatePersonIds());
+        assertEquals(session.invigilatorPersonIds(), cancelled.invigilatorPersonIds());
+    }
+
+    @Test
     void keepsItsOwnCopyOfPersonLists()
     {
         ExamSession session = session().withCandidates(List.of(11L, 12L));

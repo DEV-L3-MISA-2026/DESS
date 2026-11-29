@@ -16,6 +16,7 @@ import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
+import com.dess.assessment.domain.ExamSessionStatus;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.domain.Booking;
@@ -66,7 +67,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
     @Override
     public ExamSession withInvigilators(UUID sessionId, List<Long> invigilatorPersonIds)
     {
-        ExamSession updated = find(sessionId).withInvigilators(invigilatorPersonIds);
+        ExamSession updated = requireActive(find(sessionId)).withInvigilators(invigilatorPersonIds);
         cancelActiveBooking(sessionId);
         reserve(updated, updated.invigilatorPersonIds());
         return repository.save(updated);
@@ -75,16 +76,16 @@ public class ExamSessionServiceImpl implements ExamSessionService
     @Override
     public ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds)
     {
-        ExamSession updated = find(sessionId).withCandidates(candidatePersonIds);
+        ExamSession updated = requireActive(find(sessionId)).withCandidates(candidatePersonIds);
         return repository.save(updated);
     }
 
     @Override
     public void cancel(UUID sessionId)
     {
-        find(sessionId);
+        ExamSession session = find(sessionId);
         cancelActiveBooking(sessionId);
-        repository.delete(sessionId);
+        repository.save(session.cancelled());
     }
 
     @Override
@@ -103,6 +104,16 @@ public class ExamSessionServiceImpl implements ExamSessionService
     {
         return repository.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("exam session not found: " + sessionId));
+    }
+
+    private ExamSession requireActive(ExamSession session)
+    {
+        if (session.status() == ExamSessionStatus.CANCELLED)
+        {
+            throw new ExamSessionConflictException(
+                    "exam session " + session.id() + " is cancelled");
+        }
+        return session;
     }
 
     private void reserve(ExamSession session, List<Long> invigilatorPersonIds)

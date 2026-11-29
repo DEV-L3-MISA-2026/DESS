@@ -30,13 +30,14 @@ public class JpaExamSessionRepository implements ExamSessionRepository
         {
             entity = new ExamSessionEntity(session.id(), session.assessmentId(), session.roomId(),
                     session.startsAt(), session.endsAt(), session.candidatePersonIds(),
-                    session.invigilatorPersonIds(), session.createdAt());
+                    session.invigilatorPersonIds(), session.createdAt(), session.status());
             entityManager.persist(entity);
         }
         else
         {
             entity.update(session.roomId(), session.startsAt(), session.endsAt(),
-                    session.candidatePersonIds(), session.invigilatorPersonIds());
+                    session.candidatePersonIds(), session.invigilatorPersonIds(),
+                    session.status());
         }
 
         return toDomain(entity);
@@ -58,21 +59,10 @@ public class JpaExamSessionRepository implements ExamSessionRepository
                 .getResultList().stream().map(this::toDomain).toList();
     }
 
-    @Override
-    public void delete(UUID id)
-    {
-        ExamSessionEntity entity = entityManager.find(ExamSessionEntity.class, id);
-
-        if (entity != null)
-        {
-            entityManager.remove(entity);
-        }
-    }
-
     private ExamSession toDomain(ExamSessionEntity entity)
     {
         return new ExamSession(entity.getId(), entity.getAssessmentId(), entity.getRoomId(),
                 entity.getStartsAt(), entity.getEndsAt(), entity.getCandidatePersonIds(),
-                entity.getInvigilatorPersonIds(), entity.getCreatedAt());
+                entity.getInvigilatorPersonIds(), entity.getCreatedAt(), entity.getStatus());
     }
 }

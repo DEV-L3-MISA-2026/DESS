@@ -57,7 +57,8 @@ public interface ExamSessionService
     ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds);
 
     /**
-     * @brief Releases the booking and removes the session.
+     * @brief Releases the bookings and marks the session as cancelled.
+     * The session row stays readable in the list.
      * @param sessionId session id
      */
     void cancel(UUID sessionId);
@@ -69,7 +70,7 @@ public interface ExamSessionService
     Optional<ExamSession> findById(UUID id);
 
     /**
-     * @return all stored sessions, newest first
+     * @return all stored sessions, cancelled ones included, newest first
      */
     List<ExamSession> findAll();
 }
