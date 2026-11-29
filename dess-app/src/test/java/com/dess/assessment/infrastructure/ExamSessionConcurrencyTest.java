@@ -33,7 +33,12 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.dess.assessment.application.impl.ExamSessionServiceImpl;
 import com.dess.assessment.infrastructure.persistence.JpaExamSessionRepository;
+import com.dess.people.application.impl.PeopleServiceImpl;
+import com.dess.people.infrastructure.JpaPersonRepository;
+import com.dess.people.infrastructure.JpaStudentRepository;
+import com.dess.people.infrastructure.JpaTeacherRepository;
 import com.dess.scheduling.application.impl.BookingServiceImpl;
+import com.dess.scheduling.application.impl.RoomServiceImpl;
 import com.dess.scheduling.domain.Room;
 import com.dess.scheduling.infrastructure.persistence.JpaBookingRepository;
 import com.dess.scheduling.infrastructure.persistence.JpaBookingSlotRepository;
@@ -197,7 +202,12 @@ class ExamSessionConcurrencyTest
                     new BookingServiceImpl(
                             new JpaBookingRepository(em),
                             new JpaBookingSlotRepository(em),
-                            new JpaRoomRepository(em)));
+                            new JpaRoomRepository(em)),
+                    new RoomServiceImpl(new JpaRoomRepository(em)),
+                    new PeopleServiceImpl(
+                            new JpaPersonRepository(em),
+                            new JpaStudentRepository(em),
+                            new JpaTeacherRepository(em)));
             T result = call.run(service);
             em.getTransaction().commit();
             return result;
