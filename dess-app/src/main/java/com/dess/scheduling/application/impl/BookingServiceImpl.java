@@ -16,6 +16,7 @@ import com.dess.scheduling.application.spi.BookingSlotRepository;
 import com.dess.scheduling.application.spi.RoomRepository;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
+import com.dess.scheduling.domain.ResourceType;
 import com.dess.scheduling.domain.Room;
 
 @ApplicationScoped
@@ -80,7 +81,8 @@ public class BookingServiceImpl implements BookingService
             }
             if (slots.hasOverlap(resource.resourceType(), resource.resourceId(), startsAt, endsAt))
             {
-                throw new IllegalArgumentException("resource is already booked for this time range");
+                throw new IllegalArgumentException(describe(resource)
+                        + " is already booked for this time range");
             }
         }
 
@@ -91,6 +93,16 @@ public class BookingServiceImpl implements BookingService
                     resource.resourceId(), startsAt, endsAt));
         }
         return saved;
+    }
+
+    private String describe(ResourceRequest resource)
+    {
+        return switch (ResourceType.valueOf(resource.resourceType()))
+        {
+            case ROOM -> "the room " + resource.resourceId();
+            case PERSON -> "the person " + resource.resourceId();
+            case STUDENT_GROUP -> "the student group " + resource.resourceId();
+        };
     }
 
     private void checkCapacity(ResourceRequest resource)
