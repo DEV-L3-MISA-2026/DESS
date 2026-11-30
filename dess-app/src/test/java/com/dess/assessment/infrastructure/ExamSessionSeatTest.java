@@ -102,7 +102,7 @@ class ExamSessionSeatTest
         ExamSession session = sessions.save(ExamSession.create(UUID.randomUUID(),
                 UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T09:00:00Z"),
-                OffsetDateTime.parse("2026-11-23T11:00:00Z")));
+                OffsetDateTime.parse("2026-11-23T11:00:00Z"), "admin"));
         entityManager.flush();
 
         seats.save(new SeatAssignment(session.id(), 22L, 2));
@@ -121,7 +121,7 @@ class ExamSessionSeatTest
         ExamSession session = sessions.save(ExamSession.create(UUID.randomUUID(),
                 UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T09:00:00Z"),
-                OffsetDateTime.parse("2026-11-23T11:00:00Z")));
+                OffsetDateTime.parse("2026-11-23T11:00:00Z"), "admin"));
         entityManager.flush();
 
         seats.save(new SeatAssignment(session.id(), 21L, 1));

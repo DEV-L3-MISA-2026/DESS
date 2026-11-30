@@ -97,7 +97,7 @@ class ExamSessionPersistenceTest
         ExamSession saved = sessions.save(ExamSession.create(UUID.randomUUID(),
                 UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T09:00:00Z"),
-                OffsetDateTime.parse("2026-11-23T11:00:00Z")));
+                OffsetDateTime.parse("2026-11-23T11:00:00Z"), "admin"));
         entityManager.flush();
 
         ExamSession found = sessions.findById(saved.id()).orElseThrow();
@@ -113,10 +113,10 @@ class ExamSessionPersistenceTest
         ExamSession saved = sessions.save(ExamSession.create(UUID.randomUUID(),
                 UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T09:00:00Z"),
-                OffsetDateTime.parse("2026-11-23T11:00:00Z")));
+                OffsetDateTime.parse("2026-11-23T11:00:00Z"), "admin"));
         entityManager.flush();
 
-        sessions.save(saved.cancelled());
+        sessions.save(saved.cancelled("admin", java.time.OffsetDateTime.now()));
         entityManager.flush();
 
         ExamSession found = sessions.findById(saved.id()).orElseThrow();

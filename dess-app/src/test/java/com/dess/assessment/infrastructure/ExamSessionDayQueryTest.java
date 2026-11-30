@@ -97,13 +97,13 @@ class ExamSessionDayQueryTest
         ExamSession late = sessions.save(ExamSession.create(UUID.randomUUID(),
                 UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T23:30:00Z"),
-                OffsetDateTime.parse("2026-11-24T00:30:00Z")));
+                OffsetDateTime.parse("2026-11-24T00:30:00Z"), "admin"));
         sessions.save(ExamSession.create(UUID.randomUUID(), UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T09:00:00Z"),
-                OffsetDateTime.parse("2026-11-23T11:00:00Z")));
+                OffsetDateTime.parse("2026-11-23T11:00:00Z"), "admin"));
         sessions.save(ExamSession.create(UUID.randomUUID(), UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-24T09:00:00Z"),
-                OffsetDateTime.parse("2026-11-24T11:00:00Z")));
+                OffsetDateTime.parse("2026-11-24T11:00:00Z"), "admin"));
         entityManager.flush();
 
         List<ExamSession> day = sessions.findByDay(LocalDate.parse("2026-11-23"));

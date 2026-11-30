@@ -64,17 +64,18 @@ public class ExamSessionServiceImpl implements ExamSessionService
 
     @Override
     public ExamSession create(UUID assessmentId, UUID roomId,
-                              OffsetDateTime startsAt, OffsetDateTime endsAt)
+                              OffsetDateTime startsAt, OffsetDateTime endsAt, String createdBy)
     {
-        return create(assessmentId, roomId, startsAt, endsAt, List.of());
+        return create(assessmentId, roomId, startsAt, endsAt, List.of(), createdBy);
     }
 
     @Override
     public ExamSession create(UUID assessmentId, UUID roomId,
                               OffsetDateTime startsAt, OffsetDateTime endsAt,
-                              List<Long> invigilatorPersonIds)
+                              List<Long> invigilatorPersonIds, String createdBy)
     {
-        ExamSession session = ExamSession.create(assessmentId, roomId, startsAt, endsAt)
+        ExamSession session = ExamSession.create(assessmentId, roomId, startsAt, endsAt,
+                        createdBy)
                 .withInvigilators(invigilatorPersonIds);
         requireProfessors(invigilatorPersonIds);
         requireRoomCapacity(session.roomId(), session.candidatePersonIds().size());
@@ -111,17 +112,22 @@ public class ExamSessionServiceImpl implements ExamSessionService
     }
 
     @Override
-    public void cancel(UUID sessionId)
+    public void cancel(UUID sessionId, String cancelledBy)
     {
         ExamSession session = find(sessionId);
+        if (session.isCancelled())
+        {
+            throw new ExamSessionConflictException(
+                    "exam session is already cancelled: " + sessionId);
+        }
         cancelActiveBooking(sessionId);
-        repository.save(session.cancelled());
+        repository.save(session.cancelled(cancelledBy, OffsetDateTime.now(ZoneOffset.UTC)));
     }
 
     @Override
     public SeatAssignment assignSeat(UUID sessionId, long personId, int seatNumber)
     {
-        ExamSession session = find(sessionId);
+        ExamSession session = requireActive(find(sessionId));
         if (!session.candidatePersonIds().contains(personId))
         {
             throw new IllegalArgumentException(
@@ -175,7 +181,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
      */
     private ExamSession requireActive(ExamSession session)
     {
-        if (session.status() == ExamSessionStatus.CANCELLED)
+        if (session.isCancelled())
         {
             throw new ExamSessionConflictException(
                     "exam session " + session.id() + " is cancelled");

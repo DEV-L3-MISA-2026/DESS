@@ -123,7 +123,7 @@ class ExamTeachingIntegrationTest
                 () -> inTransaction(services ->
                 {
                     services.exam().create(UUID.randomUUID(), roomId,
-                            START.plusMinutes(30), END.plusMinutes(30));
+                            START.plusMinutes(30), END.plusMinutes(30), "admin");
                     return null;
                 }));
 
@@ -141,7 +141,7 @@ class ExamTeachingIntegrationTest
 
         inTransaction(services ->
         {
-            services.exam().create(UUID.randomUUID(), roomId, START, END);
+            services.exam().create(UUID.randomUUID(), roomId, START, END, "admin");
             return null;
         });
 

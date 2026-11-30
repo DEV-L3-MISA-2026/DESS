@@ -45,6 +45,7 @@
                         <th scope="col">Candidates</th>
                         <th scope="col">Invigilators</th>
                         <th scope="col">Booking</th>
+                        <th scope="col">Audit</th>
                         <th scope="col">Actions</th>
                     </tr>
                     </thead>
@@ -61,6 +62,12 @@
                             <td>
                                 <c:set var="badge" value="${session.booking}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                            </td>
+                            <td>
+                                Created by <c:out value="${session.createdBy}"/>
+                                <c:if test="${session.cancelled}">
+                                    <br><c:out value="${session.cancelledLabel}"/>
+                                </c:if>
                             </td>
                             <td>
                                 <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions/seating?sessionId=<c:out value='${session.id}'/>">Seating</a>
@@ -226,14 +233,14 @@
             <div class="dialog-head">
                 <div>
                     <h2 id="cancel-session-title">Cancel exam session</h2>
-                    <p>This releases the booking and marks the session as cancelled.
-                    The session stays listed.</p>
+                    <p>This releases the booking and keeps the session, marked as cancelled.</p>
                 </div>
             </div>
             <div class="dialog-body">
                 <p>Session id: <span class="mono" id="cancel-session-label"></span></p>
                 <p class="hint">This cannot be undone. The room and the invigilators become
-                available again for the same time range.</p>
+                available again for the same time range. The session stays listed with
+                who cancelled it and when.</p>
             </div>
             <div class="dialog-foot">
                 <button type="button" class="btn btn-ghost" data-close-dialog>Keep session</button>

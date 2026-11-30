@@ -133,7 +133,7 @@ class ExamSessionConcurrencyTest
                         {
                             inTransaction(service ->
                             {
-                                service.create(UUID.randomUUID(), roomId, start, end);
+                                service.create(UUID.randomUUID(), roomId, start, end, "admin");
                                 return null;
                             });
                             successes.incrementAndGet();

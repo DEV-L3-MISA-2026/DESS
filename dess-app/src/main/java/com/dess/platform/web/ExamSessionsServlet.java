@@ -24,7 +24,6 @@ import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
-import com.dess.assessment.domain.ExamSessionStatus;
 import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.ExamSessionsView;
 import com.dess.platform.web.view.ManagedSessionRow;
@@ -124,7 +123,8 @@ public class ExamSessionsServlet extends HttpServlet
             }
 
             ExamSession session = examSessionService.create(assessmentId, roomId,
-                    startsAt, endsAt, invigilators);
+                    startsAt, endsAt, invigilators,
+                    Web.currentUser(request).getUsername());
             Web.flash(request, "success", "Exam session " + session.id() + " was scheduled.");
             response.sendRedirect(request.getContextPath() + LIST_PATH);
         }
@@ -199,7 +199,7 @@ public class ExamSessionsServlet extends HttpServlet
 
         try
         {
-            examSessionService.cancel(sessionId);
+            examSessionService.cancel(sessionId, Web.currentUser(request).getUsername());
             Web.flash(request, "success", "Exam session " + sessionId + " was cancelled.");
         }
         catch (IllegalArgumentException exception)
@@ -337,7 +337,12 @@ public class ExamSessionsServlet extends HttpServlet
                         session.candidatePersonIds().size(),
                         String.join(", ", session.invigilatorPersonIds()
                                 .stream().map(String::valueOf).toList()),
-                        session.status() == ExamSessionStatus.CANCELLED))
+                        session.createdBy(),
+                        session.isCancelled()
+                                ? "Cancelled by " + session.cancelledBy() + " on "
+                                        + DATE_TIME.format(session.cancelledAt()) + " UTC"
+                                : "",
+                        session.isCancelled()))
                 .toList();
 
         String query = Web.param(request, "q");
