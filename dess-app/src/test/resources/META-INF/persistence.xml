@@ -22,15 +22,10 @@
         <class>com.dess.people.infrastructure.AppUserEntity</class>
         <class>com.dess.people.infrastructure.StudentEntity</class>
     </persistence-unit>
-    <persistence-unit name="assessmentTestPU" transaction-type="RESOURCE_LOCAL">
-        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
-        <class>com.dess.assessment.infrastructure.AssessmentEntity</class>
-        <class>com.dess.assessment.infrastructure.ResultEntity</class>
-        <class>com.dess.assessment.infrastructure.ResultCorrectionEntity</class>
-    </persistence-unit>
     <persistence-unit name="examSessionTestPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
         <class>com.dess.assessment.infrastructure.persistence.entity.ExamSessionEntity</class>
+        <class>com.dess.assessment.infrastructure.persistence.entity.SeatAssignmentEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.RoomEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.BookingEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.BookingSlotEntity</class>

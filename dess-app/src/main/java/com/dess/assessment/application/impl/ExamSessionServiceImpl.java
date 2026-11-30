@@ -15,8 +15,10 @@ import jakarta.transaction.Transactional;
 
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.spi.ExamSessionRepository;
+import com.dess.assessment.application.spi.SeatAssignmentRepository;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
+import com.dess.assessment.domain.SeatAssignment;
 import com.dess.people.application.PeopleService;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
@@ -43,17 +45,20 @@ public class ExamSessionServiceImpl implements ExamSessionService
     private final BookingService bookingService;
     private final RoomService roomService;
     private final PeopleService peopleService;
+    private final SeatAssignmentRepository seats;
 
     @Inject
     public ExamSessionServiceImpl(ExamSessionRepository repository,
                                   BookingService bookingService,
                                   RoomService roomService,
-                                  PeopleService peopleService)
+                                  PeopleService peopleService,
+                                  SeatAssignmentRepository seats)
     {
         this.repository = repository;
         this.bookingService = bookingService;
         this.roomService = roomService;
         this.peopleService = peopleService;
+        this.seats = seats;
     }
 
     @Override
@@ -108,6 +113,33 @@ public class ExamSessionServiceImpl implements ExamSessionService
         find(sessionId);
         cancelActiveBooking(sessionId);
         repository.delete(sessionId);
+    }
+
+    @Override
+    public SeatAssignment assignSeat(UUID sessionId, long personId, int seatNumber)
+    {
+        ExamSession session = find(sessionId);
+        if (!session.candidatePersonIds().contains(personId))
+        {
+            throw new IllegalArgumentException(
+                    "person " + personId + " is not a candidate of this session");
+        }
+        for (SeatAssignment taken : seats.findBySessionId(sessionId))
+        {
+            if (taken.seatNumber() == seatNumber && taken.personId() != personId)
+            {
+                throw new ExamSessionConflictException(
+                        "seat " + seatNumber + " is already assigned in this session");
+            }
+        }
+        return seats.save(new SeatAssignment(sessionId, personId, seatNumber));
+    }
+
+    @Override
+    public List<SeatAssignment> seatingList(UUID sessionId)
+    {
+        find(sessionId);
+        return seats.findBySessionId(sessionId);
     }
 
     @Override

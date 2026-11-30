@@ -22,8 +22,10 @@ import org.junit.jupiter.api.Test;
 
 import com.dess.assessment.application.impl.ExamSessionServiceImpl;
 import com.dess.assessment.application.spi.ExamSessionRepository;
+import com.dess.assessment.application.spi.SeatAssignmentRepository;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
+import com.dess.assessment.domain.SeatAssignment;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
 import com.dess.people.application.PeopleService;
@@ -47,6 +49,7 @@ class ExamSessionServiceTest
     private FakeBookingService bookingService;
     private FakeRoomService roomService;
     private FakePeopleService peopleService;
+    private FakeSeatAssignmentRepository seats;
     private ExamSessionServiceImpl service;
 
     @BeforeEach
@@ -56,8 +59,9 @@ class ExamSessionServiceTest
         bookingService = new FakeBookingService();
         roomService = new FakeRoomService();
         peopleService = new FakePeopleService();
+        seats = new FakeSeatAssignmentRepository();
         service = new ExamSessionServiceImpl(repository, bookingService, roomService,
-                peopleService);
+                peopleService, seats);
     }
 
     @Test
@@ -445,6 +449,78 @@ class ExamSessionServiceTest
     }
 
     @Test
+    void assignsSeatsAndListsThemLowestFirst()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withCandidates(created.id(), List.of(21L, 22L));
+
+        service.assignSeat(created.id(), 22L, 2);
+        service.assignSeat(created.id(), 21L, 1);
+
+        List<SeatAssignment> list = service.seatingList(created.id());
+        assertEquals(List.of(new SeatAssignment(created.id(), 21L, 1),
+                new SeatAssignment(created.id(), 22L, 2)), list);
+    }
+
+    @Test
+    void rejectsDuplicateSeatInOneSession()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withCandidates(created.id(), List.of(21L, 22L));
+        service.assignSeat(created.id(), 21L, 1);
+
+        ExamSessionConflictException exception = assertThrows(ExamSessionConflictException.class,
+                () -> service.assignSeat(created.id(), 22L, 1));
+
+        assertEquals("seat 1 is already assigned in this session", exception.getMessage());
+        assertEquals(1, service.seatingList(created.id()).size());
+    }
+
+    @Test
+    void reassigningACandidateMovesTheirSeat()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withCandidates(created.id(), List.of(21L));
+        service.assignSeat(created.id(), 21L, 1);
+
+        service.assignSeat(created.id(), 21L, 5);
+
+        assertEquals(List.of(new SeatAssignment(created.id(), 21L, 5)),
+                service.seatingList(created.id()));
+    }
+
+    @Test
+    void rejectsSeatForNonCandidate()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.assignSeat(created.id(), 21L, 1));
+    }
+
+    @Test
+    void rejectsNonPositiveSeatNumber()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withCandidates(created.id(), List.of(21L));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.assignSeat(created.id(), 21L, 0));
+    }
+
+    @Test
+    void rejectsSeatingListForUnknownSession()
+    {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.seatingList(UUID.randomUUID()));
+    }
+
+    @Test
     void findByDayReturnsOnlyThatDaysSessions()
     {
         service.create(UUID.randomUUID(), UUID.randomUUID(),
@@ -715,5 +791,26 @@ public RoomAvailability findRoomAvailability(UUID roomId, LocalDate day)
 {
     throw new UnsupportedOperationException("not used by the exam session tests");
 }
+    }
+
+    private static class FakeSeatAssignmentRepository implements SeatAssignmentRepository
+    {
+        private final Map<UUID, Map<Long, SeatAssignment>> seats = new LinkedHashMap<>();
+
+        @Override
+        public SeatAssignment save(SeatAssignment assignment)
+        {
+            seats.computeIfAbsent(assignment.sessionId(), id -> new LinkedHashMap<>())
+                    .put(assignment.personId(), assignment);
+            return assignment;
+        }
+
+        @Override
+        public List<SeatAssignment> findBySessionId(UUID sessionId)
+        {
+            return seats.getOrDefault(sessionId, Map.of()).values().stream()
+                    .sorted(Comparator.comparingInt(SeatAssignment::seatNumber))
+                    .toList();
+        }
     }
 }
