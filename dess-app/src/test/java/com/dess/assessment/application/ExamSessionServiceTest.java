@@ -456,6 +456,21 @@ class ExamSessionServiceTest
     }
 
     @Test
+    void cancelledSessionCannotBeRescheduled()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.cancel(created.id());
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.reschedule(created.id(), roomId,
+                        date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z")));
+        assertEquals(ExamSessionStatus.CANCELLED,
+                service.findById(created.id()).orElseThrow().status());
+    }
+
+    @Test
     void conflictMessageNamesTheResourceTimeRangeAndOwner()
     {
         UUID roomId = UUID.randomUUID();
