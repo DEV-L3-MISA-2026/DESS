@@ -190,7 +190,8 @@ class ExamTeachingIntegrationTest
                     new JpaBookingSlotRepository(em),
                     new JpaRoomRepository(em));
             ExamSessionServiceImpl exam = new ExamSessionServiceImpl(
-                    new JpaExamSessionRepository(em), booking,
+                    new JpaExamSessionRepository(em),
+                    booking,
                     new RoomServiceImpl(new JpaRoomRepository(em)),
                     new PeopleServiceImpl(
                             new JpaPersonRepository(em),
