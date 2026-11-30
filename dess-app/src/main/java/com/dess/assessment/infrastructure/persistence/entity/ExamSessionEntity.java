@@ -9,11 +9,15 @@ import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
 import jakarta.persistence.ElementCollection;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
+
+import com.dess.assessment.domain.ExamSessionStatus;
 
 /**
  * @brief JPA mapping of one exam session.
@@ -61,6 +65,10 @@ public class ExamSessionEntity
     @Column(name = "created_by", nullable = false, updatable = false, length = 200)
     private String createdBy;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "status", nullable = false, length = 20)
+    private ExamSessionStatus status;
+
     @Column(name = "cancelled_by", length = 200)
     private String cancelledBy;
 
@@ -75,6 +83,7 @@ public class ExamSessionEntity
                              OffsetDateTime startsAt, OffsetDateTime endsAt,
                              List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
                              OffsetDateTime createdAt, String createdBy,
+                             ExamSessionStatus status,
                              String cancelledBy, OffsetDateTime cancelledAt)
     {
         this.id = id;
@@ -86,13 +95,14 @@ public class ExamSessionEntity
         this.invigilatorPersonIds = new ArrayList<>(invigilatorPersonIds);
         this.createdAt = createdAt;
         this.createdBy = createdBy;
+        this.status = status;
         this.cancelledBy = cancelledBy;
         this.cancelledAt = cancelledAt;
     }
 
     public void update(UUID roomId, OffsetDateTime startsAt, OffsetDateTime endsAt,
                        List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
-                       String cancelledBy, OffsetDateTime cancelledAt)
+                       ExamSessionStatus status, String cancelledBy, OffsetDateTime cancelledAt)
     {
         this.roomId = roomId;
         this.startsAt = startsAt;
@@ -101,6 +111,7 @@ public class ExamSessionEntity
         this.candidatePersonIds.addAll(candidatePersonIds);
         this.invigilatorPersonIds.clear();
         this.invigilatorPersonIds.addAll(invigilatorPersonIds);
+        this.status = status;
         this.cancelledBy = cancelledBy;
         this.cancelledAt = cancelledAt;
     }
@@ -114,6 +125,7 @@ public class ExamSessionEntity
     public List<Long> getInvigilatorPersonIds() { return invigilatorPersonIds; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public String getCreatedBy() { return createdBy; }
+    public ExamSessionStatus getStatus() { return status; }
     public String getCancelledBy() { return cancelledBy; }
     public OffsetDateTime getCancelledAt() { return cancelledAt; }
 }

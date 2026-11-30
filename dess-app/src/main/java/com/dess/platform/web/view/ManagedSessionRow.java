@@ -40,7 +40,7 @@ public final class ManagedSessionRow
         this.room = Objects.requireNonNull(room, "room is required");
         this.candidateCount = candidateCount;
         this.invigilators = Objects.requireNonNull(invigilators, "invigilators is required");
-        this.booking = cancelled ? Badge.of("off", "Cancelled") : Badge.confirmed();
+        this.booking = cancelled ? Badge.booking(false) : Badge.confirmed();
         this.createdBy = Objects.requireNonNull(createdBy, "createdBy is required");
         this.cancelledLabel =
                 Objects.requireNonNull(cancelledLabel, "cancelledLabel is required");
@@ -82,6 +82,11 @@ public final class ManagedSessionRow
         return invigilators;
     }
 
+    public boolean isCancelled()
+    {
+        return cancelled;
+    }
+
     public Badge getBooking()
     {
         return booking;
@@ -95,10 +100,5 @@ public final class ManagedSessionRow
     public String getCancelledLabel()
     {
         return cancelledLabel;
-    }
-
-    public boolean isCancelled()
-    {
-        return cancelled;
     }
 }

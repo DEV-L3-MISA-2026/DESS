@@ -9,6 +9,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PersistenceException;
+import java.util.Optional;
 
 /** Implémentation JPA du port enseignant. */
 @ApplicationScoped
@@ -45,5 +46,12 @@ public class JpaTeacherRepository implements TeacherRepository {
         } catch (PersistenceException exception) {
             throw new DuplicateEmailException(email, exception);
         }
+    }
+
+    @Override
+    public Optional<TeacherProfile> findByPersonId(long personId) {
+        TeacherEntity teacher = entityManager.find(TeacherEntity.class, personId);
+        return Optional.ofNullable(teacher)
+                .map(found -> new TeacherProfile(found.getId(), found.getAcademicRank()));
     }
 }

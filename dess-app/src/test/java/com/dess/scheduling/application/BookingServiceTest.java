@@ -103,7 +103,8 @@ class BookingServiceTest
                         end.plusMinutes(30),
                         List.of(new BookingService.ResourceRequest("ROOM", roomId, 10))));
 
-        assertEquals("resource is already booked for this time range", exception.getMessage());
+        assertEquals("the room " + roomId + " is already booked for this time range",
+                exception.getMessage());
     }
 
     @Test
@@ -232,7 +233,8 @@ class BookingServiceTest
                         UUID.randomUUID(), start.plusMinutes(30), end.plusMinutes(30),
                         List.of(ResourceRef.studentGroup(groupId)))));
 
-        assertEquals("resource is already booked for this time range", exception.getMessage());
+        assertEquals("the student group " + groupId + " is already booked for this time range",
+                exception.getMessage());
     }
 
     @Test
@@ -250,7 +252,8 @@ class BookingServiceTest
                         UUID.randomUUID(), start.plusMinutes(30), end.plusMinutes(30),
                         List.of(ResourceRef.studentGroup(groupId)))));
 
-        assertEquals("resource is already booked for this time range", exception.getMessage());
+        assertEquals("the student group " + groupId + " is already booked for this time range",
+                exception.getMessage());
 
         Booking adjacent = service.create(new BookingRequest(BookingService.TEACHING_SESSION_OWNER,
                 UUID.randomUUID(), end, end.plusHours(1), List.of(ResourceRef.studentGroup(groupId))));

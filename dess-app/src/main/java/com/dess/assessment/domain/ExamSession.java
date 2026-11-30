@@ -33,16 +33,23 @@ import java.util.UUID;
  *       known, and invigilators are assigned afterwards. Use
  *       {@link #withCandidates(List)} and
  *       {@link #withInvigilators(List)} for that.</li>
+ *   <li>A cancelled session stays readable in the list, but it no
+ *       longer blocks its room or its invigilators and it cannot
+ *       be changed. Use {@link #cancelled(String, OffsetDateTime)}
+ *       for that.</li>
  *   <li>The audit trail is part of the session: the creating account
  *       is recorded on creation, and cancelling records who cancelled
  *       and when. A cancelled session keeps both, so it always names
- *       its actor.</li>
+ *       its actor. The status and the cancellation fields always
+ *       agree: a session is CANCELLED exactly when it has a
+ *       canceller and a cancellation instant.</li>
  * </ul>
  */
 public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                           OffsetDateTime startsAt, OffsetDateTime endsAt,
                           List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
                           OffsetDateTime createdAt, String createdBy,
+                          ExamSessionStatus status,
                           String cancelledBy, OffsetDateTime cancelledAt)
 {
     public ExamSession
@@ -86,6 +93,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
             throw new IllegalArgumentException(
                     "createdBy must contain at most 200 characters");
         }
+        Objects.requireNonNull(status, "status is required");
         if (cancelledBy != null)
         {
             cancelledBy = cancelledBy.trim();
@@ -103,6 +111,11 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
         {
             throw new IllegalArgumentException(
                     "cancelledBy and cancelledAt go together");
+        }
+        if ((status == ExamSessionStatus.CANCELLED) != (cancelledBy != null))
+        {
+            throw new IllegalArgumentException(
+                    "a cancelled session names its canceller, an active one does not");
         }
         startsAt = startsAt.withOffsetSameInstant(ZoneOffset.UTC);
         endsAt = endsAt.withOffsetSameInstant(ZoneOffset.UTC);
@@ -126,21 +139,24 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                                      String createdBy)
     {
         return new ExamSession(UUID.randomUUID(), assessmentId, roomId, startsAt, endsAt,
-                List.of(), List.of(), OffsetDateTime.now(ZoneOffset.UTC), createdBy, null, null);
+                List.of(), List.of(), OffsetDateTime.now(ZoneOffset.UTC), createdBy,
+                ExamSessionStatus.ACTIVE, null, null);
     }
 
     /** Returns a copy of this session with the given candidates. */
     public ExamSession withCandidates(List<Long> candidates)
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
-                candidates, invigilatorPersonIds, createdAt, createdBy, cancelledBy, cancelledAt);
+                candidates, invigilatorPersonIds, createdAt, createdBy, status,
+                cancelledBy, cancelledAt);
     }
 
     /** Returns a copy of this session with the given invigilators. */
     public ExamSession withInvigilators(List<Long> invigilators)
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
-                candidatePersonIds, invigilators, createdAt, createdBy, cancelledBy, cancelledAt);
+                candidatePersonIds, invigilators, createdAt, createdBy, status,
+                cancelledBy, cancelledAt);
     }
 
     /**
@@ -152,13 +168,21 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilatorPersonIds, createdAt, createdBy,
-                cancelledBy, cancelledAt);
+                ExamSessionStatus.CANCELLED, cancelledBy, cancelledAt);
     }
 
     /** @return true when the session was cancelled */
     public boolean isCancelled()
     {
-        return cancelledAt != null;
+        return status == ExamSessionStatus.CANCELLED;
+    }
+
+    /** Returns a copy of this session in another room and time range. */
+    public ExamSession withSchedule(UUID roomId, OffsetDateTime startsAt, OffsetDateTime endsAt)
+    {
+        return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds, createdAt, createdBy, status,
+                cancelledBy, cancelledAt);
     }
 
     /**
