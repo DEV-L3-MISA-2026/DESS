@@ -1,5 +1,8 @@
 package com.dess.assessment.application.impl;
 
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -13,11 +16,17 @@ import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.RecordResultCommand;
 import com.dess.assessment.application.ResultService;
 import com.dess.assessment.application.spi.AssessmentRepository;
+import com.dess.assessment.application.spi.NotificationSender;
 import com.dess.assessment.application.spi.ResultCorrectionRepository;
+import com.dess.assessment.application.spi.ResultDeliveryRepository;
+import com.dess.assessment.application.spi.ResultPublicationRepository;
 import com.dess.assessment.application.spi.ResultRepository;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.Result;
 import com.dess.assessment.domain.ResultCorrection;
+import com.dess.assessment.domain.ResultDelivery;
+import com.dess.assessment.domain.ResultDeliveryStatus;
+import com.dess.assessment.domain.ResultPublication;
 import com.dess.assessment.domain.ResultStatus;
 import com.dess.assessment.presentation.EligibilityPresentation;
 import com.dess.assessment.exception.AssessmentNotFoundException;
@@ -44,16 +53,22 @@ public class ResultServiceImpl implements ResultService
     private final AssessmentRepository assessments;
     private final EligibilityService eligibilityService;
     private final ResultCorrectionRepository corrections;
+    private final ResultPublicationRepository publications;
+    private final ResultDeliveryRepository deliveries;
 
     @Inject
     public ResultServiceImpl(ResultRepository results, AssessmentRepository assessments,
                              EligibilityService eligibilityService,
-                             ResultCorrectionRepository corrections)
+                             ResultCorrectionRepository corrections,
+                             ResultPublicationRepository publications,
+                             ResultDeliveryRepository deliveries)
     {
         this.results = results;
         this.assessments = assessments;
         this.eligibilityService = eligibilityService;
         this.corrections = corrections;
+        this.publications = publications;
+        this.deliveries = deliveries;
     }
 
     @Override
@@ -166,6 +181,104 @@ public class ResultServiceImpl implements ResultService
         Result result = results.findById(id)
                 .orElseThrow(() -> new ResultNotFoundException("result not found: " + id));
         return new ResultDetail(result, corrections.findByResultId(id));
+    }
+
+    @Override
+    public ResultPublication publishResults(UUID assessmentId, String publishedBy)
+    {
+        if (assessmentId == null)
+        {
+            throw new IllegalArgumentException("assessmentId is required");
+        }
+        assessments.findById(assessmentId)
+                .orElseThrow(() -> new AssessmentNotFoundException(
+                        "assessment not found: " + assessmentId));
+        if (publications.findByAssessmentId(assessmentId).isPresent())
+        {
+            throw new IllegalArgumentException(
+                    "results for this assessment are already published");
+        }
+        ResultPublication publication = publications.save(
+                ResultPublication.publish(assessmentId, publishedBy));
+        for (Result result : results.findByAssessment(assessmentId))
+        {
+            deliveries.save(ResultDelivery.pending(assessmentId, result.studentPersonId()));
+        }
+        return publication;
+    }
+
+    @Override
+    public Optional<ResultPublication> publicationFor(UUID assessmentId)
+    {
+        if (assessmentId == null)
+        {
+            throw new IllegalArgumentException("assessmentId is required");
+        }
+        return publications.findByAssessmentId(assessmentId);
+    }
+
+    @Override
+    public List<ResultDelivery> deliveriesFor(UUID assessmentId)
+    {
+        if (assessmentId == null)
+        {
+            throw new IllegalArgumentException("assessmentId is required");
+        }
+        return deliveries.findByAssessmentId(assessmentId);
+    }
+
+    @Override
+    public List<ResultDelivery> notifyCandidates(UUID assessmentId, NotificationSender sender)
+    {
+        if (assessmentId == null)
+        {
+            throw new IllegalArgumentException("assessmentId is required");
+        }
+        if (sender == null)
+        {
+            throw new IllegalArgumentException("notification sender is required");
+        }
+        if (publications.findByAssessmentId(assessmentId).isEmpty())
+        {
+            throw new IllegalStateException("results for this assessment are not published yet");
+        }
+        List<ResultDelivery> updated = new ArrayList<>();
+        for (ResultDelivery delivery : deliveries.findByAssessmentId(assessmentId))
+        {
+            if (delivery.status() == ResultDeliveryStatus.SENT)
+            {
+                updated.add(delivery);
+                continue;
+            }
+            updated.add(deliver(delivery, sender));
+        }
+        return updated;
+    }
+
+    private ResultDelivery deliver(ResultDelivery delivery, NotificationSender sender)
+    {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        Result result = results.findByAssessmentAndStudent(delivery.assessmentId(),
+                delivery.studentPersonId()).orElse(null);
+        if (result == null)
+        {
+            return deliveries.save(delivery.failed("result not found", now));
+        }
+        try
+        {
+            NotificationSender.DeliveryOutcome outcome = sender.send(result);
+            if (outcome.delivered())
+            {
+                return deliveries.save(delivery.delivered(now));
+            }
+            return deliveries.save(delivery.failed(outcome.failureReason(), now));
+        }
+        catch (RuntimeException failure)
+        {
+            String reason = failure.getMessage() == null
+                    ? failure.getClass().getSimpleName() : failure.getMessage();
+            return deliveries.save(delivery.failed(reason, now));
+        }
     }
 
     private void checkScoreAgainstMaximum(java.math.BigDecimal score, ResultStatus status,
