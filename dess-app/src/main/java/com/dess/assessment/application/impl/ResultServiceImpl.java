@@ -1,5 +1,6 @@
 package com.dess.assessment.application.impl;
 
+import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -281,7 +282,7 @@ public class ResultServiceImpl implements ResultService
         }
     }
 
-    private void checkScoreAgainstMaximum(java.math.BigDecimal score, ResultStatus status,
+    private void checkScoreAgainstMaximum(BigDecimal score, ResultStatus status,
                                           Assessment assessment)
     {
         if (status == ResultStatus.SCORED && score != null

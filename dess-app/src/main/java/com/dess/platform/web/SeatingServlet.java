@@ -160,7 +160,8 @@ public class SeatingServlet extends HttpServlet
                 .toList();
 
         SeatingView view = new SeatingView(sessionId.toString(), sessionLabel, candidates,
-                seats, canWrite(request), seatForm, seatErrors);
+                seats, Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
+                seatForm, seatErrors);
 
         Views.render(request, response, view);
     }
@@ -251,13 +252,5 @@ public class SeatingServlet extends HttpServlet
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         showPage(request, response, seatForm, seatErrors);
-    }
-
-    private boolean canWrite(HttpServletRequest request)
-    {
-        var user = Web.currentUser(request);
-
-        return user != null && authorizationService.isPermitted(user.toAccount(),
-                RoleCatalog.ACADEMIC_WRITE);
     }
 }

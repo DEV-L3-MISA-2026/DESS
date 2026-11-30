@@ -1,8 +1,6 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -50,8 +48,6 @@ import com.dess.security.domain.RoleCatalog;
 public class ResultsServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/results";
-    private static final DateTimeFormatter DATE_TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     @Inject
     private ExamSessionService examSessionService;
@@ -159,10 +155,8 @@ public class ResultsServlet extends HttpServlet
                             session.candidatePersonIds().size(),
                             recordedByAssessment.get(session.assessmentId()));
                     return new ResultRow(
-                            DATE_TIME.format(session.startsAt()
-                                    .withOffsetSameInstant(ZoneOffset.UTC)),
-                            DATE_TIME.format(session.endsAt()
-                                    .withOffsetSameInstant(ZoneOffset.UTC)),
+                            Web.moment(session.startsAt()),
+                            Web.moment(session.endsAt()),
                             roomLabels.getOrDefault(session.roomId(), "Unknown room"),
                             session.candidatePersonIds().size(),
                             Badge.of(progress.tone(), progress.label()));
@@ -178,7 +172,8 @@ public class ResultsServlet extends HttpServlet
             publications.add(publicationRow(assessmentId, assessmentLabels));
         }
 
-        ResultsView view = new ResultsView(sessions, publications, canWrite(request));
+        ResultsView view = new ResultsView(sessions, publications,
+                Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE));
 
         Views.render(request, response, view);
     }
@@ -204,8 +199,7 @@ public class ResultsServlet extends HttpServlet
         Badge badge = publication == null
                 ? Badge.of("off", "Not published")
                 : Badge.of("ok", "Published on "
-                        + DATE_TIME.format(publication.publishedAt()
-                                .withOffsetSameInstant(ZoneOffset.UTC))
+                        + Web.moment(publication.publishedAt())
                         + " UTC by " + publication.publishedBy());
 
         long sent = deliveries.stream()
@@ -219,8 +213,7 @@ public class ResultsServlet extends HttpServlet
                 .map(delivery -> new DeliveryRow(delivery.studentPersonId(),
                         deliveryLabel(delivery.status()),
                         delivery.attemptedAt() == null ? ""
-                                : DATE_TIME.format(delivery.attemptedAt()
-                                        .withOffsetSameInstant(ZoneOffset.UTC)),
+                                : Web.moment(delivery.attemptedAt()),
                         delivery.failureReason() == null ? "" : delivery.failureReason()))
                 .toList();
 
@@ -238,13 +231,5 @@ public class ResultsServlet extends HttpServlet
             case SENT -> "Sent";
             case FAILED -> "Failed";
         };
-    }
-
-    private boolean canWrite(HttpServletRequest request)
-    {
-        var user = Web.currentUser(request);
-
-        return user != null && authorizationService.isPermitted(user.toAccount(),
-                RoleCatalog.ACADEMIC_WRITE);
     }
 }

@@ -3,7 +3,6 @@ package com.dess.platform.web;
 import java.io.IOException;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -35,9 +34,6 @@ import com.dess.scheduling.application.RoomService;
 @WebServlet("/app/examinations")
 public class ExaminationsServlet extends HttpServlet
 {
-    private static final DateTimeFormatter TIME =
-            DateTimeFormatter.ofPattern("HH:mm");
-
     @Inject
     private ExamSessionService examSessionService;
 
@@ -63,10 +59,8 @@ public class ExaminationsServlet extends HttpServlet
 
         Map<String, List<SessionRow>> byRoom = examSessionService.findByDay(day).stream()
                 .map(session -> new SessionRow(
-                        TIME.format(session.startsAt()
-                                .withOffsetSameInstant(ZoneOffset.UTC)),
-                        TIME.format(session.endsAt()
-                                .withOffsetSameInstant(ZoneOffset.UTC)),
+                        Web.moment(session.startsAt()),
+                        Web.moment(session.endsAt()),
                         roomLabels.getOrDefault(session.roomId(), "Unknown room"),
                         session.candidatePersonIds().size(),
                         session.invigilatorPersonIds().size()))

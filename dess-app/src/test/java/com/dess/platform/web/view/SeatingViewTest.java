@@ -18,7 +18,7 @@ class SeatingViewTest
         assertEquals("2 seats assigned. Times are in UTC.", view.getCountLabel());
         assertEquals(2, view.getSeats().size());
         assertEquals("11111111-1111-1111-1111-111111111111", view.getSessionId());
-        assertTrue(view.getChrome().isWritable());
+        assertTrue(view.getChrome().writable());
     }
 
     @Test
