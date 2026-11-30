@@ -13,6 +13,9 @@ public final class ManagedSessionRow
     private final int candidateCount;
     private final String invigilators;
     private final Badge booking;
+    private final String createdBy;
+    private final String cancelledLabel;
+    private final boolean cancelled;
 
     /**
      * @param id session id
@@ -22,9 +25,13 @@ public final class ManagedSessionRow
      * @param room room label
      * @param candidateCount linked candidates
      * @param invigilators comma-separated invigilator ids
+     * @param createdBy the account that created the session
+     * @param cancelledLabel who cancelled the session and when, empty when active
+     * @param cancelled whether the session was cancelled
      */
     public ManagedSessionRow(String id, String assessment, String startsAt, String endsAt,
-                             String room, int candidateCount, String invigilators)
+                             String room, int candidateCount, String invigilators,
+                             String createdBy, String cancelledLabel, boolean cancelled)
     {
         this.id = Objects.requireNonNull(id, "id is required");
         this.assessment = Objects.requireNonNull(assessment, "assessment is required");
@@ -33,7 +40,11 @@ public final class ManagedSessionRow
         this.room = Objects.requireNonNull(room, "room is required");
         this.candidateCount = candidateCount;
         this.invigilators = Objects.requireNonNull(invigilators, "invigilators is required");
-        this.booking = Badge.confirmed();
+        this.booking = cancelled ? Badge.booking(false) : Badge.confirmed();
+        this.createdBy = Objects.requireNonNull(createdBy, "createdBy is required");
+        this.cancelledLabel =
+                Objects.requireNonNull(cancelledLabel, "cancelledLabel is required");
+        this.cancelled = cancelled;
     }
 
     public String getId()
@@ -71,8 +82,23 @@ public final class ManagedSessionRow
         return invigilators;
     }
 
+    public boolean isCancelled()
+    {
+        return cancelled;
+    }
+
     public Badge getBooking()
     {
         return booking;
+    }
+
+    public String getCreatedBy()
+    {
+        return createdBy;
+    }
+
+    public String getCancelledLabel()
+    {
+        return cancelledLabel;
     }
 }

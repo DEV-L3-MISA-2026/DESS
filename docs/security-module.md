@@ -1,8 +1,9 @@
 # Security module
 
 Status: **working for local development**. Accounts, login, roles, CSRF checks and request
-filtering are implemented. Accounts are held in memory; database persistence still needs an
-architecture decision.
+filtering are implemented. Accounts are stored in PostgreSQL, in the `security_account` table
+created by Flyway migration `V20261129_1600`. The in-memory repository is kept as a CDI
+alternative for tests and explicit switches.
 
 ## Layout
 
@@ -26,7 +27,11 @@ com.dess.security/
 │       └── UserManagementServiceImpl.java
 ├── infrastructure/
 │   ├── password/Pbkdf2PasswordEncoder.java
-│   ├── persistence/InMemoryUserAccountRepository.java
+│   ├── persistence/
+│   │   ├── JpaUserAccountRepository.java   # active store
+│   │   ├── SecurityAccountEntity.java
+│   │   ├── AccountBootstrap.java           # first-start seeding
+│   │   └── InMemoryUserAccountRepository.java  # CDI alternative
 │   └── session/
 └── web/
     ├── SessionUser.java            # what the session stores
@@ -56,7 +61,7 @@ com.dess.security/
 | Area | Behaviour |
 | --- | --- |
 | Passwords | PBKDF2-HMAC-SHA256, 210 000 iterations, 16-byte random salt per account, 256-bit hash, constant-time comparison. Encoded as `pbkdf2-sha256$iterations$salt$hash`. |
-| Accounts | Stored in memory. `admin` and `professor` are seeded only when `DESS_ADMIN_PASSWORD` and `DESS_PROFESSOR_PASSWORD` are set. No password ships in the code. `ops/dev/seed-accounts.sh` writes local test values to `.env` for both roles. |
+| Accounts | Stored in `security_account`. `admin` and `professor` are seeded only on first start, when the table is empty, and only when `DESS_ADMIN_PASSWORD` and `DESS_PROFESSOR_PASSWORD` are set. A restart never resets a stored password. No password ships in the code. `ops/dev/seed-accounts.sh` writes local test values to `.env` for both roles. |
 | Login | `POST /login` with a CSRF token. Success sends the browser to `next` when that path is local, otherwise to `/app`. |
 | Session | Stores `SessionUser` (id, username, display name, roles). The session id changes after sign-in. The cookie is HTTP-only and the session expires after 30 minutes. |
 | Logout | `POST /logout` with a CSRF token; it invalidates the session. |
@@ -80,10 +85,12 @@ URLs.
 
 ## What is missing
 
-- Account persistence. Accounts are lost on restart, and the security page only creates them.
-- A Flyway migration and a JPA entity for `app_user`. The `app_user` table exists but nothing
-  maps it yet. Adding the mapping and migration needs Sergio's approval.
-- Password policy, self-service password change and password reset.
+- A JPA entity for `app_user`. The `app_user` table belongs to `people` and is not mapped yet.
+  Security accounts live in their own `security_account` table instead.
+- Password policy and password reset. A signed-in account can change its own password through
+  `POST /api/auth/password`; there is no reset for a forgotten password.
+- Seeding is first start only. To start over with an empty account table, delete the rows from
+  `security_account` and restart with the environment variables set.
 - Editing and deactivating accounts from the page. The service supports it; the page does not.
 - Audit logging for sign-in, sign-out and account changes.
 - Concurrent-session control beyond sign-out.
@@ -91,11 +98,10 @@ URLs.
 
 ## Decisions needed before further work
 
-1. **Account storage.** Choose between a JPA entity mapped to `app_user` and reading accounts
-   through a dedicated store. JPA would add a migration and entity under
-   `security.infrastructure.persistence`. `ArchitectureTest` allows JPA only in the
-   infrastructure, cdi and application/impl packages of the modules it knows; security would
-   have to be added to those allowances on purpose.
+1. **Account storage.** Decided: accounts live in their own `security_account` table, not in
+   `people.app_user`, so the security module never writes another module's table. The entity
+   and repository sit in `security.infrastructure.persistence`; `ArchitectureTest` keeps the
+   security domain free of JPA, REST and Servlet imports.
 2. **Role model.** The plan gives `security` a dependency on `people`. The code does not use it
    yet. Decide whether accounts link to person records.
 3. **Production use.** The application is local-only: no TLS, no credential store and no
@@ -103,5 +109,5 @@ URLs.
 
 ## Next step
 
-Decide the account storage approach. Then persist accounts, keep the environment seeding for
-the first start, and extend the security page to edit, deactivate and delete accounts.
+Extend the security page to edit, deactivate and delete accounts, then add sign-in audit
+logging.

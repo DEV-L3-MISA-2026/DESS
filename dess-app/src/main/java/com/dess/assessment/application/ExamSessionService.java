@@ -1,11 +1,13 @@
 package com.dess.assessment.application;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.domain.SeatAssignment;
 
 /**
  * @brief Exam sessions of the assessment module.
@@ -22,10 +24,11 @@ public interface ExamSessionService
      * @param roomId room id
      * @param startsAt start instant, converted to UTC
      * @param endsAt end instant, converted to UTC
+     * @param createdBy the account creating the session
      * @return the persisted session
      */
     ExamSession create(UUID assessmentId, UUID roomId,
-                       OffsetDateTime startsAt, OffsetDateTime endsAt);
+                       OffsetDateTime startsAt, OffsetDateTime endsAt, String createdBy);
 
     /**
      * @brief Creates a session and reserves its room and invigilators.
@@ -35,11 +38,12 @@ public interface ExamSessionService
      * @param endsAt end instant, converted to UTC
      * @param invigilatorPersonIds person ids of the invigilators; every id must
      *        belong to a professor, otherwise the call fails and nothing is stored
+     * @param createdBy the account creating the session
      * @return the persisted session
      */
     ExamSession create(UUID assessmentId, UUID roomId,
                        OffsetDateTime startsAt, OffsetDateTime endsAt,
-                       List<Long> invigilatorPersonIds);
+                       List<Long> invigilatorPersonIds, String createdBy);
 
     /**
      * @brief Replaces the invigilators and their reservations.
@@ -70,10 +74,31 @@ public interface ExamSessionService
                            OffsetDateTime startsAt, OffsetDateTime endsAt);
 
     /**
-     * @brief Releases the booking and removes the session.
+     * @brief Releases the booking and keeps the session, marked as cancelled.
+     *
+     * <p>The cancelled session stays readable and names who cancelled it
+     * and when, so the audit trail is never lost. Cancelling an already
+     * cancelled session is rejected.
      * @param sessionId session id
+     * @param cancelledBy the account cancelling the session
      */
-    void cancel(UUID sessionId);
+    void cancel(UUID sessionId, String cancelledBy);
+
+    /**
+     * @brief Assigns a seat to a candidate of the session.
+     * @param sessionId session id
+     * @param personId candidate person id
+     * @param seatNumber seat number, unique within the session
+     * @return the stored assignment; assigning again moves the candidate
+     */
+    SeatAssignment assignSeat(UUID sessionId, long personId, int seatNumber);
+
+    /**
+     * @brief Seating list of one session.
+     * @param sessionId session id
+     * @return the session's assignments, lowest seat number first
+     */
+    List<SeatAssignment> seatingList(UUID sessionId);
 
     /**
      * @param id session id
@@ -82,7 +107,13 @@ public interface ExamSessionService
     Optional<ExamSession> findById(UUID id);
 
     /**
-     * @return all stored sessions, newest first
+     * @return all stored sessions, cancelled ones included, newest first
      */
     List<ExamSession> findAll();
+
+    /**
+     * @param day UTC calendar day of the session start
+     * @return the sessions starting on that day, earliest first
+     */
+    List<ExamSession> findByDay(LocalDate day);
 }
