@@ -96,30 +96,10 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
-                <configuration>
-                    <testExcludes>
-                        <!--
-                            ExamSessionConcurrencyTest est temporairement exclu car son constructeur
-                            ne correspond plus à ExamSessionServiceImpl (cassé par feat/issue-127).
-                            À réactiver quand l'auteur de cette branche corrigera son test.
-                        -->
-                        <testExclude>**/ExamSessionConcurrencyTest.java</testExclude>
-                    </testExcludes>
-                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
-                <configuration>
-                    <!--
-                        ExamSessionConcurrencyTest est temporairement exclu car son constructeur
-                        ne correspond plus à ExamSessionServiceImpl (cassé par feat/issue-127).
-                        À réactiver quand l'auteur de cette branche corrigera son test.
-                    -->
-                    <excludes>
-                        <exclude>**/ExamSessionConcurrencyTest.java</exclude>
-                    </excludes>
-                </configuration>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
