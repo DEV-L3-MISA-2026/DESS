@@ -7,6 +7,7 @@ import com.dess.security.domain.UserAccount;
 import com.dess.security.domain.UserAccountRepository;
 import com.dess.security.infrastructure.password.Pbkdf2PasswordEncoder;
 import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.inject.Alternative;
 
 import java.util.Comparator;
 import java.util.List;
@@ -25,6 +26,7 @@ import java.util.logging.Logger;
  * the application starts without accounts and the login page explains how to create
  * them.</p>
  */
+@Alternative
 @ApplicationScoped
 public class InMemoryUserAccountRepository implements UserAccountRepository
 {
