@@ -24,4 +24,5 @@ public class InMemoryPeopleService implements PeopleService {
     @Override public Optional<Person> findByEmail(String email) { return Optional.empty(); }
     @Override public List<StudentProfile> listStudents() { return List.of(); }
     @Override public boolean studentExists(long id) { return studentExists && id == 1L; }
+    @Override public boolean teacherExists(long id) { return false; }
 }

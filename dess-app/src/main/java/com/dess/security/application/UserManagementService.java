@@ -75,6 +75,15 @@ public interface UserManagementService
     void changePassword(String id, String rawPassword);
 
     /**
+     * Replaces the password of a signed-in account after verifying the current password (Issue #70).
+     *
+     * @param id account identifier
+     * @param currentPassword current plain password to verify
+     * @param newPassword new plain password
+     */
+    void changeOwnPassword(String id, String currentPassword, String newPassword);
+
+    /**
      * Activates or deactivates an account.
      *
      * @param id account identifier

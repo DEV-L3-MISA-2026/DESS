@@ -12,8 +12,8 @@ public final class SessionRow
     private final int invigilatorCount;
 
     /**
-     * @param startsAt formatted UTC start
-     * @param endsAt formatted UTC end
+     * @param startsAt UTC start time, HH:mm; the day is shown by the page
+     * @param endsAt UTC end time, HH:mm
      * @param room room label
      * @param candidateCount linked candidates
      * @param invigilatorCount assigned invigilators

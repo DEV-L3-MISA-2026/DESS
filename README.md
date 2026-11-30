@@ -19,7 +19,7 @@ The plan is in [docs/PMP.md](docs/PMP.md); the architecture summary is in
 | Area | State |
 | --- | --- |
 | Institution module | Working: XML config, validation, graph editor and export. |
-| Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks and request filtering. Accounts are held in memory. |
+| Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks and request filtering. Accounts are stored in PostgreSQL. |
 | People, academic, scheduling | Working through JSP pages: lists and create forms backed by JPA. |
 | Assessment | Package placeholder. |
 | REST API | Health endpoint only; domain endpoints are not implemented. |
@@ -128,8 +128,9 @@ cp .env.example .env
 | `DESS_PROFESSOR_PASSWORD` | none | Password of the initial `professor` account. No account is created when it is unset |
 | `DESS_INSTITUTION_CONFIG` | `config/institution.xml` | Institution XML file used by the graph editor |
 
-Initial accounts live in memory. They are recreated on every restart, and accounts created from
-the security page are lost when the application restarts.
+The initial accounts are seeded into the `security_account` table only on first start, when the
+table is empty. A restart keeps the stored accounts and their passwords. To seed again, delete the
+rows from `security_account` and restart with the variables set.
 
 For local testing, seed one account per role with:
 
@@ -369,9 +370,9 @@ from Bash.
   `jakarta.persistence.schema-generation.database.action=none` and
   `hibernate.hbm2ddl.auto=none`.
 
-Entities exist for the people, academic and scheduling modules under their `infrastructure`
-packages. Security accounts are still held in memory. Request account persistence before adding
-an entity or migration for them. Flyway is the only component that changes the database schema.
+Entities exist for the people, academic, scheduling, assessment and security modules under their
+`infrastructure` packages. Security accounts live in their own `security_account` table, not in
+`people.app_user`. Flyway is the only component that changes the database schema.
 
 ## Branches and contributions
 
