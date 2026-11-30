@@ -1,5 +1,6 @@
 package com.dess.assessment.application;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -34,7 +35,8 @@ public interface ExamSessionService
      * @param roomId room id
      * @param startsAt start instant, converted to UTC
      * @param endsAt end instant, converted to UTC
-     * @param invigilatorPersonIds person ids of the invigilators
+     * @param invigilatorPersonIds person ids of the invigilators; every id must
+     *        belong to a professor, otherwise the call fails and nothing is stored
      * @return the persisted session
      */
     ExamSession create(UUID assessmentId, UUID roomId,
@@ -44,7 +46,7 @@ public interface ExamSessionService
     /**
      * @brief Replaces the invigilators and their reservations.
      * @param sessionId session id
-     * @param invigilatorPersonIds new person ids
+     * @param invigilatorPersonIds new person ids; every id must belong to a professor
      * @return the updated session
      */
     ExamSession withInvigilators(UUID sessionId, List<Long> invigilatorPersonIds);
@@ -52,10 +54,22 @@ public interface ExamSessionService
     /**
      * @brief Links candidates once eligibility is known.
      * @param sessionId session id
-     * @param candidatePersonIds new person ids
+     * @param candidatePersonIds new person ids; the room capacity is rechecked
+     *        against the new candidate count
      * @return the updated session
      */
     ExamSession withCandidates(UUID sessionId, List<Long> candidatePersonIds);
+
+    /**
+     * @brief Moves a session to another room and time range.
+     * @param sessionId session id
+     * @param roomId new room id
+     * @param startsAt new start instant, converted to UTC
+     * @param endsAt new end instant, converted to UTC
+     * @return the updated session; on conflict the session stays at its old time
+     */
+    ExamSession reschedule(UUID sessionId, UUID roomId,
+                           OffsetDateTime startsAt, OffsetDateTime endsAt);
 
     /**
      * @brief Releases the booking and removes the session.
@@ -89,4 +103,10 @@ public interface ExamSessionService
      * @return all stored sessions, newest first
      */
     List<ExamSession> findAll();
+
+    /**
+     * @param day UTC calendar day of the session start
+     * @return the sessions starting on that day, earliest first
+     */
+    List<ExamSession> findByDay(LocalDate day);
 }

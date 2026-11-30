@@ -1,5 +1,8 @@
 package com.dess.assessment.infrastructure.persistence;
 
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -55,6 +58,21 @@ public class JpaExamSessionRepository implements ExamSessionRepository
         return entityManager.createQuery(
                         "select s from ExamSessionEntity s order by s.startsAt desc",
                         ExamSessionEntity.class)
+                .getResultList().stream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public List<ExamSession> findByDay(LocalDate day)
+    {
+        OffsetDateTime from = day.atStartOfDay().atOffset(ZoneOffset.UTC);
+        OffsetDateTime to = day.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        return entityManager.createQuery(
+                        "select s from ExamSessionEntity s "
+                                + "where s.startsAt >= :from and s.startsAt < :to "
+                                + "order by s.startsAt asc",
+                        ExamSessionEntity.class)
+                .setParameter("from", from)
+                .setParameter("to", to)
                 .getResultList().stream().map(this::toDomain).toList();
     }
 

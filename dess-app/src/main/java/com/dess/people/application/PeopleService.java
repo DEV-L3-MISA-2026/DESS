@@ -26,6 +26,12 @@ public interface PeopleService {
 
     List<StudentProfile> listStudents();
 
+    /**
+     * @param id person id
+     * @return true when the person has a teacher profile
+     */
+    boolean teacherExists(long id);
+
     default List<StudentProfile> listStudentsIncludingInactive() {
         return listStudents();
     }

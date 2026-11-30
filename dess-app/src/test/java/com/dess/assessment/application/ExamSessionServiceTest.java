@@ -1,13 +1,16 @@
 package com.dess.assessment.application;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -23,16 +26,29 @@ import com.dess.assessment.application.spi.SeatAssignmentRepository;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.domain.SeatAssignment;
+import com.dess.people.application.CreateStudentCommand;
+import com.dess.people.application.CreateTeacherCommand;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.people.domain.StudentProfile;
+import com.dess.people.domain.TeacherProfile;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.ResourceRef;
+import com.dess.scheduling.domain.Room;
+
+import java.time.LocalDate;
+import com.dess.scheduling.application.RoomAvailability;
 
 class ExamSessionServiceTest
 {
     private FakeExamSessionRepository repository;
     private FakeBookingService bookingService;
+    private FakeRoomService roomService;
+    private FakePeopleService peopleService;
     private FakeSeatAssignmentRepository seats;
     private ExamSessionServiceImpl service;
 
@@ -41,8 +57,11 @@ class ExamSessionServiceTest
     {
         repository = new FakeExamSessionRepository();
         bookingService = new FakeBookingService();
+        roomService = new FakeRoomService();
+        peopleService = new FakePeopleService();
         seats = new FakeSeatAssignmentRepository();
-        service = new ExamSessionServiceImpl(repository, bookingService, seats);
+        service = new ExamSessionServiceImpl(repository, bookingService, roomService,
+                peopleService, seats);
     }
 
     @Test
@@ -78,6 +97,52 @@ class ExamSessionServiceTest
         assertTrue(slots.stream().anyMatch(s -> s.resourceId().equals(roomId)));
         assertTrue(slots.stream().anyMatch(s -> s.resourceId().equals(ResourceRef.personId(11L).id())));
         assertTrue(slots.stream().anyMatch(s -> s.resourceId().equals(ResourceRef.personId(12L).id())));
+    }
+
+    @Test
+    void rejectsStudentInvigilatorAndDoesNotPersistSession()
+    {
+        peopleService.asStudent(21L);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.create(UUID.randomUUID(), UUID.randomUUID(),
+                        date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                        List.of(21L)));
+
+        assertEquals("invigilator 21 is not a professor", exception.getMessage());
+        assertTrue(service.findAll().isEmpty());
+        assertTrue(bookingService.findAll().isEmpty());
+    }
+
+    @Test
+    void rejectsUnknownInvigilatorAndNamesTheId()
+    {
+        peopleService.asUnknown(99L);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.create(UUID.randomUUID(), UUID.randomUUID(),
+                        date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                        List.of(99L)));
+
+        assertEquals("invigilator not found: 99", exception.getMessage());
+        assertTrue(service.findAll().isEmpty());
+    }
+
+    @Test
+    void rejectsStudentOnInvigilatorChangeAndKeepsPreviousInvigilators()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"), List.of(11L));
+        UUID bookingId = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id()).get(0).id();
+        peopleService.asStudent(21L);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.withInvigilators(created.id(), List.of(21L)));
+
+        assertEquals(List.of(11L),
+                service.findById(created.id()).orElseThrow().invigilatorPersonIds());
+        assertEquals(BookingStatus.ACTIVE, bookingService.bookings.get(bookingId).status());
     }
 
     @Test
@@ -149,6 +214,121 @@ class ExamSessionServiceTest
     }
 
     @Test
+    void conflictingMoveKeepsOldTimeAndBooking()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        bookingService.create(BookingService.TEACHING_SESSION_OWNER, UUID.randomUUID(),
+                date("2026-11-23T12:00:00Z"), date("2026-11-23T14:00:00Z"),
+                List.of(new BookingService.ResourceRequest("ROOM", roomId)));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.reschedule(created.id(), roomId,
+                        date("2026-11-23T12:00:00Z"), date("2026-11-23T14:00:00Z")));
+
+        ExamSession kept = service.findById(created.id()).orElseThrow();
+        assertEquals(date("2026-11-23T09:00:00Z"), kept.startsAt());
+        assertEquals(date("2026-11-23T11:00:00Z"), kept.endsAt());
+        List<Booking> bookings = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id());
+        assertEquals(1, bookings.stream().filter(b -> b.status() == BookingStatus.ACTIVE).count());
+    }
+
+    @Test
+    void conflictingMoveKeepsOldInvigilatorBooking()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withInvigilators(created.id(), List.of(11L));
+        bookingService.create(BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z"),
+                List.of(new BookingService.ResourceRequest("PERSON",
+                        ResourceRef.personId(11L).id())));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.reschedule(created.id(), roomId,
+                        date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z")));
+
+        ExamSession kept = service.findById(created.id()).orElseThrow();
+        assertEquals(List.of(11L), kept.invigilatorPersonIds());
+        List<Booking> active = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id()).stream().filter(b -> b.status() == BookingStatus.ACTIVE).toList();
+        assertEquals(1, active.size());
+        List<BookingSlot> slots = bookingService.findSlotsByBookingId(active.get(0).id());
+        assertEquals(2, slots.size());
+    }
+
+    @Test
+    void successfulMoveFreesOldSlot()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+
+        ExamSession moved = service.reschedule(created.id(), roomId,
+                date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z"));
+
+        assertEquals(date("2026-11-23T13:00:00Z"), moved.startsAt());
+        assertEquals(date("2026-11-23T15:00:00Z"), moved.endsAt());
+        List<Booking> bookings = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id());
+        assertEquals(1, bookings.stream().filter(b -> b.status() == BookingStatus.CANCELLED).count());
+        assertEquals(1, bookings.stream().filter(b -> b.status() == BookingStatus.ACTIVE).count());
+        service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+    }
+
+    @Test
+    void failedInvigilatorChangeKeepsPreviousInvigilatorsAndBooking()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withInvigilators(created.id(), List.of(11L));
+        bookingService.create(BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                List.of(new BookingService.ResourceRequest("PERSON",
+                        ResourceRef.personId(12L).id())));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.withInvigilators(created.id(), List.of(12L)));
+
+        assertEquals(List.of(11L),
+                service.findById(created.id()).orElseThrow().invigilatorPersonIds());
+        List<Booking> bookings = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id());
+        List<Booking> active = bookings.stream()
+                .filter(b -> b.status() == BookingStatus.ACTIVE).toList();
+        assertEquals(1, active.size());
+        List<BookingSlot> slots = bookingService.findSlotsByBookingId(active.get(0).id());
+        assertEquals(2, slots.size());
+        assertTrue(slots.stream().anyMatch(s -> s.resourceId().equals(roomId)));
+        assertTrue(slots.stream().anyMatch(s -> s.resourceId().equals(ResourceRef.personId(11L).id())));
+    }
+
+    @Test
+    void failedInvigilatorChangeKeepsTheRoomBooked()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withInvigilators(created.id(), List.of(11L));
+        bookingService.create(BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                List.of(new BookingService.ResourceRequest("PERSON",
+                        ResourceRef.personId(12L).id())));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.withInvigilators(created.id(), List.of(12L)));
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.create(UUID.randomUUID(), roomId,
+                        date("2026-11-23T10:00:00Z"), date("2026-11-23T12:00:00Z")));
+    }
+
+    @Test
     void linksCandidatesWithoutChangingTheBooking()
     {
         ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
@@ -160,6 +340,73 @@ class ExamSessionServiceTest
 
         assertEquals(List.of(21L, 22L), updated.candidatePersonIds());
         assertEquals(BookingStatus.ACTIVE, bookingService.bookings.get(bookingId).status());
+    }
+
+    @Test
+    void rejectsMoveIntoUndersizedRoomAndKeepsTheOldBooking()
+    {
+        UUID roomId = UUID.randomUUID();
+        UUID smallRoomId = UUID.randomUUID();
+        roomService.room(smallRoomId, "B202", 1);
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withCandidates(created.id(), List.of(21L, 22L));
+        UUID bookingId = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id()).get(0).id();
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.reschedule(created.id(), smallRoomId,
+                        date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z")));
+
+        assertEquals("room capacity is insufficient: room B202 holds 1, 2 candidates",
+                exception.getMessage());
+        ExamSession kept = service.findById(created.id()).orElseThrow();
+        assertEquals(roomId, kept.roomId());
+        assertEquals(date("2026-11-23T09:00:00Z"), kept.startsAt());
+        assertEquals(BookingStatus.ACTIVE, bookingService.bookings.get(bookingId).status());
+    }
+
+    @Test
+    void rejectsUndersizedRoomWhenCandidatesGrow()
+    {
+        UUID roomId = UUID.randomUUID();
+        roomService.room(roomId, "A101", 2);
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        UUID bookingId = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                created.id()).get(0).id();
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.withCandidates(created.id(), List.of(21L, 22L, 23L)));
+
+        assertEquals("room capacity is insufficient: room A101 holds 2, 3 candidates",
+                exception.getMessage());
+        assertTrue(service.findById(created.id()).orElseThrow().candidatePersonIds().isEmpty());
+        assertEquals(BookingStatus.ACTIVE, bookingService.bookings.get(bookingId).status());
+    }
+
+    @Test
+    void acceptsRoomAtExactCapacity()
+    {
+        UUID roomId = UUID.randomUUID();
+        roomService.room(roomId, "A101", 2);
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+
+        ExamSession updated = service.withCandidates(created.id(), List.of(21L, 22L));
+
+        assertEquals(List.of(21L, 22L), updated.candidatePersonIds());
+    }
+
+    @Test
+    void unknownRoomSkipsCapacityCheck()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+
+        ExamSession updated = service.withCandidates(created.id(), List.of(21L, 22L, 23L));
+
+        assertEquals(List.of(21L, 22L, 23L), updated.candidatePersonIds());
     }
 
     @Test
@@ -274,6 +521,23 @@ class ExamSessionServiceTest
     }
 
     @Test
+    void findByDayReturnsOnlyThatDaysSessions()
+    {
+        service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        ExamSession late = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T23:30:00Z"), date("2026-11-24T00:30:00Z"));
+        service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-24T09:00:00Z"), date("2026-11-24T11:00:00Z"));
+
+        List<ExamSession> day = service.findByDay(LocalDate.parse("2026-11-23"));
+
+        assertEquals(2, day.size());
+        assertEquals(date("2026-11-23T09:00:00Z"), day.get(0).startsAt());
+        assertTrue(day.stream().anyMatch(session -> session.id().equals(late.id())));
+    }
+
+    @Test
     void listsNewestFirst()
     {
         service.create(UUID.randomUUID(), UUID.randomUUID(),
@@ -324,9 +588,120 @@ class ExamSessionServiceTest
         }
 
         @Override
+        public List<ExamSession> findByDay(LocalDate day)
+        {
+            return sessions.values().stream()
+                    .filter(session -> session.startsAt().toLocalDate().equals(day))
+                    .sorted(Comparator.comparing(ExamSession::startsAt))
+                    .toList();
+        }
+
+        @Override
         public void delete(UUID id)
         {
             sessions.remove(id);
+        }
+    }
+
+    private static class FakeRoomService implements RoomService
+    {
+        private final Map<UUID, Room> rooms = new LinkedHashMap<>();
+
+        void room(UUID id, String code, int capacity)
+        {
+            rooms.put(id, new Room(id, code, "Salle " + code, capacity));
+        }
+
+        @Override
+        public Room create(String code, String name, int capacity)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Room update(UUID id, String name, int capacity)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Optional<Room> findById(UUID id)
+        {
+            return Optional.ofNullable(rooms.get(id));
+        }
+
+        @Override
+        public Optional<Room> findByCode(String code)
+        {
+            return rooms.values().stream().filter(room -> room.code().equals(code)).findFirst();
+        }
+
+        @Override
+        public List<Room> findAll()
+        {
+            return List.copyOf(rooms.values());
+        }
+    }
+
+    private static class FakePeopleService implements PeopleService
+    {
+        private final Set<Long> students = new HashSet<>();
+        private final Set<Long> unknown = new HashSet<>();
+
+        void asStudent(long id)
+        {
+            students.add(id);
+        }
+
+        void asUnknown(long id)
+        {
+            unknown.add(id);
+        }
+
+        @Override
+        public StudentProfile createStudent(CreateStudentCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public TeacherProfile createTeacher(CreateTeacherCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Optional<Person> findById(long id)
+        {
+            if (unknown.contains(id))
+            {
+                return Optional.empty();
+            }
+            return Optional.of(new Person(id, "person" + id + "@dess.mg", "Last", "First", true));
+        }
+
+        @Override
+        public Optional<Person> findByEmail(String email)
+        {
+            return Optional.empty();
+        }
+
+        @Override
+        public List<StudentProfile> listStudents()
+        {
+            return List.of();
+        }
+
+        @Override
+        public boolean studentExists(long id)
+        {
+            return students.contains(id);
+        }
+
+        @Override
+        public boolean teacherExists(long id)
+        {
+            return !unknown.contains(id) && !students.contains(id);
         }
     }
 
@@ -346,7 +721,10 @@ class ExamSessionServiceTest
             {
                 if (!isAvailable(resource.resourceType(), resource.resourceId(), startsAt, endsAt))
                 {
-                    throw new IllegalArgumentException("resource is already booked for this time range");
+                    throw new IllegalArgumentException("the "
+                            + resource.resourceType().toLowerCase().replace('_', ' ')
+                            + " " + resource.resourceId()
+                            + " is already booked for this time range");
                 }
                 created.add(BookingSlot.create(booking.id(), resource.resourceType(),
                         resource.resourceId(), startsAt, endsAt));
@@ -408,6 +786,11 @@ class ExamSessionServiceTest
                     .filter(s -> s.resourceId().equals(resourceId))
                     .noneMatch(s -> s.startsAt().isBefore(endsAt) && s.endsAt().isAfter(startsAt));
         }
+        @Override
+public RoomAvailability findRoomAvailability(UUID roomId, LocalDate day)
+{
+    throw new UnsupportedOperationException("not used by the exam session tests");
+}
     }
 
     private static class FakeSeatAssignmentRepository implements SeatAssignmentRepository
