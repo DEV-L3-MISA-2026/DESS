@@ -29,11 +29,11 @@ CREATE TABLE security_account (
     -- mais c'est hors scope de cette issue.
     roles         VARCHAR(500) NOT NULL DEFAULT '',
 
-    CONSTRAINT pk_security_account PRIMARY KEY (id),
-
-    -- Garantit qu'on ne peut pas créer deux comptes avec le même username
-    CONSTRAINT uq_security_account_username UNIQUE (lower(username))
+    CONSTRAINT pk_security_account PRIMARY KEY (id)
 );
+
+-- Garantit l'unicité insensible à la casse du nom d'utilisateur
+CREATE UNIQUE INDEX uq_security_account_username ON security_account (lower(username));
 
 -- Commentaire de documentation sur la table
 COMMENT ON TABLE security_account IS
