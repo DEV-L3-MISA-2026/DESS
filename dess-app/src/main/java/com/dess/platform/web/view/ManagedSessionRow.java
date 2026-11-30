@@ -12,6 +12,7 @@ public final class ManagedSessionRow
     private final String room;
     private final int candidateCount;
     private final String invigilators;
+    private final boolean cancelled;
     private final Badge booking;
 
     /**
@@ -22,9 +23,11 @@ public final class ManagedSessionRow
      * @param room room label
      * @param candidateCount linked candidates
      * @param invigilators comma-separated invigilator ids
+     * @param cancelled whether the session was cancelled
      */
     public ManagedSessionRow(String id, String assessment, String startsAt, String endsAt,
-                             String room, int candidateCount, String invigilators)
+                             String room, int candidateCount, String invigilators,
+                             boolean cancelled)
     {
         this.id = Objects.requireNonNull(id, "id is required");
         this.assessment = Objects.requireNonNull(assessment, "assessment is required");
@@ -33,7 +36,8 @@ public final class ManagedSessionRow
         this.room = Objects.requireNonNull(room, "room is required");
         this.candidateCount = candidateCount;
         this.invigilators = Objects.requireNonNull(invigilators, "invigilators is required");
-        this.booking = Badge.confirmed();
+        this.cancelled = cancelled;
+        this.booking = cancelled ? Badge.booking(false) : Badge.confirmed();
     }
 
     public String getId()
@@ -69,6 +73,11 @@ public final class ManagedSessionRow
     public String getInvigilators()
     {
         return invigilators;
+    }
+
+    public boolean isCancelled()
+    {
+        return cancelled;
     }
 
     public Badge getBooking()

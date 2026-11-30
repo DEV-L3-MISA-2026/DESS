@@ -24,6 +24,7 @@ import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
+import com.dess.assessment.domain.ExamSessionStatus;
 import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.ExamSessionsView;
 import com.dess.platform.web.view.ManagedSessionRow;
@@ -335,7 +336,8 @@ public class ExamSessionsServlet extends HttpServlet
                         roomLabels.getOrDefault(session.roomId(), "Unknown room"),
                         session.candidatePersonIds().size(),
                         String.join(", ", session.invigilatorPersonIds()
-                                .stream().map(String::valueOf).toList())))
+                                .stream().map(String::valueOf).toList()),
+                        session.status() == ExamSessionStatus.CANCELLED))
                 .toList();
 
         String query = Web.param(request, "q");
@@ -345,6 +347,7 @@ public class ExamSessionsServlet extends HttpServlet
                 .toList();
 
         List<Option> selectableSessions = allSessions.stream()
+                .filter(session -> !session.isCancelled())
                 .map(session -> Option.of(session.getId(),
                         session.getStartsAt() + " - " + session.getRoom(),
                         session.getId().equals(invigilatorForm.get("sessionId"))))

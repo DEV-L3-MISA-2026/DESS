@@ -64,7 +64,7 @@
                             </td>
                             <td>
                                 <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions/seating?sessionId=<c:out value='${session.id}'/>">Seating</a>
-                                <c:if test="${canWrite}">
+                                <c:if test="${canWrite and not session.cancelled}">
                                     <button type="button" class="btn btn-danger btn-sm"
                                             data-cancel-session="<c:out value='${session.id}'/>">
                                         Cancel
@@ -226,7 +226,8 @@
             <div class="dialog-head">
                 <div>
                     <h2 id="cancel-session-title">Cancel exam session</h2>
-                    <p>This releases the booking and removes the session.</p>
+                    <p>This releases the booking and marks the session as cancelled.
+                    The session stays listed.</p>
                 </div>
             </div>
             <div class="dialog-body">

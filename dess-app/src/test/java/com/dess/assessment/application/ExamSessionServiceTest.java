@@ -25,6 +25,7 @@ import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.application.spi.SeatAssignmentRepository;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
+import com.dess.assessment.domain.ExamSessionStatus;
 import com.dess.assessment.domain.SeatAssignment;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
@@ -410,19 +411,63 @@ class ExamSessionServiceTest
     }
 
     @Test
-    void cancelReleasesBookingAndRemovesSession()
+    void cancelReleasesBookingAndKeepsSession()
     {
-        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
-                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"), List.of(11L));
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.withInvigilators(created.id(), List.of(11L));
 
         service.cancel(created.id());
 
-        assertTrue(service.findById(created.id()).isEmpty());
+        ExamSession kept = service.findById(created.id()).orElseThrow();
+        assertEquals(ExamSessionStatus.CANCELLED, kept.status());
+        assertEquals(List.of(11L), kept.invigilatorPersonIds());
+        assertEquals(1, service.findAll().size());
         Booking booking = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
                 created.id()).get(0);
         assertEquals(BookingStatus.CANCELLED, booking.status());
         assertTrue(bookingService.findSlotsByBookingId(booking.id()).stream()
                 .allMatch(s -> s.status() == BookingStatus.CANCELLED));
+        service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+    }
+
+    @Test
+    void cancelledSessionCannotChangeInvigilators()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.cancel(created.id());
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.withInvigilators(created.id(), List.of(11L)));
+    }
+
+    @Test
+    void cancelledSessionCannotChangeCandidates()
+    {
+        ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.cancel(created.id());
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.withCandidates(created.id(), List.of(21L)));
+    }
+
+    @Test
+    void cancelledSessionCannotBeRescheduled()
+    {
+        UUID roomId = UUID.randomUUID();
+        ExamSession created = service.create(UUID.randomUUID(), roomId,
+                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"));
+        service.cancel(created.id());
+
+        assertThrows(ExamSessionConflictException.class,
+                () -> service.reschedule(created.id(), roomId,
+                        date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z")));
+        assertEquals(ExamSessionStatus.CANCELLED,
+                service.findById(created.id()).orElseThrow().status());
     }
 
     @Test
@@ -594,12 +639,6 @@ class ExamSessionServiceTest
                     .filter(session -> session.startsAt().toLocalDate().equals(day))
                     .sorted(Comparator.comparing(ExamSession::startsAt))
                     .toList();
-        }
-
-        @Override
-        public void delete(UUID id)
-        {
-            sessions.remove(id);
         }
     }
 

@@ -41,6 +41,25 @@ class ExamSessionTest
     }
 
     @Test
+    void newSessionIsActiveAndCancellationKeepsItsFields()
+    {
+        ExamSession session = session();
+
+        assertEquals(ExamSessionStatus.ACTIVE, session.status());
+
+        ExamSession cancelled = session.cancelled();
+
+        assertEquals(ExamSessionStatus.CANCELLED, cancelled.status());
+        assertEquals(session.id(), cancelled.id());
+        assertEquals(session.assessmentId(), cancelled.assessmentId());
+        assertEquals(session.roomId(), cancelled.roomId());
+        assertEquals(session.startsAt(), cancelled.startsAt());
+        assertEquals(session.endsAt(), cancelled.endsAt());
+        assertEquals(session.candidatePersonIds(), cancelled.candidatePersonIds());
+        assertEquals(session.invigilatorPersonIds(), cancelled.invigilatorPersonIds());
+    }
+
+    @Test
     void movesToAnotherRoomAndTime()
     {
         ExamSession session = session();
@@ -54,6 +73,7 @@ class ExamSessionTest
         assertEquals(OffsetDateTime.parse("2026-11-24T15:00:00Z"), moved.endsAt());
         assertEquals(session.assessmentId(), moved.assessmentId());
         assertEquals(session.candidatePersonIds(), moved.candidatePersonIds());
+        assertEquals(ExamSessionStatus.ACTIVE, moved.status());
     }
 
     @Test
