@@ -63,6 +63,7 @@
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
                             <td>
+                                <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions/seating?sessionId=<c:out value='${session.id}'/>">Seating</a>
                                 <c:if test="${canWrite and not session.cancelled}">
                                     <button type="button" class="btn btn-danger btn-sm"
                                             data-cancel-session="<c:out value='${session.id}'/>">

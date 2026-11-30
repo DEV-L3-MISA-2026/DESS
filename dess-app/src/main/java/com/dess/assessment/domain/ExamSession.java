@@ -117,6 +117,13 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                 ExamSessionStatus.CANCELLED);
     }
 
+    /** Returns a copy of this session in another room and time range. */
+    public ExamSession withSchedule(UUID roomId, OffsetDateTime startsAt, OffsetDateTime endsAt)
+    {
+        return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds, createdAt, status);
+    }
+
     /**
      * Returns true when the time ranges of the two sessions overlap.
      * Ranges are half open, so a session that starts exactly when this

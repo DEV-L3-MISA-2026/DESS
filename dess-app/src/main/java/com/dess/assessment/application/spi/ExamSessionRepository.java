@@ -1,5 +1,6 @@
 package com.dess.assessment.application.spi;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,4 +31,10 @@ public interface ExamSessionRepository
      * @return all stored sessions, cancelled ones included
      */
     List<ExamSession> findAll();
+
+    /**
+     * @param day UTC calendar day of the session start
+     * @return the sessions starting on that day, earliest first
+     */
+    List<ExamSession> findByDay(LocalDate day);
 }
