@@ -565,6 +565,12 @@ class ResultServiceImplTest
         {
             return id == STUDENT || id == SECOND_STUDENT;
         }
+
+        @Override
+        public boolean teacherExists(long id)
+        {
+            return false;
+        }
     }
 
     private static class StubEnrollmentService implements ProgramEnrollmentService

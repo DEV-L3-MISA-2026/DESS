@@ -1,5 +1,6 @@
 package com.dess.assessment.application.spi;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -27,12 +28,13 @@ public interface ExamSessionRepository
     Optional<ExamSession> findById(UUID id);
 
     /**
-     * @return all stored sessions
+     * @return all stored sessions, cancelled ones included
      */
     List<ExamSession> findAll();
 
     /**
-     * @param id id of the session to remove
+     * @param day UTC calendar day of the session start
+     * @return the sessions starting on that day, earliest first
      */
-    void delete(UUID id);
+    List<ExamSession> findByDay(LocalDate day);
 }
