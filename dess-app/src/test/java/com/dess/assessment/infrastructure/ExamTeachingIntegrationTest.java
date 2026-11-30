@@ -30,9 +30,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import com.dess.assessment.application.impl.ExamSessionServiceImpl;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.infrastructure.persistence.JpaExamSessionRepository;
+import com.dess.people.application.impl.PeopleServiceImpl;
+import com.dess.people.infrastructure.JpaPersonRepository;
+import com.dess.people.infrastructure.JpaStudentRepository;
+import com.dess.people.infrastructure.JpaTeacherRepository;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.impl.BookingServiceImpl;
+import com.dess.scheduling.application.impl.RoomServiceImpl;
 import com.dess.scheduling.domain.ResourceRef;
 import com.dess.scheduling.domain.Room;
 import com.dess.scheduling.infrastructure.persistence.JpaBookingRepository;
@@ -184,7 +189,12 @@ class ExamTeachingIntegrationTest
                     new JpaBookingSlotRepository(em),
                     new JpaRoomRepository(em));
             ExamSessionServiceImpl exam = new ExamSessionServiceImpl(
-                    new JpaExamSessionRepository(em), booking);
+                    new JpaExamSessionRepository(em), booking,
+                    new RoomServiceImpl(new JpaRoomRepository(em)),
+                    new PeopleServiceImpl(
+                            new JpaPersonRepository(em),
+                            new JpaStudentRepository(em),
+                            new JpaTeacherRepository(em)));
             T result = call.run(new Services(booking, exam));
             em.getTransaction().commit();
             return result;
