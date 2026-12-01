@@ -118,6 +118,11 @@ public class PeopleServlet extends HttpServlet
                     "This registration number is already used by another student.");
             renderWithErrors(request, response, form, errors);
         }
+        catch (StudentValidationException exception)
+        {
+            errors.putAll(exception.getFieldErrors());
+            renderWithErrors(request, response, form, errors);
+        }
         catch (IllegalArgumentException exception)
         {
             addRequiredErrors(form, errors);
