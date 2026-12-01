@@ -55,6 +55,10 @@ import com.dess.assessment.domain.ResultStatus;
 class AssessmentPersistenceTest
 {
     private static final UUID COURSE_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    // Tests that commit use their own course, so their rows do not leak into
+    // the course count asserted by the rollback-based tests.
+    private static final UUID COMMITTED_COURSE_ID =
+            UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final long STUDENT_ID = 5001L;
 
     @Container
@@ -92,6 +96,9 @@ class AssessmentPersistenceTest
             statement.executeUpdate("INSERT INTO course (id, code, title, active, created_at) "
                     + "VALUES ('11111111-1111-1111-1111-111111111111', 'MATH101', "
                     + "'Mathematics', true, now())");
+            statement.executeUpdate("INSERT INTO course (id, code, title, active, created_at) "
+                    + "VALUES ('22222222-2222-2222-2222-222222222222', 'MATH102', "
+                    + "'Committed tests', true, now())");
         }
 
         Map<String, Object> properties = new HashMap<>();
@@ -255,7 +262,7 @@ class AssessmentPersistenceTest
     @Test
     void databaseRejectsDuplicateResultInsertedDirectly() throws Exception
     {
-        Assessment savedAssessment = assessments.save(Assessment.create(COURSE_ID,
+        Assessment savedAssessment = assessments.save(Assessment.create(COMMITTED_COURSE_ID,
                 "Final exam", AssessmentType.EXAM, new BigDecimal("20"), 90));
         entityManager.flush();
         // Commit so the raw JDBC connection below can see the assessment.
@@ -275,7 +282,7 @@ class AssessmentPersistenceTest
     @Test
     void concurrentDuplicateInsertsLeaveExactlyOneRow() throws Exception
     {
-        Assessment savedAssessment = assessments.save(Assessment.create(COURSE_ID,
+        Assessment savedAssessment = assessments.save(Assessment.create(COMMITTED_COURSE_ID,
                 "Final exam", AssessmentType.EXAM, new BigDecimal("20"), 90));
         entityManager.flush();
         // Commit so the concurrent connections below can see the assessment.
