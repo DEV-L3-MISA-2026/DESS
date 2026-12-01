@@ -7,6 +7,9 @@ import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 /**
  * Intercepteur global d'erreurs pour l'API REST.
  *
@@ -26,13 +29,16 @@ import jakarta.ws.rs.ext.Provider;
 @Provider
 public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
 
+    private static final Logger LOGGER = Logger.getLogger(ApiExceptionMapper.class.getName());
+    private static final String GENERIC_MESSAGE = "Une erreur inattendue est survenue";
+
     /**
      * Convertit une exception en objet ApiError standardisé (code + message).
      * Méthode purement Java, facile à tester sans conteneur d'injection ou JAX-RS.
      */
     public ApiError toApiError(Throwable exception) {
         if (exception == null) {
-            return new ApiError("INTERNAL_ERROR", "Une erreur inattendue est survenue");
+            return new ApiError("INTERNAL_ERROR", GENERIC_MESSAGE);
         }
 
         // Erreur d'argument invalide (ex: validation métier qui échoue)
@@ -44,7 +50,10 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
         // Exception HTTP standard JAX-RS (ex: 404 Not Found, 403 Forbidden)
         if (exception instanceof WebApplicationException wae) {
             int status = wae.getResponse() != null ? wae.getResponse().getStatus() : 500;
-            String message = wae.getMessage() != null ? wae.getMessage() : "Erreur HTTP " + status;
+            // A server error may carry internal details. Only 4xx messages are safe to echo.
+            String message = status >= 500
+                    ? GENERIC_MESSAGE
+                    : (wae.getMessage() != null ? wae.getMessage() : "Erreur HTTP " + status);
             String code = switch (status) {
                 case 400 -> "BAD_REQUEST";
                 case 401 -> "UNAUTHORIZED";
@@ -56,12 +65,9 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
             return new ApiError(code, message);
         }
 
-        // Toute autre exception inattendue
-        String message = (exception.getMessage() != null && !exception.getMessage().isBlank())
-                ? exception.getMessage()
-                : "Une erreur inattendue est survenue";
-
-        return new ApiError("INTERNAL_ERROR", message);
+        // Unexpected failure: log the detail for operators, never send it to the client.
+        LOGGER.log(Level.SEVERE, "Unhandled API exception", exception);
+        return new ApiError("INTERNAL_ERROR", GENERIC_MESSAGE);
     }
 
     /**
