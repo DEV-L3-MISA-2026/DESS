@@ -48,7 +48,7 @@ public class JpaAssessmentRepository implements AssessmentRepository
         return entityManager.createQuery(
                         "select a from AssessmentEntity a order by a.createdAt desc",
                         AssessmentEntity.class)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     @Override
@@ -59,7 +59,7 @@ public class JpaAssessmentRepository implements AssessmentRepository
                                 + "order by a.createdAt desc",
                         AssessmentEntity.class)
                 .setParameter("courseId", courseId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private AssessmentEntity toEntity(Assessment assessment)

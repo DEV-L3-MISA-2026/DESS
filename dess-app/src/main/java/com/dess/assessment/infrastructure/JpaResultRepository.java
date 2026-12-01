@@ -62,7 +62,7 @@ public class JpaResultRepository implements ResultRepository
                                 + "order by r.enteredAt",
                         ResultEntity.class)
                 .setParameter("assessmentId", assessmentId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     @Override
@@ -73,7 +73,7 @@ public class JpaResultRepository implements ResultRepository
                                 + "order by r.enteredAt",
                         ResultEntity.class)
                 .setParameter("studentPersonId", studentPersonId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     @Override

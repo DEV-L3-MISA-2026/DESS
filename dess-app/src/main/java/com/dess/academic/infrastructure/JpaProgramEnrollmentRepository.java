@@ -66,7 +66,7 @@ public class JpaProgramEnrollmentRepository implements ProgramEnrollmentReposito
                         "select e from ProgramEnrollmentEntity e where e.studentId = :studentId",
                         ProgramEnrollmentEntity.class)
                 .setParameter("studentId", studentId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     @Override

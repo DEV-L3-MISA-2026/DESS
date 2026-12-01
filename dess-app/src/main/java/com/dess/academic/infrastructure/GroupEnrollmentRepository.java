@@ -62,7 +62,7 @@ public class GroupEnrollmentRepository
                 GroupEnrollmentEntity.class);
         query.setParameter("groupId", groupId);
         query.setParameter("periodId", periodId);
-        return query.getResultList().stream().map(this::toDomain).toList();
+        return query.getResultStream().map(this::toDomain).toList();
     }
 
     private GroupEnrollmentEntity toEntity(GroupEnrollment enrollment)

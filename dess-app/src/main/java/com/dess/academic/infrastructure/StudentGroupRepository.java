@@ -52,7 +52,7 @@ public class StudentGroupRepository
                 "select g from StudentGroupEntity g where g.academicPeriodId = :periodId order by g.code",
                 StudentGroupEntity.class);
         query.setParameter("periodId", periodId);
-        return query.getResultList().stream().map(this::toGroup).toList();
+        return query.getResultStream().map(this::toGroup).toList();
     }
 
     private StudentGroupEntity toEntity(StudentGroup group)

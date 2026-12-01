@@ -58,7 +58,7 @@ public class JpaResultDeliveryRepository implements ResultDeliveryRepository
                                 + "order by d.studentPersonId asc",
                         ResultDeliveryEntity.class)
                 .setParameter("assessmentId", assessmentId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private ResultDelivery toDomain(ResultDeliveryEntity entity)

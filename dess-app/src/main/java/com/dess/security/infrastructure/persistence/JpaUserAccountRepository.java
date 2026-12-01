@@ -13,6 +13,7 @@ import jakarta.transaction.Transactional;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -20,29 +21,17 @@ import java.util.stream.Collectors;
 /**
  * @brief Repository JPA qui sauvegarde les comptes dans PostgreSQL.
  *
- * <p>Ce repository remplace InMemoryUserAccountRepository.
- * Il utilise un EntityManager pour lire et écrire dans la table security_account.</p>
- *
- * <p>EntityManager, c'est l'outil JPA qui fait le lien entre Java et la base de données.
- * - find()       → SELECT par identifiant
- * - createQuery() → SELECT avec conditions
- * - persist()    → INSERT
- * - merge()      → UPDATE
- * - remove()     → DELETE</p>
  */
 @ApplicationScoped
 public class JpaUserAccountRepository implements UserAccountRepository
 {
-    // @PersistenceContext injecte automatiquement l'EntityManager de WildFly
     @PersistenceContext(unitName = "dessPU")
     private EntityManager entityManager;
 
-    // Constructeur vide requis par CDI
     public JpaUserAccountRepository()
     {
     }
 
-    // Constructeur pour les tests (on injecte un EntityManager de test)
     public JpaUserAccountRepository(EntityManager entityManager)
     {
         this.entityManager = entityManager;
@@ -56,14 +45,12 @@ public class JpaUserAccountRepository implements UserAccountRepository
             return Optional.empty();
         }
 
-        // On cherche par username en ignorant la casse (lower = minuscules)
         TypedQuery<SecurityAccountEntity> query = entityManager.createQuery(
                 "SELECT a FROM SecurityAccountEntity a WHERE lower(a.username) = :username",
                 SecurityAccountEntity.class);
 
-        query.setParameter("username", username.trim().toLowerCase());
+        query.setParameter("username", username.trim().toLowerCase(Locale.ROOT));
 
-        // getResultStream() évite une exception si aucun résultat n'est trouvé
         return query.getResultStream()
                 .findFirst()
                 .map(this::toUserAccount);
@@ -76,7 +63,7 @@ public class JpaUserAccountRepository implements UserAccountRepository
                 "SELECT a FROM SecurityAccountEntity a ORDER BY a.username",
                 SecurityAccountEntity.class);
 
-        return query.getResultList().stream()
+        return query.getResultStream()
                 .map(this::toUserAccount)
                 .toList();
     }
@@ -90,22 +77,18 @@ public class JpaUserAccountRepository implements UserAccountRepository
             return;
         }
 
-        // On cherche si le compte existe déjà en base
         SecurityAccountEntity existing = entityManager.find(SecurityAccountEntity.class, account.id());
 
         if (existing == null)
         {
-            // INSERT : le compte n'existe pas encore → on le crée
             entityManager.persist(toEntity(account));
         }
         else
         {
-            // UPDATE : le compte existe → on met à jour les champs modifiables
             existing.setDisplayName(account.displayName());
             existing.setPasswordHash(account.passwordHash());
             existing.setActive(account.active());
             existing.setRoles(rolesToString(account.roles()));
-            // merge() synchronise l'entité modifiée avec la base
             entityManager.merge(existing);
         }
     }
