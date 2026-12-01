@@ -31,8 +31,11 @@ class CsrfFilterTest
 {
     // Stocke l'état simulé de notre fausse requête HTTP
     private Map<String, Object> sessionAttributes;
+    private Map<String, Object> requestAttributes;
     private Map<String, String> requestParams;
     private Map<String, String> requestHeaders;
+    private AtomicReference<String> requestEncoding;
+    private AtomicBoolean parameterReadBeforeEncoding;
 
     // Ces variables enregistrent ce qui s'est passé pendant le test
     private AtomicBoolean chainCalled;        // est-ce que la requête a continué ?
@@ -52,8 +55,11 @@ class CsrfFilterTest
     void setUp() throws Exception
     {
         sessionAttributes = new HashMap<>();
+        requestAttributes = new HashMap<>();
         requestParams = new HashMap<>();
         requestHeaders = new HashMap<>();
+        requestEncoding = new AtomicReference<>();
+        parameterReadBeforeEncoding = new AtomicBoolean(false);
         chainCalled = new AtomicBoolean(false);
         responseStatus = new AtomicInteger(200);
         responseBody = new AtomicReference<>("");
@@ -106,9 +112,23 @@ class CsrfFilterTest
                         case "getRequestURI" -> "/app" + path;
                         case "getContextPath" -> "/app";
                         case "getSession" -> fakeSession;
-                        case "getParameter" -> requestParams.get(args[0]);
+                        case "setCharacterEncoding" -> {
+                            requestEncoding.set((String) args[0]);
+                            yield null;
+                        }
+                        case "getParameter" -> {
+                            if (requestEncoding.get() == null)
+                            {
+                                parameterReadBeforeEncoding.set(true);
+                            }
+                            yield requestParams.get(args[0]);
+                        }
                         case "getHeader" -> requestHeaders.get(args[0]);
-                        case "setAttribute" -> null;
+                        case "setAttribute" -> {
+                            requestAttributes.put((String) args[0], args[1]);
+                            yield null;
+                        }
+                        case "getAttribute" -> requestAttributes.get(args[0]);
                         default -> null;
                     };
                 }
@@ -138,6 +158,25 @@ class CsrfFilterTest
         new CsrfFilter().doFilter(fakeRequest, fakeResponse, fakeChain);
 
         assertTrue(chainCalled.get(), "Un GET doit toujours passer");
+    }
+
+    @Test
+    void form_values_are_read_as_utf8() throws Exception
+    {
+        // Le conteneur décode le corps au premier getParameter. L'encodage doit
+        // donc être posé avant que le filtre ne lise le jeton CSRF.
+        method = "POST";
+        path = "/join";
+
+        String token = "token-utf8";
+        sessionAttributes.put(CsrfTokens.SESSION_ATTRIBUTE, token);
+        requestParams.put(CsrfTokens.PARAMETER, token);
+
+        new CsrfFilter().doFilter(fakeRequest, fakeResponse, fakeChain);
+
+        assertEquals("UTF-8", requestEncoding.get());
+        assertFalse(parameterReadBeforeEncoding.get(),
+                "Le corps ne doit pas être lu avant d'avoir choisi UTF-8");
     }
 
     @Test
@@ -173,6 +212,24 @@ class CsrfFilterTest
         new CsrfFilter().doFilter(fakeRequest, fakeResponse, fakeChain);
 
         assertTrue(chainCalled.get(), "Un POST avec le bon token CSRF doit passer");
+    }
+
+    @Test
+    void post_valide_expose_le_token_pour_le_formulaire_reaffiche() throws Exception
+    {
+        // Après une erreur de validation, le servlet réaffiche la page depuis le POST.
+        // Le formulaire doit retrouver le même token, sinon la seconde soumission est rejetée.
+        method = "POST";
+        path = "/app/security";
+
+        String token = "token-pour-le-reaffichage";
+        sessionAttributes.put(CsrfTokens.SESSION_ATTRIBUTE, token);
+        requestParams.put(CsrfTokens.PARAMETER, token);
+
+        new CsrfFilter().doFilter(fakeRequest, fakeResponse, fakeChain);
+
+        assertTrue(chainCalled.get());
+        assertEquals(token, requestAttributes.get(CsrfTokens.REQUEST_ATTRIBUTE));
     }
 
     @Test
@@ -262,6 +319,51 @@ class CsrfFilterTest
         new CsrfFilter().doFilter(fakeRequest, fakeResponse, fakeChain);
 
         assertTrue(chainCalled.get(), "Sans session, CsrfFilter doit déléguer à SecurityFilter");
+    }
+
+    @Test
+    void post_join_sans_session_est_rejete() throws Exception
+    {
+        // Le formulaire de rejoindre est public, mais il doit porter un token :
+        // le GET /join crée la session, un POST sans session n'en a donc pas.
+        method = "POST";
+        path = "/join";
+
+        fakeRequest = (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(),
+                new Class<?>[]{HttpServletRequest.class},
+                (proxy, m, args) -> {
+                    return switch (m.getName())
+                    {
+                        case "getMethod" -> "POST";
+                        case "getRequestURI" -> "/app/join";
+                        case "getContextPath" -> "/app";
+                        case "getSession" -> null;
+                        case "getParameter", "getHeader", "setAttribute" -> null;
+                        default -> null;
+                    };
+                }
+        );
+
+        new CsrfFilter().doFilter(fakeRequest, fakeResponse, fakeChain);
+
+        assertFalse(chainCalled.get(), "POST /join sans token doit être rejeté");
+        assertEquals(403, responseStatus.get());
+    }
+
+    @Test
+    void post_join_avec_bon_token_passe() throws Exception
+    {
+        method = "POST";
+        path = "/join";
+
+        String token = "token-join";
+        sessionAttributes.put(CsrfTokens.SESSION_ATTRIBUTE, token);
+        requestParams.put(CsrfTokens.PARAMETER, token);
+
+        new CsrfFilter().doFilter(fakeRequest, fakeResponse, fakeChain);
+
+        assertTrue(chainCalled.get(), "POST /join avec le bon token doit passer");
     }
 
     @Test

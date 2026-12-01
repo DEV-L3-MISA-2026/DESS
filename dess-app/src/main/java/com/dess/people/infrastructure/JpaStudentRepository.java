@@ -8,12 +8,15 @@ import com.dess.people.domain.StudentProfile;
 import com.dess.people.exception.DuplicateEmailException;
 import com.dess.people.exception.DuplicateRegistrationNumberException;
 import com.dess.people.exception.PersonNotFoundException;
+import com.dess.people.exception.StudentPersistenceException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.TypedQuery;
+import java.sql.SQLException;
 import java.util.List;
+import java.util.Locale;
 
 /** Implémentation JPA du port étudiant. */
 @ApplicationScoped
@@ -136,13 +139,33 @@ public class JpaStudentRepository implements StudentRepository {
     }
 
     private RuntimeException translateUniquenessViolation(PersistenceException exception) {
-        Throwable cause = exception;
-        while (cause.getCause() != null) cause = cause.getCause();
-        String detail = cause.getMessage() == null ? "" : cause.getMessage().toLowerCase();
+        // Only a real unique violation may claim that a value already exists.
+        // Anything else (a value too long, a lost connection) is a storage
+        // failure and must not be reported as a duplicate email address.
+        if (!isUniqueViolation(exception)) {
+            return new StudentPersistenceException(exception);
+        }
+
+        String detail = deepestMessage(exception);
         if (detail.contains("registration_number") || detail.contains("uq_student_registration_number")
                 || detail.contains("matricule")) {
             return new DuplicateRegistrationNumberException(detail);
         }
         return new DuplicateEmailException(detail, exception);
+    }
+
+    private static boolean isUniqueViolation(Throwable throwable) {
+        for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
+            if (cause instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static String deepestMessage(Throwable throwable) {
+        Throwable cause = throwable;
+        while (cause.getCause() != null) cause = cause.getCause();
+        return cause.getMessage() == null ? "" : cause.getMessage().toLowerCase(Locale.ROOT);
     }
 }

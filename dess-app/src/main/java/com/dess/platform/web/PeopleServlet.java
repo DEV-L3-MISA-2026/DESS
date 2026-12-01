@@ -49,6 +49,12 @@ public class PeopleServlet extends HttpServlet
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.PEOPLE_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
         showPage(request, response, Web.form(), Map.of());
     }
@@ -110,6 +116,11 @@ public class PeopleServlet extends HttpServlet
         {
             errors.put("registrationNumber",
                     "This registration number is already used by another student.");
+            renderWithErrors(request, response, form, errors);
+        }
+        catch (StudentValidationException exception)
+        {
+            errors.putAll(exception.getFieldErrors());
             renderWithErrors(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)

@@ -24,6 +24,7 @@ class RolePermissionMatrixTest
     private AuthorizationService authzService;
     private UserAccount adminUser;
     private UserAccount professorUser;
+    private UserAccount studentUser;
     private UserAccount guestUser;
 
     @BeforeEach
@@ -47,6 +48,15 @@ class RolePermissionMatrixTest
                 "hash",
                 true,
                 Set.of(RoleCatalog.professor())
+        );
+
+        studentUser = new UserAccount(
+                "u-student",
+                "etudiant.martin",
+                "Étudiant Martin",
+                "hash",
+                true,
+                Set.of(RoleCatalog.student())
         );
 
         guestUser = new UserAccount(
@@ -116,6 +126,38 @@ class RolePermissionMatrixTest
     {
         assertFalse(authzService.isPermitted(professorUser, permissionCode),
                 "Le professeur ne doit PAS avoir accès à : " + permissionCode);
+    }
+
+    // =========================================================================
+    // 3b. Matrice pour le rôle STUDENT : lecture seule, pas de données people
+    // =========================================================================
+
+    @ParameterizedTest(name = "STUDENT doit pouvoir lire {0}")
+    @ValueSource(strings = {
+            RoleCatalog.INSTITUTION_READ,
+            RoleCatalog.ACADEMIC_READ,
+            RoleCatalog.SCHEDULING_READ
+    })
+    void etudiant_a_les_permissions_de_lecture(String permissionCode)
+    {
+        assertTrue(authzService.isPermitted(studentUser, permissionCode),
+                "L'étudiant doit avoir accès en lecture à : " + permissionCode);
+    }
+
+    @ParameterizedTest(name = "STUDENT ne doit PAS avoir {0}")
+    @ValueSource(strings = {
+            RoleCatalog.PEOPLE_READ,
+            RoleCatalog.INSTITUTION_WRITE,
+            RoleCatalog.PEOPLE_WRITE,
+            RoleCatalog.ACADEMIC_WRITE,
+            RoleCatalog.SCHEDULING_WRITE,
+            RoleCatalog.SECURITY_MANAGE,
+            "action:inconnue"
+    })
+    void etudiant_n_a_pas_les_permissions_d_ecriture_ni_admin(String permissionCode)
+    {
+        assertFalse(authzService.isPermitted(studentUser, permissionCode),
+                "L'étudiant ne doit PAS avoir accès à : " + permissionCode);
     }
 
     // =========================================================================
@@ -191,6 +233,10 @@ class RolePermissionMatrixTest
         Optional<Role> prof = RoleCatalog.byCode("professor");
         assertTrue(prof.isPresent());
         assertEquals("PROFESSOR", prof.get().code());
+
+        Optional<Role> student = RoleCatalog.byCode("student");
+        assertTrue(student.isPresent());
+        assertEquals("STUDENT", student.get().code());
 
         // Inconnu ou null
         assertTrue(RoleCatalog.byCode("INCONNU").isEmpty());

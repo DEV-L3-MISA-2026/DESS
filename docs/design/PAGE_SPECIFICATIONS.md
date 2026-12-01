@@ -189,3 +189,11 @@ Manage login accounts, roles, and permissions.
 - Never display password values or password hashes.
 - Enforce all authorization on the server.
 - Navigation visibility is only a usability aid, not a security boundary.
+
+### Implementation status
+The page leads with the invitation workflow: an email address and a role produce a link the
+administrator copies and sends, because the application has no mail server. Accounts are listed
+with display name, username, roles and status. Invitations are listed with the invited address,
+role, inviter, dates, status, and copy and revoke actions. Creating an account with a password
+directly stays available in a collapsed secondary section. The public join page explains an
+expired, revoked or already used link instead of showing the form.

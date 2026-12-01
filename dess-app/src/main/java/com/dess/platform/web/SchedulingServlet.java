@@ -48,6 +48,12 @@ public class SchedulingServlet extends HttpServlet
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.SCHEDULING_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
         render(request, response, Web.form(), Map.of());
     }

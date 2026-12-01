@@ -206,23 +206,10 @@ public class JpaUserAccountRepository implements UserAccountRepository
         return Arrays.stream(rolesString.split(","))
                 .map(String::trim)
                 .filter(code -> !code.isEmpty())
-                .map(code ->
-                {
-                    // On essaie de retrouver le rôle depuis le catalogue
-                    if ("ADMIN".equals(code))
-                    {
-                        return RoleCatalog.admin();
-                    }
-                    else if ("PROFESSOR".equals(code))
-                    {
-                        return RoleCatalog.professor();
-                    }
-                    else
-                    {
-                        // Rôle inconnu : on crée un rôle vide pour ne pas planter
-                        return new Role(code, code, Set.of());
-                    }
-                })
+                // Un rôle inconnu garde son code mais n'accorde aucune permission.
+                // Cela évite de faire échouer la connexion sur une ancienne ligne.
+                .map(code -> RoleCatalog.byCode(code)
+                        .orElseGet(() -> new Role(code, code, Set.of())))
                 .collect(Collectors.toSet());
     }
 }

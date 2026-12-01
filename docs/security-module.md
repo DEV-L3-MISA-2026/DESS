@@ -1,8 +1,9 @@
 # Security module
 
-Status: **working for local development**. Accounts, login, roles, CSRF checks and request
-filtering are implemented. Accounts are stored in PostgreSQL, in the `security_account` table
-created by Flyway migration `V20261129_1600`. The in-memory repository is kept as a CDI
+Status: **working for local development**. Accounts, login, roles, CSRF checks, request
+filtering and email invitations are implemented. Accounts are stored in PostgreSQL, in the
+`security_account` table created by Flyway migration `V20261129_1600`. Invitations are stored in
+`security_account_invitation` (`V20261129_1700`). The in-memory repository is kept as a CDI
 alternative for tests and explicit switches.
 
 ## Layout
@@ -12,17 +13,23 @@ com.dess.security/
 ├── domain/
 │   ├── UserAccount.java            # account record
 │   ├── UserAccountRepository.java  # storage port
+│   ├── AccountInvitation.java      # invitation record and lifecycle
+│   ├── AccountInvitationRepository.java
+│   ├── InvitationStatus.java
+│   ├── PasswordPolicy.java         # one minimum-length rule
 │   ├── Role.java
 │   ├── Permission.java
-│   └── RoleCatalog.java            # ADMIN and PROFESSOR definitions
+│   └── RoleCatalog.java            # ADMIN, PROFESSOR and STUDENT definitions
 ├── application/
 │   ├── AuthenticationService.java
 │   ├── AuthorizationService.java
+│   ├── InvitationService.java
 │   ├── UserManagementService.java
 │   ├── spi/PasswordEncoder.java
 │   └── impl/
 │       ├── AuthenticationServiceImpl.java
 │       ├── AuthorizationServiceImpl.java
+│       ├── InvitationServiceImpl.java
 │       ├── LoginThrottle.java
 │       └── UserManagementServiceImpl.java
 ├── infrastructure/
@@ -30,6 +37,8 @@ com.dess.security/
 │   ├── persistence/
 │   │   ├── JpaUserAccountRepository.java   # active store
 │   │   ├── SecurityAccountEntity.java
+│   │   ├── JpaAccountInvitationRepository.java
+│   │   ├── SecurityAccountInvitationEntity.java
 │   │   ├── AccountBootstrap.java           # first-start seeding
 │   │   └── InMemoryUserAccountRepository.java  # CDI alternative
 │   └── session/
@@ -40,6 +49,7 @@ com.dess.security/
     │   ├── CsrfFilter.java
     │   └── SecurityFilter.java
     ├── servlet/
+    │   ├── JoinServlet.java
     │   ├── LoginServlet.java
     │   └── LogoutServlet.java
     ├── controller/AuthResource.java
@@ -68,12 +78,14 @@ com.dess.security/
 | CSRF | One random 32-byte token per session, sent as the `csrfToken` form field or the `X-CSRF-Token` header. Any POST without a valid token gets `403` before authentication runs. |
 | Throttling | Five failed logins in five minutes lock the username and client address for five minutes. State is in memory. |
 | Authorization | `SecurityFilter` requires a session for every page except the public list. `/app/security` also requires the `ADMIN` role. Non-GET requests outside `/app/`, `/api/`, `/login`, `/logout` and `/assets/` require `institution:write`, so the institution editor cannot be changed through an alias path. API requests get a JSON `401` instead of a redirect. |
-| Roles | `ADMIN` has the `ALL` permission. `PROFESSOR` may read institution, people, academic and scheduling data, and cannot change the institution structure. |
-| Security page | Administrators can list accounts and create one with a username, display name, role and initial password. |
+| Roles | `ADMIN` has the `ALL` permission. `PROFESSOR` may read institution, people, academic and scheduling data. `STUDENT` may read institution, academic and scheduling data, but not people records. Neither may change the institution structure. |
+| Security page | Administrators invite people by email, revoke pending links, list accounts and invitations, and create an account with a password directly. Passwords are never displayed. |
+| Invitations | `POST /app/security` with `action=invite` stores an address, a role and a 64-character hex token valid for seven days. The page shows the join link; the application does not send email. One open invitation is allowed per address. Accepting, revoking or expiring a link keeps the row for history. |
+| Join | `GET /join?token=…` is public and shows the invited address and role. `POST /join` with a CSRF token creates the account, whose username is the invited address, and sends the browser to the login page. A used, revoked or expired link returns `410`; an unknown token returns `404`. |
 
-Public paths: `/login`, `/api/auth/login`, `/api/health`, `/assets/` and `/favicon.ico`.
-Everything else requires a session. Error pages are rendered by internal forwards, not by public
-URLs.
+Public paths: `/login`, `/join`, `/api/auth/login`, `/api/health`, `/assets/` and
+`/favicon.ico`. Everything else requires a session. Error pages are rendered by internal
+forwards, not by public URLs.
 
 ## Rules
 
@@ -87,8 +99,13 @@ URLs.
 
 - A JPA entity for `app_user`. The `app_user` table belongs to `people` and is not mapped yet.
   Security accounts live in their own `security_account` table instead.
-- Password policy and password reset. A signed-in account can change its own password through
-  `POST /api/auth/password`; there is no reset for a forgotten password.
+- Password reset. A signed-in account can change its own password through
+  `POST /api/auth/password`; there is no reset for a forgotten password. The only policy is the
+  shared six-character minimum.
+- Sending invitation email. The page shows a link the administrator copies and sends through
+  another channel.
+- A student-specific view. `STUDENT` can read academic and scheduling pages, but no page filters
+  data down to the signed-in student yet.
 - Seeding is first start only. To start over with an empty account table, delete the rows from
   `security_account` and restart with the environment variables set.
 - Editing and deactivating accounts from the page. The service supports it; the page does not.
@@ -110,4 +127,4 @@ URLs.
 ## Next step
 
 Extend the security page to edit, deactivate and delete accounts, then add sign-in audit
-logging.
+logging. Decide whether invitations should be sent by a mail server instead of a copied link.

@@ -29,34 +29,42 @@
                 <a class="dess-nav-link" href="${ctx}/app"
                    ${active == 'overview' ? 'aria-current="page"' : ''}>Overview</a>
             </li>
-            <li>
-                <a class="dess-nav-link" href="${ctx}/"
-                   ${active == 'institution' ? 'aria-current="page"' : ''}>Institution structure</a>
-            </li>
+            <c:if test="${sessionUser.isPermitted('institution:read')}">
+                <li>
+                    <a class="dess-nav-link" href="${ctx}/"
+                       ${active == 'institution' ? 'aria-current="page"' : ''}>Institution structure</a>
+                </li>
+            </c:if>
         </ul>
 
         <p class="dess-nav-heading">Academic operations</p>
         <ul class="dess-nav-list">
-            <li>
-                <a class="dess-nav-link" href="${ctx}/app/people"
-                   ${active == 'people' ? 'aria-current="page"' : ''}>People</a>
-            </li>
-            <li>
-                <a class="dess-nav-link" href="${ctx}/app/academic"
-                   ${active == 'academic' ? 'aria-current="page"' : ''}>Academic</a>
-            </li>
-            <li>
-                <a class="dess-nav-link" href="${ctx}/app/scheduling"
-                   ${active == 'scheduling' ? 'aria-current="page"' : ''}>Scheduling</a>
-            </li>
-            <li>
-                <a class="dess-nav-link" href="${ctx}/app/examinations"
-                   ${active == 'examinations' ? 'aria-current="page"' : ''}>Examinations</a>
-            </li>
-            <li>
-                <a class="dess-nav-link" href="${ctx}/app/results"
-                   ${active == 'results' ? 'aria-current="page"' : ''}>Results</a>
-            </li>
+            <c:if test="${sessionUser.isPermitted('people:read')}">
+                <li>
+                    <a class="dess-nav-link" href="${ctx}/app/people"
+                       ${active == 'people' ? 'aria-current="page"' : ''}>People</a>
+                </li>
+            </c:if>
+            <c:if test="${sessionUser.isPermitted('academic:read')}">
+                <li>
+                    <a class="dess-nav-link" href="${ctx}/app/academic"
+                       ${active == 'academic' ? 'aria-current="page"' : ''}>Academic</a>
+                </li>
+                <li>
+                    <a class="dess-nav-link" href="${ctx}/app/examinations"
+                       ${active == 'examinations' ? 'aria-current="page"' : ''}>Examinations</a>
+                </li>
+                <li>
+                    <a class="dess-nav-link" href="${ctx}/app/results"
+                       ${active == 'results' ? 'aria-current="page"' : ''}>Results</a>
+                </li>
+            </c:if>
+            <c:if test="${sessionUser.isPermitted('scheduling:read')}">
+                <li>
+                    <a class="dess-nav-link" href="${ctx}/app/scheduling"
+                       ${active == 'scheduling' ? 'aria-current="page"' : ''}>Scheduling</a>
+                </li>
+            </c:if>
         </ul>
 
         <c:if test="${sessionUser.admin}">

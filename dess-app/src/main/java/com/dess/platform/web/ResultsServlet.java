@@ -68,6 +68,12 @@ public class ResultsServlet extends HttpServlet
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.ACADEMIC_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
         showPage(request, response);
     }

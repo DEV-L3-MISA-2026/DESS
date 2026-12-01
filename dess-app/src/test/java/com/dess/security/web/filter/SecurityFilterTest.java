@@ -1,9 +1,18 @@
 package com.dess.security.web.filter;
 
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -30,6 +39,7 @@ class SecurityFilterTest
     void loginPageAndAssetsArePublic()
     {
         assertTrue(filter.estRoutePublique("/login"));
+        assertTrue(filter.estRoutePublique("/join"));
         assertTrue(filter.estRoutePublique("/assets/css/tokens.css"));
         assertTrue(filter.estRoutePublique("/assets/js/shell.js"));
     }
@@ -49,6 +59,66 @@ class SecurityFilterTest
     {
         assertFalse(filter.estRoutePublique(""));
         assertFalse(filter.estRoutePublique(null));
+    }
+
+    @Test
+    void applicationPagesAskTheBrowserNotToCacheThem() throws Exception
+    {
+        AtomicReference<String> cacheControl = new AtomicReference<>();
+
+        filter.doFilter(request("/app/app", "/app"), response(cacheControl),
+                noOpChain());
+
+        assertEquals("no-store", cacheControl.get());
+    }
+
+    @Test
+    void staticAssetsKeepTheirNormalCaching() throws Exception
+    {
+        AtomicReference<String> cacheControl = new AtomicReference<>();
+
+        filter.doFilter(request("/app/assets/css/tokens.css", "/app"),
+                response(cacheControl), noOpChain());
+
+        assertNull(cacheControl.get());
+    }
+
+    private static HttpServletRequest request(String uri, String context)
+    {
+        return (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(),
+                new Class<?>[]{HttpServletRequest.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getRequestURI" -> uri;
+                    case "getContextPath" -> context;
+                    case "getSession" -> null;
+                    case "getQueryString" -> null;
+                    default -> null;
+                });
+    }
+
+    private static HttpServletResponse response(AtomicReference<String> cacheControl)
+    {
+        return (HttpServletResponse) Proxy.newProxyInstance(
+                HttpServletResponse.class.getClassLoader(),
+                new Class<?>[]{HttpServletResponse.class},
+                (proxy, method, args) ->
+                {
+                    if ("setHeader".equals(method.getName())
+                            && "Cache-Control".equals(args[0]))
+                    {
+                        cacheControl.set((String) args[1]);
+                    }
+                    return null;
+                });
+    }
+
+    private static FilterChain noOpChain()
+    {
+        return (request, response) ->
+        {
+        };
     }
 
     @Test

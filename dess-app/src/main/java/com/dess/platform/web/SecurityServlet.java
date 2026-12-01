@@ -1,11 +1,29 @@
 package com.dess.platform.web;
 
+import java.io.IOException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import com.dess.platform.web.view.AccountRow;
+import com.dess.platform.web.view.InvitationRow;
 import com.dess.platform.web.view.SecurityView;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
+import com.dess.security.application.InvitationService;
 import com.dess.security.application.UserManagementService;
+import com.dess.security.domain.AccountInvitation;
+import com.dess.security.domain.EmailAddress;
+import com.dess.security.domain.InvitationStatus;
+import com.dess.security.domain.PasswordPolicy;
+import com.dess.security.domain.Role;
+import com.dess.security.domain.UserAccount;
 import com.dess.security.domain.RoleCatalog;
+
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -13,18 +31,12 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import java.io.IOException;
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.stream.Collectors;
-
 /**
  * Account administration.
  *
- * <p>Only the administrator role may open this page. Password hashes are never sent to
- * the view; the list shows usernames, display names, roles and the active flag.</p>
+ * <p>Only the administrator role may open this page. Password hashes are never
+ * sent to the view. The page supports three actions: invite an email address,
+ * revoke a pending invitation, and create an account with a password directly.</p>
  */
 @WebServlet("/app/security")
 public class SecurityServlet extends HttpServlet
@@ -35,6 +47,9 @@ public class SecurityServlet extends HttpServlet
     private UserManagementService userManagementService;
 
     @Inject
+    private InvitationService invitationService;
+
+    @Inject
     private AuthorizationService authorizationService;
 
     @Override
@@ -42,7 +57,7 @@ public class SecurityServlet extends HttpServlet
             throws ServletException, IOException
     {
         Web.exposeFlash(request);
-        render(request, response, Web.form(), Map.of());
+        render(request, response, Web.form(), Map.of(), Web.form(), Map.of());
     }
 
     @Override
@@ -57,11 +72,104 @@ public class SecurityServlet extends HttpServlet
             return;
         }
 
+        String action = Web.param(request, "action");
+
+        switch (action)
+        {
+            case "", "createAccount" -> createAccount(request, response);
+            case "invite" -> invite(request, response);
+            case "revoke" -> revoke(request, response);
+            default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "Unknown security action.");
+        }
+    }
+
+    private void invite(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form();
+        form.put("email", Web.param(request, "email"));
+        form.put("role", Web.param(request, "role"));
+        Map<String, String> errors = new LinkedHashMap<>();
+        String email = form.get("email").trim();
+
+        if (email.isEmpty())
+        {
+            errors.put("invite-email", "Enter an email address.");
+        }
+        else if (email.length() > UserAccount.MAX_USERNAME_LENGTH)
+        {
+            errors.put("invite-email", "Use 100 characters or fewer.");
+        }
+        else if (!EmailAddress.isValid(email))
+        {
+            errors.put("invite-email", "Enter a valid email address.");
+        }
+
+        if (form.get("role").isBlank())
+        {
+            errors.put("invite-role", "Choose a role.");
+        }
+
+        if (!errors.isEmpty())
+        {
+            renderError(request, response, form, errors, Web.form(), Map.of());
+            return;
+        }
+
+        try
+        {
+            AccountInvitation invitation = invitationService.invite(
+                    form.get("email"), form.get("role"),
+                    Web.currentUser(request).getUsername());
+            Web.flash(request, "success",
+                    "Invitation created for " + invitation.email() + ".");
+            response.sendRedirect(request.getContextPath() + LIST_PATH
+                    + "?invite=" + invitation.id());
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("form", exception.getMessage());
+            renderError(request, response, form, errors, Web.form(), Map.of());
+        }
+    }
+
+    private void revoke(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        String id = Web.param(request, "invitationId");
+
+        if (id.isBlank())
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The invitation identifier is missing.");
+            return;
+        }
+
+        try
+        {
+            invitationService.revoke(id);
+            Web.flash(request, "success", "The invitation was revoked.");
+            response.sendRedirect(request.getContextPath() + LIST_PATH);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            Web.flash(request, "warning", exception.getMessage());
+            response.sendRedirect(request.getContextPath() + LIST_PATH);
+        }
+    }
+
+    private void createAccount(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
         Map<String, String> form = Web.form();
         form.put("username", Web.param(request, "username"));
         form.put("displayName", Web.param(request, "displayName"));
         String password = request.getParameter("password");
         String role = Web.param(request, "role");
+        // Keep the submitted role so the select stays on the user's choice when
+        // the form comes back with an error.
+        form.put("role", role);
         Map<String, String> errors = new LinkedHashMap<>();
 
         try
@@ -76,49 +184,114 @@ public class SecurityServlet extends HttpServlet
         {
             if (form.get("username").isBlank())
             {
-                errors.put("username", "Enter a username.");
+                errors.put("account-username", "Enter a username.");
+            }
+            else if (form.get("username").trim().length() > UserAccount.MAX_USERNAME_LENGTH)
+            {
+                errors.put("account-username", "Use 100 characters or fewer.");
             }
             if (form.get("displayName").isBlank())
             {
-                errors.put("displayName", "Enter a display name.");
+                errors.put("account-displayName", "Enter a display name.");
+            }
+            else if (form.get("displayName").trim().length()
+                    > UserAccount.MAX_DISPLAY_NAME_LENGTH)
+            {
+                errors.put("account-displayName", "Use 255 characters or fewer.");
             }
             if (password == null || password.isBlank())
             {
-                errors.put("password", "Enter an initial password.");
+                errors.put("account-password", "Enter an initial password.");
+            }
+            else if (password.length() < PasswordPolicy.MINIMUM_LENGTH)
+            {
+                errors.put("account-password",
+                        "Use at least " + PasswordPolicy.MINIMUM_LENGTH + " characters.");
             }
             if (role.isBlank())
             {
-                errors.put("role", "Choose a role.");
+                errors.put("account-role", "Choose a role.");
             }
-            errors.putIfAbsent("form", exception.getMessage());
-            renderError(request, response, form, errors);
+            if (errors.isEmpty())
+            {
+                errors.put("form", exception.getMessage());
+            }
+            renderError(request, response, Web.form(), Map.of(), form, errors);
         }
     }
 
     private void render(HttpServletRequest request, HttpServletResponse response,
-                        Map<String, String> form, Map<String, String> errors)
+                        Map<String, String> inviteForm, Map<String, String> inviteErrors,
+                        Map<String, String> accountForm, Map<String, String> accountErrors)
             throws ServletException, IOException
     {
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         List<AccountRow> accounts = userManagementService.findAll().stream()
                 .map(account -> new AccountRow(
                         account.username(),
                         account.displayName(),
                         account.roles().stream()
-                                .map(role -> role.code())
+                                .sorted(java.util.Comparator.comparing(Role::code))
+                                .map(Role::name)
                                 .collect(Collectors.joining(", ")),
                         account.active()))
                 .toList();
 
-        SecurityView view = new SecurityView(accounts, form, errors);
+        List<InvitationRow> invitations = invitationService.findAll().stream()
+                .map(invitation -> toRow(request, invitation, now))
+                .toList();
 
+        InvitationRow newInvite = invitationService.findById(
+                        Web.param(request, "invite"))
+                .filter(invitation -> invitation.status(now) == InvitationStatus.PENDING)
+                .map(invitation -> toRow(request, invitation, now))
+                .orElse(null);
+
+        SecurityView view = new SecurityView(accounts, invitations, inviteForm, inviteErrors,
+                accountForm, accountErrors, newInvite);
+
+        response.setHeader("Cache-Control", "no-store");
         Views.render(request, response, view);
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,
-                             Map<String, String> form, Map<String, String> errors)
+                             Map<String, String> inviteForm, Map<String, String> inviteErrors,
+                             Map<String, String> accountForm, Map<String, String> accountErrors)
             throws ServletException, IOException
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        render(request, response, form, errors);
+        render(request, response, inviteForm, inviteErrors, accountForm, accountErrors);
+    }
+
+    private static InvitationRow toRow(HttpServletRequest request,
+                                       AccountInvitation invitation, OffsetDateTime now)
+    {
+        return new InvitationRow(
+                invitation.id(),
+                invitation.email(),
+                roleLabel(invitation.roleCode()),
+                invitation.invitedBy(),
+                Web.moment(invitation.createdAt()) + " UTC",
+                Web.moment(invitation.expiresAt()) + " UTC",
+                invitation.status(now),
+                joinUrl(request, invitation.token()));
+    }
+
+    private static String roleLabel(String roleCode)
+    {
+        return RoleCatalog.byCode(roleCode).map(Role::name).orElse(roleCode);
+    }
+
+    private static String joinUrl(HttpServletRequest request, String token)
+    {
+        String scheme = request.getScheme();
+        int port = request.getServerPort();
+        boolean defaultPort = ("http".equals(scheme) && port == 80)
+                || ("https".equals(scheme) && port == 443);
+        String authority = request.getServerName()
+                + (defaultPort ? "" : ":" + port);
+
+        return scheme + "://" + authority + request.getContextPath()
+                + "/join?token=" + token;
     }
 }

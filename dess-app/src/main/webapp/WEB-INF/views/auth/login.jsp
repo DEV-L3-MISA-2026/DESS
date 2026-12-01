@@ -31,6 +31,12 @@
             Use the account provided by your administrator.
         </p>
 
+        <c:if test="${joined}">
+            <div class="flash ok" role="status">
+                Your account is ready. Sign in with the email address and the password you chose.
+            </div>
+        </c:if>
+
         <c:if test="${logout}">
             <div class="flash info" role="status">You have been signed out.</div>
         </c:if>
