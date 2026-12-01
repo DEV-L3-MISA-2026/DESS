@@ -1,6 +1,7 @@
 package com.dess.security.web;
 
 import com.dess.security.domain.Role;
+import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 
 import java.util.Set;
@@ -84,6 +85,27 @@ public final class SessionUser
                 .flatMap(role -> role.permissions().stream())
                 .anyMatch(permission -> "ALL".equals(permission.code())
                         || permissionCode.equals(permission.code()));
+    }
+
+    /**
+     * @return the human label of the strongest role, for the account chip
+     */
+    public String getRoleLabel()
+    {
+        if (hasRole(RoleCatalog.ADMIN))
+        {
+            return "Administrator";
+        }
+        if (hasRole(RoleCatalog.PROFESSOR))
+        {
+            return "Professor";
+        }
+        if (hasRole(RoleCatalog.STUDENT))
+        {
+            return "Student";
+        }
+
+        return "Member";
     }
 
     /**

@@ -17,9 +17,11 @@ import com.dess.security.application.AuthorizationService;
 import com.dess.security.application.InvitationService;
 import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.AccountInvitation;
+import com.dess.security.domain.EmailAddress;
 import com.dess.security.domain.InvitationStatus;
 import com.dess.security.domain.PasswordPolicy;
 import com.dess.security.domain.Role;
+import com.dess.security.domain.UserAccount;
 import com.dess.security.domain.RoleCatalog;
 
 import jakarta.inject.Inject;
@@ -89,6 +91,31 @@ public class SecurityServlet extends HttpServlet
         form.put("email", Web.param(request, "email"));
         form.put("role", Web.param(request, "role"));
         Map<String, String> errors = new LinkedHashMap<>();
+        String email = form.get("email").trim();
+
+        if (email.isEmpty())
+        {
+            errors.put("invite-email", "Enter an email address.");
+        }
+        else if (email.length() > UserAccount.MAX_USERNAME_LENGTH)
+        {
+            errors.put("invite-email", "Use 100 characters or fewer.");
+        }
+        else if (!EmailAddress.isValid(email))
+        {
+            errors.put("invite-email", "Enter a valid email address.");
+        }
+
+        if (form.get("role").isBlank())
+        {
+            errors.put("invite-role", "Choose a role.");
+        }
+
+        if (!errors.isEmpty())
+        {
+            renderError(request, response, form, errors, Web.form(), Map.of());
+            return;
+        }
 
         try
         {
@@ -102,18 +129,7 @@ public class SecurityServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            if (form.get("email").isBlank())
-            {
-                errors.put("invite-email", "Enter an email address.");
-            }
-            if (form.get("role").isBlank())
-            {
-                errors.put("invite-role", "Choose a role.");
-            }
-            if (errors.isEmpty())
-            {
-                errors.put("form", exception.getMessage());
-            }
+            errors.put("form", exception.getMessage());
             renderError(request, response, form, errors, Web.form(), Map.of());
         }
     }
@@ -170,9 +186,18 @@ public class SecurityServlet extends HttpServlet
             {
                 errors.put("account-username", "Enter a username.");
             }
+            else if (form.get("username").trim().length() > UserAccount.MAX_USERNAME_LENGTH)
+            {
+                errors.put("account-username", "Use 100 characters or fewer.");
+            }
             if (form.get("displayName").isBlank())
             {
                 errors.put("account-displayName", "Enter a display name.");
+            }
+            else if (form.get("displayName").trim().length()
+                    > UserAccount.MAX_DISPLAY_NAME_LENGTH)
+            {
+                errors.put("account-displayName", "Use 255 characters or fewer.");
             }
             if (password == null || password.isBlank())
             {

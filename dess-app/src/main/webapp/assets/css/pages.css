@@ -218,14 +218,14 @@
 
 /* Auth pages do not use the .dess-content shell, so they restate the link
    treatment instead of falling back to the browser blue. */
-.auth-card a {
+.auth-card a:not(.btn) {
     color: var(--dess-accent-strong);
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 2px;
 }
 
-.auth-card a:hover {
+.auth-card a:not(.btn):hover {
     color: var(--dess-primary);
     text-decoration-thickness: 2px;
 }

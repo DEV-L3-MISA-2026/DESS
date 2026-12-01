@@ -98,6 +98,32 @@ class InvitationServiceImplTest
     }
 
     @Test
+    void inviteRejectsAnAddressTooLongToBecomeAUsername()
+    {
+        String longAddress = "a".repeat(95) + "@example.org";
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.invite(longAddress, RoleCatalog.STUDENT, ADMIN));
+
+        assertEquals("Use an email address of 100 characters or fewer",
+                exception.getMessage());
+    }
+
+    @Test
+    void acceptRejectsADisplayNamePastTheColumnLimit()
+    {
+        AccountInvitation invitation = service.invite("alice@example.org",
+                RoleCatalog.STUDENT, ADMIN);
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.accept(invitation.token(), "N".repeat(256), "secret123"));
+
+        assertEquals("Use a display name of 255 characters or fewer",
+                exception.getMessage());
+        assertEquals(InvitationStatus.PENDING, invitation.status(START));
+    }
+
+    @Test
     void inviteRejectsAnAddressThatAlreadyHasAnAccount()
     {
         users.create("alice@example.org", "secret123", "Alice",

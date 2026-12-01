@@ -26,6 +26,11 @@ public record UserAccount(
     boolean active,
     Set<Role> roles)
 {
+    /** Matches {@code security_account.username}. */
+    public static final int MAX_USERNAME_LENGTH = 100;
+    /** Matches {@code security_account.display_name}. */
+    public static final int MAX_DISPLAY_NAME_LENGTH = 255;
+
     public UserAccount
     {
         Objects.requireNonNull(id, "id");
@@ -34,6 +39,14 @@ public record UserAccount(
         if (id.isBlank() || username.isBlank() || displayName.isBlank())
         {
             throw new IllegalArgumentException("id, username and displayName are required");
+        }
+        if (username.length() > MAX_USERNAME_LENGTH)
+        {
+            throw new IllegalArgumentException("A username must be 100 characters or fewer");
+        }
+        if (displayName.length() > MAX_DISPLAY_NAME_LENGTH)
+        {
+            throw new IllegalArgumentException("A display name must be 255 characters or fewer");
         }
         roles = roles == null ? Set.of() : Set.copyOf(roles);
     }

@@ -77,6 +77,22 @@ class UserManagementServiceImplTest
     }
 
     @Test
+    void refusesValuesPastTheAccountColumnLimits()
+    {
+        IllegalArgumentException longUsername = assertThrows(IllegalArgumentException.class,
+                () -> service.create("u".repeat(101), "secret123", "Long Username",
+                        Set.of(RoleCatalog.STUDENT)));
+        assertEquals("A username must be 100 characters or fewer",
+                longUsername.getMessage());
+
+        IllegalArgumentException longDisplayName = assertThrows(IllegalArgumentException.class,
+                () -> service.create("long-display-name", "secret123", "N".repeat(256),
+                        Set.of(RoleCatalog.STUDENT)));
+        assertEquals("A display name must be 255 characters or fewer",
+                longDisplayName.getMessage());
+    }
+
+    @Test
     void refusesAPasswordShorterThanThePolicy()
     {
         IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,

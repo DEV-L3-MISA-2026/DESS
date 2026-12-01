@@ -5,18 +5,17 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HexFormat;
 import java.util.List;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
-import java.util.regex.Pattern;
 
 import com.dess.security.application.InvitationService;
 import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.AccountInvitation;
 import com.dess.security.domain.AccountInvitationRepository;
+import com.dess.security.domain.EmailAddress;
 import com.dess.security.domain.InvitationStatus;
 import com.dess.security.domain.PasswordPolicy;
 import com.dess.security.domain.RoleCatalog;
@@ -40,8 +39,6 @@ public class InvitationServiceImpl implements InvitationService
     /** Number of days a join link stays valid. */
     public static final int VALIDITY_DAYS = 7;
 
-    private static final Pattern EMAIL =
-            Pattern.compile("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$");
     private static final int MAX_EMAIL_LENGTH = 254;
     private static final SecureRandom RANDOM = new SecureRandom();
 
@@ -96,6 +93,15 @@ public class InvitationServiceImpl implements InvitationService
         String role = requireRole(roleCode);
         String author = requireText(invitedBy, "The inviting administrator is required");
         OffsetDateTime now = clock.get();
+
+        // The invited address becomes the account username, and that column is
+        // shorter than the RFC limit for an address. Refuse the invitation now
+        // instead of failing when the person opens the link.
+        if (address.length() > UserAccount.MAX_USERNAME_LENGTH)
+        {
+            throw new IllegalArgumentException(
+                    "Use an email address of 100 characters or fewer");
+        }
 
         if (users.findByUsername(address).isPresent())
         {
@@ -169,6 +175,13 @@ public class InvitationServiceImpl implements InvitationService
         }
 
         String name = requireText(displayName, "A display name is required");
+
+        if (name.length() > UserAccount.MAX_DISPLAY_NAME_LENGTH)
+        {
+            throw new IllegalArgumentException(
+                    "Use a display name of 255 characters or fewer");
+        }
+
         PasswordPolicy.requireValid(password);
 
         if (users.findByUsername(invitation.email()).isPresent())
@@ -193,10 +206,9 @@ public class InvitationServiceImpl implements InvitationService
      */
     public static String normalizeEmail(String email)
     {
-        String value = requireText(email, "An email address is required")
-                .toLowerCase(Locale.ROOT);
+        String value = EmailAddress.normalize(email);
 
-        if (value.length() > MAX_EMAIL_LENGTH || !EMAIL.matcher(value).matches())
+        if (value.length() > MAX_EMAIL_LENGTH)
         {
             throw new IllegalArgumentException("Enter a valid email address");
         }

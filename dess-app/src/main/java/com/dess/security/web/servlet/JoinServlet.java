@@ -66,6 +66,10 @@ public class JoinServlet extends HttpServlet
         {
             errors.put("displayName", "Enter your display name.");
         }
+        else if (form.get("displayName").trim().length() > UserAccount.MAX_DISPLAY_NAME_LENGTH)
+        {
+            errors.put("displayName", "Use 255 characters or fewer.");
+        }
 
         if (password == null || password.isBlank())
         {
