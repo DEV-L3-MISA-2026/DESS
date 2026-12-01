@@ -49,6 +49,12 @@ public class PeopleServlet extends HttpServlet
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.PEOPLE_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
         showPage(request, response, Web.form(), Map.of());
     }

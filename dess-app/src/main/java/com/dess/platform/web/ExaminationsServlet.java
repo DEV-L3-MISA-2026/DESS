@@ -23,6 +23,8 @@ import com.dess.platform.web.view.SessionRow;
 import com.dess.platform.web.view.TimetableRoomGroup;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
+import com.dess.security.application.AuthorizationService;
+import com.dess.security.domain.RoleCatalog;
 
 /**
  * Exam timetable for one day, grouped by room.
@@ -40,10 +42,19 @@ public class ExaminationsServlet extends HttpServlet
     @Inject
     private RoomService roomService;
 
+    @Inject
+    private AuthorizationService authorizationService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.ACADEMIC_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
         showPage(request, response);
     }

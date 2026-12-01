@@ -47,6 +47,46 @@ class UserManagementServiceImplTest
     }
 
     @Test
+    void createsAnAdministratorAProfessorAndAStudent()
+    {
+        UserAccount admin = service.create("admin-two", "admin-pass", "Second Administrator",
+                Set.of(RoleCatalog.ADMIN));
+        UserAccount professor = service.create("professor-two", "prof-pass", "Second Professor",
+                Set.of(RoleCatalog.PROFESSOR));
+        UserAccount student = service.create("student-one", "student-pass", "First Student",
+                Set.of(RoleCatalog.STUDENT));
+
+        assertTrue(admin.roles().stream()
+                .anyMatch(role -> RoleCatalog.ADMIN.equals(role.code())));
+        assertTrue(professor.roles().stream()
+                .anyMatch(role -> RoleCatalog.PROFESSOR.equals(role.code())));
+        assertTrue(student.roles().stream()
+                .anyMatch(role -> RoleCatalog.STUDENT.equals(role.code())));
+
+        assertEquals(3, service.findAll().size());
+    }
+
+    @Test
+    void theGeneratedIdFitsTheDatabaseColumn()
+    {
+        UserAccount account = service.create("id-check", "secret123", "Id Check",
+                Set.of(RoleCatalog.STUDENT));
+
+        assertEquals(36, account.id().length(),
+                "security_account.id is VARCHAR(36)");
+    }
+
+    @Test
+    void refusesAPasswordShorterThanThePolicy()
+    {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.create("short-pass-user", "12345", "Short Password",
+                        Set.of(RoleCatalog.STUDENT)));
+
+        assertEquals("A password must be at least 6 characters", exception.getMessage());
+    }
+
+    @Test
     void refusessDuplicateUsernames()
     {
         service.create("secretary", "initial-pass", "Department Secretary",
@@ -83,8 +123,8 @@ class UserManagementServiceImplTest
     @Test
     void listsAccountsSortedByUsername()
     {
-        service.create("zoe", "pass", "Zoe", Set.of(RoleCatalog.PROFESSOR));
-        service.create("alice", "pass", "Alice", Set.of(RoleCatalog.PROFESSOR));
+        service.create("zoe", "pass123", "Zoe", Set.of(RoleCatalog.PROFESSOR));
+        service.create("alice", "pass123", "Alice", Set.of(RoleCatalog.PROFESSOR));
 
         assertEquals("alice", service.findAll().get(0).username());
         assertEquals("zoe", service.findAll().get(1).username());
@@ -121,6 +161,6 @@ class UserManagementServiceImplTest
 
         IllegalArgumentException ex = assertThrows(IllegalArgumentException.class, () ->
                 service.changeOwnPassword(account.id(), "old-pass123", "12345"));
-        assertEquals("New password must be at least 6 characters", ex.getMessage());
+        assertEquals("A password must be at least 6 characters", ex.getMessage());
     }
 }

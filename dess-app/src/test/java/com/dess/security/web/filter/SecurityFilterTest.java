@@ -30,6 +30,7 @@ class SecurityFilterTest
     void loginPageAndAssetsArePublic()
     {
         assertTrue(filter.estRoutePublique("/login"));
+        assertTrue(filter.estRoutePublique("/join"));
         assertTrue(filter.estRoutePublique("/assets/css/tokens.css"));
         assertTrue(filter.estRoutePublique("/assets/js/shell.js"));
     }

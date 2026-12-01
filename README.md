@@ -19,7 +19,7 @@ The plan is in [docs/PMP.md](docs/PMP.md); the architecture summary is in
 | Area | State |
 | --- | --- |
 | Institution module | Working: XML config, validation, graph editor and export. |
-| Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks and request filtering. Accounts are stored in PostgreSQL. |
+| Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks, request filtering and email invitations. Accounts and invitations are stored in PostgreSQL. |
 | People, academic, scheduling | Working through JSP pages: lists and create forms backed by JPA. |
 | Assessment | Package placeholder. |
 | REST API | Health endpoint only; domain endpoints are not implemented. |
@@ -183,7 +183,8 @@ The application is available at <http://localhost:8080/dess-app/> (port 8080 plu
 overview page is at `/app` and the institution graph editor is at `/`.
 
 Sign in with `admin` or `professor` and the passwords you put in `.env`. When no password is
-configured, the login page explains which variables to set.
+configured, the login page explains which variables to set. An administrator can invite a
+student, professor or administrator from `/app/security`, then send the generated `/join` link.
 
 Stop WildFly and the local database:
 
@@ -207,20 +208,21 @@ stays in `$WILDFLY_HOME/standalone/log/server.log`.
 
 ## Application pages and access control
 
-Every page except the login page, the error pages and `/api/health` requires a session. The
-shared shell is made of JSP fragments under `WEB-INF/views/components/`, and each page declares
-the JSTL core library once.
+Every page except the login page, the join page, the error pages and `/api/health` requires a
+session. The shared shell is made of JSP fragments under `WEB-INF/views/components/`, and each
+page declares the JSTL core library once.
 
 | Route | Page | Who may open it |
 | --- | --- | --- |
 | `/login` | Sign in | Everyone |
+| `/join` | Create an account from an invitation link | Everyone with a valid token |
 | `/logout` | Ends the session (POST with a CSRF token) | Signed-in users |
-| `/` and `/index.jsp` | Institution structure editor | Signed-in users; only administrators can change it |
+| `/` and `/index.jsp` | Institution structure editor | Signed-in users with `institution:read`; only administrators can change it |
 | `/app` | Overview with counts | Signed-in users |
-| `/app/people` | Student and teacher lists, create form | Signed-in users; only administrators can create |
-| `/app/academic` | Periods, programs and courses | Signed-in users; only administrators can create |
-| `/app/scheduling` | Rooms and bookings | Signed-in users; only administrators can create |
-| `/app/security` | Account management | Administrators only |
+| `/app/people` | Student and teacher lists, create form | Administrators and professors; only administrators can create |
+| `/app/academic` | Periods, programs and courses | Signed-in users with `academic:read`; only administrators can create |
+| `/app/scheduling` | Rooms and bookings | Signed-in users with `scheduling:read`; only administrators can create |
+| `/app/security` | Accounts and invitations | Administrators only |
 | `/api/health` | Health check | Everyone |
 | `/api/auth/login` | JSON login | Everyone |
 | `/api/*` other paths | JSON API | Signed-in users |
@@ -235,8 +237,10 @@ Behaviour:
   `403`. Every POST form in the application carries `csrfToken`.
 - The session id is changed after sign-in, cookies are HTTP-only and the session expires after
   30 minutes.
-- The sidebar hides the administration section from professors. That is navigation only; the
-  server enforces the same rule on every request.
+- The sidebar hides links the signed-in role cannot open: students see no People or Security
+  link. That is navigation only; the server enforces the same permission on every request.
+- Accounts can be created from an invitation link or directly by an administrator. An invitation
+  link expires after seven days and can be revoked.
 - The institution editor requires `institution:write` for every non-GET request. Professors see a
   read-only page and receive `403` for a write attempt, including paths that map to the editor
   through a path parameter or an encoded segment.

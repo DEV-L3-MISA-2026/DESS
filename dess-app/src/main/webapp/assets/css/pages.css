@@ -113,6 +113,10 @@
     flex: 0 1 180px;
 }
 
+.form-row .field.grow {
+    flex: 1 1 260px;
+}
+
 .form-actions.compact {
     align-self: flex-end;
     padding-bottom: 1px;
@@ -210,6 +214,135 @@
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-label);
     line-height: 1.5;
+}
+
+/* Auth pages do not use the .dess-content shell, so they restate the link
+   treatment instead of falling back to the browser blue. */
+.auth-card a {
+    color: var(--dess-accent-strong);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}
+
+.auth-card a:hover {
+    color: var(--dess-primary);
+    text-decoration-thickness: 2px;
+}
+
+.auth-card-wide {
+    max-width: 520px;
+}
+
+.auth-eyebrow {
+    margin: 0 0 var(--dess-space-1);
+    color: var(--dess-accent-strong);
+    font-size: var(--dess-font-size-label);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* The join page repeats the invited identity so the person can check it
+   before choosing a password. */
+.join-identity {
+    display: grid;
+    gap: var(--dess-space-2);
+    margin: 0 0 var(--dess-space-5);
+    padding: var(--dess-space-3) var(--dess-space-4);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-background);
+}
+
+.join-identity dt {
+    margin: 0;
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    font-weight: 600;
+}
+
+.join-identity dd {
+    margin: var(--dess-space-0) 0 0;
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-body);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Security page ---------- */
+
+.security-details {
+    margin-top: var(--dess-space-5);
+}
+
+.card-body {
+    padding: 0 var(--dess-space-5) var(--dess-space-5);
+}
+
+.copy-control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dess-space-2);
+}
+
+.copy-control input {
+    flex: 1 1 320px;
+    min-width: 0;
+    font-size: var(--dess-font-size-label);
+}
+
+.copy-feedback {
+    color: var(--dess-success);
+    font-size: var(--dess-font-size-label);
+    font-weight: 600;
+}
+
+.identity {
+    display: grid;
+    gap: var(--dess-space-0);
+}
+
+.identity strong {
+    color: var(--dess-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.identity span {
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    overflow-wrap: anywhere;
+}
+
+/* Seven columns do not fit a phone, so the invitations table keeps its
+   readable width and the documented .table-wrap scrolls instead of squeezing
+   every cell into a tall column. */
+.table-wide {
+    min-width: 54rem;
+}
+
+/* The wide table scrolls, so an address does not need to break mid-word. */
+.table-wide .identity strong {
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dess-space-1);
+}
+
+.row-actions .copy-control {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dess-space-1);
+}
+
+.actions .btn + .btn {
+    margin-left: 0;
 }
 
 .error-code {

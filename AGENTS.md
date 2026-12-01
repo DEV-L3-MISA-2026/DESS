@@ -60,7 +60,7 @@ application without an explicit architecture decision from Sergio.
 | Area | State |
 | --- | --- |
 | `institution` | Working: XML config, validation, graph editor and export. |
-| `security` | Working for local use: PBKDF2 passwords, login, roles, CSRF and request filters. Accounts are in memory. |
+| `security` | Working for local use: PBKDF2 passwords, login, roles, CSRF, request filters, email invitations and accounts in PostgreSQL. |
 | `people`, `academic`, `scheduling` | Working through JSP pages and JPA. |
 | `assessment` | Working through the application layer and JPA: exam sessions with a management page, plus assessment definitions, eligibility and results. |
 | Platform and REST | Health and login endpoints only; domain endpoints are not implemented. |
@@ -212,11 +212,15 @@ Small documentation changes may go directly to `dev`. Code changes should use a 
 - Passwords use PBKDF2-HMAC-SHA256 with a per-account salt. No password ships in the code.
   Accounts are seeded from `DESS_ADMIN_PASSWORD` and `DESS_PROFESSOR_PASSWORD` only. For local
   testing, `ops/dev/seed-accounts.sh` writes those variables to `.env`.
-- Accounts live in memory and reset on restart. Persisting them needs a Flyway migration, a JPA
-  entity and an explicit decision from Sergio.
+- Accounts live in `security_account` and survive a restart. `admin` and `professor` are seeded
+  on first start only, when the table is empty.
+- Administrators invite people by email from `/app/security`. There is no mail server: the page
+  shows a link that the administrator copies and sends. The invited person opens `/join`, chooses
+  a password, and signs in with the invited address. Links expire after seven days and can be
+  revoked.
 - `CsrfFilter` runs before `SecurityFilter`. Every POST form must carry `csrfToken`.
-- Pages require a session except `/login`, `/api/auth/login`, `/api/health`, `/assets/` and
-  `/favicon.ico`. `/app/security` also requires the `ADMIN` role.
+- Pages require a session except `/login`, `/join`, `/api/auth/login`, `/api/health`, `/assets/`
+  and `/favicon.ico`. `/app/security` also requires the `ADMIN` role.
 - The application is for localhost development. It has no TLS, no credential store and no
   production hardening.
 
