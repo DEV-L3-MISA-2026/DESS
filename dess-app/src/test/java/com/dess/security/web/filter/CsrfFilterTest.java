@@ -34,6 +34,8 @@ class CsrfFilterTest
     private Map<String, Object> requestAttributes;
     private Map<String, String> requestParams;
     private Map<String, String> requestHeaders;
+    private AtomicReference<String> requestEncoding;
+    private AtomicBoolean parameterReadBeforeEncoding;
 
     // Ces variables enregistrent ce qui s'est passé pendant le test
     private AtomicBoolean chainCalled;        // est-ce que la requête a continué ?
@@ -56,6 +58,8 @@ class CsrfFilterTest
         requestAttributes = new HashMap<>();
         requestParams = new HashMap<>();
         requestHeaders = new HashMap<>();
+        requestEncoding = new AtomicReference<>();
+        parameterReadBeforeEncoding = new AtomicBoolean(false);
         chainCalled = new AtomicBoolean(false);
         responseStatus = new AtomicInteger(200);
         responseBody = new AtomicReference<>("");
@@ -108,7 +112,17 @@ class CsrfFilterTest
                         case "getRequestURI" -> "/app" + path;
                         case "getContextPath" -> "/app";
                         case "getSession" -> fakeSession;
-                        case "getParameter" -> requestParams.get(args[0]);
+                        case "setCharacterEncoding" -> {
+                            requestEncoding.set((String) args[0]);
+                            yield null;
+                        }
+                        case "getParameter" -> {
+                            if (requestEncoding.get() == null)
+                            {
+                                parameterReadBeforeEncoding.set(true);
+                            }
+                            yield requestParams.get(args[0]);
+                        }
                         case "getHeader" -> requestHeaders.get(args[0]);
                         case "setAttribute" -> {
                             requestAttributes.put((String) args[0], args[1]);
@@ -144,6 +158,25 @@ class CsrfFilterTest
         new CsrfFilter().doFilter(fakeRequest, fakeResponse, fakeChain);
 
         assertTrue(chainCalled.get(), "Un GET doit toujours passer");
+    }
+
+    @Test
+    void form_values_are_read_as_utf8() throws Exception
+    {
+        // Le conteneur décode le corps au premier getParameter. L'encodage doit
+        // donc être posé avant que le filtre ne lise le jeton CSRF.
+        method = "POST";
+        path = "/join";
+
+        String token = "token-utf8";
+        sessionAttributes.put(CsrfTokens.SESSION_ATTRIBUTE, token);
+        requestParams.put(CsrfTokens.PARAMETER, token);
+
+        new CsrfFilter().doFilter(fakeRequest, fakeResponse, fakeChain);
+
+        assertEquals("UTF-8", requestEncoding.get());
+        assertFalse(parameterReadBeforeEncoding.get(),
+                "Le corps ne doit pas être lu avant d'avoir choisi UTF-8");
     }
 
     @Test

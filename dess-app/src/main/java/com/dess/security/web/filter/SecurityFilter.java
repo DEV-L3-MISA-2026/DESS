@@ -46,6 +46,13 @@ public class SecurityFilter implements Filter
 
         addSecurityHeaders(response);
 
+        // Authenticated pages must not come back from the browser cache after
+        // sign-out. Static assets keep their normal caching.
+        if (!path.startsWith("/assets/") && !path.equals("/favicon.ico"))
+        {
+            response.setHeader("Cache-Control", "no-store");
+        }
+
         if (estRoutePublique(path))
         {
             chain.doFilter(req, res);

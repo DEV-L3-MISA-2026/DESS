@@ -32,6 +32,13 @@ public class CsrfFilter implements Filter
     {
         HttpServletRequest request = (HttpServletRequest) req;
         HttpServletResponse response = (HttpServletResponse) res;
+
+        // The container decodes a form body the first time a parameter is read.
+        // This filter reads the CSRF token before the servlet runs, so the
+        // encoding has to be in place here or accented text is decoded as
+        // ISO-8859-1.
+        request.setCharacterEncoding("UTF-8");
+
         String path = RequestPaths.path(request);
 
         if (isSafe(request.getMethod()))

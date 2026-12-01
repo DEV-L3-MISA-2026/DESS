@@ -4,6 +4,10 @@
 <c:set var="status" value="${requestScope['jakarta.servlet.error.status_code']}"/>
 <c:set var="message" value="${requestScope['jakarta.servlet.error.message']}"/>
 <c:choose>
+    <c:when test="${status == 400}">
+        <c:set var="title" value="Invalid request"/>
+        <c:set var="description" value="The link is missing or malformed. Check the address and try again."/>
+    </c:when>
     <c:when test="${status == 403}">
         <c:set var="title" value="Access denied"/>
         <c:set var="description" value="Your account does not have access to this area."/>
