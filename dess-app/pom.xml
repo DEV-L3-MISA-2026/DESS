@@ -8,7 +8,7 @@
     <artifactId>dess-app</artifactId>
     <packaging>war</packaging>
     <properties>
-        <testcontainers.version>1.21.3</testcontainers.version>
+        <testcontainers.version>2.0.5</testcontainers.version>
         <postgresql.version>42.7.7</postgresql.version>
         <flyway.version>11.10.5</flyway.version>
         <hibernate.version>7.1.0.Final</hibernate.version>
@@ -67,13 +67,13 @@
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>junit-jupiter</artifactId>
+            <artifactId>testcontainers-junit-jupiter</artifactId>
             <version>${testcontainers.version}</version>
             <scope>test</scope>
         </dependency>
         <dependency>
             <groupId>org.testcontainers</groupId>
-            <artifactId>postgresql</artifactId>
+            <artifactId>testcontainers-postgresql</artifactId>
             <version>${testcontainers.version}</version>
             <scope>test</scope>
         </dependency>

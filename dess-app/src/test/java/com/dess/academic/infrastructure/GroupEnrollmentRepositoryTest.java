@@ -40,6 +40,7 @@ class GroupEnrollmentRepositoryTest
     private EntityManager entityManager;
     private GroupEnrollmentRepository repository;
     private GroupEnrollmentService service;
+    private long periodId;
 
     @BeforeAll
     static void migrateAndStartJpa()
@@ -72,6 +73,30 @@ class GroupEnrollmentRepositoryTest
         entityManager.getTransaction().begin();
         repository = new GroupEnrollmentRepository(entityManager);
         service = new GroupEnrollmentServiceImpl(repository);
+
+        // The migrated schema has a foreign key from group_enrollment to
+        // student_group, and student_group needs a real period. Create both so
+        // the enrollment tests exercise their own rule, not the foreign key.
+        periodId = ((Number) entityManager.createNativeQuery(
+                "insert into period (academic_year, term) values ('9999-9999', 1) returning id")
+                .getSingleResult()).longValue();
+    }
+
+    private UUID studentGroup()
+    {
+        UUID id = UUID.randomUUID();
+        entityManager.createNativeQuery("""
+                        insert into student_group
+                            (id, code, name, owning_unit_id, academic_period_id)
+                        values (?, ?, ?, ?, ?)
+                        """)
+                .setParameter(1, id)
+                .setParameter(2, "G-" + id.toString().substring(0, 8))
+                .setParameter(3, "Test group")
+                .setParameter(4, "test-unit")
+                .setParameter(5, periodId)
+                .executeUpdate();
+        return id;
     }
 
     @AfterEach
@@ -85,7 +110,7 @@ class GroupEnrollmentRepositoryTest
     void enrollsAndReadsBackEnrollment()
     {
         UUID studentId = UUID.randomUUID();
-        UUID groupId = UUID.randomUUID();
+        UUID groupId = studentGroup();
         UUID periodId = UUID.randomUUID();
 
         GroupEnrollment created = service.enroll(studentId, groupId, periodId);
@@ -102,7 +127,7 @@ class GroupEnrollmentRepositoryTest
     void rejectsDuplicateEnrollment()
     {
         UUID studentId = UUID.randomUUID();
-        UUID groupId = UUID.randomUUID();
+        UUID groupId = studentGroup();
         UUID periodId = UUID.randomUUID();
 
         service.enroll(studentId, groupId, periodId);
@@ -118,8 +143,8 @@ class GroupEnrollmentRepositoryTest
     void acceptsDifferentGroupOrPeriod()
     {
         UUID studentId = UUID.randomUUID();
-        UUID firstGroup = UUID.randomUUID();
-        UUID secondGroup = UUID.randomUUID();
+        UUID firstGroup = studentGroup();
+        UUID secondGroup = studentGroup();
         UUID firstPeriod = UUID.randomUUID();
         UUID secondPeriod = UUID.randomUUID();
 
@@ -131,7 +156,8 @@ class GroupEnrollmentRepositoryTest
     @Test
     void removeDeletesEnrollment()
     {
-        UUID enrollmentId = service.enroll(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID()).id();
+        UUID enrollmentId = service.enroll(
+                UUID.randomUUID(), studentGroup(), UUID.randomUUID()).id();
 
         service.remove(enrollmentId);
 
@@ -149,7 +175,7 @@ class GroupEnrollmentRepositoryTest
     void databaseRejectsDirectDuplicateInsert()
     {
         UUID studentId = UUID.randomUUID();
-        UUID groupId = UUID.randomUUID();
+        UUID groupId = studentGroup();
         UUID periodId = UUID.randomUUID();
 
         repository.save(GroupEnrollment.create(studentId, groupId, periodId));

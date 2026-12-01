@@ -91,7 +91,7 @@ class ResultPublicationDeliveryTest
         properties.put("jakarta.persistence.jdbc.user", POSTGRES.getUsername());
         properties.put("jakarta.persistence.jdbc.password", POSTGRES.getPassword());
         properties.put("jakarta.persistence.jdbc.driver", "org.postgresql.Driver");
-        entityManagerFactory = Persistence.createEntityManagerFactory("assessmentTestPU", properties);
+        entityManagerFactory = Persistence.createEntityManagerFactory("examSessionTestPU", properties);
     }
 
     @AfterAll
