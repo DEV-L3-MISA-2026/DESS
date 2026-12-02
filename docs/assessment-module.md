@@ -44,8 +44,7 @@ integer number of **minutes**. There is one unit only, minutes;
 no second unit exists. A missing duration is rejected by the
 create command, a zero or negative duration is rejected by the
 `Assessment` domain record, both with an `IllegalArgumentException`
-that the API error mapper turns into HTTP 400 (`INVALID_INPUT`),
-never 500. The column `assessment.duration_minutes` is guarded by
+that the caller reports as invalid input, never as a server error. The column `assessment.duration_minutes` is guarded by
 the database too (`ck_assessment_duration`: greater than zero).
 Rows created before the column existed were backfilled with 60
 minutes by migration `V20261126_1200`; the column default was
@@ -93,8 +92,8 @@ Each failure is reported as a stable code, never as a sentence:
 `NO_ACTIVE_PROGRAM_ENROLLMENT`, `NO_OFFERING_ENROLLMENT`). Tests
 assert the code, not the sentence. The English sentence shown to
 a user lives in one place only, `EligibilityPresentation`, which
-both the page (issue #33) and the API error path (the message of
-`IneligibleCandidateException`, built by the result service from
+both the page (issue #33) and the message of
+`IneligibleCandidateException` (built by the result service from
 the same presenter) use, so they can never drift apart. The
 presenter lives in the assessment module, not in the web layer, on
 purpose: the result service needs the same wording for its

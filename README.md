@@ -5,14 +5,15 @@
 # DESS - academic management app
 
 DESS manages the academic activities of one institution. It is a Jakarta EE application that
-runs locally on WildFly with PostgreSQL. The institution structure is stored in XML. The current
-frontend is a set of JSP pages: an authenticated application shell with working people, academic,
-scheduling and security pages, plus the institution graph editor.
+runs locally on WildFly with PostgreSQL. The institution structure is stored in XML. The
+interface is a set of JSP pages served by Java servlets: an authenticated application shell with
+working people, academic, scheduling, assessment and security pages, plus the institution graph
+editor.
 
-The team plan targets a REST API and a React frontend. This repository does not have them yet.
-The plan is in [docs/PMP.md](docs/PMP.md); the architecture summary is in
-[docs/architecture_farany.md](docs/architecture_farany.md). The UI/UX baseline is in
-[docs/design/](docs/design/).
+There is no separate REST application programming interface (API) and no React frontend. The
+servlet and JSP layers are the interface. The plan is in [docs/PMP.md](docs/PMP.md); the
+architecture summary is in [docs/architecture_farany.md](docs/architecture_farany.md). The UI/UX
+baseline is in [docs/design/](docs/design/).
 
 ## Current status
 
@@ -21,10 +22,10 @@ The plan is in [docs/PMP.md](docs/PMP.md); the architecture summary is in
 | Institution module | Working: XML config, validation, graph editor and export. |
 | Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks, request filtering and email invitations. Accounts and invitations are stored in PostgreSQL. |
 | People, academic, scheduling | Working through JSP pages: lists and create forms backed by JPA. |
-| Assessment | Package placeholder. |
-| REST API | Health endpoint only; domain endpoints are not implemented. |
-| JPA entities | Implemented for people, academic and scheduling. Flyway owns the schema. |
-| Frontend | JSP pages under `WEB-INF/views/` plus the institution editor. React is a target, not current code. |
+| Assessment | Working through the application layer and JPA: assessment definitions, eligibility, results and exam sessions with seating and invigilation. Result entry has no page yet. |
+| JPA entities | Implemented for people, academic, scheduling, assessment and security. Flyway owns the schema. |
+| Web interface | JSP pages under `WEB-INF/views/` served by Java servlets, plus the institution editor. |
+| HTTP endpoints | `/api/health` and the JSON auth endpoints remain as small technical endpoints. There is no domain REST API. |
 | Design system | Baseline in `docs/design/`; implemented on the application pages and the institution page. |
 
 ## Documentation
@@ -223,16 +224,16 @@ page declares the JSTL core library once.
 | `/app/academic` | Periods, programs and courses | Signed-in users with `academic:read`; only administrators can create |
 | `/app/scheduling` | Rooms and bookings | Signed-in users with `scheduling:read`; only administrators can create |
 | `/app/security` | Accounts and invitations | Administrators only |
-| `/api/health` | Health check | Everyone |
-| `/api/auth/login` | JSON login | Everyone |
-| `/api/*` other paths | JSON API | Signed-in users |
+| `/api/health` | Technical health check | Everyone |
+| `/api/auth/login` | JSON login for technical clients | Everyone |
+| `/api/auth/logout`, `/api/auth/password` | JSON session endpoints | Signed-in users |
 
 Behaviour:
 
 - Passwords are stored as PBKDF2 hashes with a per-account salt. The session holds the account
   id, username, display name and roles, never the password hash.
 - `SecurityFilter` redirects anonymous page requests to `/login` and keeps the original path in
-  `next`. API requests receive a JSON `401` instead of a redirect.
+  `next`. Requests under `/api/` receive a JSON `401` instead of a redirect.
 - `CsrfFilter` runs before `SecurityFilter` and rejects any POST without a valid token with
   `403`. Every POST form in the application carries `csrfToken`.
 - The session id is changed after sign-in, cookies are HTTP-only and the session expires after

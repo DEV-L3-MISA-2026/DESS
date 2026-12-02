@@ -6,14 +6,15 @@ This file tells AI coding agents how to work in this repository. Read it before 
 
 DESS (Department Exam and Schedule System) is a Jakarta EE 11 application for one academic
 institution. It runs locally on WildFly 42 with PostgreSQL and Java 21. The architecture is a
-modular monolith. The current frontend is a JSP graph editor for the institution module.
+modular monolith. The interface is JSP pages served by Java servlets, including the institution
+graph editor.
 
 The back end uses Java 21, Jakarta EE 11, CDI, Jakarta Persistence (JPA) with the Hibernate
 version supplied by WildFly, PostgreSQL, Flyway and Maven. The frontend is JSP with custom CSS
 and vanilla JavaScript. The design baseline targets Jakarta JSTL and Bootstrap 5.
 
-The team plan targets a REST API and a React frontend. The repository does not have them yet.
-Do not assume they exist. Do not add React, Angular, Vue, Node or a separate frontend
+There is no separate REST API and no React frontend. The servlet and JSP layers are the
+interface. Do not add React, Angular, Vue, Node, a REST domain API or a separate frontend
 application without an explicit architecture decision from Sergio.
 
 ## Read first
@@ -63,9 +64,9 @@ application without an explicit architecture decision from Sergio.
 | `security` | Working for local use: PBKDF2 passwords, login, roles, CSRF, request filters, email invitations and accounts in PostgreSQL. |
 | `people`, `academic`, `scheduling` | Working through JSP pages and JPA. |
 | `assessment` | Working through the application layer and JPA: exam sessions with a management page, plus assessment definitions, eligibility and results. |
-| Platform and REST | Health and login endpoints only; domain endpoints are not implemented. |
-| JPA entities | People, academic, scheduling and the assessment tables. Flyway owns the schema. |
-| Frontend | JSP application pages plus the institution editor. React is a target, not current code. |
+| Platform and web | JSP pages served by Java servlets. `/api/health` and JSON auth endpoints only; no domain REST API. |
+| JPA entities | People, academic, scheduling, assessment and security tables. Flyway owns the schema. |
+| Frontend | JSP application pages plus the institution editor. No React code or build. |
 | Design system | Baseline in `docs/design/`; implemented on the application pages and the institution structure page. |
 
 ## Module map

@@ -1,9 +1,13 @@
 # DESS - Two-Week MVP Delivery Plan
 
 **Revised working plan | 15 November 2026**  
+**Interface revision | 2 December 2026**  
 **Team:** 10 people (Sergio, Ronhy, Iavo, Mikajy, Tanjona, Gilbert, Fabien, Christian, Miranto, Vahatra)  
 **Delivery horizon:** 10 working days  
 **Deployment model:** Local-first application; one institution per local installation/database for the MVP
+
+The interface is JSP pages served by Java servlets. The REST API and React frontend in the
+original 15 November plan are removed from scope. This revision replaces those parts of the plan.
 
 ---
 
@@ -22,7 +26,7 @@ The MVP path is:
 5. Create an assessment and schedule an exam session using the same booking service.
 6. Record and retrieve assessment results.
 
-The deliverable is a locally runnable **modular monolith with a REST API**. The backend, database and (when implemented) web frontend must run on a developer's machine or an institution's local server. A production web interface is not required for the two-week target; the frontend stack is selected now so it can be started if the core workflow finishes early.
+The deliverable is a locally runnable **modular monolith**. The application, database and JSP web interface must run on a developer's machine or an institution's local server. The JSP pages are the interface, not a placeholder for a later frontend: each workflow in the MVP path must be usable from a page.
 
 ## 2. Decisions and scope corrections
 
@@ -75,10 +79,10 @@ Use one deployable Java application with modules and clear boundaries. Do not sp
 | `scheduling` | Rooms, bookable-resource references, bookings and conflict checks | `shared` |
 | `assessment` | Assessments, exam sessions, candidates, eligibility and results | `academic`, `people`, `scheduling`, `shared` |
 | `security` | Accounts, roles and authorization rules | `people`, `shared` |
-| `platform` | REST setup, API error mapping, OpenAPI and application configuration | module application APIs |
+| `platform` | Servlet dispatch, request and error handling, and application configuration | module application APIs |
 | `shared` | IDs, shared error types and small time/value types only | none |
 
-Modules communicate through their **application interfaces**, not through another module's repositories or database tables. `platform` is the delivery/API boundary; it must not become a second domain model.
+Modules communicate through their **application interfaces**, not through another module's repositories or database tables. `platform` is the web delivery boundary; it must not become a second domain model.
 
 Dependency direction:
 
@@ -203,7 +207,7 @@ There are three validation layers:
 
 1. **XML parser:** rejects malformed XML, including crossed tags such as `<a><b></a></b>`.
 2. **XSD:** checks allowed element structure, required fields, attribute types and nesting shape.
-3. **Java semantic validator:** checks that the declared parent-child type pair is allowed, codes are unique, references exist, and an inactive parent cannot contain an active child. The same validator runs when a unit is moved through the API.
+3. **Java semantic validator:** checks that the declared parent-child type pair is allowed, codes are unique, references exist, and an inactive parent cannot contain an active child. The same validator runs when a unit is moved through the editor.
 
 A configuration can declare allowed parent-child pairs:
 
@@ -233,7 +237,7 @@ The backend choice is **Jakarta EE (the modern name for Java EE/JEE)**, not Spri
 | Language | Java 21 | Main backend language |
 | Enterprise platform | Jakarta EE 11 | Standard enterprise APIs |
 | Runtime | WildFly 42, or another Jakarta EE 11-compatible server | Deploy the backend application |
-| REST | Jakarta REST | HTTP API |
+| Web interface | Jakarta Servlet and Jakarta Pages (JSP) | Server-rendered pages and form handling |
 | Dependency injection | CDI | Application services and wiring |
 | Persistence API | Jakarta Persistence (JPA) | Entity mapping and transactions |
 | ORM implementation | Hibernate ORM supplied by the server | Object-relational mapping |
@@ -241,27 +245,25 @@ The backend choice is **Jakarta EE (the modern name for Java EE/JEE)**, not Spri
 | Migrations | Flyway | Versioned database changes, run during local setup or as a controlled release step |
 | Validation | Jakarta Bean Validation | Request and domain input validation |
 | Security | Jakarta Security / server-supported identity integration | Authentication and role checks |
-| API contract | OpenAPI | Document and test the REST API |
+| View layer | JSTL and Expression Language | Presentation only, under `WEB-INF/views/` |
 | Tests | JUnit 5 + Testcontainers | Unit and real-PostgreSQL integration tests |
 | Build | Maven | Build and dependency management |
 
 Do not add Spring Data JPA to this Jakarta EE stack. Use `EntityManager` and Jakarta Persistence repositories/DAOs where needed. Hibernate is the JPA provider; do not bundle a second Hibernate version that conflicts with the application server.
 
-### Frontend recommendation
+### Web interface
 
-For a locally hosted web application with a separate REST backend, use:
+The interface is server-rendered JSP served by Java servlets. It is not a separate single-page application.
 
 | Layer | Choice |
 |---|---|
-| UI | React + TypeScript |
-| Build tool | Vite |
-| Components | Material UI (MUI) Community components |
-| API state | TanStack Query |
-| Routing | React Router |
-| Forms | React Hook Form + schema validation |
-| Calendar | A simple custom weekly timetable grid first; FullCalendar Standard is an alternative |
+| Pages | JSP with JSTL and Expression Language |
+| Request handling | Jakarta Servlet and CDI application services |
+| Styling | Bootstrap 5 with the DESS design tokens |
+| Interaction | Vanilla JavaScript, scoped to the page |
+| Timetable views | Server-rendered grid with a readable list alternative |
 
-Use the free MUI Community components and Data Grid for the first interface. Some advanced MUI X features require a commercial license. FullCalendar Standard is MIT-licensed; its resource timeline and vertical resource views are Premium. Do not make a paid calendar dependency part of the MVP. The two-week release may expose REST/OpenAPI only; the selected frontend can be implemented when the core workflow is stable.
+Pages live under `WEB-INF/views/` so they cannot be requested directly. JSP is presentation only: business logic, database access and authorization decisions stay in Java. Do not add a JavaScript framework or a separate frontend build.
 
 ### Local deployment shape
 
@@ -270,17 +272,15 @@ Browser on the same computer
 (or a browser on the institution's local network)
   | http://localhost (or the local server address)
   v
-React frontend (local static server / development server)
-  | /api
-  v
 Jakarta EE application container (WildFly)
+  | JSP pages and Java servlets
   | JDBC / JPA
   v
 PostgreSQL running locally
 (one database per institution)
 ```
 
-The first target is a single-machine setup: WildFly and PostgreSQL run on the same computer, and the user opens the application in a local browser. Keep the frontend and backend as separate build artifacts, but make the local setup straightforward to start and stop.
+The first target is a single-machine setup: WildFly and PostgreSQL run on the same computer, and the user opens the application in a local browser. The WAR is the only application artifact, which keeps the local setup straightforward to start and stop.
 
 Mikajy owns the reproducible local environment and run instructions. A local Docker Compose setup may be used to start PostgreSQL and WildFly consistently, provided it does not slow the team down; a documented native installation is also acceptable. Keep credentials out of Git (for example, use local environment variables or an uncommitted configuration file). Include a database backup and restore procedure, health checks and useful local logs. Run Flyway migrations as part of the documented setup or release procedure.
 
@@ -296,11 +296,11 @@ The team has ten people. Workstream allocations are provisional until the Day 1 
 |---|---|---|
 | Lead / architecture | **Sergio** | Cross-module contracts, architecture decisions, integration and release. Pair with Iavo on the project skeleton at the start. Review boundary/contract changes, not every routine commit. |
 | A. Institution | **Ronhy** | Institution model, unit types, hierarchy service, allowed parent-child rules, XML/XSD import and hierarchy tests. |
-| A. Platform | **Iavo** | Jakarta EE project skeleton, CDI/configuration, datasource and migration wiring, error response model, authentication/roles and OpenAPI. Sergio helps design and establish the skeleton; local runtime setup and release instructions are owned by Mikajy. |
+| A. Platform | **Iavo** | Jakarta EE project skeleton, CDI/configuration, datasource and migration wiring, error response model, authentication/roles and the servlet/JSP layer. Sergio helps design and establish the skeleton; local runtime setup and release instructions are owned by Mikajy. |
 | A. DevOps | **Mikajy** | CI pipeline, repeatable local setup (Docker Compose if useful), WildFly/PostgreSQL startup, local configuration, run scripts or instructions, logs, health checks and database backup/restore procedure. |
 | B. Academic core | **Tanjona, Gilbert** | Tanjona: people, periods, AcademicProgram, ProgramVersion and ProgramEnrollment. Gilbert: groups, group enrollments, courses, offerings, teaching assignments and TeachingSession. |
 | C. Assessment and results | **Fabien, Christian** | Fabien: assessment definitions, eligibility and result model. Christian: ExamSession, supervisors and booking-service integration. |
-| D. Scheduling and quality | **Miranto, Vahatra** | Miranto: Room, BookingService, availability and database conflict constraints. Vahatra: room capacity, booking API support and integration/concurrency tests; also implements features. |
+| D. Scheduling and quality | **Miranto, Vahatra** | Miranto: Room, BookingService, availability and database conflict constraints. Vahatra: room capacity, booking pages and integration/concurrency tests; also implements features. |
 
 ### Practical workload adjustment
 
@@ -314,10 +314,10 @@ Tanjona and Gilbert have an explicit starting split: Tanjona takes people, perio
 |---|---|---|
 | 1 | Confirm decisions; review skills; define module contracts; Sergio + Iavo design the project skeleton; agree booking contract; define XML rule format; Mikajy defines the simplest repeatable local run setup. | Written contracts and decisions; repository skeleton builds. |
 | 2 | WildFly application starts locally; PostgreSQL connection; first migrations; shared error format; Testcontainers; seed data; initial CI and repeatable local startup (containerized only if the team chooses it). | A developer can start the application locally and persist one record. |
-| 3-4 | Parallel module implementation. Institution XML/XSD; people and academic entities including programs; rooms and bookings; assessment model and result structure; auth and API. | Each workstream demonstrates its minimum use cases against agreed interfaces. |
+| 3-4 | Parallel module implementation. Institution XML/XSD; people and academic entities including programs; rooms and bookings; assessment model and result structure; auth and JSP pages. | Each workstream demonstrates its minimum use cases against agreed interfaces. |
 | 5 | **First integrated path: schedule a course teaching session.** Check room, teacher and group conflicts. | Course session is saved; overlapping booking is rejected clearly. |
-| 6 | Finish course scheduling API; connect exam session to the same BookingService; candidate eligibility and supervisor booking. | An exam can be scheduled without bypassing the common booking service. |
-| 7 | Complete assessment result entry/retrieval; program enrollment; minimum roles; API flow end-to-end. | Full high-school path runs through the API. |
+| 6 | Finish the course scheduling pages; connect exam session to the same BookingService; candidate eligibility and supervisor booking. | An exam can be scheduled without bypassing the common booking service. |
+| 7 | Complete assessment result entry/retrieval; program enrollment; minimum roles; the full path through the JSP pages. | Full high-school path runs through the JSP pages. |
 | 8 | University configuration and program enrollment; invalid XML/hierarchy; room/teacher/group conflicts; concurrent booking tests. | Both institution scenarios and failure tests pass. |
 | 9 | Feature freeze; fix critical bugs; verify local backup/restore and setup from a clean checkout; documentation; security and regression pass. | Release candidate starts locally from a clean checkout. |
 | 10 | Run the local setup, demonstrate, tag release and list known limitations. | Local MVP demonstrated and release tag created. |
@@ -326,7 +326,7 @@ Tanjona and Gilbert have an explicit starting split: Tanjona takes people, perio
 
 - **Day 2:** application builds, starts and persists data.
 - **Day 5:** course-session scheduling works and detects conflicts.
-- **Day 7:** the main academic + exam + results path works through the API.
+- **Day 7:** the main academic + exam + results path works through the JSP pages.
 - **Day 8:** high-school and university scenarios pass.
 - **Day 10:** the local release is reproducible and demonstrable.
 
@@ -367,7 +367,7 @@ The same application code must support both configurations. Only the institution
 - Assessments, exam sessions and shared booking/conflict checks.
 - Basic results with status (`SCORED`, `ABSENT`, `EXCUSED`) and audit fields.
 - Authentication with minimum admin and professor roles.
-- PostgreSQL persistence, migrations, API documentation and core automated tests.
+- PostgreSQL persistence, migrations, JSP pages for the MVP path and core automated tests.
 - Local deployment for one institution per installation/database.
 
 ### Excluded from the MVP
@@ -383,11 +383,11 @@ The same application code must support both configurations. Only the institution
 - Student or parent portals and mobile apps.
 - Microservices, event sourcing, analytics and dashboards.
 - Generic rule engine or executable rules in XML.
-- Production web UI, unless the exam workflow is finished early. The frontend stack is selected, but the API is the release acceptance surface.
+- A separate single-page frontend, React or a JavaScript build tool. The JSP pages are the interface and the release acceptance surface.
 
 ### If the team falls behind
 
-Cut in this order: web UI; advanced candidate seat assignment; supervisor conflict checks (keep room and group checks at minimum); fine-grained permissions (keep admin/professor); depth of the university structure. Never cut persistence, course-room conflict checks, exam-room conflict checks, readable errors, result retrieval or tests for the main path and a conflict path.
+Cut in this order: advanced candidate seat assignment; supervisor conflict checks (keep room and group checks at minimum); fine-grained permissions (keep admin/professor); depth of the university structure. Never cut the JSP pages for the main path, persistence, course-room conflict checks, exam-room conflict checks, readable errors, result retrieval or tests for the main path and a conflict path.
 
 ## 12. After the MVP: roadmap sketches
 
@@ -406,7 +406,7 @@ These are follow-up work packages, not hidden MVP requirements.
 | User-facing products | Student and parent portals, then mobile apps if there is a clear need. |
 | Platform evolution | Analytics and dashboards; consider microservices or event sourcing only when scale or team boundaries justify them. |
 | Rule extension | Consider a constrained, typed rule model only after concrete use cases; do not execute arbitrary XML code. |
-| Frontend | Build the React application when the core API workflow is stable; expand it beyond the minimum admin screens. |
+| Frontend | Extend the JSP pages beyond the minimum admin screens. A richer frontend needs an explicit architecture decision first. |
 
 ## 13. Working rules and definition of done
 
@@ -434,7 +434,7 @@ Suggested task-board fields: `ID`, title, owner, workstream, dependencies, accep
 | XML becomes a programming language | XSD + small declarative parent-child list + Java semantic validation only. |
 | Cross-module coupling grows | Application interfaces only; architecture test blocks forbidden dependencies. |
 | Local setup surprises the team | Mikajy proves the setup from a clean checkout by Day 2 and rehearses the local release on Day 9. |
-| UI consumes the schedule | API is the acceptance surface; UI is a stretch goal. |
+| The pages lag behind the services | Build each page with its workflow; the JSP pages are the acceptance surface, not an extra. |
 
 ## 15. Day 1 decisions to record
 
@@ -443,7 +443,7 @@ Suggested task-board fields: `ID`, title, owner, workstream, dependencies, accep
 3. Confirm one institution per database and one institution per local MVP installation.
 4. Confirm the resource booking contract and time model (`Instant`, UTC, half-open intervals).
 5. Confirm the XML shape and allowed parent-child pair format.
-6. Confirm minimum roles and the exact API surface.
+6. Confirm minimum roles and the exact page surface.
 7. Split academic entities and use cases between Tanjona and Gilbert.
 8. Confirm the local runtime setup, local configuration, backup/restore procedure and startup instructions with Mikajy.
 
@@ -451,11 +451,10 @@ Suggested task-board fields: `ID`, title, owner, workstream, dependencies, accep
 
 - [Jakarta EE 11 platform](https://jakarta.ee/specifications/platform/11/) - platform release and minimum Java version.
 - [WildFly 42 Getting Started Guide](https://docs.wildfly.org/42/Getting_Started_Guide.html) - current EE 11 runtime, Java requirements and supported APIs.
-- [React: Creating a React App](https://react.dev/learn/creating-a-react-app) and [Vite guide](https://vite.dev/guide/) - frontend starting point and build tooling.
-- [TanStack Query documentation](https://tanstack.com/query/latest/docs/framework/react/guides/queries) - server-state fetching and caching.
-- [MUI licensing](https://mui.com/pricing/) - Community and paid component boundaries.
-- [FullCalendar pricing](https://fullcalendar.io/pricing) and [Premium plugins](https://fullcalendar.io/docs/premium) - Standard versus resource/timeline views.
+- [Jakarta Servlet 6.1](https://jakarta.ee/specifications/servlet/6.1/) - request handling, filters and sessions.
+- [Jakarta Pages 4.0](https://jakarta.ee/specifications/pages/4.0/) - JSP, JSTL and Expression Language.
+- [Bootstrap 5 documentation](https://getbootstrap.com/docs/5.3/) - the component and layout baseline.
 
 ---
 
-**Prepared for the Day 1 planning session.** This is a delivery plan, not a claim that all implementation details have already been agreed. The booking contract, local setup approach and team skill split must be confirmed by the people named above.
+**Prepared for the Day 1 planning session, revised for the JSP interface on 2 December 2026.** This is a delivery plan, not a claim that all implementation details have already been agreed. The booking contract, local setup approach and team skill split must be confirmed by the people named above.
