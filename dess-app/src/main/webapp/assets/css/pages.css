@@ -352,6 +352,83 @@
     font-weight: 600;
 }
 
+/* ---------- Result entry ---------- */
+
+.result-entry-table td {
+    vertical-align: top;
+}
+
+.result-entry-table .field {
+    min-width: 9rem;
+}
+
+.result-entry-table .hint {
+    display: block;
+}
+
+.dess-content .result-entry-table tr.row-invalid {
+    background: var(--dess-danger-soft);
+}
+
+/* At phone width the results table becomes one card per candidate. The
+   column labels move into each cell so the controls keep a readable width. */
+@media (max-width: 720px) {
+    .result-entry-table,
+    .result-entry-table tbody,
+    .result-entry-table tr,
+    .result-entry-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .result-entry-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .result-entry-table tr {
+        padding: var(--dess-space-3) var(--dess-space-4);
+        border-bottom: var(--dess-border-width) solid var(--dess-border);
+    }
+
+    .result-entry-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .result-entry-table td {
+        padding: var(--dess-space-1) 0;
+        border: 0;
+    }
+
+    .result-entry-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: var(--dess-space-1);
+        color: var(--dess-text-muted);
+        font-size: var(--dess-font-size-label);
+        font-weight: 600;
+    }
+
+    .result-entry-table td[data-label="Candidate"]::before {
+        display: none;
+    }
+
+    .result-entry-table td[data-label="Candidate"] {
+        padding-bottom: var(--dess-space-2);
+    }
+
+    .result-entry-table .field {
+        min-width: 0;
+    }
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 720px) {

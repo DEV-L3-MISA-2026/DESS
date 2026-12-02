@@ -22,7 +22,7 @@ baseline is in [docs/design/](docs/design/).
 | Institution module | Working: XML config, validation, graph editor and export. |
 | Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks, request filtering and email invitations. Accounts and invitations are stored in PostgreSQL. |
 | People, academic, scheduling | Working through JSP pages: lists and create forms backed by JPA. |
-| Assessment | Working through the application layer and JPA: assessment definitions, eligibility, results and exam sessions with seating and invigilation. Result entry has no page yet. |
+| Assessment | Working through the application layer, JSP pages and JPA: assessment definitions, eligibility, bulk result entry and correction, and exam sessions with seating and invigilation. |
 | JPA entities | Implemented for people, academic, scheduling, assessment and security. Flyway owns the schema. |
 | Web interface | JSP pages under `WEB-INF/views/` served by Java servlets, plus the institution editor. |
 | HTTP endpoints | `/api/health` and the JSON auth endpoints remain as small technical endpoints. There is no domain REST API. |

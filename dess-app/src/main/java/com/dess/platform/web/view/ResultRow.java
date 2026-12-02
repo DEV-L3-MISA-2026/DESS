@@ -10,6 +10,8 @@ public final class ResultRow
     private final String room;
     private final int candidateCount;
     private final Badge result;
+    private final String sessionId;
+    private final boolean enterable;
 
     /**
      * @param startsAt formatted UTC start
@@ -17,15 +19,19 @@ public final class ResultRow
      * @param room room label
      * @param candidateCount linked candidates
      * @param result result-progress badge
+     * @param sessionId session id, used by the result-entry link
+     * @param enterable whether the session still accepts result entry
      */
     public ResultRow(String startsAt, String endsAt, String room, int candidateCount,
-                     Badge result)
+                     Badge result, String sessionId, boolean enterable)
     {
         this.startsAt = Objects.requireNonNull(startsAt, "startsAt is required");
         this.endsAt = Objects.requireNonNull(endsAt, "endsAt is required");
         this.room = Objects.requireNonNull(room, "room is required");
         this.candidateCount = candidateCount;
         this.result = Objects.requireNonNull(result, "result is required");
+        this.sessionId = Objects.requireNonNull(sessionId, "sessionId is required");
+        this.enterable = enterable;
     }
 
     public String getStartsAt()
@@ -51,5 +57,15 @@ public final class ResultRow
     public Badge getResult()
     {
         return result;
+    }
+
+    public String getSessionId()
+    {
+        return sessionId;
+    }
+
+    public boolean isEnterable()
+    {
+        return enterable;
     }
 }
