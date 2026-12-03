@@ -71,6 +71,29 @@ Cancelling a session releases its active booking and stores the cancelled
 session with its audit fields. The sessions of one offering and the sessions of
 one UTC day are the timetable queries (`findByOffering` and `findByDay`).
 
+## Demo data
+
+`ops/dev/seed-teaching-path.sh` applies Flyway migrations when the teaching-path
+schema is missing and inserts a complete local demo: the period `2026-2027` term
+1, the group `DEMO-G1` with two students, the course `DEMO-CS101`, its offering
+and teacher assignment, room `DEMO-101`, and one active session from 09:00 to
+11:00 UTC on 2026-12-07. The session's booking holds the room, the teacher and the
+group.
+
+The rows use fixed ids and every insert is skipped when the row already exists,
+so the script is safe to rerun. A final check fails the transaction when a fixed
+id belongs to a different row, or when another active booking keeps a room,
+teacher or group slot out of the demo.
+
+The demo people are data rows only. The script does not create
+`security_account` records, so they cannot sign in.
+
+`group_enrollment.student_id` and `academic_period_id` are UUID columns without
+a foreign key to the bigint `student.id` and `period.id` columns
+(`V20261123_1500__group_enrollment.sql`). The seed uses the stable person
+resource UUID for each student and a `period:<id>` UUID for the period. No
+application page reads those enrollment rows yet; see issue #21.
+
 ## Tests
 
 - `CourseOfferingTest`, `TeachingAssignmentTest` and `TeachingSessionTest` cover
@@ -82,6 +105,10 @@ one UTC day are the timetable queries (`findByOffering` and `findByDay`).
   proves the stored offering, assignment, cancellation audit and the timetable
   query. It also proves the database refuses a repeated group, a duplicate
   assignment and an empty session range.
+- `TeachingPathIntegrationTest` runs the whole chain on PostgreSQL through the
+  real people, academic and booking services. It creates the period, group,
+  students, enrollment, course, offering, teacher and session, checks the three
+  booking slots and rejects an overlapping session.
 
 The JSP timetable page is not part of this change; see issues #21 and #41 for
 the UI and rescheduling.
