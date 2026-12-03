@@ -23,9 +23,10 @@ public final class ResultsView implements PageView
         this.chrome = PageChrome.builder("Results", "Results by assessment", "results",
                         "/WEB-INF/views/results/index.jsp")
                 .description("Each exam session with the number of results recorded for its "
-                        + "assessment. The page never shows a mark that was not stored, and "
-                        + "result entry is not available here yet. Publishing a result set is "
-                        + "done here, and its delivery history is listed.")
+                        + "assessment. The page never shows a mark that was not stored. "
+                        + "Result entry and correction open from each active session, and "
+                        + "publishing a result set and its delivery history stay on this "
+                        + "page.")
                 .breadcrumb("Overview", "/app")
                 .headerAction("Open examinations", "/app/examinations")
                 .build();

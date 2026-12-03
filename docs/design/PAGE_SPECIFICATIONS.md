@@ -173,10 +173,19 @@ Record, validate, and consult assessment results.
 its assessment, using `ResultService`. The page never shows a mark that was not
 stored.
 
-Result entry, correction and a candidate-level result list have no page yet.
+`/app/results/entry?sessionId=…` is the bulk entry page. It lists every
+candidate linked to the session, the assessment maximum score and the existing
+result if there is one. A candidate who is no longer eligible stays visible with
+the reason and has no inputs. The form saves all rows in one request; each row
+is saved on its own, so a rejected row keeps the rows already saved. Rows left
+as "Not entered" are skipped, unchanged rows are not sent again, and each row
+shows its outcome or error beside the candidate. Entry and correction require
+`academic:write`, and a cancelled session cannot receive results.
+
 The model stores final results only: there is no draft, submitted or validated
 state to display. Those states, averages, weighting and ranking stay out of the
-release until they are explicitly added.
+release until they are explicitly added. A candidate-level result list has no
+page yet.
 
 ## 8. Security
 

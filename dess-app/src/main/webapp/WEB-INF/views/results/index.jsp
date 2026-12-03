@@ -26,6 +26,9 @@
                         <th scope="col">Room</th>
                         <th scope="col">Candidates</th>
                         <th scope="col">Results</th>
+                        <c:if test="${page.canWrite}">
+                            <th scope="col">Result entry</th>
+                        </c:if>
                     </tr>
                     </thead>
                     <tbody>
@@ -39,6 +42,17 @@
                                 <c:set var="badge" value="${session.result}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
+                            <c:if test="${page.canWrite}">
+                                <td>
+                                    <c:choose>
+                                        <c:when test="${session.enterable}">
+                                            <a class="btn btn-ghost btn-sm"
+                                               href="${ctx}/app/results/entry?sessionId=${session.sessionId}">Enter results</a>
+                                        </c:when>
+                                        <c:otherwise>Cancelled</c:otherwise>
+                                    </c:choose>
+                                </td>
+                            </c:if>
                         </tr>
                     </c:forEach>
                     </tbody>

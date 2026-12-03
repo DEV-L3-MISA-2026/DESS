@@ -162,7 +162,9 @@ public class ResultsServlet extends HttpServlet
                             Web.moment(session.endsAt()),
                             roomLabels.getOrDefault(session.roomId(), "Unknown room"),
                             session.candidatePersonIds().size(),
-                            Badge.of(progress.tone(), progress.label()));
+                            Badge.of(progress.tone(), progress.label()),
+                            session.id().toString(),
+                            !session.isCancelled());
                 })
                 .toList();
 
