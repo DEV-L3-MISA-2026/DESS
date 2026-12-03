@@ -107,6 +107,10 @@
                                     <c:if test="${not empty row.note}">
                                         <span class="hint"><c:out value="${row.note}"/></span>
                                     </c:if>
+                                    <c:if test="${not empty row.resultId}">
+                                        <p class="hint"><a href="${ctx}/app/results/detail?id=${row.resultId}">View
+                                            stored result for <c:out value="${row.studentName}"/></a></p>
+                                    </c:if>
                                     <c:if test="${not row.eligible}">
                                         <span class="hint"><c:out value="${row.ineligibilityReason}"/></span>
                                     </c:if>

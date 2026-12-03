@@ -1,7 +1,6 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
-import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -252,11 +251,13 @@ public class ResultEntryServlet extends HttpServlet
                     error == null ? "" : error.statusMessage(),
                     error == null ? "" : error.scoreMessage(),
                     error == null ? "" : error.message(),
-                    note));
+                    note,
+                    existingResult == null ? "" : existingResult.id().toString()));
         }
 
         ResultEntryView view = new ResultEntryView(context.session().id().toString(),
-                sessionLabel(context), plain(context.assessment().maximumScore()), rows,
+                sessionLabel(context), ResultPresentation.plain(context.assessment().maximumScore()),
+                rows,
                 outcome == null ? 0 : outcome.saved().size(),
                 outcome == null ? 0 : outcome.errors().size());
 
@@ -287,11 +288,14 @@ public class ResultEntryServlet extends HttpServlet
         {
             options.add(Option.of("", "Not entered", selected == null));
         }
-        options.add(Option.of(ResultStatus.SCORED.name(), "Scored",
+        options.add(Option.of(ResultStatus.SCORED.name(),
+                ResultPresentation.statusLabel(ResultStatus.SCORED),
                 selected == ResultStatus.SCORED));
-        options.add(Option.of(ResultStatus.ABSENT.name(), "Absent",
+        options.add(Option.of(ResultStatus.ABSENT.name(),
+                ResultPresentation.statusLabel(ResultStatus.ABSENT),
                 selected == ResultStatus.ABSENT));
-        options.add(Option.of(ResultStatus.EXCUSED.name(), "Excused",
+        options.add(Option.of(ResultStatus.EXCUSED.name(),
+                ResultPresentation.statusLabel(ResultStatus.EXCUSED),
                 selected == ResultStatus.EXCUSED));
         return options;
     }
@@ -325,11 +329,6 @@ public class ResultEntryServlet extends HttpServlet
         return saved == 0
                 ? "No result was entered or changed."
                 : "Saved " + Views.count(saved, "result", "results") + ".";
-    }
-
-    private static String plain(BigDecimal value)
-    {
-        return value.stripTrailingZeros().toPlainString();
     }
 
     private record EntryContext(ExamSession session, Assessment assessment, String roomLabel)

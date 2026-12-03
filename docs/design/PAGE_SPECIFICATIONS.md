@@ -182,6 +182,12 @@ as "Not entered" are skipped, unchanged rows are not sent again, and each row
 shows its outcome or error beside the candidate. Entry and correction require
 `academic:write`, and a cancelled session cannot receive results.
 
+`/app/results/detail?id=…` shows one stored result read-only: the assessment,
+candidate, status, score and maximum, who entered it and when it was last
+updated, followed by the correction trail oldest first. The first previous
+value is the mark entered before any correction. Entry and correction remain on
+the session entry page; the detail page never edits.
+
 The model stores final results only: there is no draft, submitted or validated
 state to display. Those states, averages, weighting and ranking stay out of the
 release until they are explicitly added. A candidate-level result list has no

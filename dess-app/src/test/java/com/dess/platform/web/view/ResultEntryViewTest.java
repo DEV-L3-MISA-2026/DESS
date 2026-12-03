@@ -52,7 +52,8 @@ class ResultEntryViewTest
     void aRowIsInvalidWhenItCarriesAnError()
     {
         ResultEntryRow invalid = new ResultEntryRow(21L, "Ada Lovelace", true, "",
-                List.of(Option.of("", "Not entered", true)), "", "", "Enter a score.", "", "");
+                List.of(Option.of("", "Not entered", true)), "", "", "Enter a score.", "", "",
+                "");
 
         assertTrue(invalid.isInvalid());
     }
@@ -68,6 +69,6 @@ class ResultEntryViewTest
     private static ResultEntryRow row(long studentPersonId)
     {
         return new ResultEntryRow(studentPersonId, "Student " + studentPersonId, true, "",
-                List.of(Option.of("", "Not entered", true)), "", "", "", "", "");
+                List.of(Option.of("", "Not entered", true)), "", "", "", "", "", "");
     }
 }
