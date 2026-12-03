@@ -1,5 +1,6 @@
 package com.dess.academic.infrastructure;
 
+import com.dess.academic.application.spi.GroupEnrollmentRepository;
 import com.dess.academic.domain.GroupEnrollment;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -9,32 +10,35 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Repository JPA des inscriptions de groupes. */
+/** Port d'accès JPA aux inscriptions de groupes. */
 @ApplicationScoped
-public class GroupEnrollmentRepository
+public class JpaGroupEnrollmentRepository implements GroupEnrollmentRepository
 {
     @PersistenceContext(unitName = "dessPU")
     private EntityManager entityManager;
 
-    public GroupEnrollmentRepository() {}
+    public JpaGroupEnrollmentRepository() {}
 
-    public GroupEnrollmentRepository(EntityManager entityManager)
+    public JpaGroupEnrollmentRepository(EntityManager entityManager)
     {
         this.entityManager = entityManager;
     }
 
+    @Override
     public GroupEnrollment save(GroupEnrollment enrollment)
     {
         return toDomain(entityManager.merge(toEntity(enrollment)));
     }
 
+    @Override
     public Optional<GroupEnrollment> findById(UUID id)
     {
         return Optional.ofNullable(entityManager.find(GroupEnrollmentEntity.class, id))
                 .map(this::toDomain);
     }
 
-    public boolean exists(UUID studentId, UUID groupId, UUID periodId)
+    @Override
+    public boolean exists(long studentId, UUID groupId, long periodId)
     {
         return entityManager.createQuery(
                         "select count(e) from GroupEnrollmentEntity e "
@@ -47,13 +51,15 @@ public class GroupEnrollmentRepository
                 .getSingleResult() > 0;
     }
 
+    @Override
     public void delete(UUID enrollmentId)
     {
         GroupEnrollmentEntity entity = entityManager.find(GroupEnrollmentEntity.class, enrollmentId);
         if (entity != null) entityManager.remove(entity);
     }
 
-    public List<GroupEnrollment> findByGroupAndPeriod(UUID groupId, UUID periodId)
+    @Override
+    public List<GroupEnrollment> findByGroupAndPeriod(UUID groupId, long periodId)
     {
         var query = entityManager.createQuery(
                 "select e from GroupEnrollmentEntity e "
@@ -65,18 +71,7 @@ public class GroupEnrollmentRepository
         return query.getResultStream().map(this::toDomain).toList();
     }
 
-    private GroupEnrollmentEntity toEntity(GroupEnrollment enrollment)
-    {
-        return new GroupEnrollmentEntity(enrollment.id(), enrollment.studentId(),
-                enrollment.groupId(), enrollment.academicPeriodId(), enrollment.enrolledAt());
-    }
-
-    private GroupEnrollment toDomain(GroupEnrollmentEntity entity)
-    {
-        return new GroupEnrollment(entity.getId(), entity.getStudentId(), entity.getGroupId(),
-                entity.getAcademicPeriodId(), entity.getEnrolledAt());
-    }
-
+    @Override
     public boolean isDuplicateConstraintViolation(RuntimeException exception)
     {
         Throwable cause = exception;
@@ -91,5 +86,17 @@ public class GroupEnrollmentRepository
             cause = cause.getCause();
         }
         return false;
+    }
+
+    private GroupEnrollmentEntity toEntity(GroupEnrollment enrollment)
+    {
+        return new GroupEnrollmentEntity(enrollment.id(), enrollment.studentId(),
+                enrollment.groupId(), enrollment.academicPeriodId(), enrollment.enrolledAt());
+    }
+
+    private GroupEnrollment toDomain(GroupEnrollmentEntity entity)
+    {
+        return new GroupEnrollment(entity.getId(), entity.getStudentId(), entity.getGroupId(),
+                entity.getAcademicPeriodId(), entity.getEnrolledAt());
     }
 }

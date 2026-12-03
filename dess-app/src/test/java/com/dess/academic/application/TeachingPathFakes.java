@@ -12,6 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.dess.academic.application.spi.CourseOfferingRepository;
+import com.dess.academic.application.spi.GroupEnrollmentRepository;
 import com.dess.academic.application.spi.PeriodRepository;
 import com.dess.academic.application.spi.StudentGroupLookup;
 import com.dess.academic.application.spi.TeachingAssignmentRepository;
@@ -19,6 +20,7 @@ import com.dess.academic.application.spi.TeachingSessionRepository;
 import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingAssignment;
 import com.dess.academic.domain.TeachingSession;
@@ -238,15 +240,83 @@ final class TeachingPathFakes
         }
     }
 
+    static final class InMemoryGroupEnrollmentRepository
+            implements GroupEnrollmentRepository
+    {
+        private final Map<UUID, GroupEnrollment> values = new LinkedHashMap<>();
+        private RuntimeException saveFailure;
+
+        void failSaveWith(RuntimeException failure)
+        {
+            this.saveFailure = failure;
+        }
+
+        @Override
+        public GroupEnrollment save(GroupEnrollment enrollment)
+        {
+            if (saveFailure != null)
+            {
+                throw saveFailure;
+            }
+            values.put(enrollment.id(), enrollment);
+            return enrollment;
+        }
+
+        @Override
+        public Optional<GroupEnrollment> findById(UUID id)
+        {
+            return Optional.ofNullable(values.get(id));
+        }
+
+        @Override
+        public boolean exists(long studentId, UUID groupId, long periodId)
+        {
+            return values.values().stream()
+                    .anyMatch(enrollment -> enrollment.studentId() == studentId
+                            && enrollment.groupId().equals(groupId)
+                            && enrollment.academicPeriodId() == periodId);
+        }
+
+        @Override
+        public void delete(UUID enrollmentId)
+        {
+            values.remove(enrollmentId);
+        }
+
+        @Override
+        public List<GroupEnrollment> findByGroupAndPeriod(UUID groupId, long periodId)
+        {
+            return values.values().stream()
+                    .filter(enrollment -> enrollment.groupId().equals(groupId))
+                    .filter(enrollment -> enrollment.academicPeriodId() == periodId)
+                    .sorted(Comparator.comparing(GroupEnrollment::enrolledAt))
+                    .toList();
+        }
+
+        @Override
+        public boolean isDuplicateConstraintViolation(RuntimeException exception)
+        {
+            return exception.getMessage() != null
+                    && exception.getMessage().contains("uq_group_enrollment");
+        }
+    }
+
     static final class FakeTeachingPeopleService implements PeopleService
     {
         private final Set<Long> people;
         private final Set<Long> teachers;
+        private final Set<Long> students;
 
         FakeTeachingPeopleService(Set<Long> people, Set<Long> teachers)
         {
+            this(people, teachers, Set.of());
+        }
+
+        FakeTeachingPeopleService(Set<Long> people, Set<Long> teachers, Set<Long> students)
+        {
             this.people = Set.copyOf(people);
             this.teachers = Set.copyOf(teachers);
+            this.students = Set.copyOf(students);
         }
 
         @Override
@@ -293,7 +363,7 @@ final class TeachingPathFakes
         @Override
         public boolean studentExists(long id)
         {
-            return false;
+            return students.contains(id);
         }
     }
 
