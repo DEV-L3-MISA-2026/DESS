@@ -50,7 +50,7 @@ public class JpaBookingRepository implements BookingRepository
         return entityManager.createQuery(
                         "select b from BookingEntity b order by b.startsAt desc",
                         BookingEntity.class)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     @Override
@@ -61,7 +61,7 @@ public class JpaBookingRepository implements BookingRepository
                         BookingEntity.class)
                 .setParameter("ownerType", ownerType)
                 .setParameter("ownerId", ownerId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private Booking toDomain(BookingEntity entity)

@@ -63,7 +63,7 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
         return entityManager.createQuery(
                         "select v from ProgramVersionEntity v where v.programId = :programId", ProgramVersionEntity.class)
                 .setParameter("programId", programId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private ProgramVersion toDomain(ProgramVersionEntity entity) {

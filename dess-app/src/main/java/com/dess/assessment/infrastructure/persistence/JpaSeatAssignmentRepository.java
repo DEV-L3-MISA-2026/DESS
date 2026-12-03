@@ -50,7 +50,7 @@ public class JpaSeatAssignmentRepository implements SeatAssignmentRepository
                                 + "order by s.seatNumber asc",
                         SeatAssignmentEntity.class)
                 .setParameter("sessionId", sessionId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private SeatAssignment toDomain(SeatAssignmentEntity entity)

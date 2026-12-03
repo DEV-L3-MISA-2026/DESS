@@ -17,6 +17,8 @@ import jakarta.persistence.TypedQuery;
 import java.sql.SQLException;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
+import java.util.stream.Stream;
 
 /** Implémentation JPA du port étudiant. */
 @ApplicationScoped
@@ -86,7 +88,7 @@ public class JpaStudentRepository implements StudentRepository {
     public List<StudentProfile> findAll() {
         TypedQuery<StudentEntity> query = entityManager.createQuery(
                 "select s from StudentEntity s where s.person.active = true", StudentEntity.class);
-        return query.getResultList().stream()
+        return query.getResultStream()
                 .map(student -> new StudentProfile(student.getId(), student.getRegistrationNumber()))
                 .toList();
     }
@@ -95,7 +97,7 @@ public class JpaStudentRepository implements StudentRepository {
     public List<StudentProfile> findAllIncludingInactive() {
         TypedQuery<StudentEntity> query = entityManager.createQuery(
                 "select s from StudentEntity s", StudentEntity.class);
-        return query.getResultList().stream()
+        return query.getResultStream()
                 .map(student -> new StudentProfile(student.getId(), student.getRegistrationNumber()))
                 .toList();
     }
@@ -106,7 +108,7 @@ public class JpaStudentRepository implements StudentRepository {
                         "select count(s) from StudentEntity s where s.id = :id", Long.class)
                 .setParameter("id", id)
                 .getSingleResult();
-        return count != null && count > 0;
+        return count > 0;
     }
 
     private AppUserEntity findPerson(long id) {
@@ -116,18 +118,15 @@ public class JpaStudentRepository implements StudentRepository {
     }
 
     private boolean emailExists(String normalizedEmail, Long excludedId) {
-        if (excludedId == null) {
-            Long count = entityManager.createQuery(
-                            "select count(u) from AppUserEntity u where lower(u.email) = :normalizedEmail", Long.class)
-                    .setParameter("normalizedEmail", normalizedEmail).getSingleResult();
-            return count != null && count > 0;
+        String jpql = "select count(u) from AppUserEntity u "
+                + "where lower(u.email) = :normalizedEmail"
+                + (excludedId == null ? "" : " and u.id <> :excludedId");
+        TypedQuery<Long> query = entityManager.createQuery(jpql, Long.class)
+                .setParameter("normalizedEmail", normalizedEmail);
+        if (excludedId != null) {
+            query.setParameter("excludedId", excludedId);
         }
-        Long count = entityManager.createQuery(
-                        "select count(u) from AppUserEntity u where lower(u.email) = :normalizedEmail and u.id <> :excludedId", Long.class)
-                .setParameter("normalizedEmail", normalizedEmail)
-                .setParameter("excludedId", excludedId)
-                .getSingleResult();
-        return count != null && count > 0;
+        return query.getSingleResult() > 0;
     }
 
     private boolean registrationNumberExists(String registrationNumber) {
@@ -135,7 +134,7 @@ public class JpaStudentRepository implements StudentRepository {
                         "select count(s) from StudentEntity s where s.registrationNumber = :registrationNumber", Long.class)
                 .setParameter("registrationNumber", registrationNumber)
                 .getSingleResult();
-        return count != null && count > 0;
+        return count > 0;
     }
 
     private RuntimeException translateUniquenessViolation(PersistenceException exception) {
@@ -155,12 +154,9 @@ public class JpaStudentRepository implements StudentRepository {
     }
 
     private static boolean isUniqueViolation(Throwable throwable) {
-        for (Throwable cause = throwable; cause != null; cause = cause.getCause()) {
-            if (cause instanceof SQLException sql && "23505".equals(sql.getSQLState())) {
-                return true;
-            }
-        }
-        return false;
+        return Stream.iterate(throwable, Objects::nonNull, Throwable::getCause)
+                .anyMatch(cause -> cause instanceof SQLException sql
+                        && "23505".equals(sql.getSQLState()));
     }
 
     private static String deepestMessage(Throwable throwable) {

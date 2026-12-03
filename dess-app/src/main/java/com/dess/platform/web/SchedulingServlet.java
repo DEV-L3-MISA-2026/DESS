@@ -18,7 +18,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -78,11 +77,8 @@ public class SchedulingServlet extends HttpServlet
             return;
         }
 
-        Map<String, String> form = Web.form();
-        form.put("code", Web.param(request, "code"));
-        form.put("name", Web.param(request, "name"));
-        form.put("capacity", Web.param(request, "capacity"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "code", "name", "capacity");
+        Map<String, String> errors = Web.errors();
 
         if (form.get("code").isBlank())
         {
@@ -118,7 +114,7 @@ public class SchedulingServlet extends HttpServlet
         {
             Room room = roomService.create(form.get("code"), form.get("name"), capacity);
             Web.flash(request, "success", "Room " + room.code() + " was created.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (IllegalArgumentException exception)
         {

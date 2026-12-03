@@ -19,13 +19,9 @@ public record ResultProgress(String label, String tone)
      */
     public static ResultProgress of(int candidates, int recorded)
     {
-        if (candidates < 0)
+        if (candidates < 0 || recorded < 0)
         {
-            throw new IllegalArgumentException("candidates must not be negative");
-        }
-        if (recorded < 0)
-        {
-            throw new IllegalArgumentException("recorded must not be negative");
+            throw new IllegalArgumentException("counts must not be negative");
         }
 
         if (candidates == 0 && recorded == 0)

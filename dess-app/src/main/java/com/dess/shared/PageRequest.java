@@ -39,24 +39,9 @@ public record PageRequest(
      */
     public PageRequest
     {
-        if (page < 1)
-        {
-            page = DEFAULT_PAGE;
-        }
-
-        if (size < 1)
-        {
-            size = DEFAULT_SIZE;
-        }
-        else if (size > MAX_SIZE)
-        {
-            size = MAX_SIZE;
-        }
-
-        sortDirection = (sortDirection != null && sortDirection.equalsIgnoreCase("DESC"))
-                ? "DESC"
-                : "ASC";
-
+        page = Math.max(page, DEFAULT_PAGE);
+        size = size < 1 ? DEFAULT_SIZE : Math.min(size, MAX_SIZE);
+        sortDirection = "DESC".equalsIgnoreCase(sortDirection) ? "DESC" : "ASC";
         filter = (filter != null && !filter.isBlank()) ? filter.trim() : null;
         sortBy = (sortBy != null && !sortBy.isBlank()) ? sortBy.trim() : null;
     }

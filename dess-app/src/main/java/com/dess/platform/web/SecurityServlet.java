@@ -3,7 +3,7 @@ package com.dess.platform.web;
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.LinkedHashMap;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -87,10 +87,8 @@ public class SecurityServlet extends HttpServlet
     private void invite(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("email", Web.param(request, "email"));
-        form.put("role", Web.param(request, "role"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "email", "role");
+        Map<String, String> errors = Web.errors();
         String email = form.get("email").trim();
 
         if (email.isEmpty())
@@ -124,8 +122,7 @@ public class SecurityServlet extends HttpServlet
                     Web.currentUser(request).getUsername());
             Web.flash(request, "success",
                     "Invitation created for " + invitation.email() + ".");
-            response.sendRedirect(request.getContextPath() + LIST_PATH
-                    + "?invite=" + invitation.id());
+            Web.redirect(request, response, LIST_PATH + "?invite=" + invitation.id());
         }
         catch (IllegalArgumentException exception)
         {
@@ -150,27 +147,25 @@ public class SecurityServlet extends HttpServlet
         {
             invitationService.revoke(id);
             Web.flash(request, "success", "The invitation was revoked.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (IllegalArgumentException exception)
         {
             Web.flash(request, "warning", exception.getMessage());
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
     }
 
     private void createAccount(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("username", Web.param(request, "username"));
-        form.put("displayName", Web.param(request, "displayName"));
+        Map<String, String> form = Web.form(request, "username", "displayName");
         String password = request.getParameter("password");
         String role = Web.param(request, "role");
         // Keep the submitted role so the select stays on the user's choice when
         // the form comes back with an error.
         form.put("role", role);
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> errors = Web.errors();
 
         try
         {
@@ -178,7 +173,7 @@ public class SecurityServlet extends HttpServlet
                     form.get("displayName"), Set.of(role));
             Web.flash(request, "success",
                     "Account " + form.get("username") + " was created.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (IllegalArgumentException exception)
         {
@@ -231,7 +226,7 @@ public class SecurityServlet extends HttpServlet
                         account.username(),
                         account.displayName(),
                         account.roles().stream()
-                                .sorted(java.util.Comparator.comparing(Role::code))
+                                .sorted(Comparator.comparing(Role::code))
                                 .map(Role::name)
                                 .collect(Collectors.joining(", ")),
                         account.active()))

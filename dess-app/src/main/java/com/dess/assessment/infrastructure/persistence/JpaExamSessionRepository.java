@@ -60,7 +60,7 @@ public class JpaExamSessionRepository implements ExamSessionRepository
         return entityManager.createQuery(
                         "select s from ExamSessionEntity s order by s.startsAt desc",
                         ExamSessionEntity.class)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     @Override
@@ -75,7 +75,7 @@ public class JpaExamSessionRepository implements ExamSessionRepository
                         ExamSessionEntity.class)
                 .setParameter("from", from)
                 .setParameter("to", to)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private ExamSession toDomain(ExamSessionEntity entity)

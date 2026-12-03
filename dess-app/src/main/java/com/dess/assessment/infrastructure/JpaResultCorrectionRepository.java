@@ -43,7 +43,7 @@ public class JpaResultCorrectionRepository implements ResultCorrectionRepository
                                 + "order by c.correctedAt asc, c.id asc",
                         ResultCorrectionEntity.class)
                 .setParameter("resultId", resultId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private ResultCorrectionEntity toEntity(ResultCorrection correction)

@@ -39,7 +39,7 @@ public class JpaPeriodRepository implements PeriodRepository {
     @Override
     public List<AcademicPeriod> findAll() {
         return entityManager.createQuery("select p from PeriodEntity p", PeriodEntity.class)
-                .getResultList().stream()
+                .getResultStream()
                 .map(entity -> new AcademicPeriod(entity.getId(), entity.getAcademicYear(), entity.getTerm()))
                 .toList();
     }

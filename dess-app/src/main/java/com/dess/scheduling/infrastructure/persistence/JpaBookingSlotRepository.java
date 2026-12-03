@@ -56,7 +56,7 @@ public class JpaBookingSlotRepository implements BookingSlotRepository
                         "select s from BookingSlotEntity s where s.booking.id = :bookingId",
                         BookingSlotEntity.class)
                 .setParameter("bookingId", bookingId)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     @Override
@@ -101,6 +101,6 @@ public class JpaBookingSlotRepository implements BookingSlotRepository
                 .setParameter("resourceId", resourceId)
                 .setParameter("from", from)
                 .setParameter("to", to)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 }

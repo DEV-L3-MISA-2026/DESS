@@ -55,7 +55,7 @@ public class JpaRoomRepository implements RoomRepository
     public List<Room> findAll()
     {
         return entityManager.createQuery("select r from RoomEntity r", RoomEntity.class)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private Room toDomain(RoomEntity entity)
