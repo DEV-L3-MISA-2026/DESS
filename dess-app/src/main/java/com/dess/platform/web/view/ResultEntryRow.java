@@ -16,6 +16,7 @@ public final class ResultEntryRow
     private final String scoreError;
     private final String error;
     private final String note;
+    private final String resultId;
 
     /**
      * @param studentPersonId candidate person id
@@ -28,11 +29,12 @@ public final class ResultEntryRow
      * @param scoreError error for the score control, or an empty string
      * @param error error for the whole row, or an empty string
      * @param note short outcome note, or an empty string
+     * @param resultId stored result id for the detail page, or an empty string
      */
     public ResultEntryRow(long studentPersonId, String studentName, boolean eligible,
                           String ineligibilityReason, List<Option> statusOptions,
                           String score, String statusError, String scoreError,
-                          String error, String note)
+                          String error, String note, String resultId)
     {
         if (studentPersonId <= 0)
         {
@@ -49,6 +51,7 @@ public final class ResultEntryRow
         this.scoreError = Objects.requireNonNull(scoreError, "scoreError is required");
         this.error = Objects.requireNonNull(error, "error is required");
         this.note = Objects.requireNonNull(note, "note is required");
+        this.resultId = Objects.requireNonNull(resultId, "resultId is required");
     }
 
     public long getStudentPersonId()
@@ -99,6 +102,11 @@ public final class ResultEntryRow
     public String getNote()
     {
         return note;
+    }
+
+    public String getResultId()
+    {
+        return resultId;
     }
 
     /** @return true when the row carries an error the page must show */
