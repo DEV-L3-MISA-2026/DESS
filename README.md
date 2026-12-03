@@ -40,6 +40,7 @@ baseline is in [docs/design/](docs/design/).
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Delivery lifecycle, MVP schedule and milestone horizons. |
 | [docs/PMP.md](docs/PMP.md) | Two-week MVP plan. |
 | [docs/architecture_farany.md](docs/architecture_farany.md) | Architecture summary. |
+| [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments and teaching sessions. |
 | [docs/design/](docs/design/) | UI/UX design system, tokens, components, page specifications and UX rules. |
 
 ## Repository layout
@@ -379,8 +380,8 @@ mvn -B -ntp test
 
 The suite contains unit tests and PostgreSQL integration tests that use Testcontainers. Docker
 must be running and reachable; `docker info` should succeed before you start. With Docker, the
-run reports 668 tests and 0 skipped. Without Docker, Testcontainers skips the 16 integration
-classes, and the run reports 60 skipped; those database tests did not run, so do not treat that
+run reports 715 tests and 0 skipped. Without Docker, Testcontainers skips the 17 integration
+classes, and the run reports 66 skipped; those database tests did not run, so do not treat that
 run as complete.
 
 CI runs `mvn -B -ntp verify` on every pull request and every push to `main` and `dev`. The
