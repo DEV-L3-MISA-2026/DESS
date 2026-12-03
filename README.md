@@ -333,6 +333,17 @@ Run Flyway at any time:
 `clean` is destructive. It drops the application tables and `flyway_schema_history`, so run
 `./ops/db/migrate.sh` afterwards to rebuild the schema. It exists for local development only.
 
+To load a complete teaching-path demo, run:
+
+```bash
+./ops/dev/seed-teaching-path.sh
+```
+
+The script applies Flyway migrations when the teaching-path schema is missing, then inserts one
+period, group, two students, course, teacher, offering, assignment, room and session with its
+booking. The ids are fixed and the inserts are idempotent, so rerunning the script does not
+duplicate rows. See [`docs/teaching-path.md`](docs/teaching-path.md) for the seeded values.
+
 Applied migrations are immutable. Never edit a file that a database has already applied: Flyway
 stores a checksum and rejects the changed file with a validation error. Add a new migration
 instead. If a local database was already migrated from an older version of the files, run
@@ -380,8 +391,8 @@ mvn -B -ntp test
 
 The suite contains unit tests and PostgreSQL integration tests that use Testcontainers. Docker
 must be running and reachable; `docker info` should succeed before you start. With Docker, the
-run reports 717 tests and 0 skipped. Without Docker, Testcontainers skips the 17 integration
-classes, and the run reports 66 skipped; those database tests did not run, so do not treat that
+run reports 718 tests and 0 skipped. Without Docker, Testcontainers skips the 18 integration
+classes, and the run reports 67 skipped; those database tests did not run, so do not treat that
 run as complete.
 
 CI runs `mvn -B -ntp verify` on every pull request and every push to `main` and `dev`. The
