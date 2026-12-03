@@ -379,7 +379,7 @@ mvn -B -ntp test
 
 The suite contains unit tests and PostgreSQL integration tests that use Testcontainers. Docker
 must be running and reachable; `docker info` should succeed before you start. With Docker, the
-run reports 667 tests and 0 skipped. Without Docker, Testcontainers skips the 16 integration
+run reports 668 tests and 0 skipped. Without Docker, Testcontainers skips the 16 integration
 classes, and the run reports 60 skipped; those database tests did not run, so do not treat that
 run as complete.
 
