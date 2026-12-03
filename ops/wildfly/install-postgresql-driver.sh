@@ -9,7 +9,7 @@ dess_load_env
 
 : "${WILDFLY_HOME:?Set WILDFLY_HOME in .env or in the shell (see .env.example)}"
 
-version="${POSTGRES_JDBC_VERSION:-42.7.7}"
+version="${POSTGRES_JDBC_VERSION:-42.7.15}"
 module_dir="$WILDFLY_HOME/modules/org/postgresql/main"
 driver_jar="$module_dir/postgresql-$version.jar"
 
