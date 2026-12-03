@@ -98,6 +98,16 @@ class ResultTest
     }
 
     @Test
+    void createsAnExcusedResultWithoutAScore()
+    {
+        Result result = Result.create(ASSESSMENT_ID, null, 42L,
+                null, ResultStatus.EXCUSED, "professor@example.com");
+
+        assertNull(result.score());
+        assertEquals(ResultStatus.EXCUSED, result.status());
+    }
+
+    @Test
     void rejectsAnExcusedResultWithAScore()
     {
         assertThrows(IllegalArgumentException.class, () -> Result.create(ASSESSMENT_ID, null,
