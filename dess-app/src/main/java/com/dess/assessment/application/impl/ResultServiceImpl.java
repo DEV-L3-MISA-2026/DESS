@@ -3,7 +3,6 @@ package com.dess.assessment.application.impl;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -75,10 +74,7 @@ public class ResultServiceImpl implements ResultService
     @Override
     public Result recordResult(RecordResultCommand command)
     {
-        if (command == null)
-        {
-            throw new IllegalArgumentException("command is required");
-        }
+        require("command", command);
         Assessment assessment = assessments.findById(command.assessmentId())
                 .orElseThrow(() -> new AssessmentNotFoundException(
                         "assessment not found: " + command.assessmentId()));
@@ -104,14 +100,8 @@ public class ResultServiceImpl implements ResultService
     @Override
     public Result correctResult(UUID resultId, CorrectResultCommand command)
     {
-        if (resultId == null)
-        {
-            throw new IllegalArgumentException("resultId is required");
-        }
-        if (command == null)
-        {
-            throw new IllegalArgumentException("command is required");
-        }
+        require("resultId", resultId);
+        require("command", command);
         Result result = results.findById(resultId)
                 .orElseThrow(() -> new ResultNotFoundException("result not found: " + resultId));
         Assessment assessment = assessments.findById(result.assessmentId())
@@ -129,30 +119,21 @@ public class ResultServiceImpl implements ResultService
     @Override
     public Optional<Result> findById(UUID id)
     {
-        if (id == null)
-        {
-            throw new IllegalArgumentException("id is required");
-        }
+        require("id", id);
         return results.findById(id);
     }
 
     @Override
     public Optional<Result> findByAssessmentAndStudent(UUID assessmentId, long studentPersonId)
     {
-        if (assessmentId == null)
-        {
-            throw new IllegalArgumentException("assessmentId is required");
-        }
+        require("assessmentId", assessmentId);
         return results.findByAssessmentAndStudent(assessmentId, studentPersonId);
     }
 
     @Override
     public List<Result> listByAssessment(UUID assessmentId)
     {
-        if (assessmentId == null)
-        {
-            throw new IllegalArgumentException("assessmentId is required");
-        }
+        require("assessmentId", assessmentId);
         return results.findByAssessment(assessmentId);
     }
 
@@ -165,20 +146,14 @@ public class ResultServiceImpl implements ResultService
     @Override
     public List<ResultCorrection> correctionsFor(UUID resultId)
     {
-        if (resultId == null)
-        {
-            throw new IllegalArgumentException("resultId is required");
-        }
+        require("resultId", resultId);
         return corrections.findByResultId(resultId);
     }
 
     @Override
     public ResultDetail detail(UUID id)
     {
-        if (id == null)
-        {
-            throw new IllegalArgumentException("id is required");
-        }
+        require("id", id);
         Result result = results.findById(id)
                 .orElseThrow(() -> new ResultNotFoundException("result not found: " + id));
         return new ResultDetail(result, corrections.findByResultId(id));
@@ -187,10 +162,7 @@ public class ResultServiceImpl implements ResultService
     @Override
     public ResultPublication publishResults(UUID assessmentId, String publishedBy)
     {
-        if (assessmentId == null)
-        {
-            throw new IllegalArgumentException("assessmentId is required");
-        }
+        require("assessmentId", assessmentId);
         assessments.findById(assessmentId)
                 .orElseThrow(() -> new AssessmentNotFoundException(
                         "assessment not found: " + assessmentId));
@@ -201,59 +173,39 @@ public class ResultServiceImpl implements ResultService
         }
         ResultPublication publication = publications.save(
                 ResultPublication.publish(assessmentId, publishedBy));
-        for (Result result : results.findByAssessment(assessmentId))
-        {
-            deliveries.save(ResultDelivery.pending(assessmentId, result.studentPersonId()));
-        }
+        results.findByAssessment(assessmentId).forEach(result ->
+                deliveries.save(ResultDelivery.pending(assessmentId, result.studentPersonId())));
         return publication;
     }
 
     @Override
     public Optional<ResultPublication> publicationFor(UUID assessmentId)
     {
-        if (assessmentId == null)
-        {
-            throw new IllegalArgumentException("assessmentId is required");
-        }
+        require("assessmentId", assessmentId);
         return publications.findByAssessmentId(assessmentId);
     }
 
     @Override
     public List<ResultDelivery> deliveriesFor(UUID assessmentId)
     {
-        if (assessmentId == null)
-        {
-            throw new IllegalArgumentException("assessmentId is required");
-        }
+        require("assessmentId", assessmentId);
         return deliveries.findByAssessmentId(assessmentId);
     }
 
     @Override
     public List<ResultDelivery> notifyCandidates(UUID assessmentId, NotificationSender sender)
     {
-        if (assessmentId == null)
-        {
-            throw new IllegalArgumentException("assessmentId is required");
-        }
-        if (sender == null)
-        {
-            throw new IllegalArgumentException("notification sender is required");
-        }
+        require("assessmentId", assessmentId);
+        require("notification sender", sender);
         if (publications.findByAssessmentId(assessmentId).isEmpty())
         {
             throw new IllegalStateException("results for this assessment are not published yet");
         }
-        List<ResultDelivery> updated = new ArrayList<>();
-        for (ResultDelivery delivery : deliveries.findByAssessmentId(assessmentId))
-        {
-            if (delivery.status() == ResultDeliveryStatus.SENT)
-            {
-                updated.add(delivery);
-                continue;
-            }
-            updated.add(deliver(delivery, sender));
-        }
-        return updated;
+        return deliveries.findByAssessmentId(assessmentId).stream()
+                .map(delivery -> delivery.status() == ResultDeliveryStatus.SENT
+                        ? delivery
+                        : deliver(delivery, sender))
+                .toList();
     }
 
     private ResultDelivery deliver(ResultDelivery delivery, NotificationSender sender)
@@ -290,6 +242,14 @@ public class ResultServiceImpl implements ResultService
         {
             throw new InvalidResultException("score " + score
                     + " exceeds the assessment maximum score " + assessment.maximumScore());
+        }
+    }
+
+    private static void require(String name, Object value)
+    {
+        if (value == null)
+        {
+            throw new IllegalArgumentException(name + " is required");
         }
     }
 }

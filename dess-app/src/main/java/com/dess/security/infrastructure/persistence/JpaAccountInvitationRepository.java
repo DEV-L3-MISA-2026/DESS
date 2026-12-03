@@ -95,7 +95,7 @@ public class JpaAccountInvitationRepository implements AccountInvitationReposito
                 "SELECT i FROM SecurityAccountInvitationEntity i ORDER BY i.createdAt DESC",
                 SecurityAccountInvitationEntity.class);
 
-        return query.getResultList().stream().map(this::toDomain).toList();
+        return query.getResultStream().map(this::toDomain).toList();
     }
 
     @Override

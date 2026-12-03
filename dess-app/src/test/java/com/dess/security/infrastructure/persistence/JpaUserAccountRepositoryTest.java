@@ -99,7 +99,8 @@ class JpaUserAccountRepositoryTest
                     {
                         String username = (String) parameters.get("username");
                         return database.values().stream()
-                                .filter(e -> e.getUsername().equalsIgnoreCase(username));
+                                .filter(e -> username == null
+                                        || e.getUsername().equalsIgnoreCase(username));
                     }
                     if ("getResultList".equals(methodName))
                     {

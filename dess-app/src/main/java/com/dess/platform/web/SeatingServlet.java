@@ -1,9 +1,6 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -36,9 +33,6 @@ import com.dess.security.domain.RoleCatalog;
 @WebServlet("/app/exam-sessions/seating")
 public class SeatingServlet extends HttpServlet
 {
-    private static final DateTimeFormatter DATE_TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
     @Inject
     private ExamSessionService examSessionService;
 
@@ -91,13 +85,10 @@ public class SeatingServlet extends HttpServlet
     private void assignSeat(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("sessionId", Web.param(request, "sessionId"));
-        form.put("personId", Web.param(request, "personId"));
-        form.put("seatNumber", Web.param(request, "seatNumber"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "sessionId", "personId", "seatNumber");
+        Map<String, String> errors = Web.errors();
 
-        UUID sessionId = parseUuid(form.get("sessionId"), "session", errors, "sessionId");
+        UUID sessionId = Web.parseUuid(form.get("sessionId"), "session", errors, "sessionId");
         Long personId = parsePersonId(form.get("personId"), errors, "personId");
         Integer seatNumber = parseSeatNumber(form.get("seatNumber"), errors, "seatNumber");
 
@@ -111,8 +102,8 @@ public class SeatingServlet extends HttpServlet
         {
             examSessionService.assignSeat(sessionId, personId, seatNumber);
             Web.flash(request, "success", "Seat " + seatNumber + " was assigned.");
-            response.sendRedirect(request.getContextPath()
-                    + "/app/exam-sessions/seating?sessionId=" + sessionId);
+            Web.redirect(request, response,
+                    "/app/exam-sessions/seating?sessionId=" + sessionId);
         }
         catch (ExamSessionConflictException exception)
         {
@@ -150,10 +141,8 @@ public class SeatingServlet extends HttpServlet
                 .orElse("Unknown room");
         String sessionLabel = AssessmentPresentation.label(session.assessmentId(),
                 assessmentLabels) + " - " + roomLabel + " - "
-                + DATE_TIME.format(session.startsAt().withOffsetSameInstant(ZoneOffset.UTC))
-                + " to "
-                + DATE_TIME.format(session.endsAt().withOffsetSameInstant(ZoneOffset.UTC))
-                + " UTC";
+                + Web.moment(session.startsAt()) + " to "
+                + Web.moment(session.endsAt()) + " UTC";
 
         List<Option> candidates = session.candidatePersonIds().stream()
                 .map(personId -> Option.of(String.valueOf(personId),
@@ -188,24 +177,6 @@ public class SeatingServlet extends HttpServlet
         catch (IllegalArgumentException exception)
         {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid session id.");
-            return null;
-        }
-    }
-
-    private UUID parseUuid(String value, String label, Map<String, String> errors, String field)
-    {
-        if (value == null || value.isBlank())
-        {
-            errors.put(field, "Enter the " + label + " id.");
-            return null;
-        }
-        try
-        {
-            return UUID.fromString(value);
-        }
-        catch (IllegalArgumentException exception)
-        {
-            errors.put(field, "Enter a valid " + label + " id.");
             return null;
         }
     }
