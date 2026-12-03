@@ -1,0 +1,211 @@
+package com.dess.academic.application.impl;
+
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.inject.Inject;
+import jakarta.transaction.Transactional;
+
+import com.dess.academic.application.CreateTeachingSessionCommand;
+import com.dess.academic.application.TeachingSessionService;
+import com.dess.academic.application.spi.CourseOfferingRepository;
+import com.dess.academic.application.spi.StudentGroupLookup;
+import com.dess.academic.application.spi.TeachingAssignmentRepository;
+import com.dess.academic.application.spi.TeachingSessionRepository;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.domain.TeachingAssignment;
+import com.dess.academic.domain.TeachingSession;
+import com.dess.academic.exception.CourseOfferingNotFoundException;
+import com.dess.academic.exception.TeachingSessionConflictException;
+import com.dess.academic.exception.TeachingSessionNotFoundException;
+import com.dess.scheduling.application.BookingRequest;
+import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.Booking;
+import com.dess.scheduling.domain.BookingSlot;
+import com.dess.scheduling.domain.BookingStatus;
+import com.dess.scheduling.domain.ResourceRef;
+import com.dess.scheduling.domain.ResourceType;
+import com.dess.scheduling.domain.Room;
+
+/**
+ * @brief Application service for teaching sessions.
+ *
+ * <p>The class is {@code @Transactional}: a rejected booking rolls back both the
+ * booking write and the session write, so a conflict never leaves a stored
+ * session behind. Every resource is checked before the booking is attempted, so
+ * the message names the room, the teacher or the group that clashes.</p>
+ */
+@ApplicationScoped
+@Transactional
+public class TeachingSessionServiceImpl implements TeachingSessionService
+{
+    private static final DateTimeFormatter MOMENT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+
+    private final TeachingSessionRepository repository;
+    private final CourseOfferingRepository offerings;
+    private final TeachingAssignmentRepository assignments;
+    private final StudentGroupLookup groupLookup;
+    private final BookingService bookingService;
+    private final RoomService roomService;
+
+    @Inject
+    public TeachingSessionServiceImpl(TeachingSessionRepository repository,
+                                      CourseOfferingRepository offerings,
+                                      TeachingAssignmentRepository assignments,
+                                      StudentGroupLookup groupLookup,
+                                      BookingService bookingService,
+                                      RoomService roomService)
+    {
+        this.repository = repository;
+        this.offerings = offerings;
+        this.assignments = assignments;
+        this.groupLookup = groupLookup;
+        this.bookingService = bookingService;
+        this.roomService = roomService;
+    }
+
+    @Override
+    public TeachingSession create(CreateTeachingSessionCommand command)
+    {
+        if (command == null)
+        {
+            throw new IllegalArgumentException("command is required");
+        }
+        if (command.courseOfferingId() == null)
+        {
+            throw new IllegalArgumentException("courseOfferingId is required");
+        }
+        if (command.roomId() == null)
+        {
+            throw new IllegalArgumentException("roomId is required");
+        }
+
+        CourseOffering offering = offerings.findById(command.courseOfferingId())
+                .orElseThrow(() -> new CourseOfferingNotFoundException(
+                        command.courseOfferingId()));
+
+        List<TeachingAssignment> teachers = assignments.findByOffering(offering.id());
+        if (teachers.isEmpty())
+        {
+            throw new TeachingSessionConflictException("course offering " + offering.id()
+                    + " has no assigned teacher, so it cannot be scheduled");
+        }
+
+        List<StudentGroup> groups = offering.groupIds().stream()
+                .map(groupId -> groupLookup.findById(groupId)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "student group not found: " + groupId)))
+                .toList();
+
+        Room room = roomService.findById(command.roomId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "room not found: " + command.roomId()));
+
+        TeachingSession session = TeachingSession.create(offering.id(), room.id(),
+                command.startsAt(), command.endsAt(), command.createdBy());
+
+        List<ResourceRef> resources = new ArrayList<>();
+        resources.add(ResourceRef.room(room.id()));
+        teachers.forEach(teacher -> resources.add(
+                ResourceRef.personId(teacher.teacherPersonId())));
+        groups.forEach(group -> resources.add(ResourceRef.studentGroup(group.id())));
+
+        requireAvailable("room " + room.code(), ResourceRef.room(room.id()),
+                session.startsAt(), session.endsAt());
+        teachers.forEach(teacher -> requireAvailable("teacher " + teacher.teacherPersonId(),
+                ResourceRef.personId(teacher.teacherPersonId()),
+                session.startsAt(), session.endsAt()));
+        groups.forEach(group -> requireAvailable("student group " + group.code(),
+                ResourceRef.studentGroup(group.id()), session.startsAt(), session.endsAt()));
+
+        bookingService.create(new BookingRequest(BookingService.TEACHING_SESSION_OWNER,
+                session.id(), session.startsAt(), session.endsAt(), resources));
+
+        return repository.save(session);
+    }
+
+    @Override
+    public void cancel(UUID sessionId, String cancelledBy)
+    {
+        if (cancelledBy == null || cancelledBy.isBlank())
+        {
+            throw new IllegalArgumentException("cancelledBy is required");
+        }
+        TeachingSession session = repository.findById(sessionId)
+                .orElseThrow(() -> new TeachingSessionNotFoundException(sessionId));
+        if (session.isCancelled())
+        {
+            throw new TeachingSessionConflictException(
+                    "teaching session is already cancelled: " + sessionId);
+        }
+
+        bookingService.findByOwner(BookingService.TEACHING_SESSION_OWNER, sessionId).stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .forEach(booking -> bookingService.cancel(booking.id()));
+
+        repository.save(session.cancelled(cancelledBy,
+                OffsetDateTime.now(ZoneOffset.UTC)));
+    }
+
+    @Override
+    public Optional<TeachingSession> findById(UUID id)
+    {
+        return repository.findById(id);
+    }
+
+    @Override
+    public List<TeachingSession> findByOffering(UUID courseOfferingId)
+    {
+        return repository.findByOffering(courseOfferingId);
+    }
+
+    @Override
+    public List<TeachingSession> findByDay(LocalDate day)
+    {
+        return repository.findByDay(day);
+    }
+
+    /**
+     * Rejects a resource that an active booking already holds for an
+     * overlapping half-open range. The message names the resource, so the
+     * caller learns which room, teacher or group is busy.
+     */
+    private void requireAvailable(String label, ResourceRef resource,
+                                  OffsetDateTime startsAt, OffsetDateTime endsAt)
+    {
+        Booking conflict = findConflict(resource, startsAt, endsAt);
+        if (conflict != null)
+        {
+            throw new TeachingSessionConflictException(label + " is already booked from "
+                    + MOMENT.format(conflict.startsAt().withOffsetSameInstant(ZoneOffset.UTC))
+                    + " to "
+                    + MOMENT.format(conflict.endsAt().withOffsetSameInstant(ZoneOffset.UTC))
+                    + " UTC by " + conflict.ownerType() + ".");
+        }
+    }
+
+    private Booking findConflict(ResourceRef resource, OffsetDateTime startsAt,
+                                 OffsetDateTime endsAt)
+    {
+        return bookingService.findAll().stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .filter(booking -> bookingService.findSlotsByBookingId(booking.id()).stream()
+                        .anyMatch(slot -> slot.status() == BookingStatus.ACTIVE
+                                && slot.resourceType().equals(resource.typeName())
+                                && slot.resourceId().equals(resource.id())
+                                && slot.startsAt().isBefore(endsAt)
+                                && slot.endsAt().isAfter(startsAt)))
+                .findFirst()
+                .orElse(null);
+    }
+}

@@ -1,5 +1,6 @@
 package com.dess.academic.infrastructure;
 
+import com.dess.academic.application.spi.StudentGroupLookup;
 import com.dess.academic.domain.StudentGroup;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
@@ -14,7 +15,7 @@ import java.util.UUID;
 /** Port d'accès JPA aux cohortes étudiantes. */
 @ApplicationScoped
 @Transactional
-public class StudentGroupRepository
+public class StudentGroupRepository implements StudentGroupLookup
 {
     @PersistenceContext(unitName = "dessPU")
     private EntityManager entityManager;
