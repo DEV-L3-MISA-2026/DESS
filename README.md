@@ -124,7 +124,7 @@ cp .env.example .env
 | `DESS_DB_PASSWORD` | none | Database password; required by migrations and datasource setup |
 | `WILDFLY_HOME` | none | WildFly installation directory |
 | `WILDFLY_PORT_OFFSET` | `0` | Shifts every WildFly port; `100` moves HTTP 8080 to 8180 and management 9990 to 10090 |
-| `POSTGRES_JDBC_VERSION` | `42.7.7` | Optional JDBC driver version for the WildFly module installer |
+| `POSTGRES_JDBC_VERSION` | `42.7.15` | Optional JDBC driver version for the WildFly module installer |
 | `DESS_ADMIN_PASSWORD` | none | Password of the initial `admin` account. No account is created when it is unset |
 | `DESS_PROFESSOR_PASSWORD` | none | Password of the initial `professor` account. No account is created when it is unset |
 | `DESS_INSTITUTION_CONFIG` | `config/institution.xml` | Institution XML file used by the graph editor |
@@ -337,6 +337,11 @@ stores a checksum and rejects the changed file with a validation error. Add a ne
 instead. If a local database was already migrated from an older version of the files, run
 `./ops/db/migrate.sh clean` once and then `./ops/db/migrate.sh`.
 
+Two migrations must never share a version. `MigrationVersionGuardTest` fails the build before
+Flyway runs and names both files when they do. A migration must also sort after every migration
+a database has already applied. Flyway refuses an older version at migration time; rename the
+new file to a later version when it was never applied, or add a new migration when it was.
+
 Extra arguments are passed to Maven:
 
 ```bash
@@ -363,6 +368,25 @@ docker network connect postgres_default dess-postgres
 
 Set `DESS_SKIP_DB_PORT_CHECK=1` to skip the check when the port is reachable from Java but not
 from Bash.
+
+## Tests
+
+Run the suite from the repository root:
+
+```bash
+mvn -B -ntp test
+```
+
+The suite contains unit tests and PostgreSQL integration tests that use Testcontainers. Docker
+must be running and reachable; `docker info` should succeed before you start. With Docker, the
+run reports 667 tests and 0 skipped. Without Docker, Testcontainers skips the 16 integration
+classes, and the run reports 60 skipped; those database tests did not run, so do not treat that
+run as complete.
+
+CI runs `mvn -B -ntp verify` on every pull request and every push to `main` and `dev`. The
+GitHub runner has Docker, so the container tests run there too. The final `Tests run:` line in
+the job log records the count; a skipped test in a green CI run means Testcontainers could not
+start and the database tests did not run.
 
 ## Persistence
 
