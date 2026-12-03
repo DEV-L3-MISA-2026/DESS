@@ -46,21 +46,21 @@ VALUES
      'Demo Computer Science', TRUE)
 ON CONFLICT (id) DO NOTHING;
 
--- Group enrollment stores UUID references that are not yet tied to the
--- bigint people and period ids. Use the stable person resource ids and a
--- period-prefixed UUID so the demo stays consistent with the booking slots.
+-- Group enrollment references the numeric student and period ids, like the
+-- group and the course offering. The demo rows therefore point at student
+-- 9000002/9000003 in period 9000001.
 INSERT INTO group_enrollment
     (id, student_id, group_id, academic_period_id, enrolled_at)
 VALUES
     ('00000000-0000-4000-8000-00000000d010',
-     '2aefa651-f4bc-3111-922a-a9c10f8cdad6',
+     9000002,
      '00000000-0000-4000-8000-00000000d003',
-     'dc6301f2-1126-3643-a0a3-0f717be6c3a5',
+     9000001,
      '2026-09-01T00:00:00Z'),
     ('00000000-0000-4000-8000-00000000d011',
-     '2229d13f-1a9f-3a5a-a740-92c9230f88b2',
+     9000003,
      '00000000-0000-4000-8000-00000000d003',
-     'dc6301f2-1126-3643-a0a3-0f717be6c3a5',
+     9000001,
      '2026-09-01T00:00:00Z')
 ON CONFLICT (id) DO NOTHING;
 
@@ -185,7 +185,7 @@ BEGIN
         SELECT count(*)
         FROM group_enrollment
         WHERE group_id = '00000000-0000-4000-8000-00000000d003'
-          AND academic_period_id = 'dc6301f2-1126-3643-a0a3-0f717be6c3a5'
+          AND academic_period_id = 9000001
     ) <> 2
     THEN
         RAISE EXCEPTION
