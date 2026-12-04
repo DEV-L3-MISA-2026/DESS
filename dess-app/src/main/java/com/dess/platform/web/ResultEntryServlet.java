@@ -74,7 +74,7 @@ public class ResultEntryServlet extends HttpServlet
             throws ServletException, IOException
     {
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_WRITE))
+                RoleCatalog.ASSESSMENT_WRITE))
         {
             return;
         }
@@ -97,7 +97,7 @@ public class ResultEntryServlet extends HttpServlet
         request.setCharacterEncoding("UTF-8");
 
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_WRITE))
+                RoleCatalog.ASSESSMENT_WRITE))
         {
             return;
         }

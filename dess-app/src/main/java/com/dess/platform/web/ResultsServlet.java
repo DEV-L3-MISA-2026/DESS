@@ -67,7 +67,7 @@ public class ResultsServlet extends HttpServlet
             throws ServletException, IOException
     {
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_READ))
+                RoleCatalog.ASSESSMENT_READ))
         {
             return;
         }
@@ -83,7 +83,7 @@ public class ResultsServlet extends HttpServlet
         request.setCharacterEncoding("UTF-8");
 
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_WRITE))
+                RoleCatalog.ASSESSMENT_WRITE))
         {
             return;
         }
@@ -176,7 +176,7 @@ public class ResultsServlet extends HttpServlet
                 .toList();
 
         ResultsView view = new ResultsView(sessions, publications,
-                Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE));
+                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE));
 
         Views.render(request, response, view);
     }
