@@ -13,6 +13,7 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="com.dess.institution.InstitutionSettings" %>
 <%@ page import="com.dess.institution.application.ConfigurationStatus" %>
+<%@ page import="com.dess.institution.application.ConfigVersion" %>
 <%@ page import="com.dess.institution.application.CreateUnitCommand" %>
 <%@ page import="com.dess.institution.application.HierarchyService" %>
 <%@ page import="com.dess.institution.application.ImportPreview" %>
@@ -41,6 +42,8 @@
 <%@ page import="java.nio.file.Path" %>
 <%@ page import="java.nio.file.StandardCopyOption" %>
 <%@ page import="java.util.ArrayList" %>
+<%@ page import="java.time.ZoneOffset" %>
+<%@ page import="java.time.format.DateTimeFormatter" %>
 <%@ page import="java.util.HashMap" %>
 <%@ page import="java.util.HashSet" %>
 <%@ page import="java.util.LinkedHashMap" %>
@@ -598,6 +601,10 @@
         {
             redirectTarget = "#import";
         }
+        else if ("restoreVersion".equals(action))
+        {
+            redirectTarget = "#history";
+        }
         else if ("loadExample".equals(action))
         {
             redirectTarget = "#graph";
@@ -709,6 +716,12 @@
                 session.removeAttribute(IMPORT_ATTRIBUTE);
                 message = "Imported " + pending.get("name") + ": " + applied.diff().summary() + ".";
                 redirectTarget = "";
+            }
+            else if ("restoreVersion".equals(action))
+            {
+                String versionId = trim(request.getParameter("version"));
+                String summary = institutionService.restoreVersion(versionId).summary();
+                message = "Version restored (" + summary + "). The restored configuration is now the newest version.";
             }
             else if ("cancelImport".equals(action))
             {
@@ -932,7 +945,7 @@
     // section exists in both states.
     if (!"import".equals(flashSection)
         && (status != ConfigurationStatus.READY || flashSection == null
-            || !List.of("types", "relations", "graph", "editor", "settings").contains(flashSection)))
+            || !List.of("types", "relations", "graph", "editor", "settings", "history").contains(flashSection)))
     {
         flashSection = "top";
     }
@@ -950,6 +963,48 @@
         request.setAttribute("importXmlProblems", importPreview.problems(ImportProblem.Kind.XML));
         request.setAttribute("importSchemaProblems", importPreview.problems(ImportProblem.Kind.SCHEMA));
         request.setAttribute("importRuleProblems", importPreview.problems(ImportProblem.Kind.RULE));
+    }
+
+    if (canWrite && status == ConfigurationStatus.READY)
+    {
+        DateTimeFormatter utc = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC);
+        List<ConfigVersion> versions = institutionService.versions();
+        List<Map<String, Object>> versionRows = new ArrayList<>();
+
+        for (int index = 0; index < versions.size(); index++)
+        {
+            Map<String, Object> row = new HashMap<>();
+            row.put("id", versions.get(index).id());
+            row.put("savedAt", utc.format(versions.get(index).savedAt()));
+            row.put("current", index == 0);
+            versionRows.add(row);
+        }
+
+        request.setAttribute("versionRows", versionRows);
+        String previewVersion = trim(request.getParameter("version"));
+
+        if (previewVersion != null && !previewVersion.isEmpty())
+        {
+            try
+            {
+                request.setAttribute("versionDiff", institutionService.previewVersion(previewVersion));
+                request.setAttribute("versionPreviewId", previewVersion);
+                versionRows.stream()
+                           .filter(row -> previewVersion.equals(row.get("id")))
+                           .findFirst()
+                           .ifPresent(row -> request.setAttribute("versionPreviewDate", row.get("savedAt")));
+            }
+            catch (InstitutionException error)
+            {
+                request.setAttribute("versionError", error.getMessage());
+            }
+        }
+
+        if ("history".equals(flashSection) && flashText != null)
+        {
+            request.setAttribute("historyFlashKind", "error".equals(flashKind) ? "error" : "ok");
+            request.setAttribute("historyFlashText", flashText);
+        }
     }
 
     request.setAttribute("canWrite", canWrite);
@@ -1259,6 +1314,7 @@
         <a class="dess-context-item" href="#settings">Settings</a>
         <% if (canWrite) { %>
         <a class="dess-context-item" href="#import">Import XML</a>
+        <a class="dess-context-item" href="#history">History</a>
         <% } %>
     </nav>
 
@@ -1817,6 +1873,8 @@
     </section>
 
     <%@ include file="/WEB-INF/views/institution/import-section.jspf" %>
+
+    <%@ include file="/WEB-INF/views/institution/history-section.jspf" %>
 
     <% if (canWrite) { %>
     <dialog id="createDialog" aria-labelledby="createTitle"

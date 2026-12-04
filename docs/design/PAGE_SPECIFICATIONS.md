@@ -57,6 +57,10 @@ Each problem shows its line and column and the name of the broken rule; a
 business rule problem names the unit or type. A valid file lists the changes
 and the units added or removed, and is applied only after a confirmation.
 
+The "History" section lists the stored versions with their UTC save time. A
+preview lists the units a restore would add back, remove or change, and the
+restore asks for a confirmation.
+
 ## 3. People
 
 ### Purpose

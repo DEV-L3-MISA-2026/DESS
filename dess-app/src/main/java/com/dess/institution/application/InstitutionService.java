@@ -1,6 +1,9 @@
 package com.dess.institution.application;
 
+import com.dess.institution.domain.ConfigurationDiff;
 import com.dess.institution.domain.InstitutionConfig;
+
+import java.util.List;
 
 /**
  * @brief Provides the institution information and the lifecycle of its configuration.
@@ -119,4 +122,33 @@ public interface InstitutionService
      * @throws com.dess.institution.exception.ConfigurationSaveException if the file cannot be saved
      */
     ImportPreview applyImport(byte[] xml, String sourceName);
+
+    /**
+     * Lists the stored versions of the configuration, newest first.
+     *
+     * <p>One version is kept per applied configuration, up to a limit. The newest version is the
+     * configuration in use.</p>
+     *
+     * @return the versions, newest first; empty when there is no history yet
+     */
+    List<ConfigVersion> versions();
+
+    /**
+     * Shows what restoring a version would change, without changing anything.
+     *
+     * @param versionId version identifier
+     * @return the changes from the current configuration to the version
+     * @throws com.dess.institution.exception.NotFoundException if the version does not exist
+     */
+    ConfigurationDiff previewVersion(String versionId);
+
+    /**
+     * Restores a stored version. The restored configuration becomes a new version.
+     *
+     * @param versionId version identifier
+     * @return the changes that were made
+     * @throws com.dess.institution.exception.NotFoundException if the version does not exist
+     * @throws com.dess.institution.exception.ValidationException if the version breaks the current rules
+     */
+    ConfigurationDiff restoreVersion(String versionId);
 }
