@@ -35,6 +35,7 @@ public record Booking(
         {
             throw new IllegalArgumentException("ownerType must contain at most 30 characters");
         }
+        OwnerType.parse(ownerType);
         Objects.requireNonNull(ownerId, "ownerId is required");
         Objects.requireNonNull(startsAt, "startsAt is required");
         Objects.requireNonNull(endsAt, "endsAt is required");

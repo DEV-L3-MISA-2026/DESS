@@ -12,27 +12,43 @@ public class SchemaViolationException extends ConfigurationLoadException
 {
     private static final long serialVersionUID = 1L;
 
-    private final ArrayList<String> violations;
+    private final ArrayList<XmlIssue> issues;
 
     /**
-     * Creates an exception describing every schema violation.
+     * Creates an exception for a list of schema problems.
      *
-     * @param source     source name used in the message
-     * @param violations schema violations detected by the parser
+     * @param source name of the rejected source
+     * @param issues problems with their position and rule
      */
-    public SchemaViolationException(String source, List<String> violations)
+    public SchemaViolationException(String source, List<XmlIssue> issues)
     {
-        super("File " + source + " does not comply with the XSD schema: " + String.join("; ", violations));
-        this.violations = new ArrayList<>(violations);
+        super("File " + source + " does not comply with the XSD schema: "
+              + String.join("; ", issues.stream().map(SchemaViolationException::describe).toList()));
+        this.issues = new ArrayList<>(issues);
     }
 
     /**
-     * Returns all detected schema violations.
+     * Returns the problems as human-readable text.
      *
-     * @return an immutable copy of the violation list
+     * @return one line per problem, for example {@code "line 4, column 9: ..."}
      */
     public List<String> getViolations()
     {
-        return List.copyOf(violations);
+        return issues.stream().map(SchemaViolationException::describe).toList();
+    }
+
+    /**
+     * Returns the problems with their position and rule.
+     *
+     * @return an immutable copy of the problems
+     */
+    public List<XmlIssue> getIssues()
+    {
+        return List.copyOf(issues);
+    }
+
+    private static String describe(XmlIssue issue)
+    {
+        return issue.position() + ": " + issue.rule() + ": " + issue.message();
     }
 }

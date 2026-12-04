@@ -45,11 +45,33 @@ Browse and maintain the institution's organizational hierarchy.
 - Show the affected units and explain invalid parent-child relationships.
 - Require confirmation before applying a valid import.
 
+### Setup assistant
+`/app/institution/setup` creates the institution on first launch and edits its
+architecture later. Five steps: institution details, unit types (optionally from
+a bundled template), the relation matrix (one checkbox per parent and child type,
+never on the diagonal), the first top-level units, and a review that lists the
+changes and every rule problem before the final button applies them. Nothing is
+saved before that button. A type or relation that existing units use is marked,
+and its removal is refused on the review step. The assistant needs
+`institution:write`.
+
 ### Implementation status
 The page shows, in this order and always expanded: unit types, allowed
 relations, the hierarchy with the details of the selected unit, and the
-institution settings. Links at the top lead to each section. Feedback appears in
-the section it concerns. The XML import action is a roadmap item.
+institution settings. Links at the top lead to each section. Below 720px the
+hierarchy diagram becomes an indented list with the same actions, and the
+legend says so. Feedback appears in
+the section it concerns.
+
+The "Import XML" section checks a file before anything changes. The report
+separates XML syntax, schema (`institution.xsd`) and business rule problems.
+Each problem shows its line and column and the name of the broken rule; a
+business rule problem names the unit or type. A valid file lists the changes
+and the units added or removed, and is applied only after a confirmation.
+
+The "History" section lists the stored versions with their UTC save time. A
+preview lists the units a restore would add back, remove or change, and the
+restore asks for a confirmation.
 
 ## 3. People
 

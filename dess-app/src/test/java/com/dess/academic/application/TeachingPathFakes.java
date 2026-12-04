@@ -323,6 +323,15 @@ final class TeachingPathFakes
         }
 
         @Override
+        public Room deactivate(UUID id)
+        {
+            Room current = rooms.get(id);
+            Room deactivated = current.deactivate();
+            rooms.put(id, deactivated);
+            return deactivated;
+        }
+
+        @Override
         public Optional<Room> findById(UUID id)
         {
             return Optional.ofNullable(rooms.get(id));

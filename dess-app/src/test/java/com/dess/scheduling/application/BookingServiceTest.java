@@ -393,6 +393,20 @@ class BookingServiceTest
     }
 
     @Test
+    void rejectsBookingForInactiveRoom()
+    {
+        OffsetDateTime start = date("2026-11-27T09:00:00Z");
+        UUID roomId = UUID.randomUUID();
+        rooms.save(new Room(roomId, "A101", "Salle A101", 30).deactivate());
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.create("SESSION", UUID.randomUUID(), start, start.plusHours(1),
+                        List.of(new BookingService.ResourceRequest("ROOM", roomId, 10))));
+
+        assertEquals("room is inactive: A101", exception.getMessage());
+    }
+
+    @Test
     void rejectsRoomBookingWithoutRequiredCapacity()
     {
         OffsetDateTime start = date("2026-11-20T09:00:00+03:00");
@@ -419,12 +433,26 @@ class BookingServiceTest
         assertEquals("room not found: " + roomId, exception.getMessage());
     }
 
+    @Test
+    void rejectsUnknownOwnerType()
+    {
+        OffsetDateTime start = date("2026-11-20T09:00:00+03:00");
+        UUID roomId = UUID.randomUUID();
+        rooms.save(new Room(roomId, "A101", "Salle A101", 30));
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.create("WORKSHOP", UUID.randomUUID(), start, start.plusHours(1),
+                        List.of(new BookingService.ResourceRequest("ROOM", roomId, 10))));
+
+        assertEquals("unknown owner type: WORKSHOP", exception.getMessage());
+    }
+
 @Test
 void roomAvailabilityFreesTheSlotAtTheExactEndTime()
 {
     UUID roomId = UUID.randomUUID();
     rooms.save(new Room(roomId, "A101", "Salle A101", 30));
-    service.create("EXAM", UUID.randomUUID(),
+    service.create(BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
             date("2026-11-27T08:00:00Z"), date("2026-11-27T10:00:00Z"),
             List.of(new BookingService.ResourceRequest("ROOM", roomId, 20)));
 

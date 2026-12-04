@@ -705,6 +705,12 @@ class ExamSessionServiceTest
         }
 
         @Override
+        public Room deactivate(UUID id)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
         public Optional<Room> findById(UUID id)
         {
             return Optional.ofNullable(rooms.get(id));

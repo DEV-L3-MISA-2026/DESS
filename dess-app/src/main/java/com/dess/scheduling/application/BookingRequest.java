@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.dess.scheduling.domain.OwnerType;
 import com.dess.scheduling.domain.ResourceRef;
 
 /**
@@ -14,8 +15,9 @@ import com.dess.scheduling.domain.ResourceRef;
  * <p>Rules of the frozen contract:</p>
  * <ul>
  *   <li>ownerType names the owner, for example "SESSION" for a teaching
- *       session or "EXAM_SESSION" for an exam session. It is at most
- *       30 characters, like the booking table column.</li>
+ *       session or "EXAM_SESSION" for an exam session. It must be one of
+ *       the {@link OwnerType} values. It is at most 30 characters, like
+ *       the booking table column.</li>
  *   <li>The time range is half open, [startsAt, endsAt). A booking that
  *       starts exactly when another one ends does not overlap it.</li>
  *   <li>Instants are stored in UTC. Any offset given by a caller is
@@ -39,6 +41,7 @@ public record BookingRequest(String ownerType, UUID ownerId, OffsetDateTime star
         {
             throw new IllegalArgumentException("ownerType must contain at most 30 characters");
         }
+        OwnerType.parse(ownerType);
         Objects.requireNonNull(ownerId, "ownerId is required");
         Objects.requireNonNull(startsAt, "startsAt is required");
         Objects.requireNonNull(endsAt, "endsAt is required");

@@ -10,6 +10,7 @@ import com.dess.institution.domain.UnitTypeDefinition;
 import com.dess.institution.exception.ConfigurationLoadException;
 import com.dess.institution.exception.MalformedXmlException;
 import com.dess.institution.exception.SchemaViolationException;
+import com.dess.institution.exception.XmlIssue;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.Node;
@@ -123,7 +124,7 @@ public final class XmlConfigLoader
         DocumentBuilderFactory factory = SecureXml.documentBuilderFactory();
         factory.setSchema(schema);
 
-        List<String> schemaErrors = new ArrayList<>();
+        List<XmlIssue> schemaErrors = new ArrayList<>();
 
         try
         {
@@ -139,7 +140,7 @@ public final class XmlConfigLoader
                 @Override
                 public void error(SAXParseException e)
                 {
-                    schemaErrors.add("line " + e.getLineNumber() + ": " + e.getMessage());
+                    schemaErrors.add(XmlIssue.fromParser(e.getLineNumber(), e.getColumnNumber(), "xsd", e.getMessage()));
                 }
 
                 @Override
@@ -162,8 +163,9 @@ public final class XmlConfigLoader
         {
             throw new MalformedXmlException(
                 "File " + sourceName + " is not valid XML (line "
-                + e.getLineNumber() + "): " + e.getMessage(),
-                e
+                + e.getLineNumber() + ", column " + e.getColumnNumber() + "): " + e.getMessage(),
+                e,
+                XmlIssue.fromParser(e.getLineNumber(), e.getColumnNumber(), "xml-syntax", e.getMessage())
             );
         }
         catch (SAXException e)

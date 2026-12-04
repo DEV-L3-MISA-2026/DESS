@@ -6,7 +6,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -59,6 +61,44 @@ class RoomServiceTest
         assertEquals("A101", updated.code());
         assertEquals("New amphitheatre", updated.name());
         assertEquals(100, updated.capacity());
+    }
+
+    @Test
+    void deactivatesRoomButKeepsIt()
+    {
+        Room created = service.create("A101", "Amphitheatre", 80);
+        assertTrue(created.active());
+
+        Room deactivated = service.deactivate(created.id());
+
+        assertFalse(deactivated.active());
+        assertEquals("A101", deactivated.code());
+        assertEquals("Amphitheatre", deactivated.name());
+        assertEquals(80, deactivated.capacity());
+        assertEquals(deactivated, service.findById(created.id()).orElseThrow());
+    }
+
+    @Test
+    void rejectsDeactivationOfUnknownRoom()
+    {
+        UUID unknownId = UUID.randomUUID();
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.deactivate(unknownId));
+
+        assertEquals("room not found: " + unknownId, exception.getMessage());
+    }
+
+    @Test
+    void updateKeepsDeactivatedRoomInactive()
+    {
+        Room created = service.create("A101", "Amphitheatre", 80);
+        service.deactivate(created.id());
+
+        Room updated = service.update(created.id(), "New amphitheatre", 100);
+
+        assertFalse(updated.active());
+        assertEquals("A101", updated.code());
     }
 
     @Test
