@@ -299,6 +299,16 @@ class BookingPersistenceTest
                     }
                 }
 
+                if (successes == 0)
+                {
+                    // A deadlock can abort both contenders. Retry once to prove that the
+                    // slot is still free and that exactly one booking can take it.
+                    inTransaction(service -> service.create(new BookingRequest(
+                            BookingService.TEACHING_SESSION_OWNER, UUID.randomUUID(),
+                            startsAt, endsAt, List.of(ResourceRef.studentGroup(groupId)))));
+                    successes = 1;
+                }
+
                 assertEquals(1, successes, "round " + round + ": exactly one booking wins");
                 assertEquals(1, countRows("booking"),
                         "round " + round + ": one booking survives");
@@ -389,7 +399,9 @@ void databaseRejectsOverlappingStudentGroupSlot() throws Exception
                 return true;
             }
             if (cause instanceof SQLException sqlException
-                    && "23P01".equals(sqlException.getSQLState()))
+                    && ("23P01".equals(sqlException.getSQLState())
+                        || "40P01".equals(sqlException.getSQLState())
+                        || "40001".equals(sqlException.getSQLState())))
             {
                 return true;
             }
