@@ -31,6 +31,25 @@ public interface TeachingSessionService
     TeachingSession create(CreateTeachingSessionCommand command);
 
     /**
+     * @brief Moves a session to a new room and range and rebooks its resources.
+     *
+     * <p>The target room, the assigned teachers and the groups are checked before
+     * the current booking is released. A conflict therefore keeps the original
+     * booking and the stored session unchanged.</p>
+     *
+     * @param command session, new room and new time range
+     * @return the updated session
+     * @throws com.dess.academic.exception.TeachingSessionNotFoundException when the
+     *         session does not exist
+     * @throws com.dess.academic.exception.TeachingSessionConflictException when the
+     *         session is cancelled, its offering has no assigned teacher, or a target
+     *         resource is already booked
+     * @throws IllegalArgumentException when the room is unknown or the new range is
+     *         invalid
+     */
+    TeachingSession reschedule(RescheduleTeachingSessionCommand command);
+
+    /**
      * @brief Releases the booking and keeps the session, marked as cancelled.
      * @param sessionId session id
      * @param cancelledBy account that cancels the session

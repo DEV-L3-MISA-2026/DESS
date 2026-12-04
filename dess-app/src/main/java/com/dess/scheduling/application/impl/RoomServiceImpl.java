@@ -40,7 +40,15 @@ public class RoomServiceImpl implements RoomService
     {
         Room room = rooms.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("room not found: " + id));
-        return rooms.save(new Room(room.id(), room.code(), name, capacity));
+        return rooms.save(new Room(room.id(), room.code(), name, capacity, room.active()));
+    }
+
+    @Override
+    public Room deactivate(UUID id)
+    {
+        Room room = rooms.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("room not found: " + id));
+        return rooms.save(room.deactivate());
     }
 
     @Override

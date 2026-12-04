@@ -49,6 +49,16 @@ public final class ConfigurationHolder
     }
 
     /**
+     * Returns the persistence port, for operations that read or encode without changing the state.
+     *
+     * @return the persistence used by this holder
+     */
+    public ConfigPersistence persistence()
+    {
+        return persistence;
+    }
+
+    /**
      * Reloads and validates the configuration from persistence.
      *
      * <p>The in-memory state is replaced only after the loaded configuration has been validated. An
@@ -111,6 +121,33 @@ public final class ConfigurationHolder
         InstitutionValidator.validateOrThrow(initial);
         persistence.save(initial);
         current = initial;
+    }
+
+    /**
+     * Replaces the whole configuration, for example with an imported file.
+     *
+     * <p>It works whether or not a configuration is loaded. The protocol is the same as for
+     * {@link #update(Function)}: validate, persist, then publish.</p>
+     *
+     * @param next configuration to install
+     * @throws ValidationException if the configuration is invalid
+     */
+    public synchronized void replace(InstitutionConfig next)
+    {
+        Objects.requireNonNull(next, "next");
+        InstitutionValidator.validateOrThrow(next);
+        persistence.save(next);
+        current = next;
+    }
+
+    /**
+     * Returns the current configuration without failing when none is loaded.
+     *
+     * @return the configuration, or an empty optional
+     */
+    public Optional<InstitutionConfig> currentIfAny()
+    {
+        return Optional.ofNullable(current);
     }
 
     /**

@@ -256,6 +256,10 @@ development tool, not a production interface.
 
 The page lets you:
 
+- set up the institution on first launch with the setup assistant (`/app/institution/setup`):
+  details, unit types (optionally from a template), the relation matrix, the first units, then a
+  review before anything is saved. The same assistant edits the architecture later;
+
 - create a named tree, or copy one of the bundled XML examples;
 - manage unit types and allowed relations in two panels at the top of the page;
 - see the hierarchy as an SVG tree;
@@ -264,6 +268,10 @@ The page lets you:
 - add a child with the `+` control, or a root with `New root unit`;
 - activate units, or deactivate them together with their descendants;
 - delete leaf units, unit types and allowed relations;
+- import an XML file: check it first, read the report (line, column and rule for each problem),
+  then apply it after a confirmation;
+- see the history of applied configurations (the last 50), preview what restoring one would
+  change, and restore it after a confirmation;
 - reload the XML file, check the configuration and download it as `CODE.xml`.
 
 Every edit goes through the institution services. The module validates the complete
@@ -273,6 +281,10 @@ configuration untouched.
 
 The page requires a signed-in session and every POST form carries a CSRF token. It still
 assumes a local WildFly instance bound to localhost. Do not expose it on a network.
+
+To write a configuration file, read the
+[institution configuration guide](docs/institution-configuration-guide.md). It describes the
+structure, the rules, a complete example and the common errors.
 
 The XML file path is resolved in this order:
 
@@ -284,12 +296,15 @@ When WildFly is started with `ops/wildfly/run.sh` from the repository root, the 
 `config/institution.xml` at the repository root. The page shows the resolved absolute path.
 Example files stay on the classpath under `dess-app/src/main/resources/examples/` and are copied
 to that path only when the module is not initialized. Every write is validated, saved
-atomically and preceded by a `.bak` copy of the previous file.
+atomically and preceded by a `.bak` copy of the previous file. A copy of every saved
+configuration is also kept in `institution.xml.history/` next to the file (the last 50).
 
 The frontend is a JSP on purpose: the architecture guard forbids servlet and JPA imports in
 `src/main/java` for the institution module. `index.jsp` calls the CDI producers of the module
-and never uses the XML infrastructure directly. `export.jsp` streams the saved configuration as
-an attachment and uses the tree code as the file name.
+and never uses the XML infrastructure directly. `export.jsp` downloads the current configuration as
+XML, named after the institution code. `InstitutionService.exportXml` writes it from memory and
+checks it first: business rules, schema, and a lossless read-back. A file that fails a check is
+never offered; the editor shows the reason instead.
 
 ## Design system
 
@@ -391,8 +406,8 @@ mvn -B -ntp test
 
 The suite contains unit tests and PostgreSQL integration tests that use Testcontainers. Docker
 must be running and reachable; `docker info` should succeed before you start. With Docker, the
-run reports 718 tests and 0 skipped. Without Docker, Testcontainers skips the 18 integration
-classes, and the run reports 67 skipped; those database tests did not run, so do not treat that
+run reports 730 tests and 0 skipped. Without Docker, Testcontainers skips the 18 integration
+classes, and the run reports 68 skipped; those database tests did not run, so do not treat that
 run as complete.
 
 CI runs `mvn -B -ntp verify` on every pull request and every push to `main` and `dev`. The

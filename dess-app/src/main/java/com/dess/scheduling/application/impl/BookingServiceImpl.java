@@ -123,6 +123,10 @@ public class BookingServiceImpl implements BookingService
         Room room = rooms.findById(resource.resourceId())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "room not found: " + resource.resourceId()));
+        if (!room.active())
+        {
+            throw new IllegalArgumentException("room is inactive: " + room.code());
+        }
         if (resource.requiredCapacity() > room.capacity())
         {
             throw new IllegalArgumentException("room capacity is insufficient: room " + room.code()

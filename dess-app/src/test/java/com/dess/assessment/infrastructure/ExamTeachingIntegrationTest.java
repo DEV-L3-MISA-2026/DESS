@@ -134,6 +134,60 @@ class ExamTeachingIntegrationTest
     }
 
     @Test
+    void teachingGroupBookingBlocksOverlappingExamBooking() throws Exception
+    {
+        UUID groupId = UUID.randomUUID();
+        UUID examId = UUID.randomUUID();
+
+        inTransaction(services -> services.booking().create(new BookingRequest(
+            BookingService.TEACHING_SESSION_OWNER, UUID.randomUUID(), START, END,
+            List.of(ResourceRef.studentGroup(groupId)))));
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+            () -> inTransaction(services -> services.booking().create(new BookingRequest(
+                BookingService.EXAM_SESSION_OWNER, examId,
+                START.plusMinutes(30), END.plusMinutes(30),
+                List.of(ResourceRef.studentGroup(groupId))))));
+
+        assertEquals("the student group " + groupId + " is already booked for this time range",
+                exception.getMessage());
+        int rejectedExamBookings = inTransaction(services -> services.booking()
+                .findByOwner(BookingService.EXAM_SESSION_OWNER, examId).size());
+        assertEquals(0, rejectedExamBookings);
+
+        UUID adjacentExamId = UUID.randomUUID();
+        inTransaction(services -> services.booking().create(new BookingRequest(
+                BookingService.EXAM_SESSION_OWNER, adjacentExamId, END, END.plusHours(1),
+                List.of(ResourceRef.studentGroup(groupId)))));
+        int adjacentExamBookings = inTransaction(services -> services.booking()
+                .findByOwner(BookingService.EXAM_SESSION_OWNER, adjacentExamId).size());
+        assertEquals(1, adjacentExamBookings);
+    }
+
+    @Test
+    void examGroupBookingBlocksOverlappingTeachingBooking() throws Exception
+    {
+        UUID groupId = UUID.randomUUID();
+        UUID teachingSessionId = UUID.randomUUID();
+
+        inTransaction(services -> services.booking().create(new BookingRequest(
+            BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(), START, END,
+            List.of(ResourceRef.studentGroup(groupId)))));
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+            () -> inTransaction(services -> services.booking().create(new BookingRequest(
+                BookingService.TEACHING_SESSION_OWNER, teachingSessionId,
+                START.plusMinutes(30), END.plusMinutes(30),
+                List.of(ResourceRef.studentGroup(groupId))))));
+
+        assertEquals("the student group " + groupId + " is already booked for this time range",
+                exception.getMessage());
+        int rejectedTeachingBookings = inTransaction(services -> services.booking()
+                .findByOwner(BookingService.TEACHING_SESSION_OWNER, teachingSessionId).size());
+        assertEquals(0, rejectedTeachingBookings);
+    }
+
+    @Test
     void examBookingBlocksOverlappingTeaching() throws Exception
     {
         UUID roomId = createRoom(30);

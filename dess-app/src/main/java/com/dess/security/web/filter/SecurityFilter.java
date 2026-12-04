@@ -70,13 +70,93 @@ public class SecurityFilter implements Filter
             return;
         }
 
-        if (path.startsWith(SECURITY_AREA) && !user.isPermitted(RoleCatalog.SECURITY_MANAGE))
+        String requiredPermission = requiredPermission(path, request.getMethod());
+        if (requiredPermission != null && !user.isPermitted(requiredPermission))
+        {
+            denyForbidden(request, response);
+            return;
+        }
+
+        // The raw URI can hide the target behind encoded or dot segments, so the decoded servlet
+        // path is checked as well. Either one naming the editor is enough to require the permission.
+        if ((estEcritureInstitution(path, request.getMethod())
+                || estEcritureInstitution(servletPath(request), request.getMethod()))
+                && !user.isPermitted(RoleCatalog.INSTITUTION_WRITE))
         {
             denyForbidden(request, response);
             return;
         }
 
         chain.doFilter(req, res);
+    }
+
+    /**
+     * Returns the permission code required for a request path and HTTP method,
+     * or {@code null} when only authentication is required.
+     *
+     * @param path normalized path inside the context
+     * @param method HTTP method
+     * @return required permission code, or {@code null}
+     */
+    public String requiredPermission(String path, String method)
+    {
+        if (path == null)
+        {
+            return null;
+        }
+
+        if (matchesArea(path, SECURITY_AREA))
+        {
+            return RoleCatalog.SECURITY_MANAGE;
+        }
+
+        boolean readOnly = isReadMethod(method);
+        if (matchesArea(path, "/app/people"))
+        {
+            return readOnly ? RoleCatalog.PEOPLE_READ : RoleCatalog.PEOPLE_WRITE;
+        }
+        if (matchesArea(path, "/app/academic"))
+        {
+            return readOnly ? RoleCatalog.ACADEMIC_READ : RoleCatalog.ACADEMIC_WRITE;
+        }
+        if (matchesArea(path, "/app/scheduling"))
+        {
+            return readOnly ? RoleCatalog.SCHEDULING_READ : RoleCatalog.SCHEDULING_WRITE;
+        }
+        if (matchesArea(path, "/app/exam-sessions")
+                || matchesArea(path, "/app/examinations")
+                || matchesArea(path, "/app/results"))
+        {
+            return readOnly ? RoleCatalog.ASSESSMENT_READ : RoleCatalog.ASSESSMENT_WRITE;
+        }
+        if (estEcritureInstitution(path, method))
+        {
+            return RoleCatalog.INSTITUTION_WRITE;
+        }
+        if (readOnly && isInstitutionPage(path))
+        {
+            return RoleCatalog.INSTITUTION_READ;
+        }
+
+        return null;
+    }
+
+    private static boolean matchesArea(String path, String prefix)
+    {
+        return path.equals(prefix) || path.startsWith(prefix + "/");
+    }
+
+    private static boolean isReadMethod(String method)
+    {
+        return method == null
+                || "GET".equalsIgnoreCase(method)
+                || "HEAD".equalsIgnoreCase(method)
+                || "OPTIONS".equalsIgnoreCase(method);
+    }
+
+    private static boolean isInstitutionPage(String path)
+    {
+        return path.isEmpty() || "/".equals(path) || "/index.jsp".equals(path);
     }
 
     /**
@@ -125,6 +205,25 @@ public class SecurityFilter implements Filter
     public boolean isRoutePublic(String chemin)
     {
         return estRoutePublique(chemin);
+    }
+
+    /**
+     * Returns the decoded and normalized path that the container resolved for the request.
+     *
+     * @param request current request
+     * @return the servlet path followed by the path info, or {@code null} when both are absent
+     */
+    private static String servletPath(HttpServletRequest request)
+    {
+        String servletPath = request.getServletPath();
+        String pathInfo = request.getPathInfo();
+
+        if (servletPath == null && pathInfo == null)
+        {
+            return null;
+        }
+
+        return (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
     }
 
     private static void denyUnauthenticated(HttpServletRequest request,

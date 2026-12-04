@@ -45,7 +45,7 @@ import com.dess.scheduling.domain.ResourceRef;
 /**
  * Integration tests against a real PostgreSQL 17 (Testcontainers).
  *
- * Only the scheduling migration is applied: V1 already creates an
+ * Only the scheduling migrations are applied: V1 already creates an
  * incompatible room table (bigint ids) and which migration owns the room
  * table is still an open team decision (PR #6, point 3). These tests verify
  * what only the real database can guarantee: the exclusion constraint, the
@@ -350,28 +350,32 @@ void databaseRejectsOverlappingStudentGroupSlot() throws Exception
     }
 
     private static void applySchedulingMigration() throws Exception
-{
-    Path migration = findMigrationFile();
-    String sql = Files.readString(migration);
-    String withoutComments = sql.replaceAll("(?m)^\\s*--.*$", "");
-    try (Connection connection = jdbc(); Statement statement = connection.createStatement())
     {
-        for (String part : withoutComments.split(";"))
+        applySql(findMigrationFile("V20261117_0900__scheduling_create_room_and_booking.sql"));
+        applySql(findMigrationFile("V20261202_1200__scheduling_room_active.sql"));
+    }
+
+    private static void applySql(Path migration) throws Exception
+    {
+        String sql = Files.readString(migration);
+        String withoutComments = sql.replaceAll("(?m)^\\s*--.*$", "");
+        try (Connection connection = jdbc(); Statement statement = connection.createStatement())
         {
-            String cleaned = part.trim();
-            if (!cleaned.isEmpty())
+            for (String part : withoutComments.split(";"))
             {
-                statement.execute(cleaned);
+                String cleaned = part.trim();
+                if (!cleaned.isEmpty())
+                {
+                    statement.execute(cleaned);
+                }
             }
         }
     }
-}
 
-
-    private static Path findMigrationFile()
+    private static Path findMigrationFile(String fileName)
     {
         String relative = "db-migration/src/main/resources/db/migration/"
-                + "V20261117_0900__scheduling_create_room_and_booking.sql";
+                + fileName;
         Path fromRoot = Path.of(relative);
         if (Files.exists(fromRoot))
         {

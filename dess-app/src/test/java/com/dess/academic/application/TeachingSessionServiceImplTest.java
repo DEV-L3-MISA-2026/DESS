@@ -257,6 +257,193 @@ class TeachingSessionServiceImplTest
         assertEquals("roomId is required", noRoom.getMessage());
     }
 
+    @Test
+    void movesASessionAndRebooksRoomTeachersAndGroups()
+    {
+        TeachingSession created = createAt("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+        Booking original = bookings.findByOwner(BookingService.TEACHING_SESSION_OWNER,
+                created.id()).get(0);
+        Room otherRoom = rooms.add(new Room(UUID.randomUUID(), "C303", "Room C303", 30));
+
+        TeachingSession moved = service.reschedule(
+                new RescheduleTeachingSessionCommand(created.id(), otherRoom.id(),
+                        OffsetDateTime.parse("2026-11-24T14:00:00Z"),
+                        OffsetDateTime.parse("2026-11-24T16:00:00Z")));
+
+        assertEquals(otherRoom.id(), moved.roomId());
+        assertEquals(OffsetDateTime.parse("2026-11-24T14:00:00Z"), moved.startsAt());
+        assertEquals(OffsetDateTime.parse("2026-11-24T16:00:00Z"), moved.endsAt());
+        assertEquals(moved, service.findById(created.id()).orElseThrow());
+        assertEquals(BookingStatus.CANCELLED,
+                bookings.findById(original.id()).orElseThrow().status());
+        assertTrue(bookings.findSlotsByBookingId(original.id()).stream()
+                .allMatch(slot -> slot.status() == BookingStatus.CANCELLED));
+
+        List<Booking> owned = bookings.findByOwner(BookingService.TEACHING_SESSION_OWNER,
+                created.id());
+        assertEquals(2, owned.size());
+        Booking replacement = owned.stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .findFirst().orElseThrow();
+        assertEquals(moved.startsAt(), replacement.startsAt());
+        assertEquals(moved.endsAt(), replacement.endsAt());
+
+        List<BookingSlot> slots = bookings.findSlotsByBookingId(replacement.id());
+        assertEquals(4, slots.size());
+        assertTrue(hasSlot(slots, "ROOM", otherRoom.id()));
+        assertTrue(hasSlot(slots, "PERSON", ResourceRef.personId(TEACHER_ID).id()));
+        assertTrue(hasSlot(slots, "STUDENT_GROUP", firstGroup.id()));
+        assertTrue(hasSlot(slots, "STUDENT_GROUP", secondGroup.id()));
+    }
+
+    @Test
+    void aMoveWithinTheSameRoomAndRangeIgnoresItsOwnBooking()
+    {
+        TeachingSession created = createAt("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+
+        TeachingSession moved = service.reschedule(
+                new RescheduleTeachingSessionCommand(created.id(), room.id(),
+                        created.startsAt(), created.endsAt()));
+
+        assertEquals(created.roomId(), moved.roomId());
+        assertEquals(created.startsAt(), moved.startsAt());
+        assertEquals(1, bookings.findByOwner(BookingService.TEACHING_SESSION_OWNER,
+                created.id()).stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .count());
+    }
+
+    @Test
+    void aConflictingMoveKeepsTheOriginalSessionAndBooking()
+    {
+        TeachingSession created = createAt("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+        Booking original = bookings.findByOwner(BookingService.TEACHING_SESSION_OWNER,
+                created.id()).get(0);
+        Room otherRoom = rooms.add(new Room(UUID.randomUUID(), "C303", "Room C303", 30));
+        seed("EXAM_SESSION", "2026-11-24T14:00:00Z", "2026-11-24T16:00:00Z",
+                ResourceRef.room(otherRoom.id()));
+
+        TeachingSessionConflictException error = assertThrows(
+                TeachingSessionConflictException.class,
+                () -> service.reschedule(new RescheduleTeachingSessionCommand(
+                        created.id(), otherRoom.id(),
+                        OffsetDateTime.parse("2026-11-24T14:30:00Z"),
+                        OffsetDateTime.parse("2026-11-24T15:30:00Z"))));
+
+        assertTrue(error.getMessage().contains("room C303 is already booked"));
+        assertEquals(created, service.findById(created.id()).orElseThrow());
+        assertEquals(BookingStatus.ACTIVE,
+                bookings.findById(original.id()).orElseThrow().status());
+        assertTrue(bookings.findSlotsByBookingId(original.id()).stream()
+                .allMatch(slot -> slot.status() == BookingStatus.ACTIVE));
+        assertEquals(1, bookings.findByOwner(BookingService.TEACHING_SESSION_OWNER,
+                created.id()).size());
+    }
+
+    @Test
+    void aMoveChecksTheTeacherBeforeReleasingTheOriginalBooking()
+    {
+        TeachingSession created = createAt("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+        Booking original = bookings.findByOwner(BookingService.TEACHING_SESSION_OWNER,
+                created.id()).get(0);
+        Room otherRoom = rooms.add(new Room(UUID.randomUUID(), "C303", "Room C303", 30));
+        seed("SESSION", "2026-11-24T14:00:00Z", "2026-11-24T16:00:00Z",
+                ResourceRef.personId(TEACHER_ID));
+
+        TeachingSessionConflictException error = assertThrows(
+                TeachingSessionConflictException.class,
+                () -> service.reschedule(new RescheduleTeachingSessionCommand(
+                        created.id(), otherRoom.id(),
+                        OffsetDateTime.parse("2026-11-24T14:30:00Z"),
+                        OffsetDateTime.parse("2026-11-24T15:30:00Z"))));
+
+        assertTrue(error.getMessage().contains("teacher 7 is already booked"));
+        assertEquals(BookingStatus.ACTIVE,
+                bookings.findById(original.id()).orElseThrow().status());
+        assertEquals(created, service.findById(created.id()).orElseThrow());
+    }
+
+    @Test
+    void rejectsMovingACancelledSession()
+    {
+        TeachingSession created = createAt("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+        service.cancel(created.id(), "admin@example.com");
+
+        TeachingSessionConflictException error = assertThrows(
+                TeachingSessionConflictException.class,
+                () -> service.reschedule(new RescheduleTeachingSessionCommand(
+                        created.id(), room.id(),
+                        OffsetDateTime.parse("2026-11-24T09:00:00Z"),
+                        OffsetDateTime.parse("2026-11-24T10:00:00Z"))));
+
+        assertTrue(error.getMessage().contains("is cancelled"));
+    }
+
+    @Test
+    void rejectsMovingAnUnknownSession()
+    {
+        assertThrows(TeachingSessionNotFoundException.class,
+                () -> service.reschedule(new RescheduleTeachingSessionCommand(
+                        UUID.randomUUID(), room.id(),
+                        OffsetDateTime.parse("2026-11-24T09:00:00Z"),
+                        OffsetDateTime.parse("2026-11-24T10:00:00Z"))));
+    }
+
+    @Test
+    void rejectsMovingToAnUnknownRoom()
+    {
+        TeachingSession created = createAt("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+        UUID unknown = UUID.randomUUID();
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.reschedule(new RescheduleTeachingSessionCommand(
+                        created.id(), unknown,
+                        OffsetDateTime.parse("2026-11-24T09:00:00Z"),
+                        OffsetDateTime.parse("2026-11-24T10:00:00Z"))));
+
+        assertEquals("room not found: " + unknown, error.getMessage());
+        assertEquals(created, service.findById(created.id()).orElseThrow());
+    }
+
+    @Test
+    void rejectsAMoveWithAnEmptyRangeAndKeepsTheBooking()
+    {
+        TeachingSession created = createAt("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+        Booking original = bookings.findByOwner(BookingService.TEACHING_SESSION_OWNER,
+                created.id()).get(0);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.reschedule(new RescheduleTeachingSessionCommand(
+                        created.id(), room.id(),
+                        OffsetDateTime.parse("2026-11-24T09:00:00Z"),
+                        OffsetDateTime.parse("2026-11-24T09:00:00Z"))));
+
+        assertEquals(BookingStatus.ACTIVE,
+                bookings.findById(original.id()).orElseThrow().status());
+        assertEquals(created, service.findById(created.id()).orElseThrow());
+    }
+
+    @Test
+    void aCancelledSessionNoLongerBlocksItsRoom()
+    {
+        TeachingSession created = createAt("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+        service.cancel(created.id(), "admin@example.com");
+
+        TeachingSession replacement = createAt("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+
+        assertEquals(room.id(), replacement.roomId());
+        assertEquals(2, service.findByDay(LocalDate.of(2026, 11, 23)).size());
+    }
+
     private TeachingSession createAt(String start, String end)
     {
         return service.create(new CreateTeachingSessionCommand(offering.id(), room.id(),
