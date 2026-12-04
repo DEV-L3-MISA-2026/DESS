@@ -465,3 +465,98 @@
         transition: none;
     }
 }
+
+/* Institution setup assistant */
+
+.setup-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dess-space-2);
+    margin: 0 0 var(--dess-space-5);
+    padding: 0;
+    list-style: none;
+}
+
+.setup-steps li > a,
+.setup-steps li > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dess-space-2);
+    min-height: var(--dess-control-height-sm);
+    padding: var(--dess-space-1) var(--dess-space-3);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-surface);
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.setup-steps li.done > a {
+    color: var(--dess-text);
+}
+
+.setup-steps li.current > span {
+    border-color: var(--dess-accent);
+    background: var(--dess-accent-soft);
+    color: var(--dess-text);
+}
+
+.setup-step-number {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--dess-background);
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-meta);
+}
+
+.setup-steps li.current .setup-step-number {
+    background: var(--dess-accent);
+    color: var(--dess-surface);
+}
+
+.setup-nav {
+    justify-content: flex-end;
+    margin-top: var(--dess-space-5);
+    padding-top: var(--dess-space-4);
+    border-top: var(--dess-border-width) solid var(--dess-border);
+}
+
+.setup-matrix th[scope="row"] {
+    background: var(--dess-background);
+    white-space: nowrap;
+}
+
+.setup-matrix td {
+    text-align: center;
+}
+
+.setup-matrix input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--dess-accent);
+}
+
+.setup-in-use {
+    display: block;
+    margin-top: 0;
+}
+
+.setup-review {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--dess-space-4);
+}
+
+.setup-review ul {
+    margin: 0;
+    padding-left: var(--dess-space-5);
+}
+
+.setup-start {
+    border-left: 4px solid var(--dess-accent);
+}

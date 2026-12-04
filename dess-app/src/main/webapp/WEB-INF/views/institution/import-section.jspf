@@ -1,0 +1,179 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- XML import section of the institution editor.
+
+     Step 1: the user picks or pastes a file and asks for a check.
+     Step 2: the report lists XML, schema and business rule problems with their line and rule.
+             A valid file lists the changes and can be applied after a confirmation.
+
+     The editor sets these request attributes: canWrite, csrfToken, institutionReady,
+     importPreview (when a file was checked), importXmlProblems, importSchemaProblems,
+     importRuleProblems, importFlashKind and importFlashText. --%>
+<%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<c:if test="${canWrite}">
+<section class="card" id="import" aria-labelledby="import-title">
+    <h2 id="import-title">Import XML</h2>
+    <p class="muted flush-top">
+        Replace the configuration with an XML file. The file is checked first; nothing changes
+        until you apply it.
+    </p>
+
+    <c:if test="${not empty importFlashText}">
+        <div class="flash ${importFlashKind}" role="${importFlashKind == 'error' ? 'alert' : 'status'}">
+            <c:out value="${importFlashText}"/>
+        </div>
+    </c:if>
+
+    <c:choose>
+        <c:when test="${not empty importPreview}">
+            <h3>Check of <c:out value="${importPreview.sourceName()}"/></h3>
+
+            <c:forEach var="group" items="${['xml', 'schema', 'rule']}">
+                <c:set var="groupProblems" value="${group == 'xml' ? importXmlProblems
+                                                   : group == 'schema' ? importSchemaProblems
+                                                   : importRuleProblems}"/>
+                <c:if test="${not empty groupProblems}">
+                    <h4 class="import-group-title">
+                        <c:choose>
+                            <c:when test="${group == 'xml'}">XML syntax</c:when>
+                            <c:when test="${group == 'schema'}">Schema (institution.xsd)</c:when>
+                            <c:otherwise>Business rules</c:otherwise>
+                        </c:choose>
+                        <span class="muted">(${fn:length(groupProblems)})</span>
+                    </h4>
+                    <div class="table-wrap" role="region" tabindex="0"
+                         aria-label="${group == 'rule' ? 'Business rule problems' : group == 'schema' ? 'Schema problems' : 'XML syntax problems'}">
+                        <table>
+                            <thead>
+                            <tr>
+                                <th scope="col">Position</th>
+                                <th scope="col">Rule</th>
+                                <th scope="col">Problem</th>
+                            </tr>
+                            </thead>
+                            <tbody>
+                            <c:forEach var="problem" items="${groupProblems}">
+                                <tr>
+                                    <td class="nowrap">
+                                        <c:out value="${empty problem.position() ? 'Unknown' : problem.position()}"/>
+                                    </td>
+                                    <td class="mono"><c:out value="${problem.rule()}"/></td>
+                                    <td><c:out value="${problem.message()}"/></td>
+                                </tr>
+                            </c:forEach>
+                            </tbody>
+                        </table>
+                    </div>
+                </c:if>
+            </c:forEach>
+
+            <c:if test="${importPreview.valid()}">
+                <c:set var="diff" value="${importPreview.diff()}"/>
+                <p>
+                    <strong><c:out value="${importPreview.incoming().name()}"/></strong>
+                    <span class="mono"><c:out value="${importPreview.incoming().code()}"/></span>
+                    · Changes: <c:out value="${diff.summary()}"/>.
+                </p>
+
+                <c:if test="${not empty diff.addedUnits() or not empty diff.removedUnits()}">
+                    <div class="import-changes">
+                        <c:if test="${not empty diff.addedUnits()}">
+                            <div>
+                                <h4 class="import-group-title">Units added (${fn:length(diff.addedUnits())})</h4>
+                                <ul class="import-list">
+                                    <c:forEach var="unit" items="${diff.addedUnits()}">
+                                        <li><c:out value="${unit.name()}"/>
+                                            <span class="mono muted"><c:out value="${unit.code()}"/> · <c:out value="${unit.typeCode()}"/></span></li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+                        </c:if>
+                        <c:if test="${not empty diff.removedUnits()}">
+                            <div>
+                                <h4 class="import-group-title">Units removed (${fn:length(diff.removedUnits())})</h4>
+                                <ul class="import-list">
+                                    <c:forEach var="unit" items="${diff.removedUnits()}">
+                                        <li><c:out value="${unit.name()}"/>
+                                            <span class="mono muted"><c:out value="${unit.code()}"/> · <c:out value="${unit.typeCode()}"/></span></li>
+                                    </c:forEach>
+                                </ul>
+                            </div>
+                        </c:if>
+                    </div>
+                </c:if>
+            </c:if>
+
+            <div class="form-actions import-actions">
+                <c:if test="${importPreview.valid()}">
+                    <form method="post" class="inline"
+                          data-confirm="Replace the current configuration with ${fn:escapeXml(importPreview.sourceName())}? The previous file is kept as a backup.">
+                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                        <input type="hidden" name="action" value="applyImport">
+                        <button class="btn" type="submit">Apply import</button>
+                    </form>
+                </c:if>
+                <form method="post" class="inline">
+                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                    <input type="hidden" name="action" value="cancelImport">
+                    <button class="btn btn-ghost" type="submit">
+                        ${importPreview.valid() ? 'Cancel' : 'Discard this file'}
+                    </button>
+                </form>
+            </div>
+
+            <hr>
+            <h3>Check another file</h3>
+        </c:when>
+    </c:choose>
+
+    <form method="post" class="stack" id="import-form">
+        <input type="hidden" name="csrfToken" value="${csrfToken}">
+        <input type="hidden" name="action" value="previewImport">
+        <input type="hidden" name="fileName" id="import-file-name" value="">
+        <div data-import-picker hidden>
+            <label for="import-file">XML file</label>
+            <input type="file" id="import-file" accept=".xml,application/xml,text/xml">
+            <span class="hint">The file is read in your browser and sent with the form.</span>
+        </div>
+        <label>Or paste the XML
+            <textarea name="xml" id="import-xml" rows="6" required spellcheck="false"
+                      class="mono"></textarea>
+        </label>
+        <div>
+            <button class="btn" type="submit">Check file</button>
+        </div>
+    </form>
+
+    <script>
+        (function () {
+            var picker = document.querySelector('[data-import-picker]');
+            var input = document.getElementById('import-file');
+            var text = document.getElementById('import-xml');
+            var name = document.getElementById('import-file-name');
+
+            if (!picker || !input || !text || !window.FileReader) {
+                return;
+            }
+
+            picker.hidden = false;
+
+            input.addEventListener('change', function () {
+                var file = input.files && input.files[0];
+
+                if (!file) {
+                    return;
+                }
+
+                var reader = new FileReader();
+
+                reader.onload = function () {
+                    text.value = reader.result;
+                    name.value = file.name;
+                };
+
+                reader.readAsText(file, 'UTF-8');
+            });
+        })();
+    </script>
+</section>
+</c:if>

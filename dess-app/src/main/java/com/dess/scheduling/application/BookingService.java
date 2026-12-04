@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
+import com.dess.scheduling.domain.OwnerType;
 import com.dess.scheduling.domain.ResourceRef;
 import java.time.LocalDate;
 
@@ -32,10 +33,10 @@ import java.time.LocalDate;
  */
 public interface BookingService {
     /** Owner type of a booking made for a teaching session. */
-    String TEACHING_SESSION_OWNER = "SESSION";
+    String TEACHING_SESSION_OWNER = OwnerType.SESSION.name();
 
     /** Owner type of a booking made for an exam session. */
-    String EXAM_SESSION_OWNER = "EXAM_SESSION";
+    String EXAM_SESSION_OWNER = OwnerType.EXAM_SESSION.name();
 
     Booking create(String ownerType, UUID ownerId, OffsetDateTime startsAt,
             OffsetDateTime endsAt, List<ResourceRequest> resources);

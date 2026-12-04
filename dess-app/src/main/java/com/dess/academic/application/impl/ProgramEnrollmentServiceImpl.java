@@ -52,10 +52,12 @@ public class ProgramEnrollmentServiceImpl implements ProgramEnrollmentService {
         AcademicProgram program = findProgram(version.programId());
 
         if (program.status() != AcademicProgramStatus.ACTIVE) {
-            throw new InvalidEnrollmentException("Le programme n'est pas actif");
+            throw new InvalidEnrollmentException(
+                    "Inscription refusée : INACTIVE -> ACTIVE (programme INACTIVE)");
         }
         if (version.status() != ProgramVersionStatus.ACTIVE) {
-            throw new InvalidEnrollmentException("La version n'est pas active");
+            throw new InvalidEnrollmentException("Inscription refusée : "
+                    + version.status() + " -> ACTIVE (version non ACTIVE)");
         }
 
         validateEffectDates(command.startDate(), command.endDate(), version);
