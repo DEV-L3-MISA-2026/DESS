@@ -444,6 +444,50 @@
     }
 
     /**
+     * Renders a display subtree as nested list items, for narrow screens.
+     *
+     * @param box        subtree root
+     * @param html       target buffer
+     * @param canWrite   {@code true} to add the "+ Child" control
+     * @param selectedId identifier of the selected unit, or {@code null}
+     */
+    static void listHtml(GraphBox box, StringBuilder html, boolean canWrite, String selectedId)
+    {
+        OrganizationalUnit unit = box.unit;
+        boolean selected = unit.id().equals(selectedId);
+
+        html.append("<li><div class=\"unit-row").append(unit.active() ? "" : " inactive").append("\">")
+            .append("<a class=\"unit-link\" href=\"?node=").append(urlEncode(unit.id())).append("#editor\"")
+            .append(selected ? " aria-current=\"true\"" : "").append(">")
+            .append("<span class=\"unit-name\">").append(esc(unit.name())).append("</span>")
+            .append("<span class=\"unit-meta mono\">").append(esc(unit.code() + " · " + unit.typeCode()))
+            .append(unit.active() ? "" : " · inactive").append("</span></a>");
+
+        if (canWrite)
+        {
+            html.append("<button type=\"button\" class=\"btn btn-sm btn-ghost add-child-btn\" data-parent-id=\"")
+                .append(esc(unit.id())).append("\" aria-label=\"").append(esc("Add a child under " + unit.name()))
+                .append("\">+ Child</button>");
+        }
+
+        html.append("</div>");
+
+        if (!box.children.isEmpty())
+        {
+            html.append("<ul>");
+
+            for (GraphBox child : box.children)
+            {
+                listHtml(child, html, canWrite, selectedId);
+            }
+
+            html.append("</ul>");
+        }
+
+        html.append("</li>");
+    }
+
+    /**
      * Collects display nodes and edge paths in depth-first order.
      *
      * @param box   subtree root
@@ -1511,7 +1555,8 @@
                 Select a unit to view its details.
                 <% } %>
                 <span class="graph-hint">
-                    On a small screen, scroll the canvas sideways to reach every unit.
+                    On a narrow screen the hierarchy is shown as an indented list instead of a
+                    diagram. Each level is indented under its parent.
                 </span>
             </p>
             <% } %>
@@ -1600,6 +1645,18 @@
                     <% } %>
                 </svg>
             </div>
+            <%
+                StringBuilder unitList = new StringBuilder();
+
+                for (GraphBox box : graphBoxes)
+                {
+                    if (box.parent == null)
+                    {
+                        listHtml(box, unitList, canWrite, selectedUnit == null ? null : selectedUnit.id());
+                    }
+                }
+            %>
+            <ul class="unit-list" aria-label="Institution hierarchy"><%= unitList %></ul>
             <% } %>
 
         </section>
