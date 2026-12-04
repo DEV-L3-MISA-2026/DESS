@@ -19,11 +19,13 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.dess.PostgresTestImage;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.SeatAssignment;
 import com.dess.assessment.infrastructure.persistence.JpaExamSessionRepository;
@@ -35,11 +37,12 @@ import com.dess.assessment.infrastructure.persistence.JpaSeatAssignmentRepositor
  * <p>The database itself keeps a seat number from being assigned twice
  * in one session, and a candidate from holding two seats.</p>
  */
+@Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
 class ExamSessionSeatTest
 {
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresTestImage.NAME)
             .withDatabaseName("dess_test")
             .withUsername("dess")
             .withPassword("dess");

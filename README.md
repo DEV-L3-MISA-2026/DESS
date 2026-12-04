@@ -416,16 +416,28 @@ Run the suite from the repository root:
 mvn -B -ntp test
 ```
 
-The suite contains unit tests and PostgreSQL integration tests that use Testcontainers. Docker
-must be running and reachable; `docker info` should succeed before you start. The suite contains
-851 tests. With Docker, the integration classes run and the run reports 0 skipped. Without
-Docker, Testcontainers skips the 18 integration classes, and the run reports 72 skipped; those
-database tests did not run, so do not treat that run as complete.
+The suite contains 851 tests: 779 unit tests and 72 PostgreSQL integration tests that use
+Testcontainers. The default command runs both. Docker must be running and reachable;
+`docker info` should succeed before you start.
 
-CI runs `mvn -B -ntp verify` on every pull request and every push to `main` and `dev`. The
-GitHub runner has Docker, so the container tests run there too. The final `Tests run:` line in
-the job log records the count; a skipped test in a green CI run means Testcontainers could not
-start and the database tests did not run.
+The two Maven profiles split the suite when you need one half:
+
+```bash
+mvn -B -ntp -Punit-tests test       # 779 tests, no Docker needed
+mvn -B -ntp -Pcontainer-tests test  # 72 tests, starts postgres:17-alpine
+```
+
+Every container test uses the same fixed image, `postgres:17-alpine`, defined in
+`dess-app/src/test/java/com/dess/PostgresTestImage.java`. Change the tag there only.
+
+Without Docker, Testcontainers skips the 18 container classes and the default run reports 72
+skipped. A skipped test means the database tests did not run; do not treat that run as
+complete.
+
+CI runs the two profiles in separate steps, so a unit-test failure is reported before the
+container tests start. The GitHub runner has Docker, so the container tests run there too. The
+final `Tests run:` line in each step records the count; a skipped test in a green CI run means
+Testcontainers could not start and the database tests did not run.
 
 ## Persistence
 

@@ -26,11 +26,13 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.dess.PostgresTestImage;
 import com.dess.assessment.application.impl.ExamSessionServiceImpl;
 import com.dess.assessment.infrastructure.persistence.JpaExamSessionRepository;
 import com.dess.assessment.infrastructure.persistence.JpaSeatAssignmentRepository;
@@ -54,6 +56,7 @@ import com.dess.scheduling.infrastructure.persistence.JpaRoomRepository;
  * The race is repeated several rounds so a flaky interleaving cannot
  * hide behind a single lucky run.</p>
  */
+@Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
 class ExamSessionConcurrencyTest
 {
@@ -62,7 +65,7 @@ class ExamSessionConcurrencyTest
     private static final int ROUNDS = 5;
 
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresTestImage.NAME)
             .withDatabaseName("dess_test")
             .withUsername("dess")
             .withPassword("dess");

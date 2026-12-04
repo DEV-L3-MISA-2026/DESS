@@ -2,6 +2,7 @@ package com.dess.academic.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import com.dess.PostgresTestImage;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.DuplicateStudentGroupException;
@@ -19,17 +20,19 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /** Tests d'intégration JPA PostgreSQL pour les groupes d'étudiants. */
+@Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
 class StudentGroupRepositoryTest
 {
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresTestImage.NAME)
             .withDatabaseName("dess_test")
             .withUsername("dess")
             .withPassword("dess");
