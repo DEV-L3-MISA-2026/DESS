@@ -78,4 +78,18 @@ public interface InstitutionService
      * @throws com.dess.institution.exception.ValidationException if the loaded configuration is invalid
      */
     void reload();
+
+    /**
+     * Writes the current in-memory configuration as XML, ready to download.
+     *
+     * <p>The output is checked before it is returned: the configuration must pass the business
+     * rules, the XML must pass the schema, and reading it back must give the same configuration.
+     * An invalid or lossy file is therefore never offered.</p>
+     *
+     * @return the XML document encoded in UTF-8
+     * @throws com.dess.institution.exception.NotInitializedException if no configuration is loaded
+     * @throws com.dess.institution.exception.ValidationException if the configuration or the produced
+     *                                                           file fails a check
+     */
+    byte[] exportXml();
 }

@@ -5,6 +5,7 @@ import com.dess.institution.domain.InstitutionConfig;
 import com.dess.institution.exception.ConfigurationSaveException;
 import com.dess.institution.exception.InstitutionException;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -161,6 +162,18 @@ public final class InstitutionConfigRepository implements ConfigPersistence
      *
      * @return sibling path suffixed with {@code .bak}
      */
+    @Override
+    public byte[] serialize(InstitutionConfig config)
+    {
+        return writer.toBytes(config);
+    }
+
+    @Override
+    public InstitutionConfig parse(byte[] data, String sourceName)
+    {
+        return loader.load(new ByteArrayInputStream(data), sourceName);
+    }
+
     private Path backupFile()
     {
         return file.resolveSibling(file.getFileName() + ".bak");

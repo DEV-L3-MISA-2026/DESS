@@ -288,8 +288,10 @@ atomically and preceded by a `.bak` copy of the previous file.
 
 The frontend is a JSP on purpose: the architecture guard forbids servlet and JPA imports in
 `src/main/java` for the institution module. `index.jsp` calls the CDI producers of the module
-and never uses the XML infrastructure directly. `export.jsp` streams the saved configuration as
-an attachment and uses the tree code as the file name.
+and never uses the XML infrastructure directly. `export.jsp` downloads the current configuration as
+XML, named after the institution code. `InstitutionService.exportXml` writes it from memory and
+checks it first: business rules, schema, and a lossless read-back. A file that fails a check is
+never offered; the editor shows the reason instead.
 
 ## Design system
 

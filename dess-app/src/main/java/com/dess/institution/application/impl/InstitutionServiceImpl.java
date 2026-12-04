@@ -4,9 +4,14 @@ import com.dess.institution.application.ConfigurationStatus;
 import com.dess.institution.application.InstitutionInfo;
 import com.dess.institution.application.InstitutionService;
 import com.dess.institution.application.ValidationReport;
+import com.dess.institution.domain.ConfigurationDiff;
 import com.dess.institution.domain.InstitutionConfig;
+import com.dess.institution.exception.InstitutionException;
+import com.dess.institution.exception.ValidationException;
 import com.dess.institution.validation.InstitutionValidator;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -87,6 +92,50 @@ public final class InstitutionServiceImpl implements InstitutionService
     public void reload()
     {
         holder.load();
+    }
+
+    @Override
+    public byte[] exportXml()
+    {
+        InstitutionConfig current = holder.current();
+        List<String> errors = InstitutionValidator.validate(current);
+
+        if (!errors.isEmpty())
+        {
+            throw new ValidationException(prefixed("Export cancelled: the configuration is invalid", errors));
+        }
+
+        byte[] xml = holder.persistence().serialize(current);
+        InstitutionConfig reread;
+
+        try
+        {
+            reread = holder.persistence().parse(xml, "exported XML");
+        }
+        catch (InstitutionException e)
+        {
+            throw new ValidationException("Export cancelled: the produced XML cannot be read back: "
+                                          + e.getMessage());
+        }
+
+        ConfigurationDiff diff = ConfigurationDiff.between(current, reread);
+
+        if (!diff.isEmpty())
+        {
+            throw new ValidationException("Export cancelled: the produced XML would lose data ("
+                                          + diff.summary() + ")");
+        }
+
+        return xml;
+    }
+
+    private static List<String> prefixed(String title, List<String> errors)
+    {
+        List<String> messages = new ArrayList<>();
+        messages.add(title);
+        messages.addAll(errors);
+
+        return messages;
     }
 
     private static InstitutionInfo toInfo(InstitutionConfig configuration)
