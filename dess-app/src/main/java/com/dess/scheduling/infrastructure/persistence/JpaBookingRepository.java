@@ -26,12 +26,15 @@ public class JpaBookingRepository implements BookingRepository
         if (entity == null)
         {
             entity = new BookingEntity(booking.id(), booking.ownerType(), booking.ownerId(),
-                    booking.startsAt(), booking.endsAt(), booking.status().name(), booking.createdAt());
+                    booking.startsAt(), booking.endsAt(), booking.status().name(), booking.createdAt(),
+                    booking.cancelledBy(), booking.cancelledAt());
             entityManager.persist(entity);
         }
         else
         {
             entity.setStatus(booking.status().name());
+            entity.setCancelledBy(booking.cancelledBy());
+            entity.setCancelledAt(booking.cancelledAt());
         }
         entityManager.flush();
         entityManager.refresh(entity);
@@ -68,6 +71,7 @@ public class JpaBookingRepository implements BookingRepository
     {
         return new Booking(entity.getId(), entity.getOwnerType(), entity.getOwnerId(),
                 entity.getStartsAt(), entity.getEndsAt(),
-                BookingStatus.valueOf(entity.getStatus()), entity.getCreatedAt());
+                BookingStatus.valueOf(entity.getStatus()), entity.getCreatedAt(),
+                entity.getCancelledBy(), entity.getCancelledAt());
     }
 }

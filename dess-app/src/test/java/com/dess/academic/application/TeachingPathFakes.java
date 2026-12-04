@@ -454,12 +454,18 @@ final class TeachingPathFakes
         @Override
         public Booking cancel(UUID bookingId)
         {
+            return cancel(bookingId, null);
+        }
+
+        @Override
+        public Booking cancel(UUID bookingId, String cancelledBy)
+        {
             Booking booking = bookings.get(bookingId);
             if (booking == null)
             {
                 throw new IllegalArgumentException("booking not found: " + bookingId);
             }
-            Booking cancelled = booking.cancel();
+            Booking cancelled = booking.cancel(cancelledBy);
             bookings.put(bookingId, cancelled);
             slots.put(bookingId, slots.getOrDefault(bookingId, List.of()).stream()
                     .map(BookingSlot::cancel).toList());

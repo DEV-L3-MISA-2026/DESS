@@ -1,5 +1,7 @@
 package com.dess.academic.application.spi;
 
+import com.dess.academic.application.EnrollmentHistoryFilter;
+import com.dess.academic.domain.EnrollmentHistoryEntry;
 import com.dess.academic.domain.ProgramEnrollment;
 import java.util.List;
 import java.util.Optional;
@@ -11,4 +13,7 @@ public interface ProgramEnrollmentRepository {
     ProgramEnrollment update(ProgramEnrollment enrollment);
     List<ProgramEnrollment> findByStudentId(long studentId);
     boolean hasActiveEnrollment(long studentId, long programVersionId);
+
+    /** Recherche filtrée en base utilisée par le rapport historique. */
+    List<EnrollmentHistoryEntry> findHistory(EnrollmentHistoryFilter filter);
 }

@@ -1,6 +1,7 @@
 package com.dess.academic.application;
 
 import com.dess.academic.application.spi.ProgramEnrollmentRepository;
+import com.dess.academic.domain.EnrollmentHistoryEntry;
 import com.dess.academic.domain.EnrollmentStatus;
 import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.academic.exception.EnrollmentConflictException;
@@ -51,5 +52,18 @@ public class InMemoryEnrollmentRepository implements ProgramEnrollmentRepository
                 -> enrollment.studentId() == studentId
                 && enrollment.programVersionId() == programVersionId
                 && enrollment.status() == EnrollmentStatus.ACTIVE);
+    }
+
+    @Override
+    public List<EnrollmentHistoryEntry> findHistory(EnrollmentHistoryFilter filter) {
+        return enrollments.values().stream()
+                .filter(enrollment -> filter.includeWithdrawn()
+                        || enrollment.status() != EnrollmentStatus.WITHDRAWN)
+                .map(enrollment -> new EnrollmentHistoryEntry(
+                        enrollment.id(), enrollment.studentId(), 10L,
+                        "LICENCE", "Licence", enrollment.programVersionId(),
+                        "2026-L3", enrollment.startDate(), enrollment.endDate(), enrollment.status()))
+                .sorted((left, right) -> left.startDate().compareTo(right.startDate()))
+                .toList();
     }
 }
