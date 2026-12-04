@@ -10,4 +10,14 @@ public interface ProgramEnrollmentService {
     ProgramEnrollment complete(long enrollmentId, LocalDate endDate);
     ProgramEnrollment withdraw(long enrollmentId, LocalDate endDate);
     List<ProgramEnrollment> listByStudent(long studentId);
+
+    /** Recherche unique utilisée par la vue historique et le CSV. */
+    default List<EnrollmentHistoryRow> listHistory(EnrollmentHistoryFilter filter) {
+        throw new UnsupportedOperationException("Enrollment history is not implemented by this service");
+    }
+
+    /** Export CSV généré à partir exactement de listHistory(filter). */
+    default String exportHistoryCsv(EnrollmentHistoryFilter filter) {
+        throw new UnsupportedOperationException("Enrollment history CSV is not implemented by this service");
+    }
 }
