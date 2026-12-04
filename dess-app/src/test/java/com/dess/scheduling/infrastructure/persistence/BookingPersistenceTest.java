@@ -353,6 +353,7 @@ void databaseRejectsOverlappingStudentGroupSlot() throws Exception
     {
         applySql(findMigrationFile("V20261117_0900__scheduling_create_room_and_booking.sql"));
         applySql(findMigrationFile("V20261202_1200__scheduling_room_active.sql"));
+        applySql(findMigrationFile("V20261204_0900__scheduling_booking_cancellation_audit.sql"));
     }
 
     private static void applySql(Path migration) throws Exception

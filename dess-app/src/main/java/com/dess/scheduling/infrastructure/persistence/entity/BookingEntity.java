@@ -35,6 +35,12 @@ public class BookingEntity
     @Column(name = "created_at", nullable = false, insertable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "cancelled_by", length = 100)
+    private String cancelledBy;
+
+    @Column(name = "cancelled_at")
+    private OffsetDateTime cancelledAt;
+
     protected BookingEntity()
     {
     }
@@ -43,6 +49,14 @@ public class BookingEntity
                          OffsetDateTime startsAt, OffsetDateTime endsAt,
                          String status, OffsetDateTime createdAt)
     {
+        this(id, ownerType, ownerId, startsAt, endsAt, status, createdAt, null, null);
+    }
+
+    public BookingEntity(UUID id, String ownerType, UUID ownerId,
+                         OffsetDateTime startsAt, OffsetDateTime endsAt,
+                         String status, OffsetDateTime createdAt,
+                         String cancelledBy, OffsetDateTime cancelledAt)
+    {
         this.id = id;
         this.ownerType = ownerType;
         this.ownerId = ownerId;
@@ -50,6 +64,8 @@ public class BookingEntity
         this.endsAt = endsAt;
         this.status = status;
         this.createdAt = createdAt;
+        this.cancelledBy = cancelledBy;
+        this.cancelledAt = cancelledAt;
     }
 
     public UUID getId() { return id; }
@@ -59,9 +75,21 @@ public class BookingEntity
     public OffsetDateTime getEndsAt() { return endsAt; }
     public String getStatus() { return status; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+    public String getCancelledBy() { return cancelledBy; }
+    public OffsetDateTime getCancelledAt() { return cancelledAt; }
 
     public void setStatus(String status)
     {
         this.status = status;
+    }
+
+    public void setCancelledBy(String cancelledBy)
+    {
+        this.cancelledBy = cancelledBy;
+    }
+
+    public void setCancelledAt(OffsetDateTime cancelledAt)
+    {
+        this.cancelledAt = cancelledAt;
     }
 }
