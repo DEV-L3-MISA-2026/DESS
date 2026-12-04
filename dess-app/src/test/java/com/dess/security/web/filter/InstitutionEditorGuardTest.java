@@ -128,10 +128,19 @@ class InstitutionEditorGuardTest
     @Test
     void otherApplicationAreasKeepTheirOwnChecks() throws Exception
     {
-        // Pages under /app/ authorize their own writes; this guard must not block them.
-        Outcome outcome = run(RoleCatalog.professor(), "POST", "/app/people", "/app/people");
+        // Per-module permissions now guard /app/people too: a professor may read it,
+        // but a write needs PEOPLE_WRITE, which only an administrator has here.
+        Outcome read = run(RoleCatalog.professor(), "GET", "/app/people", "/app/people");
+        assertTrue(read.passed);
+        assertEquals(0, read.status);
 
-        assertTrue(outcome.passed);
+        Outcome write = run(RoleCatalog.professor(), "POST", "/app/people", "/app/people");
+        assertFalse(write.passed);
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, write.status);
+
+        Outcome adminWrite = run(RoleCatalog.admin(), "POST", "/app/people", "/app/people");
+        assertTrue(adminWrite.passed);
+        assertEquals(0, adminWrite.status);
     }
 
     /**
