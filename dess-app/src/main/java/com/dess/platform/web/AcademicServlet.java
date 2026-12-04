@@ -25,7 +25,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -56,6 +55,12 @@ public class AcademicServlet extends HttpServlet
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.ACADEMIC_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
         render(request, response,
                 Web.form(), Map.of(),
@@ -90,17 +95,15 @@ public class AcademicServlet extends HttpServlet
     private void createCourse(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("code", Web.param(request, "code"));
-        form.put("title", Web.param(request, "title"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "code", "title");
+        Map<String, String> errors = Web.errors();
 
         try
         {
             courseService.create(new CreateCourseCommand(form.get("code"), form.get("title")));
             Web.flash(request, "success", "Course " + form.get("code").toUpperCase()
                     + " was added to the catalogue.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (DuplicateCourseCodeException exception)
         {
@@ -125,10 +128,8 @@ public class AcademicServlet extends HttpServlet
     private void createPeriod(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("academicYear", Web.param(request, "academicYear"));
-        form.put("term", Web.param(request, "term"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "academicYear", "term");
+        Map<String, String> errors = Web.errors();
 
         try
         {
@@ -136,7 +137,7 @@ public class AcademicServlet extends HttpServlet
             periodService.create(new CreatePeriodCommand(form.get("academicYear"), term));
             Web.flash(request, "success", "Academic period " + form.get("academicYear")
                     + " term " + term + " was created.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (NumberFormatException exception)
         {
@@ -158,17 +159,15 @@ public class AcademicServlet extends HttpServlet
     private void createProgram(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("code", Web.param(request, "code"));
-        form.put("name", Web.param(request, "name"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "code", "name");
+        Map<String, String> errors = Web.errors();
 
         try
         {
             programService.create(new CreateProgramCommand(form.get("code"), form.get("name")));
             Web.flash(request, "success", "Program " + form.get("code").toUpperCase()
                     + " was created.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (AcademicException | IllegalArgumentException exception)
         {
@@ -204,7 +203,8 @@ public class AcademicServlet extends HttpServlet
                 .map(course -> new CourseRow(course.code(), course.title(), course.active()))
                 .toList();
 
-        AcademicView view = new AcademicView(periods, programs, courses, canWrite(request),
+        AcademicView view = new AcademicView(periods, programs, courses,
+                Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
                 periodForm, periodErrors,
                 programForm, programErrors,
                 courseForm, courseErrors);
@@ -231,13 +231,5 @@ public class AcademicServlet extends HttpServlet
                 periodForm, periodErrors,
                 programForm, programErrors,
                 courseForm, courseErrors);
-    }
-
-    private boolean canWrite(HttpServletRequest request)
-    {
-        var user = Web.currentUser(request);
-
-        return user != null && authorizationService.isPermitted(user.toAccount(),
-                RoleCatalog.ACADEMIC_WRITE);
     }
 }

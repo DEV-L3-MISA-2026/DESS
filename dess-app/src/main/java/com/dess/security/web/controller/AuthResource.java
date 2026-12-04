@@ -50,6 +50,9 @@ public class AuthResource
     @Inject
     private AuthenticationService authenticationService;
 
+    @Inject
+    private com.dess.security.application.UserManagementService userManagementService;
+
     @Context
     private HttpServletRequest httpRequest;
 
@@ -60,6 +63,15 @@ public class AuthResource
         String username,
         @Schema(description = "Mot de passe", example = "admin123", required = true)
         String password
+    ) {}
+
+    // DTO simple pour la modification du mot de passe
+    @Schema(description = "Demande de modification du mot de passe pour le compte connecté")
+    public record ChangePasswordRequest(
+        @Schema(description = "Mot de passe actuel", example = "ancienPass123", required = true)
+        String currentPassword,
+        @Schema(description = "Nouveau mot de passe (au moins 6 caractères)", example = "nouveauPass123", required = true)
+        String newPassword
     ) {}
 
     // DTO simple pour la réponse en cas de succès avec documentation OpenAPI
@@ -77,6 +89,10 @@ public class AuthResource
     {
     }
 
+    public record MessageResponse(String message)
+    {
+    }
+
     public AuthResource()
     {
     }
@@ -90,6 +106,15 @@ public class AuthResource
                         HttpServletRequest httpRequest)
     {
         this.authenticationService = authenticationService;
+        this.httpRequest = httpRequest;
+    }
+
+    public AuthResource(AuthenticationService authenticationService,
+                        com.dess.security.application.UserManagementService userManagementService,
+                        HttpServletRequest httpRequest)
+    {
+        this.authenticationService = authenticationService;
+        this.userManagementService = userManagementService;
         this.httpRequest = httpRequest;
     }
 
@@ -122,14 +147,11 @@ public class AuthResource
                     .build();
         }
 
-        Optional<UserAccount> account = authenticationService.authenticate(
-                request.username(), request.password());
+        Optional<UserAccount> account = authenticationService.authenticate(request.username(), request.password());
 
         if (account.isEmpty())
         {
-            return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(new ApiError("UNAUTHORIZED", "Invalid credentials"))
-                    .build();
+            return Response.status(Response.Status.UNAUTHORIZED).entity(new ApiError("UNAUTHORIZED", "Invalid credentials")).build();
         }
 
         UserAccount authenticated = account.get();
@@ -140,8 +162,7 @@ public class AuthResource
 
             // Rotate the identifier so a session fixed before login cannot be reused.
             httpRequest.changeSessionId();
-            session.setAttribute(SessionUser.SESSION_ATTRIBUTE,
-                    SessionUser.from(authenticated));
+            session.setAttribute(SessionUser.SESSION_ATTRIBUTE,SessionUser.from(authenticated));
         }
 
         Set<String> roleCodes = authenticated.roles().stream()
@@ -172,5 +193,57 @@ public class AuthResource
         }
 
         return Response.ok(new LogoutResponse("Signed out")).build();
+    }
+
+    @POST
+    @Path("/password")
+    @Operation(
+        summary = "Changement de mot de passe",
+        description = "Permet à l'utilisateur actuellement authentifié de changer son mot de passe en fournissant l'ancien."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Mot de passe modifié avec succès"
+    )
+    @APIResponse(
+        responseCode = "400",
+        description = "Mot de passe actuel incorrect ou format du nouveau mot de passe invalide",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ApiError.class))
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "Session non connectée",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ApiError.class))
+    )
+    public Response changePassword(ChangePasswordRequest request)
+    {
+        HttpSession session = httpRequest != null ? httpRequest.getSession(false) : null;
+        SessionUser user = session != null ? (SessionUser) session.getAttribute(SessionUser.SESSION_ATTRIBUTE) : null;
+
+        if (user == null)
+        {
+            return Response.status(Response.Status.UNAUTHORIZED)
+                    .entity(new ApiError("UNAUTHORIZED", "Vous devez être connecté pour changer votre mot de passe"))
+                    .build();
+        }
+
+        if (request == null || request.currentPassword() == null || request.newPassword() == null)
+        {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ApiError("INVALID_INPUT", "Le mot de passe actuel et le nouveau mot de passe sont requis"))
+                    .build();
+        }
+
+        try
+        {
+            userManagementService.changeOwnPassword(user.getId(), request.currentPassword(), request.newPassword());
+            return Response.ok(new MessageResponse("Mot de passe mis à jour avec succès")).build();
+        }
+        catch (IllegalArgumentException e)
+        {
+            return Response.status(Response.Status.BAD_REQUEST)
+                    .entity(new ApiError("INVALID_INPUT", e.getMessage()))
+                    .build();
+        }
     }
 }

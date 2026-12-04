@@ -4,8 +4,11 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.dess.assessment.application.spi.NotificationSender;
 import com.dess.assessment.domain.Result;
 import com.dess.assessment.domain.ResultCorrection;
+import com.dess.assessment.domain.ResultDelivery;
+import com.dess.assessment.domain.ResultPublication;
 
 /**
  * @brief Application API of the result entry and retrieval.
@@ -57,4 +60,40 @@ public interface ResultService
      * @return the result and its trail
      */
     ResultDetail detail(UUID id);
+
+    /**
+     * @brief Publishes a result set explicitly.
+     *
+     * <p>Publishing records one pending delivery per candidate with a
+     * result. Nothing is sent before publication.
+     * @param assessmentId the assessment whose results are published
+     * @param publishedBy who publishes the results
+     * @return the new publication
+     */
+    ResultPublication publishResults(UUID assessmentId, String publishedBy);
+
+    /**
+     * @param assessmentId assessment id
+     * @return the publication, or an empty result when not published yet
+     */
+    Optional<ResultPublication> publicationFor(UUID assessmentId);
+
+    /**
+     * @brief Delivery history of one assessment.
+     * @param assessmentId assessment id
+     * @return that assessment's deliveries, lowest student id first
+     */
+    List<ResultDelivery> deliveriesFor(UUID assessmentId);
+
+    /**
+     * @brief Sends the pending and failed deliveries of a published result set.
+     *
+     * <p>Refuses when the results are not published yet, so nothing is
+     * ever sent before publication. A failed attempt stays visible in
+     * the delivery history with its reason, and a later call retries it.
+     * @param assessmentId the published assessment
+     * @param sender the notification channel
+     * @return the updated deliveries
+     */
+    List<ResultDelivery> notifyCandidates(UUID assessmentId, NotificationSender sender);
 }

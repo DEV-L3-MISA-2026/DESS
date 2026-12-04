@@ -10,14 +10,14 @@ It is based on the two-week MVP plan (`docs/PMP.md`) and the architecture summar
 | --- | --- | --- |
 | Sergio | Lead and architecture | Cross-module contracts, architecture decisions, integration and release. Reviews boundary changes. |
 | Ronhy | Institution | Institution model, unit types, hierarchy rules, XML/XSD import and hierarchy tests. |
-| Iavo | Platform | Jakarta EE skeleton, CDI and configuration, datasource, migrations, error format, auth and roles, OpenAPI. |
+| Iavo | Platform | Jakarta EE skeleton, CDI and configuration, datasource, migrations, error format, auth and roles, web layer. |
 | Mikajy | DevOps | CI, local setup, WildFly and PostgreSQL scripts, logs, health checks, backup and restore. |
 | Tanjona | Academic core | People, academic periods, programs, program versions and program enrollment. |
 | Gilbert | Academic core | Student groups, group enrollment, courses, course offerings, teaching assignments and teaching sessions. |
 | Fabien | Assessment | Assessment definitions, eligibility and the result model. |
 | Christian | Assessment | Exam sessions, supervisors and booking integration. |
 | Miranto | Scheduling | Rooms, the booking service, availability and database conflict constraints. |
-| Vahatra | Scheduling and quality | Room capacity, booking API, integration and concurrency tests. Also implements features. |
+| Vahatra | Scheduling and quality | Room capacity, booking pages, integration and concurrency tests. Also implements features. |
 
 One person owns each entity. Ask the owner before changing its rules or public API.
 

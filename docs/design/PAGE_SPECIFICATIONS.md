@@ -173,10 +173,25 @@ Record, validate, and consult assessment results.
 its assessment, using `ResultService`. The page never shows a mark that was not
 stored.
 
-Result entry, correction and a candidate-level result list have no page yet.
+`/app/results/entry?sessionId=…` is the bulk entry page. It lists every
+candidate linked to the session, the assessment maximum score and the existing
+result if there is one. A candidate who is no longer eligible stays visible with
+the reason and has no inputs. The form saves all rows in one request; each row
+is saved on its own, so a rejected row keeps the rows already saved. Rows left
+as "Not entered" are skipped, unchanged rows are not sent again, and each row
+shows its outcome or error beside the candidate. Entry and correction require
+`academic:write`, and a cancelled session cannot receive results.
+
+`/app/results/detail?id=…` shows one stored result read-only: the assessment,
+candidate, status, score and maximum, who entered it and when it was last
+updated, followed by the correction trail oldest first. The first previous
+value is the mark entered before any correction. Entry and correction remain on
+the session entry page; the detail page never edits.
+
 The model stores final results only: there is no draft, submitted or validated
 state to display. Those states, averages, weighting and ranking stay out of the
-release until they are explicitly added.
+release until they are explicitly added. A candidate-level result list has no
+page yet.
 
 ## 8. Security
 
@@ -189,3 +204,11 @@ Manage login accounts, roles, and permissions.
 - Never display password values or password hashes.
 - Enforce all authorization on the server.
 - Navigation visibility is only a usability aid, not a security boundary.
+
+### Implementation status
+The page leads with the invitation workflow: an email address and a role produce a link the
+administrator copies and sends, because the application has no mail server. Accounts are listed
+with display name, username, roles and status. Invitations are listed with the invited address,
+role, inviter, dates, status, and copy and revoke actions. Creating an account with a password
+directly stays available in a collapsed secondary section. The public join page explains an
+expired, revoked or already used link instead of showing the form.

@@ -5,7 +5,7 @@
         <span class="dess-user-avatar" aria-hidden="true"><c:out value="${sessionUser.initials}"/></span>
         <span class="dess-user-copy">
             <span class="dess-user-name"><c:out value="${sessionUser.displayName}"/></span>
-            <span class="dess-user-role">${sessionUser.admin ? 'Administrator' : 'Professor'}</span>
+            <span class="dess-user-role"><c:out value="${sessionUser.roleLabel}"/></span>
         </span>
     </span>
     <form method="post" action="${ctx}/logout" class="inline">

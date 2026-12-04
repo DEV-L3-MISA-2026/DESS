@@ -22,11 +22,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 /**
  * Student list and creation form.
@@ -49,6 +46,12 @@ public class PeopleServlet extends HttpServlet
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.PEOPLE_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
         showPage(request, response, Web.form(), Map.of());
     }
@@ -65,13 +68,9 @@ public class PeopleServlet extends HttpServlet
             return;
         }
 
-        Map<String, String> form = Web.form();
-        form.put("firstName", Web.param(request, "firstName"));
-        form.put("lastName", Web.param(request, "lastName"));
-        form.put("email", Web.param(request, "email"));
-        form.put("registrationNumber", Web.param(request, "registrationNumber"));
-
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "firstName", "lastName", "email",
+                "registrationNumber");
+        Map<String, String> errors = Web.errors();
 
         String action = Web.param(request, "action");
         if ("update".equals(action))
@@ -99,7 +98,7 @@ public class PeopleServlet extends HttpServlet
                     "Student " + form.get("firstName") + " " + form.get("lastName")
                             + " was created with registration number "
                             + profile.registrationNumber() + ".");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (DuplicateEmailException exception)
         {
@@ -110,6 +109,11 @@ public class PeopleServlet extends HttpServlet
         {
             errors.put("registrationNumber",
                     "This registration number is already used by another student.");
+            renderWithErrors(request, response, form, errors);
+        }
+        catch (StudentValidationException exception)
+        {
+            errors.putAll(exception.getFieldErrors());
             renderWithErrors(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
@@ -130,38 +134,25 @@ public class PeopleServlet extends HttpServlet
             throws ServletException, IOException
     {
         String query = Web.param(request, "q").toLowerCase();
-        List<PersonRow> rows = new ArrayList<>();
-
         boolean includeInactive = "true".equalsIgnoreCase(Web.param(request, "includeInactive"));
         List<StudentProfile> students = includeInactive
                 ? peopleService.listStudentsIncludingInactive()
                 : peopleService.listStudents();
 
-        for (StudentProfile student : students)
-        {
-            Optional<Person> person = peopleService.findById(student.personId());
-
-            if (person.isEmpty())
-            {
-                continue;
-            }
-
-            Person value = person.get();
-            String fullName = (value.firstName() + " " + value.lastName()).trim();
-            String haystack = (fullName + " " + value.email() + " "
-                    + student.registrationNumber()).toLowerCase();
-
-            if (!query.isEmpty() && !haystack.contains(query))
-            {
-                continue;
-            }
-
-            rows.add(new PersonRow(student.personId(), fullName, value.email(),
-                    student.registrationNumber(), value.active()));
-        }
+        List<PersonRow> rows = students.stream()
+                .flatMap(student -> peopleService.findById(student.personId()).stream()
+                        .map(person -> new PersonRow(student.personId(),
+                                (person.firstName() + " " + person.lastName()).trim(),
+                                person.email(), student.registrationNumber(),
+                                person.active())))
+                .filter(row -> query.isEmpty()
+                        || (row.getName() + " " + row.getEmail() + " "
+                                + row.getRegistrationNumber()).toLowerCase().contains(query))
+                .toList();
 
         PeopleView view = new PeopleView(rows, Web.param(request, "q"),
-                canWrite(request), form, errors);
+                Web.canWrite(request, authorizationService, RoleCatalog.PEOPLE_WRITE),
+                form, errors);
 
         Views.render(request, response, view);
     }
@@ -172,14 +163,6 @@ public class PeopleServlet extends HttpServlet
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         showPage(request, response, form, errors);
-    }
-
-    private boolean canWrite(HttpServletRequest request)
-    {
-        var user = Web.currentUser(request);
-
-        return user != null && authorizationService.isPermitted(user.toAccount(),
-                RoleCatalog.PEOPLE_WRITE);
     }
 
     private static void addRequiredErrors(Map<String, String> form, Map<String, String> errors)
@@ -206,7 +189,7 @@ public class PeopleServlet extends HttpServlet
                                Map<String, String> form)
             throws ServletException, IOException
     {
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> errors = Web.errors();
         long id;
         try
         {
@@ -226,7 +209,7 @@ public class PeopleServlet extends HttpServlet
                             form.get("firstName")));
             Web.flash(request, "success",
                     "Student " + person.firstName() + " " + person.lastName() + " was updated.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (StudentValidationException exception)
         {
@@ -253,17 +236,17 @@ public class PeopleServlet extends HttpServlet
             long id = Long.parseLong(Web.param(request, "id"));
             peopleService.deactivateStudent(id);
             Web.flash(request, "success", "The student record was deactivated.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (NumberFormatException exception)
         {
-            Map<String, String> errors = new LinkedHashMap<>();
+            Map<String, String> errors = Web.errors();
             errors.put("form", "Choose a valid student record.");
             renderWithErrors(request, response, Web.form(), errors);
         }
         catch (PeopleException exception)
         {
-            Map<String, String> errors = new LinkedHashMap<>();
+            Map<String, String> errors = Web.errors();
             errors.put("form", exception.getMessage());
             renderWithErrors(request, response, Web.form(), errors);
         }

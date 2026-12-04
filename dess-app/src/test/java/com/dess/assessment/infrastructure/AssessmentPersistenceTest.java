@@ -55,7 +55,14 @@ import com.dess.assessment.domain.ResultStatus;
 class AssessmentPersistenceTest
 {
     private static final UUID COURSE_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    // Tests that commit use their own course, so their rows do not leak into
+    // the course count asserted by the rollback-based tests.
+    private static final UUID COMMITTED_COURSE_ID =
+            UUID.fromString("22222222-2222-2222-2222-222222222222");
     private static final long STUDENT_ID = 5001L;
+    // Same idea for the raw-JDBC tests: their rows are committed, so they
+    // must not share a student with the tests that assert a row count.
+    private static final long COMMITTED_STUDENT_ID = 5002L;
 
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
@@ -89,9 +96,17 @@ class AssessmentPersistenceTest
                     + "'Student', 'STUDENT', true)");
             statement.executeUpdate("INSERT INTO student (id, registration_number) "
                     + "VALUES (5001, 'REG-5001')");
+            statement.executeUpdate("INSERT INTO app_user (id, email, last_name, first_name, "
+                    + "role, active) VALUES (5002, 'student5002@example.com', 'Test', "
+                    + "'Committed', 'STUDENT', true)");
+            statement.executeUpdate("INSERT INTO student (id, registration_number) "
+                    + "VALUES (5002, 'REG-5002')");
             statement.executeUpdate("INSERT INTO course (id, code, title, active, created_at) "
                     + "VALUES ('11111111-1111-1111-1111-111111111111', 'MATH101', "
                     + "'Mathematics', true, now())");
+            statement.executeUpdate("INSERT INTO course (id, code, title, active, created_at) "
+                    + "VALUES ('22222222-2222-2222-2222-222222222222', 'MATH102', "
+                    + "'Committed tests', true, now())");
         }
 
         Map<String, Object> properties = new HashMap<>();
@@ -99,7 +114,7 @@ class AssessmentPersistenceTest
         properties.put("jakarta.persistence.jdbc.user", POSTGRES.getUsername());
         properties.put("jakarta.persistence.jdbc.password", POSTGRES.getPassword());
         properties.put("jakarta.persistence.jdbc.driver", "org.postgresql.Driver");
-        entityManagerFactory = Persistence.createEntityManagerFactory("assessmentTestPU", properties);
+        entityManagerFactory = Persistence.createEntityManagerFactory("examSessionTestPU", properties);
     }
 
     @AfterAll
@@ -255,7 +270,7 @@ class AssessmentPersistenceTest
     @Test
     void databaseRejectsDuplicateResultInsertedDirectly() throws Exception
     {
-        Assessment savedAssessment = assessments.save(Assessment.create(COURSE_ID,
+        Assessment savedAssessment = assessments.save(Assessment.create(COMMITTED_COURSE_ID,
                 "Final exam", AssessmentType.EXAM, new BigDecimal("20"), 90));
         entityManager.flush();
         // Commit so the raw JDBC connection below can see the assessment.
@@ -265,17 +280,18 @@ class AssessmentPersistenceTest
                 POSTGRES.getUsername(), POSTGRES.getPassword()))
         {
             insertResultRow(connection, UUID.randomUUID(), savedAssessment.id(),
-                    new BigDecimal("10"));
+                    COMMITTED_STUDENT_ID, new BigDecimal("10"));
 
             assertThrows(SQLException.class, () -> insertResultRow(connection,
-                    UUID.randomUUID(), savedAssessment.id(), new BigDecimal("12")));
+                    UUID.randomUUID(), savedAssessment.id(), COMMITTED_STUDENT_ID,
+                    new BigDecimal("12")));
         }
     }
 
     @Test
     void concurrentDuplicateInsertsLeaveExactlyOneRow() throws Exception
     {
-        Assessment savedAssessment = assessments.save(Assessment.create(COURSE_ID,
+        Assessment savedAssessment = assessments.save(Assessment.create(COMMITTED_COURSE_ID,
                 "Final exam", AssessmentType.EXAM, new BigDecimal("20"), 90));
         entityManager.flush();
         // Commit so the concurrent connections below can see the assessment.
@@ -288,9 +304,9 @@ class AssessmentPersistenceTest
         try
         {
             Future<Boolean> first = executor.submit(() ->
-                    tryInsertResultRow(assessmentId, ready, go));
+                    tryInsertResultRow(assessmentId, COMMITTED_STUDENT_ID, ready, go));
             Future<Boolean> second = executor.submit(() ->
-                    tryInsertResultRow(assessmentId, ready, go));
+                    tryInsertResultRow(assessmentId, COMMITTED_STUDENT_ID, ready, go));
 
             assertTrue(ready.await(10, TimeUnit.SECONDS));
             go.countDown();
@@ -320,7 +336,7 @@ class AssessmentPersistenceTest
     }
 
     private static void insertResultRow(Connection connection, UUID id, UUID assessmentId,
-                                        BigDecimal score) throws SQLException
+                                        long studentId, BigDecimal score) throws SQLException
     {
         try (PreparedStatement insert = connection.prepareStatement(
                 "INSERT INTO assessment_result (id, assessment_id, exam_session_id, "
@@ -330,13 +346,13 @@ class AssessmentPersistenceTest
         {
             insert.setObject(1, id);
             insert.setObject(2, assessmentId);
-            insert.setLong(3, STUDENT_ID);
+            insert.setLong(3, studentId);
             insert.setBigDecimal(4, score);
             insert.executeUpdate();
         }
     }
 
-    private boolean tryInsertResultRow(UUID assessmentId, CountDownLatch ready,
+    private boolean tryInsertResultRow(UUID assessmentId, long studentId, CountDownLatch ready,
                                        CountDownLatch go)
     {
         ready.countDown();
@@ -349,7 +365,7 @@ class AssessmentPersistenceTest
             try (Connection connection = DriverManager.getConnection(POSTGRES.getJdbcUrl(),
                     POSTGRES.getUsername(), POSTGRES.getPassword()))
             {
-                insertResultRow(connection, UUID.randomUUID(), assessmentId,
+                insertResultRow(connection, UUID.randomUUID(), assessmentId, studentId,
                         new BigDecimal("10"));
                 return true;
             }

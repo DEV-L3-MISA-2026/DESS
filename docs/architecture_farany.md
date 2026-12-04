@@ -186,7 +186,7 @@ Recommended initial deployment: a **modular monolith**. The modules are separate
 
 ```mermaid
 flowchart TB
-    UI[Web UI / REST API]
+    UI[Web interface: JSP pages and Java servlets]
 
     subgraph APP[Application modules]
       INST[Institution and Organization]
@@ -230,6 +230,8 @@ flowchart TB
 ```
 
 The arrows indicate conceptual dependencies, not necessarily direct calls between every pair of modules. Keep dependencies explicit and avoid circular module dependencies. In particular, an assessment use case should use academic/application interfaces rather than directly manipulating another module's tables.
+
+The interface is server-rendered JSP served by Java servlets. There is no separate REST API and no single-page frontend. The servlet layer calls module application interfaces and forwards to JSP views under `WEB-INF/views/`; JSP stays presentation-only. The small `/api/health` and JSON auth endpoints are technical exceptions, not a domain API.
 
 ### Suggested Java package layout
 
@@ -554,6 +556,7 @@ The proposed direction is:
 - **Explicit relationships:** represent enrollment, teaching assignments, course offerings, exam participation, and results as domain relationships.
 - **Configuration:** XML/XSD for institutional structure and configuration, with Java semantic validation.
 - **Persistence:** relational database for operational data.
+- **Interface:** server-rendered JSP pages handled by Java servlets; no separate REST API or single-page frontend.
 - **Deployment:** modular monolith as the initial architecture.
 
 The guiding principle is: **explicit academic semantics, flexible organizational structure, and no universal object model for unrelated concepts.**

@@ -1,5 +1,8 @@
 package com.dess.assessment.infrastructure.persistence;
 
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -30,13 +33,15 @@ public class JpaExamSessionRepository implements ExamSessionRepository
         {
             entity = new ExamSessionEntity(session.id(), session.assessmentId(), session.roomId(),
                     session.startsAt(), session.endsAt(), session.candidatePersonIds(),
-                    session.invigilatorPersonIds(), session.createdAt());
+                    session.invigilatorPersonIds(), session.createdAt(), session.createdBy(),
+                    session.status(), session.cancelledBy(), session.cancelledAt());
             entityManager.persist(entity);
         }
         else
         {
             entity.update(session.roomId(), session.startsAt(), session.endsAt(),
-                    session.candidatePersonIds(), session.invigilatorPersonIds());
+                    session.candidatePersonIds(), session.invigilatorPersonIds(),
+                    session.status(), session.cancelledBy(), session.cancelledAt());
         }
 
         return toDomain(entity);
@@ -55,24 +60,29 @@ public class JpaExamSessionRepository implements ExamSessionRepository
         return entityManager.createQuery(
                         "select s from ExamSessionEntity s order by s.startsAt desc",
                         ExamSessionEntity.class)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     @Override
-    public void delete(UUID id)
+    public List<ExamSession> findByDay(LocalDate day)
     {
-        ExamSessionEntity entity = entityManager.find(ExamSessionEntity.class, id);
-
-        if (entity != null)
-        {
-            entityManager.remove(entity);
-        }
+        OffsetDateTime from = day.atStartOfDay().atOffset(ZoneOffset.UTC);
+        OffsetDateTime to = day.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        return entityManager.createQuery(
+                        "select s from ExamSessionEntity s "
+                                + "where s.startsAt >= :from and s.startsAt < :to "
+                                + "order by s.startsAt asc",
+                        ExamSessionEntity.class)
+                .setParameter("from", from)
+                .setParameter("to", to)
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private ExamSession toDomain(ExamSessionEntity entity)
     {
         return new ExamSession(entity.getId(), entity.getAssessmentId(), entity.getRoomId(),
                 entity.getStartsAt(), entity.getEndsAt(), entity.getCandidatePersonIds(),
-                entity.getInvigilatorPersonIds(), entity.getCreatedAt());
+                entity.getInvigilatorPersonIds(), entity.getCreatedAt(), entity.getCreatedBy(),
+                entity.getStatus(), entity.getCancelledBy(), entity.getCancelledAt());
     }
 }

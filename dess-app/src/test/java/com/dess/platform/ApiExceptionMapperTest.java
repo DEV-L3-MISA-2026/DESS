@@ -20,6 +20,7 @@ import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
 /**
@@ -44,7 +45,32 @@ class ApiExceptionMapperTest {
 
         assertNotNull(error);
         assertEquals("INTERNAL_ERROR", error.code());
-        assertEquals("Erreur inattendue", error.message());
+        assertEquals("Une erreur inattendue est survenue", error.message());
+        assertEquals(500, status);
+    }
+
+    @Test
+    void doesNotLeakInternalMessageOnServerError() {
+        RuntimeException exception =
+                new RuntimeException("ERROR: relation \"security_account\" does not exist");
+
+        ApiError error = mapper.toApiError(exception);
+
+        assertEquals("INTERNAL_ERROR", error.code());
+        assertEquals("Une erreur inattendue est survenue", error.message());
+        assertFalse(error.message().contains("security_account"));
+    }
+
+    @Test
+    void doesNotLeakInternalMessageOnServerWebApplicationException() {
+        WebApplicationException exception =
+                new WebApplicationException("SQLState: 23505", new SimpleTestResponse(500));
+
+        ApiError error = mapper.toApiError(exception);
+        int status = mapper.toStatusCode(exception);
+
+        assertEquals("HTTP_ERROR_500", error.code());
+        assertEquals("Une erreur inattendue est survenue", error.message());
         assertEquals(500, status);
     }
 

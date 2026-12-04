@@ -24,12 +24,18 @@ import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.assessment.application.impl.EligibilityServiceImpl;
 import com.dess.assessment.application.impl.ResultServiceImpl;
 import com.dess.assessment.application.spi.AssessmentRepository;
+import com.dess.assessment.application.spi.NotificationSender;
 import com.dess.assessment.application.spi.ResultCorrectionRepository;
+import com.dess.assessment.application.spi.ResultDeliveryRepository;
+import com.dess.assessment.application.spi.ResultPublicationRepository;
 import com.dess.assessment.application.spi.ResultRepository;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.domain.Result;
 import com.dess.assessment.domain.ResultCorrection;
+import com.dess.assessment.domain.ResultDelivery;
+import com.dess.assessment.domain.ResultDeliveryStatus;
+import com.dess.assessment.domain.ResultPublication;
 import com.dess.assessment.domain.ResultStatus;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.DuplicateResultException;
@@ -47,6 +53,7 @@ class ResultServiceImplTest
 {
     private static final long STUDENT = 1L;
     private static final long UNKNOWN_STUDENT = 2L;
+    private static final long SECOND_STUDENT = 3L;
 
     private ResultServiceImpl service;
     private Assessment assessment;
@@ -62,7 +69,16 @@ class ResultServiceImplTest
         EligibilityService eligibilityService = new EligibilityServiceImpl(assessments,
                 new StubPeopleService(), new StubEnrollmentService());
         service = new ResultServiceImpl(results, assessments, eligibilityService,
-                new InMemoryResultCorrectionRepository());
+                new InMemoryResultCorrectionRepository(),
+                new InMemoryResultPublicationRepository(),
+                new InMemoryResultDeliveryRepository());
+    }
+
+    private void recordResult(long studentPersonId)
+    {
+        service.recordResult(new RecordResultCommand(assessment.id(), UUID.randomUUID(),
+                studentPersonId, new BigDecimal("15.50"), ResultStatus.SCORED,
+                "professor@example.com"));
     }
 
     @Test
@@ -250,6 +266,94 @@ class ResultServiceImplTest
                 new CorrectResultCommand(new BigDecimal("12"), ResultStatus.SCORED, "professor@example.com")));
     }
 
+    @Test
+    void publishCreatesOnePendingDeliveryPerCandidate()
+    {
+        recordResult(STUDENT);
+        recordResult(SECOND_STUDENT);
+
+        ResultPublication publication =
+                service.publishResults(assessment.id(), "professor@example.com");
+
+        assertEquals(assessment.id(), publication.assessmentId());
+        assertEquals("professor@example.com", publication.publishedBy());
+        assertTrue(service.publicationFor(assessment.id()).isPresent());
+        List<ResultDelivery> deliveries = service.deliveriesFor(assessment.id());
+        assertEquals(2, deliveries.size());
+        assertTrue(deliveries.stream()
+                .allMatch(delivery -> delivery.status() == ResultDeliveryStatus.PENDING));
+        assertEquals(List.of(STUDENT, SECOND_STUDENT),
+                deliveries.stream().map(ResultDelivery::studentPersonId).toList());
+    }
+
+    @Test
+    void secondPublishIsRejected()
+    {
+        recordResult(STUDENT);
+        service.publishResults(assessment.id(), "professor@example.com");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.publishResults(assessment.id(), "professor@example.com"));
+    }
+
+    @Test
+    void publishForUnknownAssessmentIsRejected()
+    {
+        assertThrows(AssessmentNotFoundException.class,
+                () -> service.publishResults(UUID.randomUUID(), "professor@example.com"));
+    }
+
+    @Test
+    void notifyBeforePublishIsRefusedAndSendsNothing()
+    {
+        recordResult(STUDENT);
+        FakeNotificationSender sender = new FakeNotificationSender();
+
+        assertThrows(IllegalStateException.class,
+                () -> service.notifyCandidates(assessment.id(), sender));
+        assertEquals(0, sender.sentCount());
+        assertTrue(service.deliveriesFor(assessment.id()).isEmpty());
+    }
+
+    @Test
+    void notifySendsPendingDeliveries()
+    {
+        recordResult(STUDENT);
+        recordResult(SECOND_STUDENT);
+        service.publishResults(assessment.id(), "professor@example.com");
+
+        List<ResultDelivery> updated =
+                service.notifyCandidates(assessment.id(), new FakeNotificationSender());
+
+        assertEquals(2, updated.size());
+        assertTrue(updated.stream()
+                .allMatch(delivery -> delivery.status() == ResultDeliveryStatus.SENT));
+        assertTrue(updated.stream().allMatch(delivery -> delivery.attemptedAt() != null));
+    }
+
+    @Test
+    void failedDeliveryStaysVisibleAndIsRetryable()
+    {
+        recordResult(STUDENT);
+        service.publishResults(assessment.id(), "professor@example.com");
+        FakeNotificationSender failing = new FakeNotificationSender();
+        failing.failFor(STUDENT, "no email on file");
+
+        List<ResultDelivery> afterFailure = service.notifyCandidates(assessment.id(), failing);
+
+        assertEquals(ResultDeliveryStatus.FAILED, afterFailure.get(0).status());
+        assertEquals("no email on file", afterFailure.get(0).failureReason());
+        assertTrue(afterFailure.get(0).attemptedAt() != null);
+        assertEquals(List.of("no email on file"), service.deliveriesFor(assessment.id())
+                .stream().map(ResultDelivery::failureReason).toList());
+
+        List<ResultDelivery> afterRetry =
+                service.notifyCandidates(assessment.id(), new FakeNotificationSender());
+
+        assertEquals(ResultDeliveryStatus.SENT, afterRetry.get(0).status());
+        assertNull(afterRetry.get(0).failureReason());
+    }
+
     private static class InMemoryAssessmentRepository implements AssessmentRepository
     {
         private final Map<UUID, Assessment> assessments = new HashMap<>();
@@ -356,6 +460,74 @@ class ResultServiceImplTest
         }
     }
 
+    private static class InMemoryResultPublicationRepository implements ResultPublicationRepository
+    {
+        private final Map<UUID, ResultPublication> publications = new HashMap<>();
+
+        @Override
+        public ResultPublication save(ResultPublication publication)
+        {
+            publications.put(publication.assessmentId(), publication);
+            return publication;
+        }
+
+        @Override
+        public Optional<ResultPublication> findByAssessmentId(UUID assessmentId)
+        {
+            return Optional.ofNullable(publications.get(assessmentId));
+        }
+    }
+
+    private static class InMemoryResultDeliveryRepository implements ResultDeliveryRepository
+    {
+        private final Map<UUID, ResultDelivery> deliveries = new HashMap<>();
+
+        @Override
+        public ResultDelivery save(ResultDelivery delivery)
+        {
+            deliveries.put(delivery.id(), delivery);
+            return delivery;
+        }
+
+        @Override
+        public List<ResultDelivery> findByAssessmentId(UUID assessmentId)
+        {
+            return deliveries.values().stream()
+                    .filter(delivery -> delivery.assessmentId().equals(assessmentId))
+                    .sorted((left, right) ->
+                            Long.compare(left.studentPersonId(), right.studentPersonId()))
+                    .toList();
+        }
+    }
+
+    private static class FakeNotificationSender implements NotificationSender
+    {
+        private final Map<Long, String> failures = new HashMap<>();
+        private int sentCount;
+
+        void failFor(long studentPersonId, String reason)
+        {
+            failures.put(studentPersonId, reason);
+        }
+
+        int sentCount()
+        {
+            return sentCount;
+        }
+
+        @Override
+        public DeliveryOutcome send(Result result)
+        {
+            String reason = failures.get(result.studentPersonId());
+            if (reason != null)
+            {
+                return new DeliveryOutcome(false, reason);
+            }
+            sentCount++;
+            return new DeliveryOutcome(true, null);
+        }
+    }
+
     private static class StubPeopleService implements PeopleService
     {
         @Override
@@ -391,7 +563,7 @@ class ResultServiceImplTest
         @Override
         public boolean studentExists(long id)
         {
-            return id == STUDENT;
+            return id == STUDENT || id == SECOND_STUDENT;
         }
 
         @Override
@@ -424,7 +596,7 @@ class ResultServiceImplTest
         @Override
         public List<ProgramEnrollment> listByStudent(long studentId)
         {
-            if (studentId == STUDENT)
+            if (studentId == STUDENT || studentId == SECOND_STUDENT)
             {
                 return List.of(new ProgramEnrollment(1L, studentId, 10L,
                         LocalDate.of(2026, 9, 1), null, EnrollmentStatus.ACTIVE));

@@ -4,7 +4,6 @@ import com.dess.academic.domain.GroupEnrollment;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import jakarta.persistence.PersistenceException;
 
 import java.util.List;
 import java.util.Optional;
@@ -63,7 +62,7 @@ public class GroupEnrollmentRepository
                 GroupEnrollmentEntity.class);
         query.setParameter("groupId", groupId);
         query.setParameter("periodId", periodId);
-        return query.getResultList().stream().map(this::toDomain).toList();
+        return query.getResultStream().map(this::toDomain).toList();
     }
 
     private GroupEnrollmentEntity toEntity(GroupEnrollment enrollment)

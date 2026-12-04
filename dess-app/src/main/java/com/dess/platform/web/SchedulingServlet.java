@@ -18,9 +18,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,9 +34,6 @@ import java.util.stream.Collectors;
 public class SchedulingServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/scheduling";
-    private static final DateTimeFormatter DATE_TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
     @Inject
     private RoomService roomService;
 
@@ -53,6 +47,12 @@ public class SchedulingServlet extends HttpServlet
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.SCHEDULING_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
         render(request, response, Web.form(), Map.of());
     }
@@ -77,11 +77,8 @@ public class SchedulingServlet extends HttpServlet
             return;
         }
 
-        Map<String, String> form = Web.form();
-        form.put("code", Web.param(request, "code"));
-        form.put("name", Web.param(request, "name"));
-        form.put("capacity", Web.param(request, "capacity"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "code", "name", "capacity");
+        Map<String, String> errors = Web.errors();
 
         if (form.get("code").isBlank())
         {
@@ -117,7 +114,7 @@ public class SchedulingServlet extends HttpServlet
         {
             Room room = roomService.create(form.get("code"), form.get("name"), capacity);
             Web.flash(request, "success", "Room " + room.code() + " was created.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (IllegalArgumentException exception)
         {
@@ -146,14 +143,13 @@ public class SchedulingServlet extends HttpServlet
                         BookingPresentation.ownerLabel(booking.ownerType()),
                         BookingPresentation.resources(
                                 bookingService.findSlotsByBookingId(booking.id()), roomCodes),
-                        DATE_TIME.format(booking.startsAt()
-                                .withOffsetSameInstant(ZoneOffset.UTC)),
-                        DATE_TIME.format(booking.endsAt()
-                                .withOffsetSameInstant(ZoneOffset.UTC)),
+                        Web.moment(booking.startsAt()),
+                        Web.moment(booking.endsAt()),
                         booking.status() == BookingStatus.ACTIVE))
                 .toList();
 
-        SchedulingView view = new SchedulingView(rooms, bookings, canWrite(request),
+        SchedulingView view = new SchedulingView(rooms, bookings,
+                Web.canWrite(request, authorizationService, RoleCatalog.SCHEDULING_WRITE),
                 roomForm, roomErrors);
 
         Views.render(request, response, view);
@@ -165,13 +161,5 @@ public class SchedulingServlet extends HttpServlet
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         render(request, response, form, errors);
-    }
-
-    private boolean canWrite(HttpServletRequest request)
-    {
-        var user = Web.currentUser(request);
-
-        return user != null && authorizationService.isPermitted(user.toAccount(),
-                RoleCatalog.SCHEDULING_WRITE);
     }
 }

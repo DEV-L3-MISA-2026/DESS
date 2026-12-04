@@ -1,6 +1,6 @@
 # DESS delivery roadmap
 
-Status: **living document.** Last updated 24 November 2026.
+Status: **living document.** Last updated 2 December 2026.
 
 This page is the visual companion to `docs/PMP.md` and the GitHub project. It shows the
 delivery lifecycle, the two-week MVP schedule and the milestone horizons. All dates and phases
@@ -34,8 +34,8 @@ Only Sergio merges into `main`. A release is cut from `main`, not from `dev`.
 | Post-MVP | After the MVP | Not scheduled | Milestones M9-M12. Each starts only after the MVP release. |
 
 Phase 1 is a record, not a promise that every planned feature landed. The open gaps are tracked
-as issues, for example the academic core under parent issue #15 and the OpenAPI validation in
-issue #156.
+as issues, for example the academic core under parent issue #15 and the result-entry page in
+issue #113.
 
 ## 3. Two-week MVP by day
 
@@ -48,7 +48,7 @@ issue #156.
 | 3-4 | 18-19 November 2026 | Parallel module implementation: institution, people, academic, scheduling, assessment, security. | Each workstream demonstrates its minimum use cases. |
 | 5 | 20 November 2026 | First integrated path: schedule a teaching session and reject conflicts. | Course session saved; overlapping room, teacher or group booking rejected clearly. |
 | 6 | 23 November 2026 | Exam session on the same booking service; candidate eligibility and supervisors. | An exam is scheduled without bypassing the booking service. |
-| 7 | 24 November 2026 | Result entry and retrieval, program enrollment, minimum roles, end-to-end API. | The full high-school path runs through the API. |
+| 7 | 24 November 2026 | Result entry and retrieval, program enrollment, minimum roles, end-to-end JSP pages. | The full high-school path runs through the JSP pages. |
 | 8 | 25 November 2026 | University scenario, invalid XML and hierarchy, concurrent booking tests. | Both institution scenarios and failure tests pass. |
 | 9 | 26 November 2026 | Feature freeze, critical fixes, clean-checkout setup, docs, security and regression pass. | Release candidate starts locally from a clean checkout. |
 | 10 | 27 November 2026 | Run the local setup, demonstrate, tag the release, list limitations. | Local MVP demonstrated and release tag created. |
@@ -71,7 +71,7 @@ Critical milestones are Day 2, Day 5, Day 7, Day 8 and Day 10.
 | M8 Testing and quality | MVP | 19 | 5 | MVP regression suite, Testcontainers matrix, coverage and performance baseline. |
 | M9 Post-MVP: timetables and curricula | Post-MVP | 9 | 0 | Recurring templates, timetable optimization, curriculum modules, prerequisites. |
 | M10 Post-MVP: grading and assessment | Post-MVP | 3 | 0 | Weighted grading, averages, retakes, rankings and publication. |
-| M11 Post-MVP: platform and operations | Post-MVP | 7 | 0 | Monitoring, API clients, full-stack Compose, failure tests. |
+| M11 Post-MVP: platform and operations | Post-MVP | 7 | 0 | Monitoring, operational tooling, full-stack Compose, failure tests. |
 | M12 Post-MVP: portals and communication | Post-MVP | 1 | 0 | Student and parent portals, notifications and delivery history. |
 
 Issue counts are a snapshot from the GitHub milestones on 24 November 2026. They change as

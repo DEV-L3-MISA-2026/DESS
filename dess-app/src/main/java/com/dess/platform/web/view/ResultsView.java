@@ -9,17 +9,24 @@ public final class ResultsView implements PageView
     private final List<ResultRow> sessions;
     private final String countLabel;
     private final EmptyState sessionsEmpty;
+    private final List<PublicationRow> publications;
+    private final boolean canWrite;
 
     /**
      * @param sessions exam sessions with result progress
+     * @param publications publication state and delivery history per assessment
+     * @param canWrite whether the viewer may publish results
      */
-    public ResultsView(List<ResultRow> sessions)
+    public ResultsView(List<ResultRow> sessions, List<PublicationRow> publications,
+                       boolean canWrite)
     {
         this.chrome = PageChrome.builder("Results", "Results by assessment", "results",
                         "/WEB-INF/views/results/index.jsp")
                 .description("Each exam session with the number of results recorded for its "
-                        + "assessment. The page never shows a mark that was not stored, and "
-                        + "result entry is not available here yet.")
+                        + "assessment. The page never shows a mark that was not stored. "
+                        + "Result entry and correction open from each active session, and "
+                        + "publishing a result set and its delivery history stay on this "
+                        + "page.")
                 .breadcrumb("Overview", "/app")
                 .headerAction("Open examinations", "/app/examinations")
                 .build();
@@ -30,6 +37,8 @@ public final class ResultsView implements PageView
                 "Results are counted per assessment once an exam session exists. "
                         + "Create one from the examinations page first.",
                 "Open examinations", "/app/examinations");
+        this.publications = List.copyOf(publications);
+        this.canWrite = canWrite;
     }
 
     @Override
@@ -51,5 +60,15 @@ public final class ResultsView implements PageView
     public EmptyState getSessionsEmpty()
     {
         return sessionsEmpty;
+    }
+
+    public List<PublicationRow> getPublications()
+    {
+        return publications;
+    }
+
+    public boolean isCanWrite()
+    {
+        return canWrite;
     }
 }

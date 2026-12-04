@@ -22,15 +22,15 @@
         <class>com.dess.people.infrastructure.AppUserEntity</class>
         <class>com.dess.people.infrastructure.StudentEntity</class>
     </persistence-unit>
-    <persistence-unit name="assessmentTestPU" transaction-type="RESOURCE_LOCAL">
+    <persistence-unit name="examSessionTestPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
         <class>com.dess.assessment.infrastructure.AssessmentEntity</class>
         <class>com.dess.assessment.infrastructure.ResultEntity</class>
         <class>com.dess.assessment.infrastructure.ResultCorrectionEntity</class>
-    </persistence-unit>
-    <persistence-unit name="examSessionTestPU" transaction-type="RESOURCE_LOCAL">
-        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <class>com.dess.assessment.infrastructure.ResultPublicationEntity</class>
+        <class>com.dess.assessment.infrastructure.ResultDeliveryEntity</class>
         <class>com.dess.assessment.infrastructure.persistence.entity.ExamSessionEntity</class>
+        <class>com.dess.assessment.infrastructure.persistence.entity.SeatAssignmentEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.RoomEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.BookingEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.BookingSlotEntity</class>
@@ -59,5 +59,45 @@
     <persistence-unit name="groupEnrollmentTestPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
         <class>com.dess.academic.infrastructure.GroupEnrollmentEntity</class>
+    </persistence-unit>
+    <persistence-unit name="teachingPathTestPU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <class>com.dess.academic.infrastructure.PeriodEntity</class>
+        <class>com.dess.academic.infrastructure.CourseEntity</class>
+        <class>com.dess.academic.infrastructure.StudentGroupEntity</class>
+        <class>com.dess.academic.infrastructure.CourseOfferingEntity</class>
+        <class>com.dess.academic.infrastructure.TeachingAssignmentEntity</class>
+        <class>com.dess.academic.infrastructure.TeachingSessionEntity</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+        <properties>
+            <property name="hibernate.hbm2ddl.auto" value="none"/>
+            <property name="hibernate.show_sql" value="false"/>
+        </properties>
+    </persistence-unit>
+    <persistence-unit name="teachingPathIntegrationTestPU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <class>com.dess.people.infrastructure.AppUserEntity</class>
+        <class>com.dess.people.infrastructure.StudentEntity</class>
+        <class>com.dess.people.infrastructure.TeacherEntity</class>
+        <class>com.dess.academic.infrastructure.PeriodEntity</class>
+        <class>com.dess.academic.infrastructure.CourseEntity</class>
+        <class>com.dess.academic.infrastructure.StudentGroupEntity</class>
+        <class>com.dess.academic.infrastructure.GroupEnrollmentEntity</class>
+        <class>com.dess.academic.infrastructure.CourseOfferingEntity</class>
+        <class>com.dess.academic.infrastructure.TeachingAssignmentEntity</class>
+        <class>com.dess.academic.infrastructure.TeachingSessionEntity</class>
+        <class>com.dess.scheduling.infrastructure.persistence.entity.RoomEntity</class>
+        <class>com.dess.scheduling.infrastructure.persistence.entity.BookingEntity</class>
+        <class>com.dess.scheduling.infrastructure.persistence.entity.BookingSlotEntity</class>
+        <exclude-unlisted-classes>true</exclude-unlisted-classes>
+        <properties>
+            <property name="hibernate.hbm2ddl.auto" value="none"/>
+            <property name="hibernate.show_sql" value="false"/>
+        </properties>
+    </persistence-unit>
+    <persistence-unit name="securityTestPU" transaction-type="RESOURCE_LOCAL">
+        <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
+        <class>com.dess.security.infrastructure.persistence.SecurityAccountEntity</class>
+        <class>com.dess.security.infrastructure.persistence.SecurityAccountInvitationEntity</class>
     </persistence-unit>
 </persistence>

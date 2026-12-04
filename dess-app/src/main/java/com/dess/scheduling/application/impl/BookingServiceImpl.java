@@ -1,6 +1,9 @@
 package com.dess.scheduling.application.impl;
 
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -11,6 +14,7 @@ import jakarta.transaction.Transactional;
 
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomAvailability;
 import com.dess.scheduling.application.spi.BookingRepository;
 import com.dess.scheduling.application.spi.BookingSlotRepository;
 import com.dess.scheduling.application.spi.RoomRepository;
@@ -18,12 +22,6 @@ import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.ResourceType;
 import com.dess.scheduling.domain.Room;
-
-import java.time.LocalDate;
-import java.time.ZoneOffset;
-import java.util.ArrayList; 
-import com.dess.scheduling.application.RoomAvailability;
-import com.dess.scheduling.domain.ResourceType;
 
 @ApplicationScoped
 @Transactional
@@ -93,11 +91,8 @@ public class BookingServiceImpl implements BookingService
         }
 
         Booking saved = bookings.save(booking);
-        for (ResourceRequest resource : resources)
-        {
-            slots.save(BookingSlot.create(saved.id(), resource.resourceType(),
-                    resource.resourceId(), startsAt, endsAt));
-        }
+        resources.forEach(resource -> slots.save(BookingSlot.create(saved.id(),
+                resource.resourceType(), resource.resourceId(), startsAt, endsAt)));
         return saved;
     }
 
@@ -142,10 +137,7 @@ public class BookingServiceImpl implements BookingService
                 .orElseThrow(() -> new IllegalArgumentException("booking not found: " + bookingId));
 
         Booking cancelled = booking.cancel();
-        for (BookingSlot slot : slots.findByBookingId(bookingId))
-        {
-            slots.save(slot.cancel());
-        }
+        slots.findByBookingId(bookingId).forEach(slot -> slots.save(slot.cancel()));
         return bookings.save(cancelled);
     }
 
