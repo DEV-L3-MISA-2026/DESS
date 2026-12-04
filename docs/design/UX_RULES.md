@@ -24,6 +24,36 @@
 - Announce important asynchronous status changes to assistive technology where applicable.
 - Do not trap keyboard focus outside a modal while it is open.
 
+### Automated checks
+
+`JspAccessibilityTest` audits every JSP page under
+`dess-app/src/main/webapp/WEB-INF/views` in CI. It expands the static includes and fails on:
+
+- a missing or empty `lang` on `<html>`, a missing or empty `<title>`, or no `<h1>`;
+- a form control without a label, a wrapping label, `aria-label` or `aria-labelledby`;
+- a button or link without an accessible name, unless it is `aria-hidden` or `hidden`;
+- an `<img>` without an `alt` attribute;
+- a positive `tabindex`;
+- a skip link that does not target `#main-content`, or a shell without the skip link before
+  the navigation.
+
+Run it alone with:
+
+```bash
+mvn -B -ntp -Dtest=JspAccessibilityTest test
+```
+
+Known exceptions:
+
+- `src/main/webapp/index.jsp` is the legacy institution editor. It predates the design system
+  and is excluded until it is rewritten.
+- `src/main/webapp/export.jsp` returns XML, not an HTML page.
+- `WEB-INF/views/components` holds fragments, not pages; the audit checks them through the pages
+  that include them, plus the shared skip link.
+
+The check is static. It does not compute colour contrast, the rendered focus order or the name a
+browser derives from ARIA. Those stay in the manual page review.
+
 ## Data integrity and trust
 - Display dates and times unambiguously.
 - Show the academic period/context for academic operations.
@@ -59,6 +89,7 @@ Check that:
 - [ ] Empty state is meaningful.
 - [ ] Error and success feedback are clear.
 - [ ] Keyboard focus is visible.
+- [ ] Automated JSP accessibility check passes.
 - [ ] Status is not color-only.
 - [ ] Responsive behavior is deliberate.
 - [ ] Untrusted output is encoded.

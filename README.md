@@ -416,14 +416,14 @@ Run the suite from the repository root:
 mvn -B -ntp test
 ```
 
-The suite contains 852 tests: 779 unit tests and 73 PostgreSQL integration tests that use
+The suite contains 864 tests: 791 unit tests and 73 PostgreSQL integration tests that use
 Testcontainers. The default command runs both. Docker must be running and reachable;
 `docker info` should succeed before you start.
 
 The two Maven profiles split the suite when you need one half:
 
 ```bash
-mvn -B -ntp -Punit-tests test       # 779 tests, no Docker needed
+mvn -B -ntp -Punit-tests test       # 791 tests, no Docker needed
 mvn -B -ntp -Pcontainer-tests test  # 73 tests, starts postgres:17-alpine
 ```
 
