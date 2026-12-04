@@ -50,7 +50,7 @@ public class SeatingServlet extends HttpServlet
             throws ServletException, IOException
     {
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_READ))
+                RoleCatalog.ASSESSMENT_READ))
         {
             return;
         }
@@ -66,7 +66,7 @@ public class SeatingServlet extends HttpServlet
         request.setCharacterEncoding("UTF-8");
 
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_WRITE))
+                RoleCatalog.ASSESSMENT_WRITE))
         {
             return;
         }
@@ -155,7 +155,7 @@ public class SeatingServlet extends HttpServlet
                 .toList();
 
         SeatingView view = new SeatingView(sessionId.toString(), sessionLabel, candidates,
-                seats, Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
+                seats, Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
                 seatForm, seatErrors);
 
         Views.render(request, response, view);

@@ -14,6 +14,7 @@ import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
 import com.dess.academic.application.CreateTeachingSessionCommand;
+import com.dess.academic.application.RescheduleTeachingSessionCommand;
 import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.application.spi.CourseOfferingRepository;
 import com.dess.academic.application.spi.StudentGroupLookup;
@@ -43,6 +44,10 @@ import com.dess.scheduling.domain.Room;
  * booking write and the session write, so a conflict never leaves a stored
  * session behind. Every resource is checked before the booking is attempted, so
  * the message names the room, the teacher or the group that clashes.</p>
+ *
+ * <p>A move checks the target resources before it releases the current booking,
+ * so a conflicting move keeps the original booking. The transaction covers the
+ * release and the new reservation if the database rejects the new range.</p>
  */
 @ApplicationScoped
 @Transactional
@@ -93,19 +98,8 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
         CourseOffering offering = offerings.findById(command.courseOfferingId())
                 .orElseThrow(() -> new CourseOfferingNotFoundException(
                         command.courseOfferingId()));
-
-        List<TeachingAssignment> teachers = assignments.findByOffering(offering.id());
-        if (teachers.isEmpty())
-        {
-            throw new TeachingSessionConflictException("course offering " + offering.id()
-                    + " has no assigned teacher, so it cannot be scheduled");
-        }
-
-        List<StudentGroup> groups = offering.groupIds().stream()
-                .map(groupId -> groupLookup.findById(groupId)
-                        .orElseThrow(() -> new IllegalArgumentException(
-                                "student group not found: " + groupId)))
-                .toList();
+        List<TeachingAssignment> teachers = assignedTeachers(offering);
+        List<StudentGroup> groups = offeredGroups(offering);
 
         Room room = roomService.findById(command.roomId())
                 .orElseThrow(() -> new IllegalArgumentException(
@@ -113,12 +107,6 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
 
         TeachingSession session = TeachingSession.create(offering.id(), room.id(),
                 command.startsAt(), command.endsAt(), command.createdBy());
-
-        List<ResourceRef> resources = new ArrayList<>();
-        resources.add(ResourceRef.room(room.id()));
-        teachers.forEach(teacher -> resources.add(
-                ResourceRef.personId(teacher.teacherPersonId())));
-        groups.forEach(group -> resources.add(ResourceRef.studentGroup(group.id())));
 
         requireAvailable("room " + room.code(), ResourceRef.room(room.id()),
                 session.startsAt(), session.endsAt());
@@ -129,9 +117,70 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
                 ResourceRef.studentGroup(group.id()), session.startsAt(), session.endsAt()));
 
         bookingService.create(new BookingRequest(BookingService.TEACHING_SESSION_OWNER,
-                session.id(), session.startsAt(), session.endsAt(), resources));
+                session.id(), session.startsAt(), session.endsAt(),
+                resources(room, teachers, groups)));
 
         return repository.save(session);
+    }
+
+    @Override
+    public TeachingSession reschedule(RescheduleTeachingSessionCommand command)
+    {
+        if (command == null)
+        {
+            throw new IllegalArgumentException("command is required");
+        }
+        if (command.sessionId() == null)
+        {
+            throw new IllegalArgumentException("sessionId is required");
+        }
+        if (command.roomId() == null)
+        {
+            throw new IllegalArgumentException("roomId is required");
+        }
+
+        TeachingSession session = repository.findById(command.sessionId())
+                .orElseThrow(() -> new TeachingSessionNotFoundException(
+                        command.sessionId()));
+        if (session.isCancelled())
+        {
+            throw new TeachingSessionConflictException(
+                    "teaching session is cancelled: " + session.id());
+        }
+
+        CourseOffering offering = offerings.findById(session.courseOfferingId())
+                .orElseThrow(() -> new CourseOfferingNotFoundException(
+                        session.courseOfferingId()));
+        List<TeachingAssignment> teachers = assignedTeachers(offering);
+        List<StudentGroup> groups = offeredGroups(offering);
+
+        Room room = roomService.findById(command.roomId())
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "room not found: " + command.roomId()));
+
+        TeachingSession moved = session.movedTo(room.id(), command.startsAt(),
+                command.endsAt());
+
+        // Ignore the session's current booking: it is released only after every
+        // target resource is known to be free, so a conflict keeps it active.
+        requireAvailable("room " + room.code(), ResourceRef.room(room.id()),
+                moved.startsAt(), moved.endsAt(), session.id());
+        teachers.forEach(teacher -> requireAvailable("teacher " + teacher.teacherPersonId(),
+                ResourceRef.personId(teacher.teacherPersonId()),
+                moved.startsAt(), moved.endsAt(), session.id()));
+        groups.forEach(group -> requireAvailable("student group " + group.code(),
+                ResourceRef.studentGroup(group.id()), moved.startsAt(), moved.endsAt(),
+                session.id()));
+
+        bookingService.findByOwner(BookingService.TEACHING_SESSION_OWNER, session.id()).stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .forEach(booking -> bookingService.cancel(booking.id()));
+
+        bookingService.create(new BookingRequest(BookingService.TEACHING_SESSION_OWNER,
+                session.id(), moved.startsAt(), moved.endsAt(),
+                resources(room, teachers, groups)));
+
+        return repository.save(moved);
     }
 
     @Override
@@ -175,6 +224,37 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
         return repository.findByDay(day);
     }
 
+    private List<TeachingAssignment> assignedTeachers(CourseOffering offering)
+    {
+        List<TeachingAssignment> teachers = assignments.findByOffering(offering.id());
+        if (teachers.isEmpty())
+        {
+            throw new TeachingSessionConflictException("course offering " + offering.id()
+                    + " has no assigned teacher, so it cannot be scheduled");
+        }
+        return teachers;
+    }
+
+    private List<StudentGroup> offeredGroups(CourseOffering offering)
+    {
+        return offering.groupIds().stream()
+                .map(groupId -> groupLookup.findById(groupId)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "student group not found: " + groupId)))
+                .toList();
+    }
+
+    private List<ResourceRef> resources(Room room, List<TeachingAssignment> teachers,
+                                        List<StudentGroup> groups)
+    {
+        List<ResourceRef> resources = new ArrayList<>();
+        resources.add(ResourceRef.room(room.id()));
+        teachers.forEach(teacher -> resources.add(
+                ResourceRef.personId(teacher.teacherPersonId())));
+        groups.forEach(group -> resources.add(ResourceRef.studentGroup(group.id())));
+        return resources;
+    }
+
     /**
      * Rejects a resource that an active booking already holds for an
      * overlapping half-open range. The message names the resource, so the
@@ -183,7 +263,18 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
     private void requireAvailable(String label, ResourceRef resource,
                                   OffsetDateTime startsAt, OffsetDateTime endsAt)
     {
-        Booking conflict = findConflict(resource, startsAt, endsAt);
+        requireAvailable(label, resource, startsAt, endsAt, null);
+    }
+
+    /**
+     * @param ignoredSessionId session whose own booking is being moved, or null
+     *                         when no booking should be ignored
+     */
+    private void requireAvailable(String label, ResourceRef resource,
+                                  OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                  UUID ignoredSessionId)
+    {
+        Booking conflict = findConflict(resource, startsAt, endsAt, ignoredSessionId);
         if (conflict != null)
         {
             throw new TeachingSessionConflictException(label + " is already booked from "
@@ -195,10 +286,13 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
     }
 
     private Booking findConflict(ResourceRef resource, OffsetDateTime startsAt,
-                                 OffsetDateTime endsAt)
+                                 OffsetDateTime endsAt, UUID ignoredSessionId)
     {
         return bookingService.findAll().stream()
                 .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .filter(booking -> ignoredSessionId == null
+                        || !BookingService.TEACHING_SESSION_OWNER.equals(booking.ownerType())
+                        || !ignoredSessionId.equals(booking.ownerId()))
                 .filter(booking -> bookingService.findSlotsByBookingId(booking.id()).stream()
                         .anyMatch(slot -> slot.status() == BookingStatus.ACTIVE
                                 && slot.resourceType().equals(resource.typeName())

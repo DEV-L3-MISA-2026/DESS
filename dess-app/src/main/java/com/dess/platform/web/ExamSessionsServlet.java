@@ -62,7 +62,7 @@ public class ExamSessionsServlet extends HttpServlet
             throws ServletException, IOException
     {
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_READ))
+                RoleCatalog.ASSESSMENT_READ))
         {
             return;
         }
@@ -78,7 +78,7 @@ public class ExamSessionsServlet extends HttpServlet
         request.setCharacterEncoding("UTF-8");
 
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_WRITE))
+                RoleCatalog.ASSESSMENT_WRITE))
         {
             return;
         }
@@ -334,7 +334,7 @@ public class ExamSessionsServlet extends HttpServlet
 
         ExamSessionsView view = new ExamSessionsView(sessions, selectableSessions,
                 assessments, rooms, query,
-                Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
+                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
                 sessionForm, sessionErrors,
                 invigilatorForm, invigilatorErrors, cancelErrors);
 

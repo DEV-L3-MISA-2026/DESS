@@ -51,7 +51,7 @@ public class ResultDetailServlet extends HttpServlet
             throws ServletException, IOException
     {
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_READ))
+                RoleCatalog.ASSESSMENT_READ))
         {
             return;
         }

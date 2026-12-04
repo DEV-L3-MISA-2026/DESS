@@ -222,6 +222,35 @@ class TeachingPathPersistenceTest
     }
 
     @Test
+    void storesAMovedSessionInItsNewRoomAndRange()
+    {
+        CourseOffering offering = insertOffering();
+        UUID originalRoom = UUID.randomUUID();
+        UUID newRoom = UUID.randomUUID();
+        TeachingSession session = TeachingSession.create(offering.id(), originalRoom,
+                OffsetDateTime.parse("2026-11-23T09:00:00Z"),
+                OffsetDateTime.parse("2026-11-23T10:00:00Z"),
+                "admin@example.com");
+        sessions.save(session);
+        entityManager.flush();
+
+        TeachingSession moved = session.movedTo(newRoom,
+                OffsetDateTime.parse("2026-11-24T14:00:00Z"),
+                OffsetDateTime.parse("2026-11-24T16:00:00Z"));
+        sessions.save(moved);
+        entityManager.flush();
+        entityManager.clear();
+
+        TeachingSession found = sessions.findById(session.id()).orElseThrow();
+        assertEquals(newRoom, found.roomId());
+        assertEquals(moved.startsAt(), found.startsAt());
+        assertEquals(moved.endsAt(), found.endsAt());
+        assertEquals(session.createdBy(), found.createdBy());
+        assertTrue(sessions.findByDay(LocalDate.of(2026, 11, 23)).isEmpty());
+        assertEquals(1, sessions.findByDay(LocalDate.of(2026, 11, 24)).size());
+    }
+
+    @Test
     void databaseRejectsASessionWithAnEmptyRange()
     {
         CourseOffering offering = insertOffering();
