@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <%-- XML import section of the institution editor.
 
      Step 1: the user picks or pastes a file and asks for a check.
