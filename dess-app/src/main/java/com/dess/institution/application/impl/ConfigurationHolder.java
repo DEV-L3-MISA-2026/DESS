@@ -49,6 +49,16 @@ public final class ConfigurationHolder
     }
 
     /**
+     * Returns the persistence port, for operations that read or encode without changing the state.
+     *
+     * @return the persistence used by this holder
+     */
+    public ConfigPersistence persistence()
+    {
+        return persistence;
+    }
+
+    /**
      * Reloads and validates the configuration from persistence.
      *
      * <p>The in-memory state is replaced only after the loaded configuration has been validated. An
