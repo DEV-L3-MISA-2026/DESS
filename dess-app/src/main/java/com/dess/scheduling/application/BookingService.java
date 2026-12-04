@@ -55,6 +55,15 @@ public interface BookingService {
 
     Booking cancel(UUID bookingId);
 
+    /**
+     * Cancels a booking and records the audit trail: {@code cancelledBy}
+     * names the account that cancelled it and the returned booking carries
+     * the cancellation instant. The booking stays readable and all of its
+     * slots are freed. A null {@code cancelledBy} cancels without naming
+     * an account, like {@link #cancel(UUID)}.
+     */
+    Booking cancel(UUID bookingId, String cancelledBy);
+
     Optional<Booking> findById(UUID id);
 
     List<Booking> findAll();

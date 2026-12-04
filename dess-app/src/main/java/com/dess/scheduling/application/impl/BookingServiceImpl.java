@@ -133,10 +133,16 @@ public class BookingServiceImpl implements BookingService
     @Override
     public Booking cancel(UUID bookingId)
     {
+        return cancel(bookingId, null);
+    }
+
+    @Override
+    public Booking cancel(UUID bookingId, String cancelledBy)
+    {
         Booking booking = bookings.findById(bookingId)
                 .orElseThrow(() -> new IllegalArgumentException("booking not found: " + bookingId));
 
-        Booking cancelled = booking.cancel();
+        Booking cancelled = booking.cancel(cancelledBy);
         slots.findByBookingId(bookingId).forEach(slot -> slots.save(slot.cancel()));
         return bookings.save(cancelled);
     }

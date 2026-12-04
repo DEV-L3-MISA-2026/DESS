@@ -10,6 +10,8 @@ import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
@@ -138,6 +140,66 @@ class BookingServiceTest
         assertEquals(BookingStatus.CANCELLED, cancelled.status());
         assertTrue(service.findSlotsByBookingId(created.id()).stream()
                 .allMatch(slot -> slot.status() == BookingStatus.CANCELLED));
+    }
+
+    @Test
+    void cancelWithAuditTrailRecordsWhoAndWhen()
+    {
+        OffsetDateTime start = date("2026-11-20T09:00:00+03:00");
+        OffsetDateTime end = date("2026-11-20T11:00:00+03:00");
+        UUID roomId = UUID.randomUUID();
+        rooms.save(new Room(roomId, "A101", "Salle A101", 30));
+
+        Booking created = service.create("SESSION", UUID.randomUUID(), start, end,
+                List.of(new BookingService.ResourceRequest("ROOM", roomId, 10)));
+
+        assertNull(created.cancelledBy());
+        assertNull(created.cancelledAt());
+
+        Booking cancelled = service.cancel(created.id(), "secretary-1");
+
+        assertEquals(BookingStatus.CANCELLED, cancelled.status());
+        assertEquals("secretary-1", cancelled.cancelledBy());
+        assertNotNull(cancelled.cancelledAt());
+
+        Booking stored = service.findById(created.id()).orElseThrow();
+        assertEquals(BookingStatus.CANCELLED, stored.status());
+        assertEquals("secretary-1", stored.cancelledBy());
+        assertEquals(cancelled.cancelledAt(), stored.cancelledAt());
+    }
+
+    @Test
+    void auditedCancellationFreesTheRoomForANewBooking()
+    {
+        OffsetDateTime start = date("2026-11-20T09:00:00+03:00");
+        OffsetDateTime end = date("2026-11-20T11:00:00+03:00");
+        UUID roomId = UUID.randomUUID();
+        rooms.save(new Room(roomId, "A101", "Salle A101", 30));
+
+        Booking created = service.create("SESSION", UUID.randomUUID(), start, end,
+                List.of(new BookingService.ResourceRequest("ROOM", roomId, 10)));
+
+        service.cancel(created.id(), "secretary-1");
+
+        Booking again = service.create("SESSION", UUID.randomUUID(), start, end,
+                List.of(new BookingService.ResourceRequest("ROOM", roomId, 10)));
+
+        assertEquals(BookingStatus.ACTIVE, again.status());
+    }
+
+    @Test
+    void rejectsCancelledByLongerThan100Characters()
+    {
+        OffsetDateTime start = date("2026-11-20T09:00:00+03:00");
+        OffsetDateTime end = date("2026-11-20T11:00:00+03:00");
+        UUID roomId = UUID.randomUUID();
+        rooms.save(new Room(roomId, "A101", "Salle A101", 30));
+
+        Booking created = service.create("SESSION", UUID.randomUUID(), start, end,
+                List.of(new BookingService.ResourceRequest("ROOM", roomId, 10)));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.cancel(created.id(), "x".repeat(101)));
     }
 
     @Test
