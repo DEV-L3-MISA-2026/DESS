@@ -4,8 +4,20 @@ import java.util.Objects;
 import java.util.UUID;
 
 /** @brief A schedulable room. */
-public record Room(UUID id, String code, String name, int capacity)
+public record Room(UUID id, String code, String name, int capacity, boolean active)
 {
+    /** A room created through the historical 4-argument form is active. */
+    public Room(UUID id, String code, String name, int capacity)
+    {
+        this(id, code, name, capacity, true);
+    }
+
+    /** The same room, deactivated: it can no longer be booked, but it is kept. */
+    public Room deactivate()
+    {
+        return new Room(id(), code(), name(), capacity(), false);
+    }
+
     public Room
     {
         Objects.requireNonNull(id, "id is required");
