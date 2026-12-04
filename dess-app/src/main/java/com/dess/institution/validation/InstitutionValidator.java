@@ -43,21 +43,32 @@ public final class InstitutionValidator
      */
     public static List<String> validate(InstitutionConfig config)
     {
-        List<String> errors = new ArrayList<>();
+        return validateDetailed(config).stream().map(RuleViolation::message).toList();
+    }
+
+    /**
+     * Validates a complete configuration and names the broken rule of each violation.
+     *
+     * @param config configuration to validate
+     * @return all detected violations, in the same order as {@link #validate(InstitutionConfig)}
+     */
+    public static List<RuleViolation> validateDetailed(InstitutionConfig config)
+    {
+        List<RuleViolation> errors = new ArrayList<>();
 
         if (Texts.isBlank(config.id()))
         {
-            errors.add("Institution: identifier required");
+            errors.add(new RuleViolation("institution-identifier", "institution", "Institution: identifier required"));
         }
 
         if (!CODE_PATTERN.matcher(config.code()).matches())
         {
-            errors.add("Institution: invalid code");
+            errors.add(new RuleViolation("institution-code", "institution", "Institution: invalid code"));
         }
 
         if (Texts.isBlank(config.name()))
         {
-            errors.add("Institution: name required");
+            errors.add(new RuleViolation("institution-name", "institution", "Institution: name required"));
         }
 
         validateTypes(config, errors);
@@ -66,13 +77,13 @@ public final class InstitutionValidator
 
         for (OrganizationalUnit unit : config.units())
         {
-            config.findType(unit.typeCode())
-                  .ifPresent(type -> AttributeValidator.validateValues(
-                      label(unit),
-                      type,
-                      unit.values(),
-                      errors
-                  ));
+            config.findType(unit.typeCode()).ifPresent(type ->
+            {
+                List<String> messages = new ArrayList<>();
+                AttributeValidator.validateValues(label(unit), type, unit.values(), messages);
+                messages.forEach(message -> errors.add(new RuleViolation("attribute-value", unitSubject(unit),
+                                                                          message)));
+            });
         }
 
         return errors;
@@ -100,7 +111,7 @@ public final class InstitutionValidator
      * @param config configuration being validated
      * @param errors list receiving the detected violations
      */
-    private static void validateTypes(InstitutionConfig config, List<String> errors)
+    private static void validateTypes(InstitutionConfig config, List<RuleViolation> errors)
     {
         // Keys are compared without case: two keys that differ only by case would name one concept twice.
         Map<String, String> codes = new HashMap<>();
@@ -109,7 +120,7 @@ public final class InstitutionValidator
         {
             if (!CODE_PATTERN.matcher(type.code()).matches())
             {
-                errors.add("Type '" + type.code() + "': invalid code");
+                errors.add(new RuleViolation("type-code", typeSubject(type), "Type '" + type.code() + "': invalid code"));
             }
             else
             {
@@ -117,16 +128,20 @@ public final class InstitutionValidator
 
                 if (existing != null)
                 {
-                    errors.add(duplicateTypeMessage(type.code(), existing));
+                    errors.add(new RuleViolation("type-unique-key", typeSubject(type),
+                                                   duplicateTypeMessage(type.code(), existing)));
                 }
             }
 
             if (Texts.isBlank(type.label()))
             {
-                errors.add("Type '" + type.code() + "': label required");
+                errors.add(new RuleViolation("type-label", typeSubject(type), "Type '" + type.code() + "': label required"));
             }
 
-            AttributeValidator.validateDefinitions(type, errors);
+            List<String> definitionErrors = new ArrayList<>();
+            AttributeValidator.validateDefinitions(type, definitionErrors);
+            definitionErrors.forEach(message -> errors.add(new RuleViolation("attribute-definition",
+                                                                             typeSubject(type), message)));
         }
     }
 
@@ -137,7 +152,7 @@ public final class InstitutionValidator
      * @param config configuration being validated
      * @param errors list receiving the detected violations
      */
-    private static void validatePairs(InstitutionConfig config, List<String> errors)
+    private static void validatePairs(InstitutionConfig config, List<RuleViolation> errors)
     {
         Set<AllowedParentChildPair> seen = new HashSet<>();
 
@@ -145,26 +160,30 @@ public final class InstitutionValidator
         {
             if (config.findType(pair.parent()).isEmpty())
             {
-                errors.add("Allowed relation " + pair.parent() + " → " + pair.child()
-                           + ": parent type '" + pair.parent() + "' does not exist");
+                errors.add(new RuleViolation("pair-unknown-type", pairSubject(pair),
+                    "Allowed relation " + pair.parent() + " → " + pair.child()
+                           + ": parent type '" + pair.parent() + "' does not exist"));
             }
 
             if (config.findType(pair.child()).isEmpty())
             {
-                errors.add("Allowed relation " + pair.parent() + " → " + pair.child()
-                           + ": child type '" + pair.child() + "' does not exist");
+                errors.add(new RuleViolation("pair-unknown-type", pairSubject(pair),
+                    "Allowed relation " + pair.parent() + " → " + pair.child()
+                           + ": child type '" + pair.child() + "' does not exist"));
             }
 
             // A self pair would let a unit nest under a unit of its own type without limit.
             if (!pair.parent().isEmpty() && pair.parent().equals(pair.child()))
             {
-                errors.add("Allowed relation " + pair.parent() + " → " + pair.child()
-                           + ": a type cannot be its own parent");
+                errors.add(new RuleViolation("pair-self-parent", pairSubject(pair),
+                    "Allowed relation " + pair.parent() + " → " + pair.child()
+                           + ": a type cannot be its own parent"));
             }
 
             if (!seen.add(pair))
             {
-                errors.add("Allowed relation " + pair.parent() + " → " + pair.child() + ": duplicate");
+                errors.add(new RuleViolation("pair-duplicate", pairSubject(pair),
+                    "Allowed relation " + pair.parent() + " → " + pair.child() + ": duplicate"));
             }
         }
     }
@@ -178,7 +197,7 @@ public final class InstitutionValidator
      * @param config configuration being validated
      * @param errors list receiving the detected violations
      */
-    private static void validateHierarchy(InstitutionConfig config, List<String> errors)
+    private static void validateHierarchy(InstitutionConfig config, List<RuleViolation> errors)
     {
         Map<String, OrganizationalUnit> unitsById = new HashMap<>();
 
@@ -188,21 +207,25 @@ public final class InstitutionValidator
 
             if (Texts.isBlank(unit.id()))
             {
-                errors.add("Unit " + label + ": identifier required");
+                errors.add(new RuleViolation("unit-identifier", unitSubject(unit),
+                    "Unit " + label + ": identifier required"));
             }
             else if (unitsById.putIfAbsent(unit.id(), unit) != null)
             {
-                errors.add("Unit " + label + ": duplicate identifier '" + unit.id() + "'");
+                errors.add(new RuleViolation("unit-identifier", unitSubject(unit),
+                    "Unit " + label + ": duplicate identifier '" + unit.id() + "'"));
             }
 
             if (!CODE_PATTERN.matcher(unit.code()).matches())
             {
-                errors.add("Unit " + label + ": invalid code");
+                errors.add(new RuleViolation("unit-code", unitSubject(unit),
+                    "Unit " + label + ": invalid code"));
             }
 
             if (Texts.isBlank(unit.name()))
             {
-                errors.add("Unit " + label + ": name required");
+                errors.add(new RuleViolation("unit-name", unitSubject(unit),
+                    "Unit " + label + ": name required"));
             }
         }
 
@@ -215,7 +238,8 @@ public final class InstitutionValidator
 
             if (type.isEmpty())
             {
-                errors.add("Unit " + label + ": type '" + unit.typeCode() + "' does not exist");
+                errors.add(new RuleViolation("unit-type", unitSubject(unit),
+                    "Unit " + label + ": type '" + unit.typeCode() + "' does not exist"));
             }
 
             if (unit.parentId() == null)
@@ -225,7 +249,8 @@ public final class InstitutionValidator
 
             if (unit.parentId().equals(unit.id()))
             {
-                errors.add("Unit " + label + ": a unit cannot be its own parent");
+                errors.add(new RuleViolation("unit-self-parent", unitSubject(unit),
+                    "Unit " + label + ": a unit cannot be its own parent"));
                 continue;
             }
 
@@ -233,7 +258,8 @@ public final class InstitutionValidator
 
             if (parent == null)
             {
-                errors.add("Unit " + label + ": parent '" + unit.parentId() + "' does not exist");
+                errors.add(new RuleViolation("unit-parent", unitSubject(unit),
+                    "Unit " + label + ": parent '" + unit.parentId() + "' does not exist"));
                 continue;
             }
 
@@ -241,14 +267,16 @@ public final class InstitutionValidator
                 && config.findType(parent.typeCode()).isPresent()
                 && !config.isAllowed(parent.typeCode(), unit.typeCode()))
             {
-                errors.add("Unit " + label + ": forbidden relation, a unit of type '" + unit.typeCode()
-                           + "' cannot have a unit of type '" + parent.typeCode() + "' as parent");
+                errors.add(new RuleViolation("unit-allowed-relation", unitSubject(unit),
+                    "Unit " + label + ": forbidden relation, a unit of type '" + unit.typeCode()
+                           + "' cannot have a unit of type '" + parent.typeCode() + "' as parent"));
             }
 
             if (unit.active() && !parent.active())
             {
-                errors.add("Unit " + label + ": is active while its parent " + label(parent)
-                           + " is inactive");
+                errors.add(new RuleViolation("unit-active-parent", unitSubject(unit),
+                    "Unit " + label + ": is active while its parent " + label(parent)
+                           + " is inactive"));
             }
         }
 
@@ -266,7 +294,7 @@ public final class InstitutionValidator
      * @param errors    list receiving the detected violations
      */
     private static void validateCodeScopes(InstitutionConfig config, Map<String, OrganizationalUnit> unitsById,
-                                           List<String> errors)
+                                           List<RuleViolation> errors)
     {
         Map<String, OrganizationalUnit> seen = new HashMap<>();
 
@@ -282,7 +310,8 @@ public final class InstitutionValidator
 
             if (existing != null)
             {
-                errors.add(duplicateUnitCodeMessage(unit, existing, unitsById.get(unit.parentId())));
+                errors.add(new RuleViolation("unit-code-unique", unitSubject(unit),
+                                           duplicateUnitCodeMessage(unit, existing, unitsById.get(unit.parentId()))));
             }
         }
     }
@@ -321,7 +350,7 @@ public final class InstitutionValidator
      * @param unitsById units indexed by identifier
      * @param errors    list receiving the detected violations
      */
-    private static void detectCycles(Map<String, OrganizationalUnit> unitsById, List<String> errors)
+    private static void detectCycles(Map<String, OrganizationalUnit> unitsById, List<RuleViolation> errors)
     {
         Set<String> reported = new HashSet<>();
 
@@ -338,7 +367,8 @@ public final class InstitutionValidator
                 {
                     if (reported.add(current.id()))
                     {
-                        errors.add("Cycle detected in the hierarchy at unit " + label(current));
+                        errors.add(new RuleViolation("hierarchy-cycle", unitSubject(current),
+                                                   "Cycle detected in the hierarchy at unit " + label(current)));
                     }
 
                     reported.addAll(visited);
@@ -373,6 +403,21 @@ public final class InstitutionValidator
         String suffix = code.equals(existing) ? "" : " (same key as '" + existing + "')";
 
         return "Type '" + code + "': duplicate type key" + suffix;
+    }
+
+    private static String unitSubject(OrganizationalUnit unit)
+    {
+        return "unit:" + unit.id();
+    }
+
+    private static String typeSubject(UnitTypeDefinition type)
+    {
+        return "type:" + type.code();
+    }
+
+    private static String pairSubject(AllowedParentChildPair pair)
+    {
+        return "pair:" + pair.parent() + ">" + pair.child();
     }
 
     private static String label(OrganizationalUnit unit)

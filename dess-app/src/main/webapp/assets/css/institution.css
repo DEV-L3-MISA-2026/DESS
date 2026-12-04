@@ -33,8 +33,39 @@
 #relations,
 #graph,
 #editor,
-#settings {
+#settings,
+#import {
     scroll-margin-top: calc(var(--dess-header-height) + var(--dess-space-4));
+}
+
+/* Import report: the problems and the changes are lists, not decoration. */
+.import-group-title {
+    margin: var(--dess-space-4) 0 var(--dess-space-2);
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-body);
+    font-weight: 600;
+}
+
+.import-changes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--dess-space-4);
+    margin-bottom: var(--dess-space-4);
+}
+
+.import-list {
+    max-height: 240px;
+    margin: 0;
+    padding-left: var(--dess-space-5);
+    overflow: auto;
+}
+
+.import-actions {
+    margin-top: var(--dess-space-4);
+}
+
+.nowrap {
+    white-space: nowrap;
 }
 
 .workspace {

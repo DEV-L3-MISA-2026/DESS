@@ -264,6 +264,8 @@ The page lets you:
 - add a child with the `+` control, or a root with `New root unit`;
 - activate units, or deactivate them together with their descendants;
 - delete leaf units, unit types and allowed relations;
+- import an XML file: check it first, read the report (line, column and rule for each problem),
+  then apply it after a confirmation;
 - reload the XML file, check the configuration and download it as `CODE.xml`.
 
 Every edit goes through the institution services. The module validates the complete
