@@ -119,6 +119,18 @@ class BookingContractTest
     }
 
     @Test
+    void rejectsUnknownOwnerType()
+    {
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> new BookingRequest("WORKSHOP", UUID.randomUUID(),
+                        OffsetDateTime.parse("2026-11-23T09:00:00Z"),
+                        OffsetDateTime.parse("2026-11-23T11:00:00Z"),
+                        List.of(ResourceRef.room(UUID.randomUUID()))));
+
+        assertEquals("unknown owner type: WORKSHOP", exception.getMessage());
+    }
+
+    @Test
     void rejectsNullResourceRefParts()
     {
         assertThrows(NullPointerException.class, () -> new ResourceRef(null, UUID.randomUUID()));
