@@ -21,7 +21,7 @@ baseline is in [docs/design/](docs/design/).
 | --- | --- |
 | Institution module | Working: XML config, validation, graph editor and export. |
 | Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks, request filtering and email invitations. Accounts and invitations are stored in PostgreSQL. |
-| People, academic, scheduling | Working through JSP pages: lists and create forms backed by JPA. |
+| People, academic, scheduling | Working through JSP pages and JPA: people directory with edit and deactivation, periods, programs, groups, courses, offerings, teaching sessions, rooms and bookings. |
 | Assessment | Working through the application layer, JSP pages and JPA: assessment definitions, eligibility, bulk result entry and correction, and exam sessions with seating and invigilation. |
 | JPA entities | Implemented for people, academic, scheduling, assessment and security. Flyway owns the schema. |
 | Web interface | JSP pages under `WEB-INF/views/` served by Java servlets, plus the institution editor. |
@@ -41,6 +41,7 @@ baseline is in [docs/design/](docs/design/).
 | [docs/PMP.md](docs/PMP.md) | Two-week MVP plan. |
 | [docs/architecture_farany.md](docs/architecture_farany.md) | Architecture summary. |
 | [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments and teaching sessions. |
+| [docs/operations.md](docs/operations.md) | Local bootstrap, health, logs, backup and release rehearsal. |
 | [docs/design/](docs/design/) | UI/UX design system, tokens, components, page specifications and UX rules. |
 
 ## Repository layout
@@ -56,8 +57,8 @@ DESS/
 │   │   ├── security/          # Accounts, roles, filters and servlets
 │   │   ├── people/            # JPA entities and services
 │   │   ├── academic/          # JPA entities and services
-│   │   ├── assessment/        # Package placeholder
-│   │   ├── scheduling/        # JPA entities and services
+│   │   ├── assessment/        # Assessment definitions, eligibility, results and exams
+│   │   ├── scheduling/        # Rooms, bookings and availability
 │   │   └── shared/
 │   └── src/main/webapp/
 │       ├── index.jsp          # Institution graph editor
@@ -67,7 +68,8 @@ DESS/
 ├── docs/                      # Architecture, module notes and design system
 │   └── design/                # UI/UX baseline
 ├── ops/
-│   ├── db/                    # Flyway helper
+│   ├── db/                    # Flyway, backup and restore helpers
+│   ├── dev/                   # Bootstrap, health, logs and release rehearsal
 │   ├── lib/                   # Shared shell helpers
 │   ├── postgres/              # Local PostgreSQL Compose file
 │   └── wildfly/               # WildFly run and stop scripts
@@ -154,8 +156,18 @@ used when `.env` does not define them.
 cp .env.example .env
 # edit DESS_DB_PASSWORD and WILDFLY_HOME in .env
 
+./ops/dev/bootstrap.sh
+```
+
+`bootstrap.sh` checks the prerequisites and runs the full local setup in one command. The
+underlying script is still available when you need its options:
+
+```bash
 ./ops/wildfly/run.sh --with-db
 ```
+
+Operations commands for health, logs, backup, restore and release rehearsal are documented in
+[docs/operations.md](docs/operations.md).
 
 If port 8080 is already used by another local service, set a port offset in `.env`:
 
