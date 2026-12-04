@@ -331,6 +331,20 @@ class BookingServiceTest
     }
 
     @Test
+    void rejectsBookingForInactiveRoom()
+    {
+        OffsetDateTime start = date("2026-11-27T09:00:00Z");
+        UUID roomId = UUID.randomUUID();
+        rooms.save(new Room(roomId, "A101", "Salle A101", 30).deactivate());
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.create("SESSION", UUID.randomUUID(), start, start.plusHours(1),
+                        List.of(new BookingService.ResourceRequest("ROOM", roomId, 10))));
+
+        assertEquals("room is inactive: A101", exception.getMessage());
+    }
+
+    @Test
     void rejectsRoomBookingWithoutRequiredCapacity()
     {
         OffsetDateTime start = date("2026-11-20T09:00:00+03:00");

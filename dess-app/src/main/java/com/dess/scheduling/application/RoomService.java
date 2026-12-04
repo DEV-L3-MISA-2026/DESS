@@ -12,6 +12,12 @@ public interface RoomService
 
     Room update(UUID id, String name, int capacity);
 
+    /**
+     * Deactivates a room: it can no longer be booked, but it is kept
+     * (history is preserved). Unknown room -> "room not found: <id>".
+     */
+    Room deactivate(UUID id);
+
     Optional<Room> findById(UUID id);
 
     Optional<Room> findByCode(String code);
