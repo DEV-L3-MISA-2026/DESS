@@ -10,13 +10,21 @@
    The panel surface, section title, panel head and form section title are
    shared components. They live in components.css. */
 
-/* ---------- Overview cards ---------- */
+/* ---------- Overview ---------- */
+
+.overview-section {
+    margin-top: var(--dess-space-5);
+}
+
+.overview-section .section-title {
+    margin-bottom: var(--dess-space-3);
+}
 
 .stat-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--dess-space-3);
-    margin: var(--dess-space-3) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
 }
@@ -27,27 +35,48 @@
     border-radius: var(--dess-radius-md);
     background: var(--dess-surface);
     box-shadow: var(--dess-shadow-panel);
+    transition: border-color var(--dess-transition-fast);
+}
+
+.stat-card:hover {
+    border-color: var(--dess-accent);
 }
 
 .stat-link {
-    display: grid;
-    gap: var(--dess-space-1);
+    display: flex;
+    align-items: center;
+    gap: var(--dess-space-3);
     padding: var(--dess-space-4);
+    border-radius: inherit;
     color: var(--dess-text);
     text-decoration: none;
 }
 
 .stat-link:hover {
-    background: var(--dess-accent-soft);
     color: var(--dess-text);
     text-decoration: none;
 }
 
-/* Muted text falls to 4.4:1 on the accent tint, so darken the secondary
-   lines while the card is hovered. */
-.stat-link:hover .stat-label,
-.stat-link:hover .stat-note {
-    color: var(--dess-text);
+.stat-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--dess-radius-lg);
+    background: var(--dess-accent-soft);
+    color: var(--dess-accent-strong);
+}
+
+.stat-icon svg {
+    width: 21px;
+    height: 21px;
+}
+
+.stat-copy {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
 }
 
 .stat-label {
@@ -60,12 +89,104 @@
     color: var(--dess-primary);
     font-size: var(--dess-font-size-page-title);
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1.15;
 }
 
 .stat-note {
+    overflow: hidden;
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-meta);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The bookings table keeps the width; the shortcuts column stays narrow. */
+.overview-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--dess-space-4);
+    align-items: start;
+    margin-top: var(--dess-space-5);
+}
+
+.overview-grid .panel {
+    margin-top: 0;
+}
+
+.overview-grid-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.overview-bookings table td:first-child {
+    font-weight: 600;
+}
+
+.overview-bookings .mono {
+    white-space: nowrap;
+}
+
+.quick-panel {
+    border-color: var(--dess-primary);
+    background: var(--dess-primary);
+    color: var(--dess-on-dark);
+}
+
+.quick-panel .section-title {
+    color: var(--dess-on-dark);
+}
+
+.quick-panel .panel-note {
+    color: var(--dess-on-dark-muted);
+}
+
+.quick-actions {
+    display: grid;
+    gap: var(--dess-space-2);
+    margin: var(--dess-space-4) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.quick-actions .btn {
+    justify-content: flex-start;
+    width: 100%;
+    border-color: var(--dess-surface);
+    background: var(--dess-surface);
+    color: var(--dess-primary);
+}
+
+.quick-actions .btn:hover {
+    border-color: var(--dess-accent-soft);
+    background: var(--dess-accent-soft);
+    color: var(--dess-primary);
+}
+
+.quick-actions .btn:active {
+    border-color: var(--dess-accent);
+    background: var(--dess-accent-soft);
+    color: var(--dess-primary);
+}
+
+.quick-actions .btn-ghost {
+    border-color: var(--dess-border-on-dark);
+    background: transparent;
+    color: var(--dess-on-dark);
+}
+
+.quick-actions .btn-ghost:hover {
+    border-color: var(--dess-on-dark-muted);
+    background: var(--dess-on-dark-hover);
+    color: var(--dess-on-dark);
+}
+
+.quick-actions .btn-ghost:active {
+    border-color: var(--dess-on-dark-muted);
+    background: var(--dess-on-dark-active);
+    color: var(--dess-on-dark);
+}
+
+.quick-panel .btn:focus-visible {
+    box-shadow: var(--dess-focus-ring-on-dark);
 }
 
 /* ---------- Forms ---------- */
@@ -431,6 +552,22 @@
 
 /* ---------- Responsive ---------- */
 
+@media (max-width: 1180px) {
+    .overview-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .quick-actions {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+}
+
+@media (max-width: 1120px) {
+    .stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 720px) {
     .field-grid {
         grid-template-columns: minmax(0, 1fr);
@@ -461,7 +598,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .stat-link {
+    .stat-card {
         transition: none;
     }
 }

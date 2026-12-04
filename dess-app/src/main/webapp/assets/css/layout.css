@@ -157,6 +157,18 @@
     text-decoration: none;
 }
 
+.dess-nav-icon {
+    flex: none;
+    width: 17px;
+    height: 17px;
+    opacity: 0.85;
+}
+
+a.dess-nav-link:hover .dess-nav-icon,
+a.dess-nav-link[aria-current="page"] .dess-nav-icon {
+    opacity: 1;
+}
+
 a.dess-nav-link:hover {
     background: var(--dess-on-dark-hover);
     color: var(--dess-surface);
@@ -349,6 +361,14 @@ a.dess-nav-link[aria-current="page"] {
 }
 
 @media (max-width: 640px) {
+    /* The page header repeats the title, so the top bar keeps only the menu
+       control and the account actions on a phone. */
+    .dess-topbar-title,
+    .dess-topbar-separator,
+    .dess-topbar-section {
+        display: none;
+    }
+
     .dess-content {
         padding: var(--dess-space-3);
     }

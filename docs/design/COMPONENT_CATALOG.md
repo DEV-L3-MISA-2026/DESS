@@ -63,6 +63,16 @@ A restrained white surface with a subtle border. Use for grouping related conten
 `.card`; both render the same surface, padding, radius and shadow, so they cannot drift
 apart. Only the stacking margin differs.
 
+### Summary tile
+A linked count with a small decorative icon, a label, the value and a supporting note.
+Four tiles per row on wide screens, two from 1120px and one from 560px. The icon is
+`aria-hidden`; the visible label carries the meaning. Used on the overview page.
+
+### Quick actions panel
+A navy panel of secondary buttons that link to the create forms the signed-in account
+may use. Render it only when at least one action is permitted. Hiding an action is not
+authorization: the server still guards every form. Used on the overview page.
+
 ## 5. Data components
 
 ### Data table
