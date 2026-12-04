@@ -71,6 +71,12 @@ Cancelling a session releases its active booking and stores the cancelled
 session with its audit fields. The sessions of one offering and the sessions of
 one UTC day are the timetable queries (`findByOffering` and `findByDay`).
 
+Rescheduling checks the new room, the teachers and the groups while ignoring the
+session's own active booking. When every target resource is free, it cancels the
+old booking, creates a new one for the same session, and stores the new room and
+range. When any check fails, or when the new range is invalid, the original
+booking and session stay unchanged. A cancelled session cannot be moved.
+
 ## Demo data
 
 `ops/dev/seed-teaching-path.sh` applies Flyway migrations when the teaching-path
@@ -99,16 +105,16 @@ application page reads those enrollment rows yet; see issue #21.
 - `CourseOfferingTest`, `TeachingAssignmentTest` and `TeachingSessionTest` cover
   the domain rules.
 - `CourseOfferingServiceImplTest`, `TeachingAssignmentServiceImplTest` and
-  `TeachingSessionServiceImplTest` cover the success path, every failure case
-  and the room, teacher and group conflicts.
+  `TeachingSessionServiceImplTest` cover the success path, every failure case,
+  the room, teacher and group conflicts, moving a session, and a conflicting move
+  that keeps the original booking.
 - `TeachingPathPersistenceTest` runs against PostgreSQL with Testcontainers and
-  proves the stored offering, assignment, cancellation audit and the timetable
-  query. It also proves the database refuses a repeated group, a duplicate
-  assignment and an empty session range.
+  proves the stored offering, assignment, cancellation audit, moved session and
+  the timetable query. It also proves the database refuses a repeated group, a
+  duplicate assignment and an empty session range.
 - `TeachingPathIntegrationTest` runs the whole chain on PostgreSQL through the
   real people, academic and booking services. It creates the period, group,
   students, enrollment, course, offering, teacher and session, checks the three
   booking slots and rejects an overlapping session.
 
-The JSP timetable page is not part of this change; see issues #21 and #41 for
-the UI and rescheduling.
+The JSP timetable page is not part of this change; see issue #21 for the UI.
