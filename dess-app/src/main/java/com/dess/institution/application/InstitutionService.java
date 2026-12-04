@@ -151,4 +151,35 @@ public interface InstitutionService
      * @throws com.dess.institution.exception.ValidationException if the version breaks the current rules
      */
     ConfigurationDiff restoreVersion(String versionId);
+
+    /**
+     * Reads an XML configuration without applying it, for example a bundled template.
+     *
+     * @param xml        file content
+     * @param sourceName file name, used in messages
+     * @return the parsed configuration; business rules are not checked
+     * @throws com.dess.institution.exception.ConfigurationLoadException if the file is not well formed or
+     *                                                                   breaks the schema
+     */
+    InstitutionConfig readXml(byte[] xml, String sourceName);
+
+    /**
+     * Checks a candidate configuration against the business rules without applying it.
+     *
+     * @param candidate configuration to check
+     * @return the report; valid when no rule is broken
+     */
+    ValidationReport validate(InstitutionConfig candidate);
+
+    /**
+     * Replaces the whole configuration atomically, for example from the setup assistant.
+     *
+     * <p>It also works before the institution is initialized. The candidate is validated, saved and
+     * then published; on failure nothing changes.</p>
+     *
+     * @param candidate new configuration
+     * @return the changes that were made; before initialization everything counts as added
+     * @throws com.dess.institution.exception.ValidationException if the candidate breaks a rule
+     */
+    ConfigurationDiff replace(InstitutionConfig candidate);
 }

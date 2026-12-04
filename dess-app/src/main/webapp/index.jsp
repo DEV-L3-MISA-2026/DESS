@@ -1174,8 +1174,18 @@
                 </p>
             </section>
             <% } else { %>
+            <section class="card setup-start" aria-labelledby="setup-title">
+                <h2 id="setup-title">Set up the institution</h2>
+                <p class="muted flush-top">
+                    The setup assistant guides you through the institution details, the unit types,
+                    the relations between them and the first units. Nothing is saved until the
+                    last step.
+                </p>
+                <a class="btn" href="<%= request.getContextPath() %>/app/institution/setup?restart=1">Start the setup assistant</a>
+            </section>
+
             <section class="card" id="institution" aria-labelledby="initialize-title">
-                <h2 id="initialize-title">Create a named tree</h2>
+                <h2 id="initialize-title">Other ways to start: an empty tree</h2>
                 <p class="muted">
                     No configuration is loaded. The expected file is
                     <span class="mono"><%= esc(configFile.toString()) %></span>.
@@ -1195,7 +1205,7 @@
                         <input name="description" maxlength="255" placeholder="Optional">
                     </label>
                     <div class="form-actions span-2">
-                        <button class="btn" type="submit">Create the tree</button>
+                        <button class="btn btn-ghost" type="submit">Create the tree</button>
                     </div>
                 </form>
 
@@ -1216,7 +1226,7 @@
                             <option value="custom-school">Conservatory (custom types)</option>
                         </select>
                     </label>
-                    <button class="btn" type="submit">Load the example</button>
+                    <button class="btn btn-ghost" type="submit">Load the example</button>
                 </form>
 
                 <hr>
@@ -1365,7 +1375,13 @@
     <div class="structure-rules">
     <section class="card" id="types" aria-labelledby="types-title">
         <h2 id="types-title">Unit types</h2>
-        <p class="muted flush-top">The kinds of unit this institution uses.</p>
+        <p class="muted flush-top">
+            The kinds of unit this institution uses.
+            <% if (canWrite) { %>
+            To change several types and relations at once, use the
+            <a href="<%= request.getContextPath() %>/app/institution/setup?restart=1">setup assistant</a>.
+            <% } %>
+        </p>
         <%= flash("types", flashSection, flashKind, flashText) %>
         <% if (allTypes.isEmpty()) { %>
         <div class="empty">

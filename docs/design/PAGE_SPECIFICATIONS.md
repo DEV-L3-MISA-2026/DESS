@@ -45,6 +45,16 @@ Browse and maintain the institution's organizational hierarchy.
 - Show the affected units and explain invalid parent-child relationships.
 - Require confirmation before applying a valid import.
 
+### Setup assistant
+`/app/institution/setup` creates the institution on first launch and edits its
+architecture later. Five steps: institution details, unit types (optionally from
+a bundled template), the relation matrix (one checkbox per parent and child type,
+never on the diagonal), the first top-level units, and a review that lists the
+changes and every rule problem before the final button applies them. Nothing is
+saved before that button. A type or relation that existing units use is marked,
+and its removal is refused on the review step. The assistant needs
+`institution:write`.
+
 ### Implementation status
 The page shows, in this order and always expanded: unit types, allowed
 relations, the hierarchy with the details of the selected unit, and the
