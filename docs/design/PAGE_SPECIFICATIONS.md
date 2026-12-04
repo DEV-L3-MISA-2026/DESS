@@ -22,7 +22,9 @@ Give staff a concise view of the current academic context and actions requiring 
 ### Implementation status
 The page shows the counts the module services can provide and the next six
 active bookings, earliest first, with UTC times and the resources each booking
-reserves. The current period, pending tasks and scheduling conflicts remain
+reserves. The counts use linked summary tiles with a decorative icon; a
+permission-aware quick-actions panel links to the create forms the account may
+use. The current period, pending tasks and scheduling conflicts remain
 roadmap items: the academic module has no notion of a current period, and no
 task or conflict query exists. Do not fake those blocks.
 
