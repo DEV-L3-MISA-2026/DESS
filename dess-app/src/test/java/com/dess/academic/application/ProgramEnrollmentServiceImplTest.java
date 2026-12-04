@@ -9,6 +9,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -110,5 +111,60 @@ class ProgramEnrollmentServiceImplTest {
 
         assertThrows(InvalidEnrollmentException.class,
                 () -> service.complete(enrollment.id(), LocalDate.of(2026, 8, 1)));
+    }
+
+    @Test
+    void includesWithdrawnEnrollmentsInCsv() {
+        service.enroll(new EnrollStudentCommand(1L, 20L, LocalDate.of(2026, 9, 1), null));
+        service.withdraw(1L, LocalDate.of(2026, 12, 1));
+
+        String csv = service.exportHistoryCsv(new EnrollmentHistoryFilter(null, null, true));
+
+        assertTrue(csv.contains("WITHDRAWN"));
+    }
+
+    @Test
+    void deterministicCsvGeneration() {
+        service.enroll(new EnrollStudentCommand(1L, 20L, LocalDate.of(2026, 9, 1), null));
+        service.withdraw(1L, LocalDate.of(2026, 12, 1));
+        EnrollmentHistoryFilter filter = new EnrollmentHistoryFilter(null, null, true);
+
+        String csv1 = service.exportHistoryCsv(filter);
+        String csv2 = service.exportHistoryCsv(filter);
+
+        assertEquals(csv1, csv2);
+    }
+
+    @Test
+    void historyExcludesWithdrawnByDefaultAndIncludesItWhenRequested() {
+        ProgramEnrollment active = service.enroll(new EnrollStudentCommand(1L, 20L,
+                LocalDate.of(2026, 9, 1), null));
+        ProgramEnrollment withdrawn = service.withdraw(active.id(), LocalDate.of(2026, 12, 1));
+
+        List<EnrollmentHistoryRow> defaultRows = service.listHistory(
+                new EnrollmentHistoryFilter(null, null, false));
+        assertTrue(defaultRows.stream().noneMatch(row -> row.status() == EnrollmentStatus.WITHDRAWN));
+
+        List<EnrollmentHistoryRow> allRows = service.listHistory(
+                new EnrollmentHistoryFilter(null, null, true));
+        assertTrue(allRows.stream().anyMatch(row -> row.status() == EnrollmentStatus.WITHDRAWN));
+        assertEquals(withdrawn.status(), EnrollmentStatus.WITHDRAWN);
+    }
+
+    @Test
+    void csvExportUsesTheSameFilteredRowsAndIsDeterministic() {
+        service.enroll(new EnrollStudentCommand(1L, 20L,
+                LocalDate.of(2026, 9, 1), null));
+        EnrollmentHistoryFilter filter = new EnrollmentHistoryFilter(null, null, false);
+
+        List<EnrollmentHistoryRow> rows = service.listHistory(filter);
+        String first = service.exportHistoryCsv(filter);
+        String second = service.exportHistoryCsv(filter);
+
+        assertEquals(first, second);
+        int csvLines = first.endsWith("\r\n")
+                ? first.split("\\r\\n", -1).length - 2
+                : first.split("\\r\\n", -1).length - 1;
+        assertEquals(rows.size(), csvLines);
     }
 }

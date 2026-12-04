@@ -1,6 +1,9 @@
 package com.dess.academic.application.impl;
 
 import com.dess.academic.application.EnrollStudentCommand;
+import com.dess.academic.application.EnrollmentHistoryCsv;
+import com.dess.academic.application.EnrollmentHistoryFilter;
+import com.dess.academic.application.EnrollmentHistoryRow;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.application.ProgramService;
 import com.dess.academic.application.spi.ProgramEnrollmentRepository;
@@ -99,6 +102,38 @@ public class ProgramEnrollmentServiceImpl implements ProgramEnrollmentService {
     public List<ProgramEnrollment> listByStudent(long studentId) {
         if (studentId <= 0) throw new IllegalArgumentException("L'identifiant étudiant doit être positif");
         return repository.findByStudentId(studentId);
+    }
+
+    @Override
+    public List<EnrollmentHistoryRow> listHistory(EnrollmentHistoryFilter filter) {
+        if (filter == null) throw new IllegalArgumentException("Le filtre historique est obligatoire");
+        if (filter.periodId() != null && filter.periodId() <= 0) {
+            throw new IllegalArgumentException("L'identifiant de période doit être positif");
+        }
+        if (filter.programId() != null && filter.programId() <= 0) {
+            throw new IllegalArgumentException("L'identifiant de programme doit être positif");
+        }
+
+        return repository.findHistory(filter).stream()
+                .map(entry -> {
+                    var person = peopleService.findById(entry.studentId());
+                    String registrationNumber = peopleService.listStudentsIncludingInactive().stream()
+                            .filter(profile -> profile.personId() == entry.studentId())
+                            .findFirst()
+                            .map(profile -> profile.registrationNumber())
+                            .orElse("-");
+                    String studentName = person.map(value ->
+                            (value.firstName() + " " + value.lastName()).trim()).orElse("-");
+                    return new EnrollmentHistoryRow(entry.enrollmentId(), entry.studentId(),
+                            registrationNumber, studentName, entry.programCode(), entry.programName(),
+                            entry.programVersionCode(), entry.startDate(), entry.endDate(), entry.status());
+                })
+                .toList();
+    }
+
+    @Override
+    public String exportHistoryCsv(EnrollmentHistoryFilter filter) {
+        return EnrollmentHistoryCsv.serialize(listHistory(filter));
     }
 
     private AcademicProgram findProgram(long programId) {
