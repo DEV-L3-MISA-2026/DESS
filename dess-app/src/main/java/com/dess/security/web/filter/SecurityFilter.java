@@ -77,6 +77,16 @@ public class SecurityFilter implements Filter
             return;
         }
 
+        // The raw URI can hide the target behind encoded or dot segments, so the decoded servlet
+        // path is checked as well. Either one naming the editor is enough to require the permission.
+        if ((estEcritureInstitution(path, request.getMethod())
+                || estEcritureInstitution(servletPath(request), request.getMethod()))
+                && !user.isPermitted(RoleCatalog.INSTITUTION_WRITE))
+        {
+            denyForbidden(request, response);
+            return;
+        }
+
         chain.doFilter(req, res);
     }
 
@@ -195,6 +205,25 @@ public class SecurityFilter implements Filter
     public boolean isRoutePublic(String chemin)
     {
         return estRoutePublique(chemin);
+    }
+
+    /**
+     * Returns the decoded and normalized path that the container resolved for the request.
+     *
+     * @param request current request
+     * @return the servlet path followed by the path info, or {@code null} when both are absent
+     */
+    private static String servletPath(HttpServletRequest request)
+    {
+        String servletPath = request.getServletPath();
+        String pathInfo = request.getPathInfo();
+
+        if (servletPath == null && pathInfo == null)
+        {
+            return null;
+        }
+
+        return (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
     }
 
     private static void denyUnauthenticated(HttpServletRequest request,
