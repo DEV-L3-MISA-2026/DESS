@@ -73,6 +73,64 @@ dess_jdbc_url()
 }
 
 #
+# Runs the local Compose file with the repository .env when it exists.
+#
+dess_compose()
+{
+    if [[ -f "$DESS_ENV_FILE" ]]
+    then
+        docker compose --env-file "$DESS_ENV_FILE" \
+            -f "$DESS_REPO_ROOT/ops/postgres/compose.yaml" "$@"
+    else
+        docker compose -f "$DESS_REPO_ROOT/ops/postgres/compose.yaml" "$@"
+    fi
+}
+
+#
+# Prints the name of the local PostgreSQL container when Docker can find it.
+#
+dess_db_container()
+{
+    if ! command -v docker >/dev/null 2>&1
+    then
+        return 1
+    fi
+
+    if docker inspect dess-postgres >/dev/null 2>&1
+    then
+        printf '%s\n' "dess-postgres"
+        return 0
+    fi
+
+    local name
+    name="$(docker ps -a \
+        --filter 'label=com.docker.compose.service=postgres' \
+        --format '{{.Names}}' 2>/dev/null | head -n 1)"
+    if [[ -n "$name" ]]
+    then
+        printf '%s\n' "$name"
+        return 0
+    fi
+    return 1
+}
+
+#
+# Returns 0 when PostgreSQL accepts a connection with the configured settings.
+#
+dess_db_ready()
+{
+    if command -v pg_isready >/dev/null 2>&1
+    then
+        PGPASSWORD="$DESS_DB_PASSWORD" pg_isready \
+            --host "$DESS_DB_HOST" --port "$DESS_DB_PORT" \
+            --username "$DESS_DB_USER" --dbname "$DESS_DB_NAME" >/dev/null 2>&1
+        return
+    fi
+
+    timeout 2 bash -c "</dev/tcp/$DESS_DB_HOST/$DESS_DB_PORT" 2>/dev/null
+}
+
+#
 # Fails with an actionable message when a local database port does not accept
 # TCP connections. A healthy Compose container whose published port is
 # unreachable has usually lost its Docker network, so the message names the
