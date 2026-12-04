@@ -92,4 +92,31 @@ public interface InstitutionService
      *                                                           file fails a check
      */
     byte[] exportXml();
+
+    /**
+     * Checks an XML file without changing anything.
+     *
+     * <p>The report separates XML syntax errors, schema errors and business rule errors. Each
+     * problem has a line and a rule name when they are known. A valid file also comes with the list
+     * of changes that applying it would make.</p>
+     *
+     * @param xml        file content
+     * @param sourceName file name, used in messages
+     * @return the report
+     */
+    ImportPreview previewImport(byte[] xml, String sourceName);
+
+    /**
+     * Replaces the configuration with an XML file after checking it again.
+     *
+     * <p>The file is applied only when {@link #previewImport(byte[], String)} finds no problem. It
+     * also works before the institution is initialized.</p>
+     *
+     * @param xml        file content
+     * @param sourceName file name, used in messages
+     * @return the report of the applied file, with the changes it made
+     * @throws com.dess.institution.exception.ValidationException if the file has a problem
+     * @throws com.dess.institution.exception.ConfigurationSaveException if the file cannot be saved
+     */
+    ImportPreview applyImport(byte[] xml, String sourceName);
 }

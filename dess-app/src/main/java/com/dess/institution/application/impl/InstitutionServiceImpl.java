@@ -1,14 +1,22 @@
 package com.dess.institution.application.impl;
 
 import com.dess.institution.application.ConfigurationStatus;
+import com.dess.institution.application.ImportPreview;
+import com.dess.institution.application.ImportProblem;
 import com.dess.institution.application.InstitutionInfo;
 import com.dess.institution.application.InstitutionService;
 import com.dess.institution.application.ValidationReport;
 import com.dess.institution.domain.ConfigurationDiff;
 import com.dess.institution.domain.InstitutionConfig;
 import com.dess.institution.exception.InstitutionException;
+import com.dess.institution.exception.MalformedXmlException;
+import com.dess.institution.exception.SchemaViolationException;
+import com.dess.institution.exception.XmlIssue;
 import com.dess.institution.exception.ValidationException;
 import com.dess.institution.validation.InstitutionValidator;
+import com.dess.institution.validation.RuleViolation;
+
+import java.nio.charset.StandardCharsets;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +31,11 @@ import java.util.UUID;
  */
 public final class InstitutionServiceImpl implements InstitutionService
 {
+    /**
+     * Largest accepted import, so a mistaken upload cannot fill the memory.
+     */
+    static final int MAX_IMPORT_BYTES = 2 * 1024 * 1024;
+
     private final ConfigurationHolder holder;
 
     /**
@@ -127,6 +140,104 @@ public final class InstitutionServiceImpl implements InstitutionService
         }
 
         return xml;
+    }
+
+    @Override
+    public ImportPreview previewImport(byte[] xml, String sourceName)
+    {
+        return preview(xml, sourceName).preview();
+    }
+
+    @Override
+    public ImportPreview applyImport(byte[] xml, String sourceName)
+    {
+        Checked checked = preview(xml, sourceName);
+
+        if (!checked.preview().valid())
+        {
+            throw new ValidationException(checked.preview()
+                                                 .problems()
+                                                 .stream()
+                                                 .map(problem -> (problem.position().isEmpty()
+                                                     ? "" : problem.position() + ": ") + problem.message())
+                                                 .toList());
+        }
+
+        holder.replace(checked.config());
+
+        return checked.preview();
+    }
+
+    /**
+     * @brief A report together with the parsed configuration, when there is one.
+     */
+    private record Checked(ImportPreview preview, InstitutionConfig config)
+    {
+    }
+
+    private Checked preview(byte[] xml, String sourceName)
+    {
+        String name = sourceName == null || sourceName.isBlank() ? "uploaded file" : sourceName;
+
+        if (xml == null || xml.length == 0)
+        {
+            return failed(name, new ImportProblem(ImportProblem.Kind.XML, 0, 0, "empty-file", "",
+                                                  "The file is empty."));
+        }
+
+        if (xml.length > MAX_IMPORT_BYTES)
+        {
+            return failed(name, new ImportProblem(ImportProblem.Kind.XML, 0, 0, "file-size", "",
+                                                  "The file is larger than " + MAX_IMPORT_BYTES / 1024 + " KB."));
+        }
+
+        InstitutionConfig incoming;
+
+        try
+        {
+            incoming = holder.persistence().parse(xml, name);
+        }
+        catch (MalformedXmlException e)
+        {
+            XmlIssue issue = e.getIssue();
+
+            return failed(name, new ImportProblem(ImportProblem.Kind.XML, issue.line(), issue.column(),
+                                                  issue.rule(), "", issue.message()));
+        }
+        catch (SchemaViolationException e)
+        {
+            List<ImportProblem> problems = e.getIssues()
+                                            .stream()
+                                            .map(issue -> new ImportProblem(ImportProblem.Kind.SCHEMA, issue.line(),
+                                                                            issue.column(), issue.rule(), "",
+                                                                            issue.message()))
+                                            .toList();
+
+            return new Checked(new ImportPreview(name, problems, null, null), null);
+        }
+
+        XmlPositions positions = new XmlPositions(new String(xml, StandardCharsets.UTF_8));
+        List<ImportProblem> problems = new ArrayList<>();
+
+        for (RuleViolation violation : InstitutionValidator.validateDetailed(incoming))
+        {
+            int[] position = positions.of(violation.subject());
+            problems.add(new ImportProblem(ImportProblem.Kind.RULE, position[0], position[1], violation.rule(),
+                                           violation.subject(), violation.message()));
+        }
+
+        // Before initialization, everything in the file is new.
+        InstitutionConfig base = holder.currentIfAny()
+                                       .orElse(InstitutionConfig.empty(incoming.id(), "", "", null));
+
+        return new Checked(new ImportPreview(name, problems, toInfo(incoming),
+                                             ConfigurationDiff.between(base, incoming)),
+                           incoming);
+    }
+
+    private static Checked failed(String name, ImportProblem problem)
+    {
+        return new Checked(new ImportPreview(name, List.of(problem), null, null), null);
     }
 
     private static List<String> prefixed(String title, List<String> errors)

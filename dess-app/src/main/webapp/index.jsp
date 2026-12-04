@@ -15,6 +15,8 @@
 <%@ page import="com.dess.institution.application.ConfigurationStatus" %>
 <%@ page import="com.dess.institution.application.CreateUnitCommand" %>
 <%@ page import="com.dess.institution.application.HierarchyService" %>
+<%@ page import="com.dess.institution.application.ImportPreview" %>
+<%@ page import="com.dess.institution.application.ImportProblem" %>
 <%@ page import="com.dess.institution.application.InstitutionInfo" %>
 <%@ page import="com.dess.institution.application.InstitutionService" %>
 <%@ page import="com.dess.institution.application.UnitTypeService" %>
@@ -60,6 +62,8 @@
 <c:set var="activeNav" value="institution"/>
 
 <%!
+    private static final String IMPORT_ATTRIBUTE = "dess.institution.import";
+
     private static final List<String> EXAMPLES = List.of("university", "high-school", "custom-school");
 
     private static final int GRAPH_NODE_W = 220;
@@ -589,6 +593,11 @@
         {
             redirectTarget = "";
         }
+        else if ("previewImport".equals(action) || "applyImport".equals(action)
+                 || "cancelImport".equals(action))
+        {
+            redirectTarget = "#import";
+        }
         else if ("loadExample".equals(action))
         {
             redirectTarget = "#graph";
@@ -665,6 +674,46 @@
 
                 institutionService.reload();
                 message = "Example '" + example + "' loaded into " + configFile + ".";
+            }
+            else if ("previewImport".equals(action))
+            {
+                String xml = request.getParameter("xml");
+                String fileName = trim(request.getParameter("fileName"));
+                Map<String, String> pending = new HashMap<>();
+                pending.put("name", fileName == null || fileName.isEmpty() ? "pasted XML" : fileName);
+                pending.put("xml", xml == null ? "" : xml);
+
+                // The file stays on the server until it is applied or cancelled, so the applied
+                // content is exactly the content that was checked.
+                session.setAttribute(IMPORT_ATTRIBUTE, pending);
+                ImportPreview preview = institutionService.previewImport(
+                    pending.get("xml").getBytes(StandardCharsets.UTF_8), pending.get("name"));
+                message = preview.valid()
+                    ? "The file is valid. Review the changes, then apply the import."
+                    : "The file cannot be imported: " + preview.problems().size()
+                      + (preview.problems().size() == 1 ? " problem." : " problems.");
+                kind = preview.valid() ? "ok" : "error";
+            }
+            else if ("applyImport".equals(action))
+            {
+                @SuppressWarnings("unchecked")
+                Map<String, String> pending = (Map<String, String>) session.getAttribute(IMPORT_ATTRIBUTE);
+
+                if (pending == null)
+                {
+                    throw new ValidationException("No checked file to import. Check a file first.");
+                }
+
+                ImportPreview applied = institutionService.applyImport(
+                    pending.get("xml").getBytes(StandardCharsets.UTF_8), pending.get("name"));
+                session.removeAttribute(IMPORT_ATTRIBUTE);
+                message = "Imported " + pending.get("name") + ": " + applied.diff().summary() + ".";
+                redirectTarget = "";
+            }
+            else if ("cancelImport".equals(action))
+            {
+                session.removeAttribute(IMPORT_ATTRIBUTE);
+                message = "Import cancelled. The configuration is unchanged.";
             }
             else if ("reload".equals(action))
             {
@@ -879,12 +928,33 @@
     String flashSection = (String) session.getAttribute("dess.flash.section");
     session.removeAttribute("dess.flash.section");
 
-    // Only the ready page has sections; every other message goes to the top.
-    if (status != ConfigurationStatus.READY || flashSection == null
-        || !List.of("types", "relations", "graph", "editor", "settings").contains(flashSection))
+    // Only the ready page has sections; every other message goes to the top. The import
+    // section exists in both states.
+    if (!"import".equals(flashSection)
+        && (status != ConfigurationStatus.READY || flashSection == null
+            || !List.of("types", "relations", "graph", "editor", "settings").contains(flashSection)))
     {
         flashSection = "top";
     }
+
+    @SuppressWarnings("unchecked")
+    Map<String, String> pendingImport = canWrite
+        ? (Map<String, String>) session.getAttribute(IMPORT_ATTRIBUTE)
+        : null;
+
+    if (pendingImport != null)
+    {
+        ImportPreview importPreview = institutionService.previewImport(
+            pendingImport.get("xml").getBytes(StandardCharsets.UTF_8), pendingImport.get("name"));
+        request.setAttribute("importPreview", importPreview);
+        request.setAttribute("importXmlProblems", importPreview.problems(ImportProblem.Kind.XML));
+        request.setAttribute("importSchemaProblems", importPreview.problems(ImportProblem.Kind.SCHEMA));
+        request.setAttribute("importRuleProblems", importPreview.problems(ImportProblem.Kind.RULE));
+    }
+
+    request.setAttribute("canWrite", canWrite);
+    request.setAttribute("csrfToken", csrfToken);
+    request.setAttribute("institutionReady", status == ConfigurationStatus.READY);
 
     @SuppressWarnings("unchecked")
     Map<String, String> draft = (Map<String, String>) session.getAttribute("dess.institution.draft");
@@ -893,6 +963,12 @@
     if (draft == null)
     {
         draft = Map.of();
+    }
+
+    if ("import".equals(flashSection) && flashText != null)
+    {
+        request.setAttribute("importFlashKind", "error".equals(flashKind) ? "error" : "ok");
+        request.setAttribute("importFlashText", flashText);
     }
 
     String requestedParent = trim(request.getParameter("parent"));
@@ -972,6 +1048,9 @@
                     %>
                     <a class="btn btn-sm btn-ghost" href="?<%= nodeQuery %>check=1">Validate</a>
                     <a class="btn btn-sm btn-ghost" href="<%= request.getContextPath() %>/export.jsp">Download XML</a>
+                    <% if (canWrite) { %>
+                    <a class="btn btn-sm btn-ghost" href="#import">Import XML</a>
+                    <% } %>
                     <% } %>
                 </div>
             </div>
@@ -1049,6 +1128,7 @@
                     <button class="btn btn-sm btn-ghost" type="submit">Reload XML</button>
                 </form>
             </section>
+            <%@ include file="/WEB-INF/views/institution/import-section.jspf" %>
             <% } %>
             <% } else {
         InstitutionConfig institutionConfig = institutionService.getConfig();
@@ -1177,6 +1257,9 @@
         <a class="dess-context-item" href="#relations">Allowed relations (<%= pairs.size() %>)</a>
         <a class="dess-context-item" href="#graph">Hierarchy (<%= graphBoxes.size() %>)</a>
         <a class="dess-context-item" href="#settings">Settings</a>
+        <% if (canWrite) { %>
+        <a class="dess-context-item" href="#import">Import XML</a>
+        <% } %>
     </nav>
 
     <div class="structure-rules">
@@ -1732,6 +1815,8 @@
         <p class="muted"><%= esc(currentInfo.description()) %></p>
         <% } } %>
     </section>
+
+    <%@ include file="/WEB-INF/views/institution/import-section.jspf" %>
 
     <% if (canWrite) { %>
     <dialog id="createDialog" aria-labelledby="createTitle"

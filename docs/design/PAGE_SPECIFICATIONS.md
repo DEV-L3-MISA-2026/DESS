@@ -49,7 +49,13 @@ Browse and maintain the institution's organizational hierarchy.
 The page shows, in this order and always expanded: unit types, allowed
 relations, the hierarchy with the details of the selected unit, and the
 institution settings. Links at the top lead to each section. Feedback appears in
-the section it concerns. The XML import action is a roadmap item.
+the section it concerns.
+
+The "Import XML" section checks a file before anything changes. The report
+separates XML syntax, schema (`institution.xsd`) and business rule problems.
+Each problem shows its line and column and the name of the broken rule; a
+business rule problem names the unit or type. A valid file lists the changes
+and the units added or removed, and is applied only after a confirmation.
 
 ## 3. People
 

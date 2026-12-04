@@ -124,6 +124,33 @@ public final class ConfigurationHolder
     }
 
     /**
+     * Replaces the whole configuration, for example with an imported file.
+     *
+     * <p>It works whether or not a configuration is loaded. The protocol is the same as for
+     * {@link #update(Function)}: validate, persist, then publish.</p>
+     *
+     * @param next configuration to install
+     * @throws ValidationException if the configuration is invalid
+     */
+    public synchronized void replace(InstitutionConfig next)
+    {
+        Objects.requireNonNull(next, "next");
+        InstitutionValidator.validateOrThrow(next);
+        persistence.save(next);
+        current = next;
+    }
+
+    /**
+     * Returns the current configuration without failing when none is loaded.
+     *
+     * @return the configuration, or an empty optional
+     */
+    public Optional<InstitutionConfig> currentIfAny()
+    {
+        return Optional.ofNullable(current);
+    }
+
+    /**
      * Applies a modification atomically and serially.
      *
      * @param operation function that computes the new configuration and the value to return
