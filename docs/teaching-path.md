@@ -94,11 +94,11 @@ teacher or group slot out of the demo.
 The demo people are data rows only. The script does not create
 `security_account` records, so they cannot sign in.
 
-`group_enrollment.student_id` and `academic_period_id` are UUID columns without
-a foreign key to the bigint `student.id` and `period.id` columns
-(`V20261123_1500__group_enrollment.sql`). The seed uses the stable person
-resource UUID for each student and a `period:<id>` UUID for the period. No
-application page reads those enrollment rows yet; see issue #21.
+`group_enrollment.student_id` and `academic_period_id` hold the bigint
+`student.id` and `period.id` values. The seed enrolls students 9000002 and
+9000003 in period 9000001. The enrollment service checks that the student
+exists and that the group belongs to the period. No application page reads
+those enrollment rows yet; see issue #21.
 
 ## Tests
 

@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.HashMap;
@@ -149,7 +148,7 @@ class TeachingPathIntegrationTest
         courses = new CourseServiceImpl(courseRepository);
         studentGroups = new StudentGroupRepository(entityManager);
         enrollments = new GroupEnrollmentServiceImpl(
-                new GroupEnrollmentRepository(entityManager));
+                new JpaGroupEnrollmentRepository(entityManager), people, studentGroups);
         bookings = new BookingServiceImpl(bookingRepository, slotRepository, roomRepository);
         rooms = new RoomServiceImpl(roomRepository);
 
@@ -188,10 +187,8 @@ class TeachingPathIntegrationTest
         StudentGroup group = studentGroups.save(new StudentGroup("G1", "Group G1",
                 "unit-1", period.id()));
 
-        UUID periodResourceId = UUID.nameUUIDFromBytes(
-                ("period:" + period.id()).getBytes(StandardCharsets.UTF_8));
-        enrollments.enroll(studentResourceId(first.personId()), group.id(), periodResourceId);
-        enrollments.enroll(studentResourceId(second.personId()), group.id(), periodResourceId);
+        enrollments.enroll(first.personId(), group.id(), period.id());
+        enrollments.enroll(second.personId(), group.id(), period.id());
 
         CourseOffering offering = offerings.create(new CreateCourseOfferingCommand(
                 course.id(), period.id(), List.of(group.id())));
@@ -224,11 +221,6 @@ class TeachingPathIntegrationTest
 
         assertTrue(error.getMessage().contains("room B202 is already booked"));
         assertTrue(error.getMessage().contains("by SESSION"));
-    }
-
-    private static UUID studentResourceId(long personId)
-    {
-        return ResourceRef.personId(personId).id();
     }
 
     private static boolean hasSlot(List<BookingSlot> slots, String type, UUID resourceId)

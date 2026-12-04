@@ -5,7 +5,7 @@ import java.util.UUID;
 /** Levée lorsqu'une inscription identique existe déjà. */
 public class DuplicateEnrollmentException extends AcademicException
 {
-    public DuplicateEnrollmentException(UUID studentId, UUID groupId, UUID periodId)
+    public DuplicateEnrollmentException(long studentId, UUID groupId, long periodId)
     {
         super("Student " + studentId + " is already enrolled in group " + groupId
                 + " for period " + periodId);

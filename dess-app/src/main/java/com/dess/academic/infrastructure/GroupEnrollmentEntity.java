@@ -17,21 +17,21 @@ public class GroupEnrollmentEntity
     private UUID id;
 
     @Column(name = "student_id", nullable = false)
-    private UUID studentId;
+    private long studentId;
 
     @Column(name = "group_id", nullable = false)
     private UUID groupId;
 
     @Column(name = "academic_period_id", nullable = false)
-    private UUID academicPeriodId;
+    private long academicPeriodId;
 
     @Column(name = "enrolled_at", nullable = false, updatable = false)
     private Instant enrolledAt;
 
     protected GroupEnrollmentEntity() {}
 
-    public GroupEnrollmentEntity(UUID id, UUID studentId, UUID groupId,
-                                 UUID academicPeriodId, Instant enrolledAt)
+    public GroupEnrollmentEntity(UUID id, long studentId, UUID groupId,
+                                 long academicPeriodId, Instant enrolledAt)
     {
         this.id = id;
         this.studentId = studentId;
@@ -41,8 +41,8 @@ public class GroupEnrollmentEntity
     }
 
     public UUID getId() { return id; }
-    public UUID getStudentId() { return studentId; }
+    public long getStudentId() { return studentId; }
     public UUID getGroupId() { return groupId; }
-    public UUID getAcademicPeriodId() { return academicPeriodId; }
+    public long getAcademicPeriodId() { return academicPeriodId; }
     public Instant getEnrolledAt() { return enrolledAt; }
 }
