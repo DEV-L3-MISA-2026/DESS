@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Uses every element and attribute of institution.xsd, for the round-trip test -->
+<institution id="inst-all" code="ALL_FIELDS" name="All fields &amp; more"
+             description="Institution with every optional field set">
+    <unitTypes>
+        <type code="SCHOOL" label="School" description="Top level">
+            <attributes>
+                <attribute key="motto" label="Motto" type="TEXT" required="false"
+                           description="Shown on letters" default="Learn &lt;well&gt;"/>
+                <attribute key="founded" label="Founded" type="DATE" required="true"/>
+                <attribute key="site" label="Web site" type="URL"/>
+            </attributes>
+        </type>
+        <type code="CLASS" label="Class">
+            <attributes>
+                <attribute key="capacity" label="Capacity" type="NUMBER" required="true"/>
+                <attribute key="fee" label="Fee" type="DECIMAL" default="12.5"/>
+                <attribute key="evening" label="Evening class" type="BOOLEAN" default="false"/>
+                <attribute key="contact" label="Contact" type="EMAIL"/>
+            </attributes>
+        </type>
+        <type code="ARCHIVE" label="Archived type" description="No longer used" active="false"/>
+    </unitTypes>
+    <allowedParentChildPairs>
+        <allow parent="SCHOOL" child="CLASS"/>
+        <allow parent="SCHOOL" child="ARCHIVE"/>
+    </allowedParentChildPairs>
+    <units>
+        <unit id="s1" code="NORTH" name="North school" type="SCHOOL" description="Main site">
+            <values>
+                <value key="founded">1998-09-01</value>
+                <value key="site">https://north.example.org/a?b=1&amp;c=2</value>
+                <value key="motto">Étudier, comprendre</value>
+            </values>
+            <children>
+                <unit id="c1" code="L1" name="Year 1" type="CLASS">
+                    <values>
+                        <value key="capacity">30</value>
+                        <value key="fee">10.75</value>
+                        <value key="evening">true</value>
+                        <value key="contact">year1@north.example.org</value>
+                    </values>
+                </unit>
+                <unit id="c2" code="L2" name="Year 2" type="CLASS" active="false">
+                    <values>
+                        <value key="capacity">25</value>
+                    </values>
+                </unit>
+                <unit id="a1" code="OLD" name="Old records" type="ARCHIVE" active="false"/>
+            </children>
+        </unit>
+        <unit id="s2" code="SOUTH" name="South school" type="SCHOOL">
+            <values>
+                <value key="founded">2010-01-15</value>
+            </values>
+            <children>
+                <unit id="c3" code="L1" name="Year 1 south" type="CLASS">
+                    <values>
+                        <value key="capacity">20</value>
+                    </values>
+                </unit>
+            </children>
+        </unit>
+    </units>
+</institution>
