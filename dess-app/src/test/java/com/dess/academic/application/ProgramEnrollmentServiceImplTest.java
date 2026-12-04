@@ -43,23 +43,35 @@ class ProgramEnrollmentServiceImplTest {
     }
 
     @Test
-    void rejectsDraftOrArchivedVersion() {
+    void rejectsDraftVersion() {
         programService.setVersion(new ProgramVersion(20L, 10L, "2026",
                 LocalDate.of(2026, 9, 1), null, ProgramVersionStatus.DRAFT));
-        assertThrows(InvalidEnrollmentException.class, () -> service.enroll(new EnrollStudentCommand(1L, 20L,
-                LocalDate.of(2026, 9, 1), null)));
 
+        InvalidEnrollmentException error = assertThrows(InvalidEnrollmentException.class,
+                () -> service.enroll(new EnrollStudentCommand(1L, 20L,
+                        LocalDate.of(2026, 9, 1), null)));
+        assertTrue(error.getMessage().contains("DRAFT -> ACTIVE"));
+    }
+
+    @Test
+    void rejectsArchivedVersion() {
         programService.setVersion(new ProgramVersion(20L, 10L, "2026",
                 LocalDate.of(2026, 9, 1), null, ProgramVersionStatus.ARCHIVED));
-        assertThrows(InvalidEnrollmentException.class, () -> service.enroll(new EnrollStudentCommand(1L, 20L,
-                LocalDate.of(2026, 9, 1), null)));
+
+        InvalidEnrollmentException error = assertThrows(InvalidEnrollmentException.class,
+                () -> service.enroll(new EnrollStudentCommand(1L, 20L,
+                        LocalDate.of(2026, 9, 1), null)));
+        assertTrue(error.getMessage().contains("ARCHIVED -> ACTIVE"));
     }
 
     @Test
     void rejectsInactiveProgram() {
         programService.setProgram(new AcademicProgram(10L, "LICENCE", "Licence", AcademicProgramStatus.INACTIVE));
-        assertThrows(InvalidEnrollmentException.class, () -> service.enroll(new EnrollStudentCommand(1L, 20L,
-                LocalDate.of(2026, 9, 1), null)));
+
+        InvalidEnrollmentException error = assertThrows(InvalidEnrollmentException.class,
+                () -> service.enroll(new EnrollStudentCommand(1L, 20L,
+                        LocalDate.of(2026, 9, 1), null)));
+        assertTrue(error.getMessage().contains("INACTIVE -> ACTIVE"));
     }
 
     @Test

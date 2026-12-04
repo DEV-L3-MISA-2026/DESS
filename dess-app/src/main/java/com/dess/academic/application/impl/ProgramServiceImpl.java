@@ -65,12 +65,12 @@ public class ProgramServiceImpl implements ProgramService {
         ProgramVersion version = versionRepository.findById(programVersionId)
                 .orElseThrow(() -> new ProgramVersionNotFoundException("Version introuvable : " + programVersionId));
         if (version.status() != ProgramVersionStatus.DRAFT) {
-            throw new IllegalStateException("Seule une version DRAFT peut être activée");
+            throw new IllegalStateException("Transition bloquée : " + version.status() + " -> ACTIVE");
         }
         AcademicProgram program = programRepository.findById(version.programId())
                 .orElseThrow(() -> new ProgramNotFoundException("Programme introuvable : " + version.programId()));
         if (program.status() != AcademicProgramStatus.ACTIVE) {
-            throw new IllegalStateException("Le programme doit être ACTIVE pour activer une version");
+            throw new IllegalStateException("Transition bloquée : DRAFT -> ACTIVE (programme INACTIVE)");
         }
         return versionRepository.updateStatus(programVersionId, ProgramVersionStatus.ACTIVE);
     }
@@ -80,7 +80,7 @@ public class ProgramServiceImpl implements ProgramService {
         ProgramVersion version = versionRepository.findById(programVersionId)
                 .orElseThrow(() -> new ProgramVersionNotFoundException("Version introuvable : " + programVersionId));
         if (version.status() == ProgramVersionStatus.ARCHIVED) {
-            throw new IllegalStateException("La version est déjà archivée");
+            throw new IllegalStateException("Transition bloquée : ARCHIVED -> ARCHIVED");
         }
         return versionRepository.updateStatus(programVersionId, ProgramVersionStatus.ARCHIVED);
     }

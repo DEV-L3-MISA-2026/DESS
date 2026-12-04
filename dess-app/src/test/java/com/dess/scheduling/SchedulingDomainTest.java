@@ -36,6 +36,16 @@ class SchedulingDomainTest
     }
 
     @Test
+    void rejectsUnknownOwnerType()
+    {
+        OffsetDateTime start = OffsetDateTime.parse("2026-11-18T09:00:00+03:00");
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> Booking.create("WORKSHOP", UUID.randomUUID(), start, start.plusHours(1)));
+        assertEquals("unknown owner type: WORKSHOP", exception.getMessage());
+    }
+
+    @Test
     void rejectsInvalidTimeRange()
     {
         OffsetDateTime start = OffsetDateTime.parse("2026-11-18T09:00:00+03:00");

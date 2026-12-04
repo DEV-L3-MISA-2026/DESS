@@ -33,8 +33,53 @@
 #relations,
 #graph,
 #editor,
-#settings {
+#settings,
+#import,
+#history {
     scroll-margin-top: calc(var(--dess-header-height) + var(--dess-space-4));
+}
+
+/* Import report: the problems and the changes are lists, not decoration. */
+.import-group-title {
+    margin: var(--dess-space-4) 0 var(--dess-space-2);
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-body);
+    font-weight: 600;
+}
+
+.import-changes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--dess-space-4);
+    margin-bottom: var(--dess-space-4);
+}
+
+.import-list {
+    max-height: 240px;
+    margin: 0;
+    padding-left: var(--dess-space-5);
+    overflow: auto;
+}
+
+.import-actions {
+    margin-top: var(--dess-space-4);
+}
+
+.version-preview {
+    margin-bottom: var(--dess-space-4);
+    padding: var(--dess-space-4);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-left: 4px solid var(--dess-info);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-info-soft);
+}
+
+.version-preview h3 {
+    margin-top: 0;
+}
+
+.nowrap {
+    white-space: nowrap;
 }
 
 .workspace {
@@ -272,12 +317,80 @@ svg.graph {
     }
 }
 
+/* Narrow screens: the diagram does not fit, so the same tree is shown as an
+   indented list with the same actions. */
+.unit-list {
+    display: none;
+}
+
 @media (max-width: 720px) {
     .graph-scroll {
-        max-height: 70vh;
+        display: none;
     }
 
     .graph-hint {
         display: inline;
+    }
+
+    /* .card ul adds a list indent and item gaps; the tree draws its own indent. */
+    .card .unit-list,
+    .card .unit-list ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .card .unit-list li + li {
+        margin-top: 0;
+    }
+
+    .unit-list {
+        display: block;
+        border: var(--dess-border-width) solid var(--dess-border);
+        border-radius: var(--dess-radius-md);
+    }
+
+    .card .unit-list ul {
+        margin-left: var(--dess-space-4);
+        border-left: var(--dess-border-width) solid var(--dess-border-strong);
+    }
+
+    .unit-row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--dess-space-2);
+        padding: var(--dess-space-2) var(--dess-space-3);
+        border-bottom: var(--dess-border-width) solid var(--dess-border);
+    }
+
+    .unit-link {
+        display: grid;
+        flex: 1;
+        min-width: 0;
+        min-height: var(--dess-touch-target);
+        align-content: center;
+        text-decoration: none;
+    }
+
+    .unit-link[aria-current="true"] {
+        padding-left: var(--dess-space-2);
+        border-left: var(--dess-nav-indicator-width) solid var(--dess-accent);
+    }
+
+    .unit-name {
+        color: var(--dess-text);
+        font-weight: 600;
+        overflow-wrap: anywhere;
+    }
+
+    .unit-meta {
+        color: var(--dess-text-muted);
+        font-size: var(--dess-font-size-label);
+        overflow-wrap: anywhere;
+    }
+
+    .unit-row.inactive .unit-name {
+        color: var(--dess-text-muted);
     }
 }

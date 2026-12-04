@@ -13,8 +13,11 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ page import="com.dess.institution.InstitutionSettings" %>
 <%@ page import="com.dess.institution.application.ConfigurationStatus" %>
+<%@ page import="com.dess.institution.application.ConfigVersion" %>
 <%@ page import="com.dess.institution.application.CreateUnitCommand" %>
 <%@ page import="com.dess.institution.application.HierarchyService" %>
+<%@ page import="com.dess.institution.application.ImportPreview" %>
+<%@ page import="com.dess.institution.application.ImportProblem" %>
 <%@ page import="com.dess.institution.application.InstitutionInfo" %>
 <%@ page import="com.dess.institution.application.InstitutionService" %>
 <%@ page import="com.dess.institution.application.UnitTypeService" %>
@@ -39,6 +42,8 @@
 <%@ page import="java.nio.file.Path" %>
 <%@ page import="java.nio.file.StandardCopyOption" %>
 <%@ page import="java.util.ArrayList" %>
+<%@ page import="java.time.ZoneOffset" %>
+<%@ page import="java.time.format.DateTimeFormatter" %>
 <%@ page import="java.util.HashMap" %>
 <%@ page import="java.util.HashSet" %>
 <%@ page import="java.util.LinkedHashMap" %>
@@ -60,6 +65,8 @@
 <c:set var="activeNav" value="institution"/>
 
 <%!
+    private static final String IMPORT_ATTRIBUTE = "dess.institution.import";
+
     private static final List<String> EXAMPLES = List.of("university", "high-school", "custom-school");
 
     private static final int GRAPH_NODE_W = 220;
@@ -437,6 +444,50 @@
     }
 
     /**
+     * Renders a display subtree as nested list items, for narrow screens.
+     *
+     * @param box        subtree root
+     * @param html       target buffer
+     * @param canWrite   {@code true} to add the "+ Child" control
+     * @param selectedId identifier of the selected unit, or {@code null}
+     */
+    static void listHtml(GraphBox box, StringBuilder html, boolean canWrite, String selectedId)
+    {
+        OrganizationalUnit unit = box.unit;
+        boolean selected = unit.id().equals(selectedId);
+
+        html.append("<li><div class=\"unit-row").append(unit.active() ? "" : " inactive").append("\">")
+            .append("<a class=\"unit-link\" href=\"?node=").append(urlEncode(unit.id())).append("#editor\"")
+            .append(selected ? " aria-current=\"true\"" : "").append(">")
+            .append("<span class=\"unit-name\">").append(esc(unit.name())).append("</span>")
+            .append("<span class=\"unit-meta mono\">").append(esc(unit.code() + " · " + unit.typeCode()))
+            .append(unit.active() ? "" : " · inactive").append("</span></a>");
+
+        if (canWrite)
+        {
+            html.append("<button type=\"button\" class=\"btn btn-sm btn-ghost add-child-btn\" data-parent-id=\"")
+                .append(esc(unit.id())).append("\" aria-label=\"").append(esc("Add a child under " + unit.name()))
+                .append("\">+ Child</button>");
+        }
+
+        html.append("</div>");
+
+        if (!box.children.isEmpty())
+        {
+            html.append("<ul>");
+
+            for (GraphBox child : box.children)
+            {
+                listHtml(child, html, canWrite, selectedId);
+            }
+
+            html.append("</ul>");
+        }
+
+        html.append("</li>");
+    }
+
+    /**
      * Collects display nodes and edge paths in depth-first order.
      *
      * @param box   subtree root
@@ -589,6 +640,15 @@
         {
             redirectTarget = "";
         }
+        else if ("previewImport".equals(action) || "applyImport".equals(action)
+                 || "cancelImport".equals(action))
+        {
+            redirectTarget = "#import";
+        }
+        else if ("restoreVersion".equals(action))
+        {
+            redirectTarget = "#history";
+        }
         else if ("loadExample".equals(action))
         {
             redirectTarget = "#graph";
@@ -665,6 +725,52 @@
 
                 institutionService.reload();
                 message = "Example '" + example + "' loaded into " + configFile + ".";
+            }
+            else if ("previewImport".equals(action))
+            {
+                String xml = request.getParameter("xml");
+                String fileName = trim(request.getParameter("fileName"));
+                Map<String, String> pending = new HashMap<>();
+                pending.put("name", fileName == null || fileName.isEmpty() ? "pasted XML" : fileName);
+                pending.put("xml", xml == null ? "" : xml);
+
+                // The file stays on the server until it is applied or cancelled, so the applied
+                // content is exactly the content that was checked.
+                session.setAttribute(IMPORT_ATTRIBUTE, pending);
+                ImportPreview preview = institutionService.previewImport(
+                    pending.get("xml").getBytes(StandardCharsets.UTF_8), pending.get("name"));
+                message = preview.valid()
+                    ? "The file is valid. Review the changes, then apply the import."
+                    : "The file cannot be imported: " + preview.problems().size()
+                      + (preview.problems().size() == 1 ? " problem." : " problems.");
+                kind = preview.valid() ? "ok" : "error";
+            }
+            else if ("applyImport".equals(action))
+            {
+                @SuppressWarnings("unchecked")
+                Map<String, String> pending = (Map<String, String>) session.getAttribute(IMPORT_ATTRIBUTE);
+
+                if (pending == null)
+                {
+                    throw new ValidationException("No checked file to import. Check a file first.");
+                }
+
+                ImportPreview applied = institutionService.applyImport(
+                    pending.get("xml").getBytes(StandardCharsets.UTF_8), pending.get("name"));
+                session.removeAttribute(IMPORT_ATTRIBUTE);
+                message = "Imported " + pending.get("name") + ": " + applied.diff().summary() + ".";
+                redirectTarget = "";
+            }
+            else if ("restoreVersion".equals(action))
+            {
+                String versionId = trim(request.getParameter("version"));
+                String summary = institutionService.restoreVersion(versionId).summary();
+                message = "Version restored (" + summary + "). The restored configuration is now the newest version.";
+            }
+            else if ("cancelImport".equals(action))
+            {
+                session.removeAttribute(IMPORT_ATTRIBUTE);
+                message = "Import cancelled. The configuration is unchanged.";
             }
             else if ("reload".equals(action))
             {
@@ -879,12 +985,75 @@
     String flashSection = (String) session.getAttribute("dess.flash.section");
     session.removeAttribute("dess.flash.section");
 
-    // Only the ready page has sections; every other message goes to the top.
-    if (status != ConfigurationStatus.READY || flashSection == null
-        || !List.of("types", "relations", "graph", "editor", "settings").contains(flashSection))
+    // Only the ready page has sections; every other message goes to the top. The import
+    // section exists in both states.
+    if (!"import".equals(flashSection)
+        && (status != ConfigurationStatus.READY || flashSection == null
+            || !List.of("types", "relations", "graph", "editor", "settings", "history").contains(flashSection)))
     {
         flashSection = "top";
     }
+
+    @SuppressWarnings("unchecked")
+    Map<String, String> pendingImport = canWrite
+        ? (Map<String, String>) session.getAttribute(IMPORT_ATTRIBUTE)
+        : null;
+
+    if (pendingImport != null)
+    {
+        ImportPreview importPreview = institutionService.previewImport(
+            pendingImport.get("xml").getBytes(StandardCharsets.UTF_8), pendingImport.get("name"));
+        request.setAttribute("importPreview", importPreview);
+        request.setAttribute("importXmlProblems", importPreview.problems(ImportProblem.Kind.XML));
+        request.setAttribute("importSchemaProblems", importPreview.problems(ImportProblem.Kind.SCHEMA));
+        request.setAttribute("importRuleProblems", importPreview.problems(ImportProblem.Kind.RULE));
+    }
+
+    if (canWrite && status == ConfigurationStatus.READY)
+    {
+        DateTimeFormatter utc = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'").withZone(ZoneOffset.UTC);
+        List<ConfigVersion> versions = institutionService.versions();
+        List<Map<String, Object>> versionRows = new ArrayList<>();
+
+        for (int index = 0; index < versions.size(); index++)
+        {
+            Map<String, Object> row = new HashMap<>();
+            row.put("id", versions.get(index).id());
+            row.put("savedAt", utc.format(versions.get(index).savedAt()));
+            row.put("current", index == 0);
+            versionRows.add(row);
+        }
+
+        request.setAttribute("versionRows", versionRows);
+        String previewVersion = trim(request.getParameter("version"));
+
+        if (previewVersion != null && !previewVersion.isEmpty())
+        {
+            try
+            {
+                request.setAttribute("versionDiff", institutionService.previewVersion(previewVersion));
+                request.setAttribute("versionPreviewId", previewVersion);
+                versionRows.stream()
+                           .filter(row -> previewVersion.equals(row.get("id")))
+                           .findFirst()
+                           .ifPresent(row -> request.setAttribute("versionPreviewDate", row.get("savedAt")));
+            }
+            catch (InstitutionException error)
+            {
+                request.setAttribute("versionError", error.getMessage());
+            }
+        }
+
+        if ("history".equals(flashSection) && flashText != null)
+        {
+            request.setAttribute("historyFlashKind", "error".equals(flashKind) ? "error" : "ok");
+            request.setAttribute("historyFlashText", flashText);
+        }
+    }
+
+    request.setAttribute("canWrite", canWrite);
+    request.setAttribute("csrfToken", csrfToken);
+    request.setAttribute("institutionReady", status == ConfigurationStatus.READY);
 
     @SuppressWarnings("unchecked")
     Map<String, String> draft = (Map<String, String>) session.getAttribute("dess.institution.draft");
@@ -893,6 +1062,12 @@
     if (draft == null)
     {
         draft = Map.of();
+    }
+
+    if ("import".equals(flashSection) && flashText != null)
+    {
+        request.setAttribute("importFlashKind", "error".equals(flashKind) ? "error" : "ok");
+        request.setAttribute("importFlashText", flashText);
     }
 
     String requestedParent = trim(request.getParameter("parent"));
@@ -972,6 +1147,9 @@
                     %>
                     <a class="btn btn-sm btn-ghost" href="?<%= nodeQuery %>check=1">Validate</a>
                     <a class="btn btn-sm btn-ghost" href="<%= request.getContextPath() %>/export.jsp">Download XML</a>
+                    <% if (canWrite) { %>
+                    <a class="btn btn-sm btn-ghost" href="#import">Import XML</a>
+                    <% } %>
                     <% } %>
                 </div>
             </div>
@@ -996,8 +1174,18 @@
                 </p>
             </section>
             <% } else { %>
+            <section class="card setup-start" aria-labelledby="setup-title">
+                <h2 id="setup-title">Set up the institution</h2>
+                <p class="muted flush-top">
+                    The setup assistant guides you through the institution details, the unit types,
+                    the relations between them and the first units. Nothing is saved until the
+                    last step.
+                </p>
+                <a class="btn" href="<%= request.getContextPath() %>/app/institution/setup?restart=1">Start the setup assistant</a>
+            </section>
+
             <section class="card" id="institution" aria-labelledby="initialize-title">
-                <h2 id="initialize-title">Create a named tree</h2>
+                <h2 id="initialize-title">Other ways to start: an empty tree</h2>
                 <p class="muted">
                     No configuration is loaded. The expected file is
                     <span class="mono"><%= esc(configFile.toString()) %></span>.
@@ -1017,7 +1205,7 @@
                         <input name="description" maxlength="255" placeholder="Optional">
                     </label>
                     <div class="form-actions span-2">
-                        <button class="btn" type="submit">Create the tree</button>
+                        <button class="btn btn-ghost" type="submit">Create the tree</button>
                     </div>
                 </form>
 
@@ -1038,7 +1226,7 @@
                             <option value="custom-school">Conservatory (custom types)</option>
                         </select>
                     </label>
-                    <button class="btn" type="submit">Load the example</button>
+                    <button class="btn btn-ghost" type="submit">Load the example</button>
                 </form>
 
                 <hr>
@@ -1049,6 +1237,7 @@
                     <button class="btn btn-sm btn-ghost" type="submit">Reload XML</button>
                 </form>
             </section>
+            <%@ include file="/WEB-INF/views/institution/import-section.jspf" %>
             <% } %>
             <% } else {
         InstitutionConfig institutionConfig = institutionService.getConfig();
@@ -1177,12 +1366,22 @@
         <a class="dess-context-item" href="#relations">Allowed relations (<%= pairs.size() %>)</a>
         <a class="dess-context-item" href="#graph">Hierarchy (<%= graphBoxes.size() %>)</a>
         <a class="dess-context-item" href="#settings">Settings</a>
+        <% if (canWrite) { %>
+        <a class="dess-context-item" href="#import">Import XML</a>
+        <a class="dess-context-item" href="#history">History</a>
+        <% } %>
     </nav>
 
     <div class="structure-rules">
     <section class="card" id="types" aria-labelledby="types-title">
         <h2 id="types-title">Unit types</h2>
-        <p class="muted flush-top">The kinds of unit this institution uses.</p>
+        <p class="muted flush-top">
+            The kinds of unit this institution uses.
+            <% if (canWrite) { %>
+            To change several types and relations at once, use the
+            <a href="<%= request.getContextPath() %>/app/institution/setup?restart=1">setup assistant</a>.
+            <% } %>
+        </p>
         <%= flash("types", flashSection, flashKind, flashText) %>
         <% if (allTypes.isEmpty()) { %>
         <div class="empty">
@@ -1372,7 +1571,8 @@
                 Select a unit to view its details.
                 <% } %>
                 <span class="graph-hint">
-                    On a small screen, scroll the canvas sideways to reach every unit.
+                    On a narrow screen the hierarchy is shown as an indented list instead of a
+                    diagram. Each level is indented under its parent.
                 </span>
             </p>
             <% } %>
@@ -1461,6 +1661,18 @@
                     <% } %>
                 </svg>
             </div>
+            <%
+                StringBuilder unitList = new StringBuilder();
+
+                for (GraphBox box : graphBoxes)
+                {
+                    if (box.parent == null)
+                    {
+                        listHtml(box, unitList, canWrite, selectedUnit == null ? null : selectedUnit.id());
+                    }
+                }
+            %>
+            <ul class="unit-list" aria-label="Institution hierarchy"><%= unitList %></ul>
             <% } %>
 
         </section>
@@ -1732,6 +1944,10 @@
         <p class="muted"><%= esc(currentInfo.description()) %></p>
         <% } } %>
     </section>
+
+    <%@ include file="/WEB-INF/views/institution/import-section.jspf" %>
+
+    <%@ include file="/WEB-INF/views/institution/history-section.jspf" %>
 
     <% if (canWrite) { %>
     <dialog id="createDialog" aria-labelledby="createTitle"

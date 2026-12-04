@@ -1,0 +1,158 @@
+package com.dess.platform.web;
+
+import com.dess.institution.InstitutionModule;
+import com.dess.institution.TestSupport;
+import com.dess.institution.application.InstitutionService;
+import com.dess.institution.domain.AllowedParentChildPair;
+import com.dess.institution.domain.ConfigurationDiff;
+import com.dess.institution.domain.InstitutionConfig;
+import com.dess.institution.domain.UnitTypeDefinition;
+import com.dess.institution.exception.ValidationException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * @brief The setup assistant builds a valid architecture, then the service applies it atomically.
+ */
+class SetupDraftTest
+{
+    @TempDir
+    Path tmp;
+
+    private static SetupDraft schoolDraft()
+    {
+        SetupDraft draft = SetupDraft.create();
+        assertEquals(Map.of(), draft.setInfo("NORTH", "North School", ""));
+        assertEquals(Map.of(), draft.addType("SCHOOL", "School"));
+        assertEquals(Map.of(), draft.addType("YEAR", "Year"));
+        draft.setPairs(List.of("SCHOOL>YEAR"));
+        assertEquals(Map.of(), draft.addRoot("MAIN", "Main site", "SCHOOL"));
+
+        return draft;
+    }
+
+    @Test
+    void firstSetupCreatesTheInstitution()
+    {
+        InstitutionService service = InstitutionModule.open(tmp.resolve("institution.xml")).institutionService();
+        InstitutionConfig candidate = schoolDraft().toConfig();
+
+        assertTrue(service.validate(candidate).valid(), service.validate(candidate).errors().toString());
+
+        ConfigurationDiff applied = service.replace(candidate);
+
+        assertEquals("institution details changed, 2 types added, 1 relation added, 1 unit added", applied.summary());
+        assertEquals("North School", service.getInfo().name());
+        assertTrue(Files.exists(tmp.resolve("institution.xml")));
+    }
+
+    @Test
+    void detailsAndTypesAreCheckedBeforeTheyEnterTheDraft()
+    {
+        SetupDraft draft = SetupDraft.create();
+
+        assertEquals(Set.of("setup-code", "setup-name"), draft.setInfo("bad code", " ", null).keySet());
+        assertFalse(draft.hasInfo());
+
+        draft.addType("SCHOOL", "School");
+        assertEquals("The key 'school' is already used by type 'SCHOOL'.",
+                     draft.addType("school", "Again").get("type-code"));
+        assertEquals(Set.of("type-label"), draft.addType("YEAR", "").keySet());
+        assertEquals(1, draft.getTypes().size());
+    }
+
+    @Test
+    void theMatrixIgnoresSelfPairsAndUnknownTypes()
+    {
+        SetupDraft draft = schoolDraft();
+
+        draft.setPairs(List.of("SCHOOL>YEAR", "YEAR>YEAR", "SCHOOL>GHOST", "broken", ">YEAR"));
+
+        assertEquals(Set.of(new AllowedParentChildPair("SCHOOL", "YEAR")), draft.getPairs());
+    }
+
+    @Test
+    void removingATypeAlsoRemovesItsRelationsAndNewUnits()
+    {
+        SetupDraft draft = schoolDraft();
+
+        draft.removeType("SCHOOL");
+
+        assertEquals(List.of("YEAR"), draft.getTypes().stream().map(UnitTypeDefinition::code).toList());
+        assertTrue(draft.getPairs().isEmpty());
+        assertTrue(draft.getNewRoots().isEmpty());
+    }
+
+    @Test
+    void editKeepsUnitsAndTypeAttributes()
+    {
+        InstitutionModule module = TestSupport.openUniversity(tmp);
+        InstitutionService service = module.institutionService();
+        SetupDraft draft = SetupDraft.edit(service.getConfig());
+
+        draft.addType("LAB", "Laboratory");
+        List<String> pairs = draft.getPairs().stream().map(pair -> pair.parent() + ">" + pair.child())
+                                  .collect(java.util.stream.Collectors.toCollection(java.util.ArrayList::new));
+        pairs.add("FACULTE>LAB");
+        draft.setPairs(pairs);
+
+        ConfigurationDiff applied = service.replace(draft.toConfig());
+
+        assertEquals("1 type added, 1 relation added", applied.summary());
+        assertEquals(11, service.getConfig().units().size());
+        assertEquals(4, module.unitTypeService().getByCode("MENTION").orElseThrow().attributes().size());
+    }
+
+    @Test
+    void removingARelationThatUnitsUseIsRefusedAndNothingChanges() throws Exception
+    {
+        Path file = TestSupport.copyTo(tmp, "valid/university.xml");
+        InstitutionService service = InstitutionModule.open(file).institutionService();
+        byte[] before = Files.readAllBytes(file);
+        SetupDraft draft = SetupDraft.edit(service.getConfig());
+
+        draft.setPairs(List.of());
+
+        assertFalse(service.validate(draft.toConfig()).valid());
+        ValidationException e = assertThrows(ValidationException.class, () -> service.replace(draft.toConfig()));
+        assertTrue(e.getMessage().contains("forbidden relation"), e.getMessage());
+        assertEquals(4, service.getConfig().allowedPairs().size());
+        assertTrue(java.util.Arrays.equals(before, Files.readAllBytes(file)));
+    }
+
+    @Test
+    void aTemplateProvidesTypesAndRelationsWithoutUnits() throws Exception
+    {
+        InstitutionService service = InstitutionModule.open(tmp.resolve("institution.xml")).institutionService();
+        byte[] xml = Files.readAllBytes(TestSupport.resource("examples/high-school.xml"));
+        SetupDraft draft = SetupDraft.create();
+        draft.setInfo("HS", "High school", null);
+
+        draft.useTemplate(service.readXml(xml, "high-school.xml"));
+
+        assertFalse(draft.getTypes().isEmpty());
+        assertFalse(draft.getPairs().isEmpty());
+        assertTrue(draft.toConfig().units().isEmpty());
+        assertTrue(service.validate(draft.toConfig()).valid());
+    }
+
+    @Test
+    void aRootCodeIsUniqueAmongRootsWithoutCase()
+    {
+        SetupDraft draft = schoolDraft();
+
+        assertEquals("A root unit already uses the code 'main'.", draft.addRoot("main", "Again", "SCHOOL").get("root-code"));
+        assertEquals(Set.of("root-type"), draft.addRoot("SOUTH", "South", "GHOST").keySet());
+    }
+}

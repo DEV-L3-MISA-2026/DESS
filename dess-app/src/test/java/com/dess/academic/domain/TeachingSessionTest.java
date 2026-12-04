@@ -74,6 +74,39 @@ class TeachingSessionTest
     }
 
     @Test
+    void movingKeepsIdentityAndAuditAndNormalizesUtc()
+    {
+        TeachingSession session = session("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+        UUID newRoom = UUID.randomUUID();
+
+        TeachingSession moved = session.movedTo(newRoom,
+                OffsetDateTime.parse("2026-11-24T09:00:00+03:00"),
+                OffsetDateTime.parse("2026-11-24T11:00:00+03:00"));
+
+        assertEquals(session.id(), moved.id());
+        assertEquals(OFFERING_ID, moved.courseOfferingId());
+        assertEquals(session.createdAt(), moved.createdAt());
+        assertEquals(session.createdBy(), moved.createdBy());
+        assertEquals(TeachingSessionStatus.ACTIVE, moved.status());
+        assertEquals(newRoom, moved.roomId());
+        assertEquals(OffsetDateTime.parse("2026-11-24T06:00:00Z"), moved.startsAt());
+        assertEquals(OffsetDateTime.parse("2026-11-24T08:00:00Z"), moved.endsAt());
+        assertEquals(ZoneOffset.UTC, moved.startsAt().getOffset());
+    }
+
+    @Test
+    void movingRejectsAnEmptyRange()
+    {
+        TeachingSession session = session("2026-11-23T09:00:00Z",
+                "2026-11-23T10:00:00Z");
+        OffsetDateTime start = OffsetDateTime.parse("2026-11-24T09:00:00Z");
+
+        assertThrows(IllegalArgumentException.class,
+                () -> session.movedTo(UUID.randomUUID(), start, start));
+    }
+
+    @Test
     void aCancelledSessionMustNameItsCanceller()
     {
         TeachingSession session = session("2026-11-23T09:00:00Z",

@@ -1,84 +1,67 @@
 <%--
-    Streams the persisted institution configuration as an XML download.
+    Downloads the current institution configuration as XML.
 
-    The file is the exact artifact written by the institution module from the named tree. The
-    download name uses the tree business code so the exported file is easy to identify.
+    The XML is written from the in-memory configuration by InstitutionService.exportXml, which
+    checks the business rules, the schema and a lossless read-back before it returns. When a check
+    fails, nothing is downloaded: the browser goes back to the editor with the reason.
 --%>
 <%@ page contentType="application/xml; charset=UTF-8" pageEncoding="UTF-8"
-         session="false" trimDirectiveWhitespaces="true" %>
-<%@ page import="com.dess.institution.InstitutionSettings" %>
+         trimDirectiveWhitespaces="true" %>
 <%@ page import="com.dess.institution.application.ConfigurationStatus" %>
-<%@ page import="com.dess.institution.application.InstitutionInfo" %>
 <%@ page import="com.dess.institution.application.InstitutionService" %>
+<%@ page import="com.dess.institution.exception.InstitutionException" %>
 <%@ page import="jakarta.enterprise.inject.spi.CDI" %>
-<%@ page import="java.io.IOException" %>
-<%@ page import="java.io.Reader" %>
-<%@ page import="java.nio.charset.StandardCharsets" %>
-<%@ page import="java.nio.file.Files" %>
-<%@ page import="java.nio.file.Path" %>
 <%
     response.setHeader("Cache-Control", "no-store");
     response.setHeader("X-Content-Type-Options", "nosniff");
 
-    Path exportFile;
-
-    try
-    {
-        exportFile = InstitutionSettings.fromEnvironment().configFile().toAbsolutePath().normalize();
-    }
-    catch (RuntimeException error)
-    {
-        response.setStatus(500);
-        response.setContentType("text/plain; charset=UTF-8");
-        out.clearBuffer();
-        out.println("The institution configuration file could not be resolved: " + error.getMessage());
-        return;
-    }
-
-    if (!Files.isRegularFile(exportFile))
-    {
-        response.setStatus(404);
-        response.setContentType("text/plain; charset=UTF-8");
-        out.clearBuffer();
-        out.println("No institution configuration file: " + exportFile);
-        return;
-    }
-
-    String filename = exportFile.getFileName().toString();
+    String failure = null;
+    byte[] xml = null;
+    String filename = "institution.xml";
 
     try
     {
         InstitutionService institutionService = CDI.current().select(InstitutionService.class).get();
 
-        if (institutionService.getStatus() == ConfigurationStatus.READY)
+        if (institutionService.getStatus() != ConfigurationStatus.READY)
         {
-            InstitutionInfo info = institutionService.getInfo();
+            failure = "Nothing to export: the institution is not initialized.";
+        }
+        else
+        {
+            xml = institutionService.exportXml();
+            String code = institutionService.getInfo().code();
 
-            if (info.code() != null && !info.code().isBlank())
+            if (code != null && !code.isBlank())
             {
-                filename = info.code().replaceAll("[^A-Za-z0-9_.-]", "_") + ".xml";
+                filename = code.replaceAll("[^A-Za-z0-9_.-]", "_") + ".xml";
             }
         }
     }
-    catch (RuntimeException ignored)
+    catch (InstitutionException error)
     {
-        // The file name is only cosmetic: fall back to the persisted file name.
+        failure = error.getMessage();
+    }
+    catch (RuntimeException error)
+    {
+        failure = "Export failed: " + error.getMessage();
+    }
+
+    if (failure != null)
+    {
+        session.setAttribute("dess.flash.kind", "error");
+        session.setAttribute("dess.flash.text", failure);
+        response.setContentType("text/html; charset=UTF-8");
+        response.sendRedirect(request.getContextPath() + "/");
+        return;
     }
 
     response.setHeader("Content-Disposition", "attachment; filename=\"" + filename + "\"");
+    out.clearBuffer();
 
-    try (Reader reader = Files.newBufferedReader(exportFile, StandardCharsets.UTF_8))
-    {
-        out.clearBuffer();
-        reader.transferTo(out);
-        out.flush();
-    }
-    catch (IOException error)
-    {
-        response.setStatus(500);
-        response.setContentType("text/plain; charset=UTF-8");
-        out.println("The institution configuration file could not be read: " + error.getMessage());
-    }
+    // The page writer encodes in UTF-8 (see contentType), the same encoding as the export.
+    out.write(new String(xml, java.nio.charset.StandardCharsets.UTF_8));
+    out.flush();
 
     return;
 %>
