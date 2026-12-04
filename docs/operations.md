@@ -122,7 +122,7 @@ same count. The scripts exit 1 when the dump is empty or the database cannot be 
 The rehearsal:
 
 1. runs `mvn -B -ntp clean verify`;
-2. starts the runtime with `run.sh --with-db --skip-build`;
+2. starts the runtime with `run.sh --skip-build`, adding `--with-db` unless `--skip-db` is set;
 3. checks `/api/health`;
 4. checks that `/login` returns HTTP 200;
 5. checks that `/app` without a session redirects instead of leaking a page;
@@ -130,6 +130,14 @@ The rehearsal:
 
 `--skip-tests` builds the WAR without running the suite. Use it only when the suite already ran
 on the same commit.
+
+`--skip-db` uses the database already configured in `.env` instead of starting the Compose
+container. Use it when PostgreSQL runs on the host or in another container.
+
+The evidence block reports the Surefire summary, including skipped tests. A release rehearsal
+should show `Skipped: 0`. When Testcontainers cannot reach Docker, the 73 PostgreSQL tests are
+skipped; run `mvn -B -ntp -Pcontainer-tests test` on a host with a reachable Docker daemon
+before release.
 
 Attach the evidence block to the release task or pull request. A release is not rehearsed until
 the block shows a green health check and the redirect.
