@@ -34,7 +34,8 @@
 #graph,
 #editor,
 #settings,
-#import {
+#import,
+#history {
     scroll-margin-top: calc(var(--dess-header-height) + var(--dess-space-4));
 }
 
@@ -62,6 +63,19 @@
 
 .import-actions {
     margin-top: var(--dess-space-4);
+}
+
+.version-preview {
+    margin-bottom: var(--dess-space-4);
+    padding: var(--dess-space-4);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-left: 4px solid var(--dess-info);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-info-soft);
+}
+
+.version-preview h3 {
+    margin-top: 0;
 }
 
 .nowrap {

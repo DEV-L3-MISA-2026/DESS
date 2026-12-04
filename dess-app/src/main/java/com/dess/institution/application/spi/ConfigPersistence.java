@@ -2,6 +2,9 @@ package com.dess.institution.application.spi;
 
 import com.dess.institution.domain.InstitutionConfig;
 
+import com.dess.institution.application.ConfigVersion;
+
+import java.util.List;
 import java.util.Optional;
 
 /**
@@ -54,4 +57,28 @@ public interface ConfigPersistence
      * @throws com.dess.institution.exception.SchemaViolationException if the data breaks the schema
      */
     InstitutionConfig parse(byte[] data, String sourceName);
+
+    /**
+     * Lists the stored versions, newest first. The newest one is the configuration in use.
+     *
+     * <p>An implementation without history returns an empty list.</p>
+     *
+     * @return the versions, newest first
+     */
+    default List<ConfigVersion> versions()
+    {
+        return List.of();
+    }
+
+    /**
+     * Reads one stored version.
+     *
+     * @param id version identifier from {@link #versions()}
+     * @return the stored configuration, or an empty optional when the version does not exist
+     * @throws com.dess.institution.exception.ConfigurationLoadException if the stored file cannot be read
+     */
+    default Optional<InstitutionConfig> loadVersion(String id)
+    {
+        return Optional.empty();
+    }
 }

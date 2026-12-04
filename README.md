@@ -266,6 +266,8 @@ The page lets you:
 - delete leaf units, unit types and allowed relations;
 - import an XML file: check it first, read the report (line, column and rule for each problem),
   then apply it after a confirmation;
+- see the history of applied configurations (the last 50), preview what restoring one would
+  change, and restore it after a confirmation;
 - reload the XML file, check the configuration and download it as `CODE.xml`.
 
 Every edit goes through the institution services. The module validates the complete
@@ -286,7 +288,8 @@ When WildFly is started with `ops/wildfly/run.sh` from the repository root, the 
 `config/institution.xml` at the repository root. The page shows the resolved absolute path.
 Example files stay on the classpath under `dess-app/src/main/resources/examples/` and are copied
 to that path only when the module is not initialized. Every write is validated, saved
-atomically and preceded by a `.bak` copy of the previous file.
+atomically and preceded by a `.bak` copy of the previous file. A copy of every saved
+configuration is also kept in `institution.xml.history/` next to the file (the last 50).
 
 The frontend is a JSP on purpose: the architecture guard forbids servlet and JPA imports in
 `src/main/java` for the institution module. `index.jsp` calls the CDI producers of the module

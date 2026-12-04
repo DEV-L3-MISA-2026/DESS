@@ -1,6 +1,7 @@
 package com.dess.institution.application.impl;
 
 import com.dess.institution.application.ConfigurationStatus;
+import com.dess.institution.application.ConfigVersion;
 import com.dess.institution.application.ImportPreview;
 import com.dess.institution.application.ImportProblem;
 import com.dess.institution.application.InstitutionInfo;
@@ -10,6 +11,7 @@ import com.dess.institution.domain.ConfigurationDiff;
 import com.dess.institution.domain.InstitutionConfig;
 import com.dess.institution.exception.InstitutionException;
 import com.dess.institution.exception.MalformedXmlException;
+import com.dess.institution.exception.NotFoundException;
 import com.dess.institution.exception.SchemaViolationException;
 import com.dess.institution.exception.XmlIssue;
 import com.dess.institution.exception.ValidationException;
@@ -166,6 +168,35 @@ public final class InstitutionServiceImpl implements InstitutionService
         holder.replace(checked.config());
 
         return checked.preview();
+    }
+
+    @Override
+    public List<ConfigVersion> versions()
+    {
+        return holder.persistence().versions();
+    }
+
+    @Override
+    public ConfigurationDiff previewVersion(String versionId)
+    {
+        return ConfigurationDiff.between(holder.current(), version(versionId));
+    }
+
+    @Override
+    public ConfigurationDiff restoreVersion(String versionId)
+    {
+        InstitutionConfig restored = version(versionId);
+        ConfigurationDiff diff = ConfigurationDiff.between(holder.current(), restored);
+        holder.replace(restored);
+
+        return diff;
+    }
+
+    private InstitutionConfig version(String versionId)
+    {
+        return holder.persistence()
+                     .loadVersion(versionId)
+                     .orElseThrow(() -> new NotFoundException("Version not found: " + versionId));
     }
 
     /**
