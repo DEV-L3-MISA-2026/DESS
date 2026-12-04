@@ -416,7 +416,7 @@ Run the suite from the repository root:
 mvn -B -ntp test
 ```
 
-The suite contains 851 tests: 779 unit tests and 72 PostgreSQL integration tests that use
+The suite contains 852 tests: 779 unit tests and 73 PostgreSQL integration tests that use
 Testcontainers. The default command runs both. Docker must be running and reachable;
 `docker info` should succeed before you start.
 
@@ -424,13 +424,23 @@ The two Maven profiles split the suite when you need one half:
 
 ```bash
 mvn -B -ntp -Punit-tests test       # 779 tests, no Docker needed
-mvn -B -ntp -Pcontainer-tests test  # 72 tests, starts postgres:17-alpine
+mvn -B -ntp -Pcontainer-tests test  # 73 tests, starts postgres:17-alpine
 ```
 
 Every container test uses the same fixed image, `postgres:17-alpine`, defined in
 `dess-app/src/test/java/com/dess/PostgresTestImage.java`. Change the tag there only.
 
-Without Docker, Testcontainers skips the 18 container classes and the default run reports 72
+The MVP journey regression walks institution, people, program enrollment, period, group,
+offering, teaching session, assessment, exam session and result on PostgreSQL. Run it alone
+with:
+
+```bash
+mvn -B -ntp -Pcontainer-tests -Dtest=MvpJourneyIntegrationTest test
+```
+
+A failure names the step that broke, for example `MVP journey failed at step "exam session"`.
+
+Without Docker, Testcontainers skips the 19 container classes and the default run reports 73
 skipped. A skipped test means the database tests did not run; do not treat that run as
 complete.
 
