@@ -5,8 +5,10 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -56,6 +58,7 @@ class BookingPersistenceTest
 {
     private static final OffsetDateTime START = OffsetDateTime.parse("2026-11-25T09:00:00+03:00");
     private static final OffsetDateTime END = OffsetDateTime.parse("2026-11-25T11:00:00+03:00");
+    private static final int CONCURRENCY_ROUNDS = 5;
 
     @Container
     private static final PostgreSQLContainer<?> POSTGRES =
@@ -230,6 +233,102 @@ class BookingPersistenceTest
         assertEquals(1, countRows("booking"));
     }
 
+    @Test
+    void concurrentBookingsForSameStudentGroupOnlyOneWinsAcrossRounds() throws Exception
+    {
+        int attempts = 2;
+        ExecutorService pool = Executors.newFixedThreadPool(attempts);
+
+        try
+        {
+            for (int round = 0; round < CONCURRENCY_ROUNDS; round++)
+            {
+                UUID groupId = UUID.randomUUID();
+                OffsetDateTime startsAt = START.plusDays(round);
+                OffsetDateTime endsAt = END.plusDays(round);
+                CountDownLatch ready = new CountDownLatch(attempts);
+                CountDownLatch go = new CountDownLatch(1);
+                List<Future<Boolean>> futures = new ArrayList<>();
+
+                for (int attempt = 0; attempt < attempts; attempt++)
+                {
+                    int contender = attempt;
+                    futures.add(pool.submit(() ->
+                    {
+                        ready.countDown();
+                        if (!go.await(30, TimeUnit.SECONDS))
+                        {
+                            throw new IllegalStateException("timed out waiting to start booking race");
+                        }
+
+                        try
+                        {
+                            inTransaction(service ->
+                            {
+                                String ownerType = contender == 0
+                                        ? BookingService.TEACHING_SESSION_OWNER
+                                        : BookingService.EXAM_SESSION_OWNER;
+                                service.create(new BookingRequest(ownerType, UUID.randomUUID(),
+                                        startsAt, endsAt,
+                                        List.of(ResourceRef.studentGroup(groupId))));
+                                return null;
+                            });
+                            return true;
+                        }
+                        catch (RuntimeException failure)
+                        {
+                            if (isExpectedGroupConflict(failure, groupId))
+                            {
+                                return false;
+                            }
+                            throw failure;
+                        }
+                    }));
+                }
+
+                boolean allReady = ready.await(30, TimeUnit.SECONDS);
+                go.countDown();
+                assertTrue(allReady, "round " + round + ": workers reached the start gate");
+
+                int successes = 0;
+                for (Future<Boolean> future : futures)
+                {
+                    if (future.get(60, TimeUnit.SECONDS))
+                    {
+                        successes++;
+                    }
+                }
+
+                if (successes == 0)
+                {
+                    // A deadlock can abort both contenders. Retry once to prove that the
+                    // slot is still free and that exactly one booking can take it.
+                    inTransaction(service -> service.create(new BookingRequest(
+                            BookingService.TEACHING_SESSION_OWNER, UUID.randomUUID(),
+                            startsAt, endsAt, List.of(ResourceRef.studentGroup(groupId)))));
+                    successes = 1;
+                }
+
+                assertEquals(1, successes, "round " + round + ": exactly one booking wins");
+                assertEquals(1, countRows("booking"),
+                        "round " + round + ": one booking survives");
+                assertEquals(1, countRows("booking_slot"),
+                        "round " + round + ": one slot survives");
+                assertEquals(1, countGroupSlots(groupId),
+                        "round " + round + ": one slot survives for the contested group");
+
+                try (Connection connection = jdbc(); Statement statement = connection.createStatement())
+                {
+                    statement.execute("TRUNCATE booking_slot, booking, room");
+                }
+            }
+        }
+        finally
+        {
+            pool.shutdownNow();
+        }
+    }
+
 
 @Test
 void studentGroupBookingIsPersistedAndBlocksOverlappingExamBooking() throws Exception
@@ -287,6 +386,40 @@ void databaseRejectsOverlappingStudentGroupSlot() throws Exception
     }
 }
 
+
+    private static boolean isExpectedGroupConflict(Throwable failure, UUID groupId)
+    {
+        String expectedMessage = "the student group " + groupId
+                + " is already booked for this time range";
+        for (Throwable cause = failure; cause != null; cause = cause.getCause())
+        {
+            if (cause instanceof IllegalArgumentException
+                    && expectedMessage.equals(cause.getMessage()))
+            {
+                return true;
+            }
+            if (cause instanceof SQLException sqlException
+                    && ("23P01".equals(sqlException.getSQLState())
+                        || "40P01".equals(sqlException.getSQLState())
+                        || "40001".equals(sqlException.getSQLState())))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private int countGroupSlots(UUID groupId) throws Exception
+    {
+        try (Connection connection = jdbc(); Statement statement = connection.createStatement();
+             ResultSet rs = statement.executeQuery(
+                     "SELECT count(*) FROM booking_slot WHERE resource_type = 'STUDENT_GROUP' "
+                             + "AND resource_id = '" + groupId + "'"))
+        {
+            rs.next();
+            return rs.getInt(1);
+        }
+    }
 
     private UUID createRoom(int capacity) throws Exception
     {

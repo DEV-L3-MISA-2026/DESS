@@ -123,7 +123,7 @@ class ExamTeachingIntegrationTest
                 () -> inTransaction(services ->
                 {
                     services.exam().create(UUID.randomUUID(), roomId,
-                            START.plusMinutes(30), END.plusMinutes(30), "admin");
+                            START.plusMinutes(30), END.plusMinutes(30), "ci-test");
                     return null;
                 }));
 
@@ -195,7 +195,7 @@ class ExamTeachingIntegrationTest
 
         inTransaction(services ->
         {
-            services.exam().create(UUID.randomUUID(), roomId, START, END, "admin");
+            services.exam().create(UUID.randomUUID(), roomId, START, END, "ci-test");
             return null;
         });
 
@@ -244,14 +244,11 @@ class ExamTeachingIntegrationTest
                     new JpaBookingSlotRepository(em),
                     new JpaRoomRepository(em));
             ExamSessionServiceImpl exam = new ExamSessionServiceImpl(
-                    new JpaExamSessionRepository(em),
-                    booking,
+                    new JpaExamSessionRepository(em), booking,
                     new RoomServiceImpl(new JpaRoomRepository(em)),
-                    new PeopleServiceImpl(
-                            new JpaPersonRepository(em),
-                            new JpaStudentRepository(em),
-                            new JpaTeacherRepository(em)),
-                    new JpaSeatAssignmentRepository(em));
+                    new PeopleServiceImpl(new JpaPersonRepository(em),
+                            new JpaStudentRepository(em), new JpaTeacherRepository(em)),
+                        new JpaSeatAssignmentRepository(em));
             T result = call.run(new Services(booking, exam));
             em.getTransaction().commit();
             return result;
