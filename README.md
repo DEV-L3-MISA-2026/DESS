@@ -278,6 +278,10 @@ configuration untouched.
 The page requires a signed-in session and every POST form carries a CSRF token. It still
 assumes a local WildFly instance bound to localhost. Do not expose it on a network.
 
+To write a configuration file, read the
+[institution configuration guide](docs/institution-configuration-guide.md). It describes the
+structure, the rules, a complete example and the common errors.
+
 The XML file path is resolved in this order:
 
 1. system property `dess.institution.config`;
