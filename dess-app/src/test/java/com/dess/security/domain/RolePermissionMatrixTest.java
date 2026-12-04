@@ -83,6 +83,8 @@ class RolePermissionMatrixTest
             RoleCatalog.ACADEMIC_WRITE,
             RoleCatalog.SCHEDULING_READ,
             RoleCatalog.SCHEDULING_WRITE,
+            RoleCatalog.ASSESSMENT_READ,
+            RoleCatalog.ASSESSMENT_WRITE,
             RoleCatalog.SECURITY_MANAGE,
             "nimporte:quelle:action"
     })
@@ -101,7 +103,8 @@ class RolePermissionMatrixTest
             RoleCatalog.INSTITUTION_READ,
             RoleCatalog.PEOPLE_READ,
             RoleCatalog.ACADEMIC_READ,
-            RoleCatalog.SCHEDULING_READ
+            RoleCatalog.SCHEDULING_READ,
+            RoleCatalog.ASSESSMENT_READ
     })
     void professeur_a_les_permissions_de_lecture(String permissionCode)
     {
@@ -119,6 +122,7 @@ class RolePermissionMatrixTest
             RoleCatalog.PEOPLE_WRITE,
             RoleCatalog.ACADEMIC_WRITE,
             RoleCatalog.SCHEDULING_WRITE,
+            RoleCatalog.ASSESSMENT_WRITE,
             RoleCatalog.SECURITY_MANAGE,
             "action:inconnue"
     })
@@ -136,7 +140,8 @@ class RolePermissionMatrixTest
     @ValueSource(strings = {
             RoleCatalog.INSTITUTION_READ,
             RoleCatalog.ACADEMIC_READ,
-            RoleCatalog.SCHEDULING_READ
+            RoleCatalog.SCHEDULING_READ,
+            RoleCatalog.ASSESSMENT_READ
     })
     void etudiant_a_les_permissions_de_lecture(String permissionCode)
     {
@@ -151,6 +156,7 @@ class RolePermissionMatrixTest
             RoleCatalog.PEOPLE_WRITE,
             RoleCatalog.ACADEMIC_WRITE,
             RoleCatalog.SCHEDULING_WRITE,
+            RoleCatalog.ASSESSMENT_WRITE,
             RoleCatalog.SECURITY_MANAGE,
             "action:inconnue"
     })
@@ -268,5 +274,61 @@ class RolePermissionMatrixTest
         Role roleSansPerms = new Role("CODE", "Nom", null);
         assertNotNull(roleSansPerms.permissions());
         assertTrue(roleSansPerms.permissions().isEmpty());
+    }
+
+    // =========================================================================
+    // 8. Rôles limités à un seul module (Issue #72)
+    // =========================================================================
+
+    @Test
+    @DisplayName("Un rôle limité au module scheduling n'accorde aucune autre permission")
+    void role_limite_a_un_module_n_accorde_que_ce_module()
+    {
+        Role schedulingOnly = RoleCatalog.forModule("scheduling", true);
+        UserAccount scheduler = new UserAccount(
+                "u-sched",
+                "scheduler",
+                "Planificateur",
+                "hash",
+                true,
+                Set.of(schedulingOnly)
+        );
+
+        assertTrue(authzService.isPermitted(scheduler, RoleCatalog.SCHEDULING_READ));
+        assertTrue(authzService.isPermitted(scheduler, RoleCatalog.SCHEDULING_WRITE));
+
+        assertFalse(authzService.isPermitted(scheduler, RoleCatalog.INSTITUTION_READ));
+        assertFalse(authzService.isPermitted(scheduler, RoleCatalog.PEOPLE_READ));
+        assertFalse(authzService.isPermitted(scheduler, RoleCatalog.ACADEMIC_READ));
+        assertFalse(authzService.isPermitted(scheduler, RoleCatalog.ASSESSMENT_READ));
+        assertFalse(authzService.isPermitted(scheduler, RoleCatalog.SECURITY_MANAGE));
+    }
+
+    @Test
+    @DisplayName("Un rôle lecture seule sur un module refuse l'écriture")
+    void role_module_lecture_seule_refuse_ecriture()
+    {
+        Role assessmentReader = RoleCatalog.forModule("assessment", false);
+        UserAccount reader = new UserAccount(
+                "u-assess",
+                "assess.reader",
+                "Lecteur Examens",
+                "hash",
+                true,
+                Set.of(assessmentReader)
+        );
+
+        assertTrue(authzService.isPermitted(reader, RoleCatalog.ASSESSMENT_READ));
+        assertFalse(authzService.isPermitted(reader, RoleCatalog.ASSESSMENT_WRITE));
+        assertFalse(authzService.isPermitted(reader, RoleCatalog.ACADEMIC_READ));
+    }
+
+    @Test
+    @DisplayName("forModule rejette un nom de module inconnu ou vide")
+    void for_module_rejette_module_invalide()
+    {
+        assertThrows(IllegalArgumentException.class, () -> RoleCatalog.forModule(null, false));
+        assertThrows(IllegalArgumentException.class, () -> RoleCatalog.forModule("  ", true));
+        assertThrows(IllegalArgumentException.class, () -> RoleCatalog.forModule("unknown", false));
     }
 }
