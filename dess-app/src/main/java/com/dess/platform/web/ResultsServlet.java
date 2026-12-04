@@ -1,8 +1,6 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -114,7 +112,7 @@ public class ResultsServlet extends HttpServlet
         catch (IllegalArgumentException exception)
         {
             Web.flash(request, "error", "Enter a valid assessment id.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
             return;
         }
 
@@ -134,7 +132,7 @@ public class ResultsServlet extends HttpServlet
             Web.flash(request, "error", exception.getMessage());
         }
 
-        response.sendRedirect(request.getContextPath() + LIST_PATH);
+        Web.redirect(request, response, LIST_PATH);
     }
 
     private void showPage(HttpServletRequest request, HttpServletResponse response)
@@ -148,12 +146,11 @@ public class ResultsServlet extends HttpServlet
 
         // Results belong to an assessment, not to a session. Count once per
         // assessment so two sessions of the same assessment share the number.
-        Map<UUID, Integer> recordedByAssessment = new HashMap<>();
-        for (ExamSession session : allSessions)
-        {
-            recordedByAssessment.computeIfAbsent(session.assessmentId(),
-                    assessmentId -> resultService.listByAssessment(assessmentId).size());
-        }
+        Map<UUID, Integer> recordedByAssessment = allSessions.stream()
+                .map(ExamSession::assessmentId)
+                .distinct()
+                .collect(Collectors.toMap(id -> id,
+                        id -> resultService.listByAssessment(id).size()));
 
         List<ResultRow> sessions = allSessions.stream()
                 .map(session -> {
@@ -165,18 +162,18 @@ public class ResultsServlet extends HttpServlet
                             Web.moment(session.endsAt()),
                             roomLabels.getOrDefault(session.roomId(), "Unknown room"),
                             session.candidatePersonIds().size(),
-                            Badge.of(progress.tone(), progress.label()));
+                            Badge.of(progress.tone(), progress.label()),
+                            session.id().toString(),
+                            !session.isCancelled());
                 })
                 .toList();
 
         Map<UUID, String> assessmentLabels =
                 AssessmentPresentation.labels(assessmentService.list());
 
-        List<PublicationRow> publications = new ArrayList<>();
-        for (UUID assessmentId : distinctAssessmentIds(allSessions))
-        {
-            publications.add(publicationRow(assessmentId, assessmentLabels));
-        }
+        List<PublicationRow> publications = distinctAssessmentIds(allSessions).stream()
+                .map(assessmentId -> publicationRow(assessmentId, assessmentLabels))
+                .toList();
 
         ResultsView view = new ResultsView(sessions, publications,
                 Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE));
@@ -186,15 +183,7 @@ public class ResultsServlet extends HttpServlet
 
     private static List<UUID> distinctAssessmentIds(List<ExamSession> sessions)
     {
-        List<UUID> ids = new ArrayList<>();
-        for (ExamSession session : sessions)
-        {
-            if (!ids.contains(session.assessmentId()))
-            {
-                ids.add(session.assessmentId());
-            }
-        }
-        return ids;
+        return sessions.stream().map(ExamSession::assessmentId).distinct().toList();
     }
 
     private PublicationRow publicationRow(UUID assessmentId, Map<UUID, String> assessmentLabels)

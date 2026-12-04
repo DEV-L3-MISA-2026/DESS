@@ -264,14 +264,9 @@ public record InstitutionConfig(
      */
     public InstitutionConfig replaceUnit(OrganizationalUnit updated)
     {
-        List<OrganizationalUnit> copy = new ArrayList<>(units.size());
-
-        for (OrganizationalUnit unit : units)
-        {
-            copy.add(unit.id().equals(updated.id()) ? updated : unit);
-        }
-
-        return withUnits(copy);
+        return withUnits(units.stream()
+                .map(unit -> unit.id().equals(updated.id()) ? updated : unit)
+                .toList());
     }
 
     /**
@@ -282,14 +277,9 @@ public record InstitutionConfig(
      */
     public InstitutionConfig replaceType(UnitTypeDefinition updated)
     {
-        List<UnitTypeDefinition> copy = new ArrayList<>(unitTypes.size());
-
-        for (UnitTypeDefinition type : unitTypes)
-        {
-            copy.add(type.code().equals(updated.code()) ? updated : type);
-        }
-
-        return withUnitTypes(copy);
+        return withUnitTypes(unitTypes.stream()
+                .map(type -> type.code().equals(updated.code()) ? updated : type)
+                .toList());
     }
 
     private static void collectDescendants(Map<String, List<OrganizationalUnit>> byParent, String unitId,

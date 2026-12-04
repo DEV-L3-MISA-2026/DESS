@@ -4,10 +4,10 @@ import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
@@ -133,13 +133,12 @@ public class ExamSessionServiceImpl implements ExamSessionService
             throw new IllegalArgumentException(
                     "person " + personId + " is not a candidate of this session");
         }
-        for (SeatAssignment taken : seats.findBySessionId(sessionId))
+        boolean taken = seats.findBySessionId(sessionId).stream()
+                .anyMatch(seat -> seat.seatNumber() == seatNumber && seat.personId() != personId);
+        if (taken)
         {
-            if (taken.seatNumber() == seatNumber && taken.personId() != personId)
-            {
-                throw new ExamSessionConflictException(
-                        "seat " + seatNumber + " is already assigned in this session");
-            }
+            throw new ExamSessionConflictException(
+                    "seat " + seatNumber + " is already assigned in this session");
         }
         return seats.save(new SeatAssignment(sessionId, personId, seatNumber));
     }
@@ -230,12 +229,10 @@ public class ExamSessionServiceImpl implements ExamSessionService
 
     private void reserve(ExamSession session, List<Long> invigilatorPersonIds)
     {
-        List<ResourceRef> resources = new ArrayList<>();
-        resources.add(ResourceRef.room(session.roomId()));
-        for (Long personId : invigilatorPersonIds)
-        {
-            resources.add(ResourceRef.personId(personId));
-        }
+        List<ResourceRef> resources = Stream.concat(
+                        Stream.of(ResourceRef.room(session.roomId())),
+                        invigilatorPersonIds.stream().map(ResourceRef::personId))
+                .toList();
 
         for (ResourceRef resource : resources)
         {
@@ -258,13 +255,9 @@ public class ExamSessionServiceImpl implements ExamSessionService
 
     private void cancelActiveBooking(UUID sessionId)
     {
-        for (Booking booking : bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER, sessionId))
-        {
-            if (booking.status() == BookingStatus.ACTIVE)
-            {
-                bookingService.cancel(booking.id());
-            }
-        }
+        bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER, sessionId).stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .forEach(booking -> bookingService.cancel(booking.id()));
     }
 
     /**
@@ -336,25 +329,16 @@ public class ExamSessionServiceImpl implements ExamSessionService
     private Booking findConflict(ResourceRef resource, OffsetDateTime startsAt,
                                  OffsetDateTime endsAt)
     {
-        for (Booking booking : bookingService.findAll())
-        {
-            if (booking.status() != BookingStatus.ACTIVE)
-            {
-                continue;
-            }
-            for (BookingSlot slot : bookingService.findSlotsByBookingId(booking.id()))
-            {
-                if (slot.status() == BookingStatus.ACTIVE
-                        && slot.resourceType().equals(resource.typeName())
-                        && slot.resourceId().equals(resource.id())
-                        && slot.startsAt().isBefore(endsAt)
-                        && slot.endsAt().isAfter(startsAt))
-                {
-                    return booking;
-                }
-            }
-        }
-        return null;
+        return bookingService.findAll().stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .filter(booking -> bookingService.findSlotsByBookingId(booking.id()).stream()
+                        .anyMatch(slot -> slot.status() == BookingStatus.ACTIVE
+                                && slot.resourceType().equals(resource.typeName())
+                                && slot.resourceId().equals(resource.id())
+                                && slot.startsAt().isBefore(endsAt)
+                                && slot.endsAt().isAfter(startsAt)))
+                .findFirst()
+                .orElse(null);
     }
 
     private String describe(ResourceRef resource)

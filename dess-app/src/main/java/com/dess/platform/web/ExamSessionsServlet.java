@@ -6,7 +6,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -99,13 +98,13 @@ public class ExamSessionsServlet extends HttpServlet
             throws ServletException, IOException
     {
         Map<String, String> form = readSessionForm(request);
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> errors = Web.errors();
 
         try
         {
-            UUID assessmentId = parseUuid(form.get("assessmentId"), "assessment", errors,
+            UUID assessmentId = Web.parseUuid(form.get("assessmentId"), "assessment", errors,
                     "assessmentId");
-            UUID roomId = parseUuid(form.get("roomId"), "room", errors, "roomId");
+            UUID roomId = Web.parseUuid(form.get("roomId"), "room", errors, "roomId");
             OffsetDateTime startsAt = parseDateTime(form.get("startsAt"), "start", errors,
                     "startsAt");
             OffsetDateTime endsAt = parseDateTime(form.get("endsAt"), "end", errors, "endsAt");
@@ -128,7 +127,7 @@ public class ExamSessionsServlet extends HttpServlet
                     startsAt, endsAt, invigilators,
                     Web.currentUser(request).getUsername());
             Web.flash(request, "success", "Exam session " + session.id() + " was scheduled.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (ExamSessionConflictException exception)
         {
@@ -147,14 +146,12 @@ public class ExamSessionsServlet extends HttpServlet
     private void assignInvigilators(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("sessionId", Web.param(request, "sessionId"));
-        form.put("invigilators", Web.param(request, "invigilators"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "sessionId", "invigilators");
+        Map<String, String> errors = Web.errors();
 
         try
         {
-            UUID sessionId = parseUuid(form.get("sessionId"), "session", errors, "sessionId");
+            UUID sessionId = Web.parseUuid(form.get("sessionId"), "session", errors, "sessionId");
             List<Long> invigilators = parseInvigilators(form.get("invigilators"), errors,
                     "invigilators");
 
@@ -167,7 +164,7 @@ public class ExamSessionsServlet extends HttpServlet
 
             examSessionService.withInvigilators(sessionId, invigilators);
             Web.flash(request, "success", "Invigilators were updated.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (ExamSessionConflictException exception)
         {
@@ -186,11 +183,10 @@ public class ExamSessionsServlet extends HttpServlet
     private void cancelSession(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("sessionId", Web.param(request, "sessionId"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "sessionId");
+        Map<String, String> errors = Web.errors();
 
-        UUID sessionId = parseUuid(form.get("sessionId"), "session", errors, "sessionId");
+        UUID sessionId = Web.parseUuid(form.get("sessionId"), "session", errors, "sessionId");
 
         if (!errors.isEmpty())
         {
@@ -209,36 +205,12 @@ public class ExamSessionsServlet extends HttpServlet
             Web.flash(request, "error", exception.getMessage());
         }
 
-        response.sendRedirect(request.getContextPath() + LIST_PATH);
+        Web.redirect(request, response, LIST_PATH);
     }
 
     private Map<String, String> readSessionForm(HttpServletRequest request)
     {
-        Map<String, String> form = Web.form();
-        form.put("assessmentId", Web.param(request, "assessmentId"));
-        form.put("roomId", Web.param(request, "roomId"));
-        form.put("startsAt", Web.param(request, "startsAt"));
-        form.put("endsAt", Web.param(request, "endsAt"));
-        form.put("invigilators", Web.param(request, "invigilators"));
-        return form;
-    }
-
-    private UUID parseUuid(String value, String label, Map<String, String> errors, String field)
-    {
-        if (value == null || value.isBlank())
-        {
-            errors.put(field, "Enter the " + label + " id.");
-            return null;
-        }
-        try
-        {
-            return UUID.fromString(value);
-        }
-        catch (IllegalArgumentException exception)
-        {
-            errors.put(field, "Enter a valid " + label + " id.");
-            return null;
-        }
+        return Web.form(request, "assessmentId", "roomId", "startsAt", "endsAt", "invigilators");
     }
 
     private OffsetDateTime parseDateTime(String value, String label,

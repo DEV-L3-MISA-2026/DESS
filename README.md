@@ -22,7 +22,7 @@ baseline is in [docs/design/](docs/design/).
 | Institution module | Working: XML config, validation, graph editor and export. |
 | Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks, request filtering and email invitations. Accounts and invitations are stored in PostgreSQL. |
 | People, academic, scheduling | Working through JSP pages: lists and create forms backed by JPA. |
-| Assessment | Working through the application layer and JPA: assessment definitions, eligibility, results and exam sessions with seating and invigilation. Result entry has no page yet. |
+| Assessment | Working through the application layer, JSP pages and JPA: assessment definitions, eligibility, bulk result entry and correction, and exam sessions with seating and invigilation. |
 | JPA entities | Implemented for people, academic, scheduling, assessment and security. Flyway owns the schema. |
 | Web interface | JSP pages under `WEB-INF/views/` served by Java servlets, plus the institution editor. |
 | HTTP endpoints | `/api/health` and the JSON auth endpoints remain as small technical endpoints. There is no domain REST API. |
@@ -40,6 +40,7 @@ baseline is in [docs/design/](docs/design/).
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Delivery lifecycle, MVP schedule and milestone horizons. |
 | [docs/PMP.md](docs/PMP.md) | Two-week MVP plan. |
 | [docs/architecture_farany.md](docs/architecture_farany.md) | Architecture summary. |
+| [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments and teaching sessions. |
 | [docs/design/](docs/design/) | UI/UX design system, tokens, components, page specifications and UX rules. |
 
 ## Repository layout
@@ -124,7 +125,7 @@ cp .env.example .env
 | `DESS_DB_PASSWORD` | none | Database password; required by migrations and datasource setup |
 | `WILDFLY_HOME` | none | WildFly installation directory |
 | `WILDFLY_PORT_OFFSET` | `0` | Shifts every WildFly port; `100` moves HTTP 8080 to 8180 and management 9990 to 10090 |
-| `POSTGRES_JDBC_VERSION` | `42.7.7` | Optional JDBC driver version for the WildFly module installer |
+| `POSTGRES_JDBC_VERSION` | `42.7.15` | Optional JDBC driver version for the WildFly module installer |
 | `DESS_ADMIN_PASSWORD` | none | Password of the initial `admin` account. No account is created when it is unset |
 | `DESS_PROFESSOR_PASSWORD` | none | Password of the initial `professor` account. No account is created when it is unset |
 | `DESS_INSTITUTION_CONFIG` | `config/institution.xml` | Institution XML file used by the graph editor |
@@ -332,10 +333,26 @@ Run Flyway at any time:
 `clean` is destructive. It drops the application tables and `flyway_schema_history`, so run
 `./ops/db/migrate.sh` afterwards to rebuild the schema. It exists for local development only.
 
+To load a complete teaching-path demo, run:
+
+```bash
+./ops/dev/seed-teaching-path.sh
+```
+
+The script applies Flyway migrations when the teaching-path schema is missing, then inserts one
+period, group, two students, course, teacher, offering, assignment, room and session with its
+booking. The ids are fixed and the inserts are idempotent, so rerunning the script does not
+duplicate rows. See [`docs/teaching-path.md`](docs/teaching-path.md) for the seeded values.
+
 Applied migrations are immutable. Never edit a file that a database has already applied: Flyway
 stores a checksum and rejects the changed file with a validation error. Add a new migration
 instead. If a local database was already migrated from an older version of the files, run
 `./ops/db/migrate.sh clean` once and then `./ops/db/migrate.sh`.
+
+Two migrations must never share a version. `MigrationVersionGuardTest` fails the build before
+Flyway runs and names both files when they do. A migration must also sort after every migration
+a database has already applied. Flyway refuses an older version at migration time; rename the
+new file to a later version when it was never applied, or add a new migration when it was.
 
 Extra arguments are passed to Maven:
 
@@ -363,6 +380,25 @@ docker network connect postgres_default dess-postgres
 
 Set `DESS_SKIP_DB_PORT_CHECK=1` to skip the check when the port is reachable from Java but not
 from Bash.
+
+## Tests
+
+Run the suite from the repository root:
+
+```bash
+mvn -B -ntp test
+```
+
+The suite contains unit tests and PostgreSQL integration tests that use Testcontainers. Docker
+must be running and reachable; `docker info` should succeed before you start. With Docker, the
+run reports 718 tests and 0 skipped. Without Docker, Testcontainers skips the 18 integration
+classes, and the run reports 67 skipped; those database tests did not run, so do not treat that
+run as complete.
+
+CI runs `mvn -B -ntp verify` on every pull request and every push to `main` and `dev`. The
+GitHub runner has Docker, so the container tests run there too. The final `Tests run:` line in
+the job log records the count; a skipped test in a green CI run means Testcontainers could not
+start and the database tests did not run.
 
 ## Persistence
 

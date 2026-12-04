@@ -143,11 +143,13 @@ here.
 
 The `/app/examinations` page stays a read-only list with a link to the
 management page. The `/app/results` page lists each session with the number
-of results recorded for its assessment. Result entry and correction exist in
-the application layer but have no page yet, so the page never shows a mark
-that was not stored. The `/app/exam-sessions` page schedules sessions, finds
-one by a case-insensitive substring of its id, replaces invigilators and
-cancels a session after a confirmation dialog. It shows a session only
+of results recorded for its assessment and links each active session to
+`/app/results/entry`, which enters or corrects one result per linked candidate.
+An existing result links to `/app/results/detail?id=…`, which shows the stored
+value, who entered it, when it was last updated and every correction in order.
+The pages never show a mark that was not stored. The `/app/exam-sessions` page
+schedules sessions, finds one by a case-insensitive substring of its id,
+replaces invigilators and cancels a session after a confirmation dialog. It shows a session only
 after the server stored it. Write actions require `academic:write`, use
 the shared CSRF token, follow Post/Redirect/Get and keep entered values on
 validation errors. Cancelling releases the active booking and removes the
@@ -176,8 +178,9 @@ session in the same transaction.
 
 - Booking a student group: the `ExamSession` model has no group field
   yet, so only the room and the invigilators are reserved.
-- The `/app/results` page lists sessions and recorded-result counts. Result
-  entry, correction and candidate-level lists have no page yet.
+- The `/app/results/entry` page enters and corrects results for one session's
+  candidates, and `/app/results/detail` opens one stored result with its
+  correction trail. There is still no candidate-level result list.
 - Integration tests against PostgreSQL through Testcontainers; the
   service tests use in-memory fakes, and the Flyway migration is applied
   separately during local setup.
