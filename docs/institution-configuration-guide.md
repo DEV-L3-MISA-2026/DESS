@@ -18,7 +18,9 @@ produces.
 | Backup | the previous file is kept as `institution.xml.bak` |
 | History | every saved file is copied to `institution.xml.history/` (the last 50) |
 
-You can load a file in two ways:
+On first launch, the **setup assistant** (`/app/institution/setup`) writes the file for you from
+five guided steps, and it edits the architecture later. To load a file you wrote, there are two
+ways:
 
 - **Import XML** on the institution structure page. The file is checked first, and nothing
   changes until you apply it. This is the recommended way.

@@ -192,6 +192,30 @@ public final class InstitutionServiceImpl implements InstitutionService
         return diff;
     }
 
+    @Override
+    public InstitutionConfig readXml(byte[] xml, String sourceName)
+    {
+        return holder.persistence().parse(xml, sourceName == null ? "XML" : sourceName);
+    }
+
+    @Override
+    public ValidationReport validate(InstitutionConfig candidate)
+    {
+        return new ValidationReport(InstitutionValidator.validate(Objects.requireNonNull(candidate, "candidate")));
+    }
+
+    @Override
+    public ConfigurationDiff replace(InstitutionConfig candidate)
+    {
+        Objects.requireNonNull(candidate, "candidate");
+        InstitutionConfig base = holder.currentIfAny()
+                                       .orElse(InstitutionConfig.empty(candidate.id(), "", "", null));
+        ConfigurationDiff diff = ConfigurationDiff.between(base, candidate);
+        holder.replace(candidate);
+
+        return diff;
+    }
+
     private InstitutionConfig version(String versionId)
     {
         return holder.persistence()

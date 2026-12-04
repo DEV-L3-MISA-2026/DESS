@@ -256,6 +256,10 @@ development tool, not a production interface.
 
 The page lets you:
 
+- set up the institution on first launch with the setup assistant (`/app/institution/setup`):
+  details, unit types (optionally from a template), the relation matrix, the first units, then a
+  review before anything is saved. The same assistant edits the architecture later;
+
 - create a named tree, or copy one of the bundled XML examples;
 - manage unit types and allowed relations in two panels at the top of the page;
 - see the hierarchy as an SVG tree;
