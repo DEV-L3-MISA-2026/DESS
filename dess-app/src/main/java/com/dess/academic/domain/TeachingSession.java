@@ -111,6 +111,19 @@ public record TeachingSession(
                 cancelledBy, cancelledAt);
     }
 
+    /**
+     * @param roomId new room
+     * @param startsAt inclusive start of the new range
+     * @param endsAt exclusive end of the new range
+     * @return a copy in the new room and range, keeping the identity and creator
+     */
+    public TeachingSession movedTo(UUID roomId, OffsetDateTime startsAt,
+                                   OffsetDateTime endsAt)
+    {
+        return new TeachingSession(id, courseOfferingId, roomId, startsAt, endsAt,
+                createdAt, createdBy, status, cancelledBy, cancelledAt);
+    }
+
     /** @return true when the session was cancelled */
     public boolean isCancelled()
     {
