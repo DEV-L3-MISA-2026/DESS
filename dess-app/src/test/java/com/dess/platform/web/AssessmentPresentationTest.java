@@ -52,6 +52,17 @@ class AssessmentPresentationTest
                 () -> AssessmentPresentation.label(KNOWN_ID, null));
     }
 
+    @Test
+    void typeLabelsAreReadable()
+    {
+        assertEquals("Exam", AssessmentPresentation.typeLabel(AssessmentType.EXAM));
+        assertEquals("Test", AssessmentPresentation.typeLabel(AssessmentType.TEST));
+        assertEquals("Practical",
+                AssessmentPresentation.typeLabel(AssessmentType.PRACTICAL));
+        assertThrows(NullPointerException.class,
+                () -> AssessmentPresentation.typeLabel(null));
+    }
+
     private static Assessment assessment(UUID id, String title)
     {
         return new Assessment(id, UUID.randomUUID(), title, AssessmentType.EXAM,

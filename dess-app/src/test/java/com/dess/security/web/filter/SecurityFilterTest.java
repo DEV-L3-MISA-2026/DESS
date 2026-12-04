@@ -171,6 +171,8 @@ class SecurityFilterTest
         assertEquals(RoleCatalog.SCHEDULING_READ, filter.requiredPermission("/app/scheduling", "GET"));
         assertEquals(RoleCatalog.SCHEDULING_WRITE, filter.requiredPermission("/app/scheduling", "POST"));
 
+        assertEquals(RoleCatalog.ASSESSMENT_READ, filter.requiredPermission("/app/assessments", "GET"));
+        assertEquals(RoleCatalog.ASSESSMENT_WRITE, filter.requiredPermission("/app/assessments", "POST"));
         assertEquals(RoleCatalog.ASSESSMENT_READ, filter.requiredPermission("/app/exam-sessions", "GET"));
         assertEquals(RoleCatalog.ASSESSMENT_WRITE, filter.requiredPermission("/app/exam-sessions/seating", "POST"));
         assertEquals(RoleCatalog.ASSESSMENT_READ, filter.requiredPermission("/app/examinations", "GET"));

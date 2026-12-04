@@ -417,10 +417,10 @@ mvn -B -ntp test
 ```
 
 The suite contains unit tests and PostgreSQL integration tests that use Testcontainers. Docker
-must be running and reachable; `docker info` should succeed before you start. With Docker, the
-run reports 730 tests and 0 skipped. Without Docker, Testcontainers skips the 18 integration
-classes, and the run reports 68 skipped; those database tests did not run, so do not treat that
-run as complete.
+must be running and reachable; `docker info` should succeed before you start. The suite contains
+851 tests. With Docker, the integration classes run and the run reports 0 skipped. Without
+Docker, Testcontainers skips the 18 integration classes, and the run reports 72 skipped; those
+database tests did not run, so do not treat that run as complete.
 
 CI runs `mvn -B -ntp verify` on every pull request and every push to `main` and `dev`. The
 GitHub runner has Docker, so the container tests run there too. The final `Tests run:` line in

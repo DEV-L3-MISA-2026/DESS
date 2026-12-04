@@ -62,10 +62,10 @@ supply its duration.
 ## Links to other modules
 
 - The assessment is linked to a course id, checked through
-  `CourseService`. The academic module has no course offering yet,
-  so there is no offering link. When a course offering lands, the
-  link should move to the offering id, and the eligibility check
-  should require an enrollment for that offering.
+  `CourseService`. Course offerings now exist in the academic
+  module, but the assessment link has not moved to an offering yet.
+  Until it does, eligibility keeps using the program-enrollment
+  rule, and the offering-enrollment check of #111 stays blocked.
 - The student is a numeric person id, as in the exam session model.
   Eligibility uses `PeopleService` and `ProgramEnrollmentService`
   only. The module never reads the academic or people tables or
@@ -141,6 +141,14 @@ the replacement list. `withCandidates` only updates the session;
 candidate eligibility is checked by the assessment definitions work, not
 here.
 
+The `/app/assessments` page lists every definition with its course, type,
+maximum score, duration and status, and creates a new definition. Reading
+needs `assessment:read`; creating needs `assessment:write`, so professors
+and students see a read-only list and the server refuses their POST. A failed
+creation returns HTTP 400 with the entered values and a field-error summary.
+A created definition is stored through the application service before the
+page redirects, so it is visible after a reload.
+
 The `/app/examinations` page stays a read-only list with a link to the
 management page. The `/app/results` page lists each session with the number
 of results recorded for its assessment and links each active session to
@@ -150,7 +158,7 @@ value, who entered it, when it was last updated and every correction in order.
 The pages never show a mark that was not stored. The `/app/exam-sessions` page
 schedules sessions, finds one by a case-insensitive substring of its id,
 replaces invigilators and cancels a session after a confirmation dialog. It shows a session only
-after the server stored it. Write actions require `academic:write`, use
+after the server stored it. Write actions require `assessment:write`, use
 the shared CSRF token, follow Post/Redirect/Get and keep entered values on
 validation errors. Cancelling releases the active booking and removes the
 session in the same transaction.
@@ -184,45 +192,26 @@ session in the same transaction.
 - Integration tests against PostgreSQL through Testcontainers; the
   service tests use in-memory fakes, and the Flyway migration is applied
   separately during local setup.
-- The assessment link should move from course id to course offering id
-  when the academic module adds course offerings.
+- The assessment link should move from course id to course offering id.
+  Offerings exist, but this link has not moved yet.
 
-## Blocked: issues #106 and #111 (course offerings, issue #18)
+## Blocked: issues #106 and #111
 
-These two issues are NOT implemented in this batch, and no code was
-written for them. The blocker is issue #18, "CourseOffering: course,
-period and groups", which is OPEN and assigned to NiainaGilbert.
+Course offerings now exist: `CourseOffering` links a course, a period and
+student groups. `Assessment` still stores a `courseId`, not an offering id,
+and `AcademicPeriod` still has only an academic year and a term, with no
+start or end date. Therefore:
 
-What is missing, verified on `dev`:
+- #106 (assessment date inside its academic period) cannot resolve the
+  period from an offering or name its boundaries, because the assessment
+  has no offering and the period has no dates.
+- #111 (eligibility must check the offering enrollment) cannot require an
+  offering enrollment, because the assessment is not linked to an
+  offering. The program-enrollment rule stays as the available proxy, and
+  `NO_OFFERING_ENROLLMENT` remains a documented placeholder.
 
-- There is no `CourseOffering` class anywhere in the codebase, and
-  the academic pages state that offerings are not implemented yet.
-- `AcademicPeriod` has no start or end date (only `academicYear` and
-  `term`), so there are no period boundaries to check a date against.
-- `Course` has no link to a period.
-- `Assessment` itself has no date; the date of an assessment lives on
-  `ExamSession.startsAt`/`endsAt`, which Christian owns.
-
-What this blocks:
-
-- #106 (assessment date inside its academic period): the issue asks to
-  resolve the period from the offering and reject a date outside it,
-  naming the period boundaries. Without an offering, there is no period
-  to resolve and no boundaries to name.
-- #111 (eligibility must check the offering enrollment): the issue asks
-  to require an enrollment for the offering once #18 and #19 land (#19
-  is also OPEN, assigned to NiainaGilbert). The program-enrollment check
-  stays as the second rule, and the distinct reason code for the
-  offering failure, `NO_OFFERING_ENROLLMENT`, already exists in
-  `EligibilityReason` as a documented placeholder. It is never returned
-  until #18 lands.
-
-What will unblock them: #18 landing on `dev` (a `CourseOffering` with a
-course, a period with start/end dates, and groups), plus #19 for #111.
-When that happens, the assessment link should move from course id to
-offering id, the period check of #106 and the offering-enrollment check
-of #111 can be written against the real offering, and
-`NO_OFFERING_ENROLLMENT` starts being returned. No offering model was
-invented inside the assessment module, and the offering-enrollment check
-was NOT faked against `GroupEnrollment`: group enrollment and offering
-enrollment are different concepts.
+Both issues stay open until the assessment-to-offering link and the period
+boundaries are decided and implemented. No offering model was invented
+inside the assessment module, and the offering-enrollment check was not
+faked against `GroupEnrollment`: group enrollment and offering enrollment
+are different concepts.
