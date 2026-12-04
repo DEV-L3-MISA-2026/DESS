@@ -50,6 +50,12 @@
                     <a class="dess-nav-link" href="${ctx}/app/academic"
                        ${active == 'academic' ? 'aria-current="page"' : ''}>Academic</a>
                 </li>
+            </c:if>
+            <c:if test="${sessionUser.isPermitted('assessment:read')}">
+                <li>
+                    <a class="dess-nav-link" href="${ctx}/app/assessments"
+                       ${active == 'assessments' ? 'aria-current="page"' : ''}>Assessments</a>
+                </li>
                 <li>
                     <a class="dess-nav-link" href="${ctx}/app/examinations"
                        ${active == 'examinations' ? 'aria-current="page"' : ''}>Examinations</a>

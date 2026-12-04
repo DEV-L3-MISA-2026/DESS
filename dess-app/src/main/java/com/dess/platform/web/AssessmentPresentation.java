@@ -1,6 +1,7 @@
 package com.dess.platform.web;
 
 import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.AssessmentType;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -58,5 +59,22 @@ public final class AssessmentPresentation
         Objects.requireNonNull(labels, "labels is required");
 
         return labels.getOrDefault(assessmentId, UNKNOWN_LABEL);
+    }
+
+    /**
+     * @param type assessment type
+     * @return the label shown in the interface
+     * @throws NullPointerException when the type is null
+     */
+    public static String typeLabel(AssessmentType type)
+    {
+        Objects.requireNonNull(type, "type is required");
+
+        return switch (type)
+        {
+            case EXAM -> "Exam";
+            case TEST -> "Test";
+            case PRACTICAL -> "Practical";
+        };
     }
 }

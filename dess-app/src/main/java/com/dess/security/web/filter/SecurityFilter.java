@@ -123,7 +123,8 @@ public class SecurityFilter implements Filter
         {
             return readOnly ? RoleCatalog.SCHEDULING_READ : RoleCatalog.SCHEDULING_WRITE;
         }
-        if (matchesArea(path, "/app/exam-sessions")
+        if (matchesArea(path, "/app/assessments")
+                || matchesArea(path, "/app/exam-sessions")
                 || matchesArea(path, "/app/examinations")
                 || matchesArea(path, "/app/results"))
         {

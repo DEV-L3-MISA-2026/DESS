@@ -169,9 +169,13 @@ definitions and the list resolves each stored id to its title, marking an id
 with no definition as unknown. `/app/examinations` is a read-only session list
 with UTC times.
 
-The assessment list and detail pages, the candidate/eligibility view and a
-session calendar are roadmap items. Assessment definitions and eligibility
-exist in the application layer but have no page yet.
+The assessment list and creation form are at `/app/assessments`. It lists each
+definition with its course, type, maximum score, duration and status. A failed
+creation returns HTTP 400 with the entered values and a field-error summary.
+Accounts with only the read permission see the list without the form, and the
+server refuses their POST. The assessment detail page, the candidate/eligibility
+view and a session calendar remain roadmap items; eligibility exists in the
+application layer but has no page yet.
 
 ## 7. Results
 
@@ -202,7 +206,7 @@ the reason and has no inputs. The form saves all rows in one request; each row
 is saved on its own, so a rejected row keeps the rows already saved. Rows left
 as "Not entered" are skipped, unchanged rows are not sent again, and each row
 shows its outcome or error beside the candidate. Entry and correction require
-`academic:write`, and a cancelled session cannot receive results.
+`assessment:write`, and a cancelled session cannot receive results.
 
 `/app/results/detail?id=…` shows one stored result read-only: the assessment,
 candidate, status, score and maximum, who entered it and when it was last
