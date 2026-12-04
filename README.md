@@ -449,6 +449,23 @@ container tests start. The GitHub runner has Docker, so the container tests run 
 final `Tests run:` line in each step records the count; a skipped test in a green CI run means
 Testcontainers could not start and the database tests did not run.
 
+### Coverage
+
+The test phase instruments the code with JaCoCo and writes an HTML report to
+`dess-app/target/site/jacoco/index.html`. It also checks line coverage for every package that
+matches `com.dess.*.domain`; each domain package must stay at or above 80%.
+
+```bash
+mvn -B -ntp -Punit-tests test   # run the unit tests, write the report and check the threshold
+```
+
+The unit suite currently covers 92.4% of the domain lines (764 of 827). The threshold is
+deliberately below that so normal changes do not fail the build. A drop below 80% in any domain
+package fails the build with `Rule violated for package ...`.
+
+The `container-tests` profile sets `jacoco.skip=true`: it runs only the database tests, so its
+coverage would not be comparable.
+
 ## Persistence
 
 `dess-app/src/main/resources/META-INF/persistence.xml` declares the JTA persistence unit
