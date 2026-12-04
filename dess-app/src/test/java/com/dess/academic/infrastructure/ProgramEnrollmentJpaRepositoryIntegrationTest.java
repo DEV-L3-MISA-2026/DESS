@@ -1,5 +1,6 @@
 package com.dess.academic.infrastructure;
 
+import com.dess.PostgresTestImage;
 import com.dess.academic.domain.EnrollmentStatus;
 import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.academic.exception.AcademicException;
@@ -11,6 +12,7 @@ import jakarta.persistence.Persistence;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -33,10 +35,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Test d'intégration JPA des inscriptions aux versions de programmes. */
+@Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
 class ProgramEnrollmentJpaRepositoryIntegrationTest {
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresTestImage.NAME)
             .withDatabaseName("dess_test")
             .withUsername("dess")
             .withPassword("dess");

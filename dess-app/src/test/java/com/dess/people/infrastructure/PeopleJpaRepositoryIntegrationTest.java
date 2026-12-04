@@ -1,5 +1,6 @@
 package com.dess.people.infrastructure;
 
+import com.dess.PostgresTestImage;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
 import com.dess.people.application.UpdateStudentCommand;
@@ -14,6 +15,7 @@ import jakarta.persistence.PersistenceException;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -25,10 +27,11 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.*;
 
 /** Tests d’intégration des repositories JPA people avec PostgreSQL réel. */
+@Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
 class PeopleJpaRepositoryIntegrationTest {
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresTestImage.NAME)
             .withDatabaseName("dess_test")
             .withUsername("dess")
             .withPassword("dess");

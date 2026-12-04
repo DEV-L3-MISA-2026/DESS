@@ -30,11 +30,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.dess.PostgresTestImage;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.impl.BookingServiceImpl;
 import com.dess.scheduling.domain.Booking;
@@ -53,6 +55,7 @@ import com.dess.scheduling.domain.ResourceRef;
  * what only the real database can guarantee: the exclusion constraint, the
  * ON DELETE CASCADE and the database-filled created_at.
  */
+@Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
 class BookingPersistenceTest
 {
@@ -62,7 +65,7 @@ class BookingPersistenceTest
 
     @Container
     private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:17");
+            new PostgreSQLContainer<>(PostgresTestImage.NAME);
 
     private static EntityManagerFactory emf;
 

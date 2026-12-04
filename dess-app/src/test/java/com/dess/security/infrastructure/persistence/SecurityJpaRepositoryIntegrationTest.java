@@ -14,11 +14,13 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.dess.PostgresTestImage;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 
@@ -31,11 +33,12 @@ import jakarta.persistence.Persistence;
  *
  * <p>Ces tests s'exécutent uniquement quand Docker est disponible (disabledWithoutDocker = true).</p>
  */
+@Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
 class SecurityJpaRepositoryIntegrationTest
 {
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresTestImage.NAME)
             .withDatabaseName("dess_test")
             .withUsername("dess")
             .withPassword("dess");

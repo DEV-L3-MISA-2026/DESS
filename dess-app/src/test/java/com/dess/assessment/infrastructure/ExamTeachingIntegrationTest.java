@@ -22,11 +22,13 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import com.dess.PostgresTestImage;
 import com.dess.assessment.application.impl.ExamSessionServiceImpl;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.infrastructure.persistence.JpaExamSessionRepository;
@@ -54,6 +56,7 @@ import com.dess.scheduling.infrastructure.persistence.JpaRoomRepository;
  * an exam booking blocks an overlapping teaching session. Each failure
  * names the clashing resource.</p>
  */
+@Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
 class ExamTeachingIntegrationTest
 {
@@ -61,7 +64,7 @@ class ExamTeachingIntegrationTest
     private static final OffsetDateTime END = OffsetDateTime.parse("2026-11-25T11:00:00+03:00");
 
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresTestImage.NAME)
             .withDatabaseName("dess_test")
             .withUsername("dess")
             .withPassword("dess");

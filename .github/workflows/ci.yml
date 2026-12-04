@@ -15,5 +15,7 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - name: Build and test
-        run: mvn -B -ntp verify
+      - name: Unit tests
+        run: mvn -B -ntp -Punit-tests test
+      - name: Container tests
+        run: mvn -B -ntp -Pcontainer-tests verify
