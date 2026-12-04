@@ -11,23 +11,33 @@ source "$SCRIPT_DIR/../lib/env.sh"
 usage()
 {
     cat <<EOF
-Usage: $(basename "$0") [--skip-tests] [-h|--help]
+Usage: $(basename "$0") [--skip-tests] [--skip-db] [-h|--help]
 
 Runs the Maven verify phase, starts the local runtime with ops/wildfly/run.sh
---with-db --skip-build, then checks the health endpoint, the sign-in page and
-the redirect of a protected page. Prints an evidence block at the end.
+--skip-build, then checks the health endpoint, the sign-in page and the
+redirect of a protected page. Prints an evidence block at the end.
+
+Options:
+  --skip-tests    Reuse the build without running the test suite.
+  --skip-db       Do not start the bundled PostgreSQL container; use the
+                  database already configured in .env.
+  -h, --help      Show this help.
 
 Exit codes: 0 rehearsal passed, 1 a step failed, 64 usage error.
 EOF
 }
 
 run_tests="true"
+start_database="true"
 
 while (( $# > 0 ))
 do
     case "$1" in
         --skip-tests)
             run_tests="false"
+            ;;
+        --skip-db)
+            start_database="false"
             ;;
         -h|--help)
             usage
@@ -65,7 +75,8 @@ then
         echo "error: the Maven verify phase failed; see $log_file" >&2
         exit 1
     fi
-    tests_line="$(grep -E '^\[INFO\] Tests run:' "$log_file" | tail -n 1 || true)"
+    tests_line="$(grep -E '^\[(INFO|WARNING)\] Tests run:' "$log_file" \
+        | grep -v ' -- in ' | tail -n 1 | sed -E 's/^\[(INFO|WARNING)\] //' || true)"
 else
     echo "== Maven build without tests"
     if ! (cd "$DESS_REPO_ROOT" && mvn -B -ntp clean package -DskipTests 2>&1 | tee "$log_file")
@@ -77,7 +88,12 @@ else
 fi
 
 echo "== Deploy"
-"$DESS_REPO_ROOT/ops/wildfly/run.sh" --with-db --skip-build
+deploy_args=(--skip-build)
+if [[ "$start_database" == "true" ]]
+then
+    deploy_args+=(--with-db)
+fi
+"$DESS_REPO_ROOT/ops/wildfly/run.sh" "${deploy_args[@]}"
 
 echo "== Smoke checks"
 "$SCRIPT_DIR/health.sh"
