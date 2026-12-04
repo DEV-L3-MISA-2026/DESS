@@ -48,7 +48,9 @@ Browse and maintain the institution's organizational hierarchy.
 ### Implementation status
 The page shows, in this order and always expanded: unit types, allowed
 relations, the hierarchy with the details of the selected unit, and the
-institution settings. Links at the top lead to each section. Feedback appears in
+institution settings. Links at the top lead to each section. Below 720px the
+hierarchy diagram becomes an indented list with the same actions, and the
+legend says so. Feedback appears in
 the section it concerns.
 
 The "Import XML" section checks a file before anything changes. The report
