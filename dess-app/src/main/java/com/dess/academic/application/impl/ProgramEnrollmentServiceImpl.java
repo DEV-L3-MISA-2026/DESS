@@ -18,6 +18,7 @@ import com.dess.academic.exception.InvalidEnrollmentException;
 import com.dess.academic.exception.ProgramNotFoundException;
 import com.dess.academic.exception.ProgramVersionNotFoundException;
 import com.dess.people.application.PeopleService;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;

@@ -1,4 +1,4 @@
-package com.dess.people.infrastructure;
+package com.dess.people.application.infrastructure;
 
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.UpdateStudentCommand;
