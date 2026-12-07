@@ -7,11 +7,12 @@ import com.dess.institution.application.HierarchyService;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.exception.NotInitializedException;
 import com.dess.platform.web.view.BookingRow;
-import com.dess.platform.web.view.ClassRow;
 import com.dess.platform.web.view.RoomRow;
 import com.dess.platform.web.view.SchedulingView;
 import com.dess.platform.web.view.TimetableBlock;
 import com.dess.platform.web.view.TimetableDay;
+import com.dess.platform.web.view.TreeHtml;
+import com.dess.platform.web.view.TreeNode;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
@@ -36,6 +37,7 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -46,16 +48,17 @@ import java.util.stream.Collectors;
 /**
  * Rooms and bookings list.
  *
- * <p>Bookings are read-only here. Creating a session booking needs the course,
- * group and teacher context that the scheduling flow will provide; this page does not
- * pretend that a booking is confirmed before the service validates it.</p>
+ * <p>
+ * Bookings are read-only here. Creating a session booking needs the course,
+ * group and teacher context that the scheduling flow will provide; this page
+ * does not
+ * pretend that a booking is confirmed before the service validates it.
+ * </p>
  */
 @WebServlet("/app/scheduling")
-public class SchedulingServlet extends HttpServlet
-{
+public class SchedulingServlet extends HttpServlet {
     private static final String LIST_PATH = "/app/scheduling";
-    private static final Set<String> SECTIONS =
-            Set.of("menu", "rooms", "add", "availability", "timetable");
+    private static final Set<String> SECTIONS = Set.of("menu", "rooms", "add", "availability", "timetable");
 
     @Inject
     private RoomService roomService;
@@ -77,100 +80,81 @@ public class SchedulingServlet extends HttpServlet
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException
-    {
+            throws ServletException, IOException {
         if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.SCHEDULING_READ))
-        {
+                RoleCatalog.SCHEDULING_READ)) {
             return;
         }
 
         Web.exposeFlash(request);
         String section = Web.param(request, "section");
-        if (!SECTIONS.contains(section))
-        {
+        if (!SECTIONS.contains(section)) {
             section = "menu";
         }
         String group = Web.param(request, "group");
-        render(request, response, Web.form(), Map.of(), section, group);
+        String unit = Web.param(request, "unit");
+        String select = Web.param(request, "select");
+        render(request, response, Web.form(), Map.of(), section, group, unit, select);
+
     }
 
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException
-    {
+            throws ServletException, IOException {
         request.setCharacterEncoding("UTF-8");
 
         String action = Web.param(request, "action");
 
-        if ("checkAvailability".equals(action))
-        {
+        if ("checkAvailability".equals(action)) {
             if (!Web.requirePermission(request, response, authorizationService,
-                    RoleCatalog.SCHEDULING_READ))
-            {
+                    RoleCatalog.SCHEDULING_READ)) {
                 return;
             }
-        }
-        else if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.SCHEDULING_WRITE))
-        {
+        } else if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.SCHEDULING_WRITE)) {
             return;
         }
 
-        if ("updateRoom".equals(action))
-        {
-            try
-            {
+        if ("updateRoom".equals(action)) {
+            try {
                 int newCapacity = Integer.parseInt(Web.param(request, "capacity"));
                 Room room = roomService.update(
                         UUID.fromString(Web.param(request, "roomId")),
                         Web.param(request, "name"), newCapacity);
                 Web.flash(request, "success", "Room " + room.code() + " was updated.");
-            }
-            catch (IllegalArgumentException exception)
-            {
+            } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", exception.getMessage());
             }
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
             return;
         }
 
-        if ("deactivateRoom".equals(action))
-        {
-            try
-            {
+        if ("deactivateRoom".equals(action)) {
+            try {
                 Room room = roomService.deactivate(
                         UUID.fromString(Web.param(request, "roomId")));
                 Web.flash(request, "success", "Room " + room.code() + " was deactivated.");
-            }
-            catch (IllegalArgumentException exception)
-            {
+            } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", exception.getMessage());
             }
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
             return;
         }
 
-        if ("cancelBooking".equals(action))
-        {
-            try
-            {
+        if ("cancelBooking".equals(action)) {
+            try {
                 bookingService.cancel(UUID.fromString(Web.param(request, "bookingId")),
                         Web.currentUser(request).getUsername());
                 Web.flash(request, "success", "Booking was cancelled.");
-            }
-            catch (IllegalArgumentException exception)
-            {
+            } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", exception.getMessage());
             }
             Web.redirect(request, response, LIST_PATH + "?section=timetable");
             return;
         }
 
-        if ("checkAvailability".equals(action))
-        {
-            try
-            {
+        if ("checkAvailability".equals(action)) {
+            try {
                 UUID roomId = UUID.fromString(Web.param(request, "roomId"));
                 OffsetDateTime startsAt = LocalDateTime.parse(Web.param(request, "startsAt"))
                         .atOffset(ZoneOffset.UTC);
@@ -183,17 +167,14 @@ public class SchedulingServlet extends HttpServlet
                         available
                                 ? "Room " + room.code() + " is available for that range."
                                 : "Room " + room.code() + " is NOT available for that range.");
-            }
-            catch (IllegalArgumentException | DateTimeParseException exception)
-            {
+            } catch (IllegalArgumentException | DateTimeParseException exception) {
                 Web.flash(request, "error", "Invalid availability request: " + exception.getMessage());
             }
             Web.redirect(request, response, LIST_PATH + "?section=availability");
             return;
         }
 
-        if (!"createRoom".equals(action))
-        {
+        if (!"createRoom".equals(action)) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
             return;
         }
@@ -201,54 +182,43 @@ public class SchedulingServlet extends HttpServlet
         Map<String, String> form = Web.form(request, "code", "name", "capacity");
         Map<String, String> errors = Web.errors();
 
-        if (form.get("code").isBlank())
-        {
+        if (form.get("code").isBlank()) {
             errors.put("roomCode", "Enter a room code.");
         }
-        if (form.get("name").isBlank())
-        {
+        if (form.get("name").isBlank()) {
             errors.put("roomName", "Enter a room name.");
         }
 
         int capacity = 0;
 
-        try
-        {
+        try {
             capacity = Integer.parseInt(form.get("capacity"));
-            if (capacity < 1)
-            {
+            if (capacity < 1) {
                 errors.put("roomCapacity", "Enter a whole number greater than zero.");
             }
-        }
-        catch (NumberFormatException exception)
-        {
+        } catch (NumberFormatException exception) {
             errors.put("roomCapacity", "Enter a whole number greater than zero.");
         }
 
-        if (!errors.isEmpty())
-        {
+        if (!errors.isEmpty()) {
             renderError(request, response, form, errors);
             return;
         }
 
-        try
-        {
+        try {
             Room room = roomService.create(form.get("code"), form.get("name"), capacity);
             Web.flash(request, "success", "Room " + room.code() + " was created.");
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
-        }
-        catch (IllegalArgumentException exception)
-        {
+        } catch (IllegalArgumentException exception) {
             errors.putIfAbsent("form", exception.getMessage());
             renderError(request, response, form, errors);
         }
     }
 
     private void render(HttpServletRequest request, HttpServletResponse response,
-                        Map<String, String> roomForm, Map<String, String> roomErrors,
-                        String section, String groupId)
-            throws ServletException, IOException
-    {
+            Map<String, String> roomForm, Map<String, String> roomErrors,
+            String section, String groupId, String unitId, String selectId)
+            throws ServletException, IOException {
         var allRooms = roomService.findAll();
 
         List<RoomRow> rooms = allRooms.stream()
@@ -272,65 +242,61 @@ public class SchedulingServlet extends HttpServlet
                         booking.status() == BookingStatus.ACTIVE))
                 .toList();
 
-        List<ClassRow> classes = new ArrayList<>();
-        if ("timetable".equals(section))
-        {
-            try
-            {
-                Map<String, List<StudentGroup>> groupsByUnit = new HashMap<>();
-                for (var period : periodService.listAll())
-                {
-                    for (StudentGroup group : studentGroupRepository.findByPeriod(period.id()))
-                    {
-                        if (group.active())
-                        {
-                            groupsByUnit.computeIfAbsent(group.owningUnitId(),
-                                    key -> new ArrayList<>()).add(group);
-                        }
+        List<TreeNode> tree = new ArrayList<>();
+        Map<String, List<StudentGroup>> groupsByUnit = Map.of();
+        if ("timetable".equals(section)) {
+            try {
+                groupsByUnit = groupsByUnit();
+                for (OrganizationalUnit root : hierarchyService.getRoots()) {
+                    if (root.active()) {
+                        tree.add(buildNode(root, groupsByUnit));
                     }
                 }
-
-                for (OrganizationalUnit root : hierarchyService.getRoots())
-                {
-                    appendUnit(classes, root, 0, groupsByUnit);
-                }
-            }
-            catch (NotInitializedException exception)
-            {
-                classes = new ArrayList<>();
+            } catch (NotInitializedException exception) {
+                tree = new ArrayList<>();
+                groupsByUnit = Map.of();
             }
         }
 
         String selectedGroup = "";
         List<TimetableDay> timetableDays = new ArrayList<>();
-        if ("timetable".equals(section) && groupId != null && !groupId.isBlank())
-        {
-            try
-            {
-                UUID groupUuid = UUID.fromString(groupId);
-                selectedGroup = studentGroupRepository.findById(groupUuid)
-                        .map(group -> group.code() + " - " + group.name())
-                        .orElse("Unknown class");
+        if ("timetable".equals(section)) {
+            Set<UUID> selectedGroupIds = new HashSet<>();
+            try {
+                if (groupId != null && !groupId.isBlank()) {
+                    UUID groupUuid = UUID.fromString(groupId);
+                    selectedGroupIds.add(groupUuid);
+                    selectedGroup = studentGroupRepository.findById(groupUuid)
+                            .map(group -> group.code() + " - " + group.name())
+                            .orElse("Unknown class");
+                } else if (unitId != null && !unitId.isBlank()) {
+                    collectGroupIds(unitId, groupsByUnit, selectedGroupIds);
+                    selectedGroup = hierarchyService.getById(unitId)
+                            .map(OrganizationalUnit::name)
+                            .orElse("");
+                }
 
+            } catch (IllegalArgumentException | NotInitializedException exception) {
+                selectedGroup = "";
+                selectedGroupIds.clear();
+            }
+
+            if (!selectedGroup.isBlank()) {
                 LocalDate monday = LocalDate.now(ZoneOffset.UTC).with(DayOfWeek.MONDAY);
-                DateTimeFormatter dayFormat =
-                        DateTimeFormatter.ofPattern("EEEE dd MMM", Locale.ENGLISH);
+                DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Locale.ENGLISH);
                 DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm");
 
                 Map<LocalDate, List<TimetableBlock>> byDay = new HashMap<>();
-                for (var booking : bookingService.findAll())
-                {
+                for (var booking : bookingService.findAll()) {
                     var slots = bookingService.findSlotsByBookingId(booking.id());
-                    boolean forGroup = slots.stream()
+                    boolean forSelection = slots.stream()
                             .anyMatch(slot -> "STUDENT_GROUP".equals(slot.resourceType())
-                                    && groupUuid.equals(slot.resourceId()));
-                    if (!forGroup)
-                    {
+                                    && selectedGroupIds.contains(slot.resourceId()));
+                    if (!forSelection) {
                         continue;
                     }
                     LocalDate day = booking.startsAt().toLocalDate();
-                    if (day.isBefore(monday) || day.isAfter(monday.plusDays(5)))
-                    {
+                    if (day.isBefore(monday) || day.isAfter(monday.plusDays(5))) {
                         continue;
                     }
                     String label = BookingPresentation.ownerLabel(booking.ownerType())
@@ -342,52 +308,105 @@ public class SchedulingServlet extends HttpServlet
                                     label, booking.status() == BookingStatus.ACTIVE));
                 }
 
-                for (int i = 0; i < 6; i++)
-                {
+                for (int i = 0; i < 6; i++) {
                     LocalDate day = monday.plusDays(i);
                     timetableDays.add(new TimetableDay(day.format(dayFormat),
                             byDay.getOrDefault(day, List.of())));
                 }
             }
-            catch (IllegalArgumentException exception)
-            {
-                selectedGroup = "";
-                timetableDays = new ArrayList<>();
+        }
+
+        String selectionTitle = "";
+        List<TreeNode> selection = new ArrayList<>();
+        if ("timetable".equals(section) && selectId != null && !selectId.isBlank()) {
+            try {
+                var parent = hierarchyService.getById(selectId);
+                if (parent.isPresent()) {
+                    selectionTitle = parent.get().name();
+                    Map<String, List<StudentGroup>> byUnit = groupsByUnit();
+                    for (OrganizationalUnit child : hierarchyService.getChildren(selectId)) {
+                        if (child.active()) {
+                            selection.add(buildNode(child, byUnit));
+                        }
+                    }
+                    for (StudentGroup group : byUnit.getOrDefault(selectId, List.of())) {
+                        selection.add(new TreeNode(group.code() + " - " + group.name(),
+                                "Class", "group=" + group.id(), true, List.of()));
+                    }
+                }
+            } catch (NotInitializedException exception) {
+                selectionTitle = "";
+                selection = new ArrayList<>();
             }
         }
+
+        String treeHtml = TreeHtml.render(tree, request.getContextPath());
 
         SchedulingView view = new SchedulingView(rooms, bookings,
                 Web.canWrite(request, authorizationService, RoleCatalog.SCHEDULING_WRITE),
-                roomForm, roomErrors, section, classes, selectedGroup, timetableDays);
+                roomForm, roomErrors, section, tree, selectedGroup, timetableDays,
+                treeHtml, selectionTitle, selection);
 
         Views.render(request, response, view);
+
     }
 
-    private void appendUnit(List<ClassRow> rows, OrganizationalUnit unit, int depth,
-                            Map<String, List<StudentGroup>> groupsByUnit)
-    {
-        rows.add(new ClassRow(depth, unit.name(), ""));
-
-        for (OrganizationalUnit child : hierarchyService.getChildren(unit.id()))
-        {
-            if (child.active())
-            {
-                appendUnit(rows, child, depth + 1, groupsByUnit);
+    private Map<String, List<StudentGroup>> groupsByUnit() {
+        Map<String, List<StudentGroup>> groupsByUnit = new HashMap<>();
+        for (var period : periodService.listAll()) {
+            for (StudentGroup group : studentGroupRepository.findByPeriod(period.id())) {
+                if (group.active()) {
+                    groupsByUnit.computeIfAbsent(group.owningUnitId(),
+                            key -> new ArrayList<>()).add(group);
+                }
             }
         }
+        return groupsByUnit;
+    }
 
-        for (StudentGroup group : groupsByUnit.getOrDefault(unit.id(), List.of()))
-        {
-            rows.add(new ClassRow(depth + 1,
-                    group.code() + " - " + group.name(), group.id().toString()));
+    private TreeNode buildNode(OrganizationalUnit unit,
+            Map<String, List<StudentGroup>> groupsByUnit) {
+        List<TreeNode> children = new ArrayList<>();
+        List<StudentGroup> ownGroups = groupsByUnit.getOrDefault(unit.id(), List.of());
+        boolean hasGroups = !ownGroups.isEmpty();
+        for (OrganizationalUnit child : hierarchyService.getChildren(unit.id())) {
+            if (child.active()) {
+                TreeNode childNode = buildNode(child, groupsByUnit);
+                children.add(childNode);
+                hasGroups = hasGroups || childNode.isHasGroups();
+            }
+        }
+        for (StudentGroup group : ownGroups) {
+            children.add(new TreeNode(group.code() + " - " + group.name(), "Class",
+                    "group=" + group.id(), true, List.of()));
+        }
+        boolean leaf = true;
+        for (OrganizationalUnit child : hierarchyService.getChildren(unit.id())) {
+            if (child.active()) {
+                leaf = false;
+            }
+        }
+        return new TreeNode(unit.name(), unit.code() + " · " + unit.typeCode(),
+                leaf ? "unit=" + unit.id() : "select=" + unit.id(), hasGroups, children);
+    }
+
+    private void collectGroupIds(String unitId,
+            Map<String, List<StudentGroup>> groupsByUnit,
+            Set<UUID> collected) {
+        for (StudentGroup group : groupsByUnit.getOrDefault(unitId, List.of())) {
+            collected.add(group.id());
+        }
+        for (OrganizationalUnit child : hierarchyService.getChildren(unitId)) {
+            if (child.active()) {
+                collectGroupIds(child.id(), groupsByUnit, collected);
+            }
         }
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,
-                             Map<String, String> form, Map<String, String> errors)
-            throws ServletException, IOException
-    {
+            Map<String, String> form, Map<String, String> errors)
+            throws ServletException, IOException {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        render(request, response, form, errors, "add", "");
+        render(request, response, form, errors, "add", "", "", "");
     }
 }

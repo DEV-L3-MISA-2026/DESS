@@ -14,9 +14,12 @@ public final class SchedulingView implements PageView {
     private final EmptyState roomsEmpty;
     private final EmptyState bookingsEmpty;
     private final String section;
-    private final java.util.List<ClassRow> classes;
+    private final java.util.List<TreeNode> classes;
     private final String selectedGroup;
     private final List<TimetableDay> timetableDays;
+    private final String treeHtml;
+    private final String selectionTitle;
+    private final List<TreeNode> selection;
 
     /**
      * @param rooms      rooms
@@ -27,12 +30,13 @@ public final class SchedulingView implements PageView {
      */
     public SchedulingView(List<RoomRow> rooms, List<BookingRow> bookings, boolean canWrite,
             Map<String, String> roomForm, Map<String, String> roomErrors,
-            String section, List<ClassRow> classes, String selectedGroup, List<TimetableDay> timetableDays) {
+            String section, List<TreeNode> classes, String selectedGroup, List<TimetableDay> timetableDays,
+            String treeHtml, String selectionTitle, List<TreeNode> selection) {
         this.chrome = PageChrome.builder("Scheduling", "Rooms and bookings", "scheduling",
                 "/WEB-INF/views/scheduling/index.jsp")
                 .description("Rooms and the bookings that reserve them. A booking appears "
                         + "as active only after the scheduling service has stored it. The "
-                        + "weekly timetable is not available yet.")
+                        + "weekly timetable shows each class with its rooms, day by day.")
                 .breadcrumb("Overview", "/app")
                 .writable(canWrite)
                 .build();
@@ -49,6 +53,9 @@ public final class SchedulingView implements PageView {
         this.classes = classes;
         this.selectedGroup = selectedGroup;
         this.timetableDays = List.copyOf(timetableDays);
+        this.treeHtml = treeHtml;
+        this.selectionTitle = selectionTitle;
+        this.selection = List.copyOf(selection);
     }
 
     @Override
@@ -88,7 +95,11 @@ public final class SchedulingView implements PageView {
         return section;
     }
 
-    public java.util.List<ClassRow> getClasses() {
+    public java.util.List<TreeNode> getClasses() {
+        return classes;
+    }
+
+    public java.util.List<TreeNode> getTree() {
         return classes;
     }
 
@@ -98,5 +109,17 @@ public final class SchedulingView implements PageView {
 
     public List<TimetableDay> getTimetableDays() {
         return timetableDays;
+    }
+
+    public String getTreeHtml() {
+        return treeHtml;
+    }
+
+    public String getSelectionTitle() {
+        return selectionTitle;
+    }
+
+    public List<TreeNode> getSelection() {
+        return selection;
     }
 }
