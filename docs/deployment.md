@@ -8,7 +8,7 @@ to the Internet.
 
 ```text
 Tailnet (private)
- ├─ serveur-dess   the host: SSH for the team and for CI deployments
+ ├─ serveur-dess   the host: SSH for the team; it also runs the CI runner
  ├─ dess-dev       Tailscale node of the dev environment   (team)
  ├─ dess-test      Tailscale node of the test environment  (team + professor)
  └─ dess           Tailscale node of the prod environment  (team + professor)
@@ -47,8 +47,8 @@ After each deployment, a smoke test checks `/api/health`, `/login` (HTTP 200) an
 - Ubuntu 24.04, Docker and Tailscale.
 - `/usr/local/bin/dess-deploy` is the deployment tool. Source: [deploy/dess-deploy.sh](../deploy/dess-deploy.sh).
 - The `deploy` user runs deployments. It is in the `docker` group and has no password.
-- The CI key in `~deploy/.ssh/authorized_keys` can only run `dess-deploy`
-  ([deploy/dess-deploy-ssh.sh](../deploy/dess-deploy-ssh.sh)).
+- The GitHub Actions runner runs on the server as `gh-runner`, with its own rootless Docker. Its
+  only privilege is `sudo -u deploy dess-deploy`. See [deploy/runner/README.md](../deploy/runner/README.md).
 - `/srv/dess/<env>/.env` holds the secrets of each environment, mode 600. The template is
   [deploy/env.example](../deploy/env.example).
 - `/srv/dess/releases/<commit>/` keeps the Compose file of each built commit.
@@ -78,15 +78,12 @@ sudo -u deploy docker compose --env-file /srv/dess/dev/.env logs -f app
 
    ```jsonc
    "tagOwners": {
-     "tag:ci":          ["autogroup:admin"],
      "tag:dess-server": ["autogroup:admin"],
      "tag:dess-dev":    ["autogroup:admin"],
      "tag:dess-test":   ["autogroup:admin"],
      "tag:dess-prod":   ["autogroup:admin"]
    },
    "grants": [
-     // CI reaches only SSH on the server.
-     { "src": ["tag:ci"], "dst": ["tag:dess-server"], "ip": ["22"] },
      // The team reaches every environment and the server.
      { "src": ["autogroup:member"], "dst": ["tag:dess-server", "tag:dess-dev", "tag:dess-test", "tag:dess-prod"], "ip": ["*"] }
    ]
@@ -95,21 +92,15 @@ sudo -u deploy docker compose --env-file /srv/dess/dev/.env logs -f app
 3. Create one auth key per environment, tagged `tag:dess-dev`, `tag:dess-test` and
    `tag:dess-prod`. Put each key in `TS_AUTHKEY` of the matching `/srv/dess/<env>/.env`. After the
    first start, the node identity lives in the `ts-state` volume and the key is no longer used.
-4. Create an OAuth client with the `auth_keys` write scope and tag `tag:ci`, for GitHub Actions.
-5. Share the `dess-test` and `dess` nodes with the professor's Tailscale account
+4. Share the `dess-test` and `dess` nodes with the professor's Tailscale account
    (Machines → Share). The professor sees only those two nodes.
 
 ### GitHub (repository owner)
 
-Create the Environments `dev`, `test` and `prod`. Require a reviewer on `prod`. Add:
+1. Register the self-hosted runner: [deploy/runner/README.md](../deploy/runner/README.md).
+2. Create the Environments `dev`, `test` and `prod`. Require a reviewer on `prod`.
 
-| Kind | Name | Value |
-| --- | --- | --- |
-| Secret | `TS_OAUTH_CLIENT_ID` | OAuth client id from Tailscale |
-| Secret | `TS_OAUTH_SECRET` | OAuth client secret from Tailscale |
-| Secret | `DEPLOY_SSH_KEY` | Private key of the CI deploy key |
-| Secret | `DEPLOY_KNOWN_HOSTS` | Output of `ssh-keyscan serveur-dess` from inside the tailnet |
-| Variable | `DEPLOY_HOST` | `serveur-dess` (the server's MagicDNS name) |
+No secret is needed: the runner deploys on the machine it runs on.
 
 ## Limits
 

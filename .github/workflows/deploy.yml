@@ -1,7 +1,7 @@
 name: Deploy
 
-# Deploys one commit to one environment on the DESS server, through the tailnet.
-# CI calls this workflow after a green build; it can also run by hand to promote or redeploy.
+# Deploys one commit to one environment of the team server. CI calls this workflow after a
+# green build; it can also run by hand to redeploy or promote a commit.
 on:
   workflow_call:
     inputs:
@@ -26,39 +26,20 @@ concurrency:
 
 jobs:
   deploy:
-    runs-on: ubuntu-latest
+    # The runner lives on the server it deploys to: no SSH key and no network secret.
+    runs-on: [self-hosted, linux, dess]
     timeout-minutes: 30
-    # GitHub Environments hold the secrets; prod also requires a reviewer's approval.
+    # The prod GitHub Environment requires a reviewer's approval before this job starts.
     environment: ${{ inputs.environment }}
     steps:
       - uses: actions/checkout@v4
 
-      # The runner joins the tailnet as an ephemeral node tagged tag:ci. It disappears
-      # when the job ends. The server exposes nothing to the Internet.
-      - uses: tailscale/github-action@v4
-        with:
-          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-          tags: tag:ci
-
-      - name: Configure SSH
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
-        run: |
-          install -m 700 -d ~/.ssh
-          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
-          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
-          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
-
-      # The server builds once per commit; test and prod reuse the images built for dev.
+      # The runner's only privilege: run dess-deploy as the deploy user (see deploy/runner/).
+      # The server builds a commit once; test and prod reuse the images dev already ran.
       - name: Build on the server
-        env:
-          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
-        run: git archive --format=tar "$GITHUB_SHA" | ssh "deploy@$DEPLOY_HOST" dess-deploy build "$GITHUB_SHA"
+        run: git archive --format=tar "$GITHUB_SHA" | sudo -n -u deploy /usr/local/bin/dess-deploy build "$GITHUB_SHA"
 
       - name: Deploy and smoke test
         env:
-          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
           TARGET: ${{ inputs.environment }}
-        run: ssh "deploy@$DEPLOY_HOST" dess-deploy up "$TARGET" "$GITHUB_SHA"
+        run: sudo -n -u deploy /usr/local/bin/dess-deploy up "$TARGET" "$GITHUB_SHA"

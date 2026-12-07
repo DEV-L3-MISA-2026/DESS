@@ -18,45 +18,36 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Branch protection on main requires a check named "build": keep this name.
   build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # The team server runs CI. Its runner uses a rootless Docker daemon of its own, so the
+    # Testcontainers tests cannot reach the dev, test and prod containers.
+    runs-on: [self-hosted, linux, dess]
+    # The site link is slow; the first run also downloads the JDK and Maven dependencies.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # No "cache: maven": ~/.m2 stays on the runner, and uploading a cache is slow from here.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
       - name: Unit tests
         run: mvn -B -ntp -Punit-tests test
       - name: Container tests
         run: mvn -B -ntp -Pcontainer-tests verify
 
-  # Maps a green push to its environment: dev branch -> dev, rc tag -> test, release tag -> prod.
+  # A green push deploys: dev branch -> dev, vX.Y.Z-rc.N -> test, vX.Y.Z -> prod.
   # Pull requests and pushes to main deploy nothing.
-  target:
-    needs: build
-    if: github.event_name == 'push'
-    runs-on: ubuntu-latest
-    outputs:
-      environment: ${{ steps.map.outputs.environment }}
-    steps:
-      - id: map
-        env:
-          REF: ${{ github.ref }}
-        run: |
-          case "$REF" in
-            refs/heads/dev)          echo "environment=dev"  >> "$GITHUB_OUTPUT" ;;
-            refs/tags/v*-rc.*)       echo "environment=test" >> "$GITHUB_OUTPUT" ;;
-            refs/tags/v[0-9]*.[0-9]*.[0-9]*) echo "environment=prod" >> "$GITHUB_OUTPUT" ;;
-            *)                       echo "environment="     >> "$GITHUB_OUTPUT" ;;
-          esac
-
   deploy:
-    needs: target
-    if: needs.target.outputs.environment != ''
+    needs: build
+    if: >-
+      github.event_name == 'push' && (
+        github.ref == 'refs/heads/dev' ||
+        startsWith(github.ref, 'refs/tags/v'))
     uses: ./.github/workflows/deploy.yml
     with:
-      environment: ${{ needs.target.outputs.environment }}
-    secrets: inherit
+      environment: >-
+        ${{ github.ref == 'refs/heads/dev' && 'dev'
+        || contains(github.ref, '-rc.') && 'test'
+        || 'prod' }}
