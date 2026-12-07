@@ -19,6 +19,7 @@ Options:
                   DESS_DB_HOST points to localhost.
   --skip-build    Reuse the existing dess-app/target/dess-app.war.
   --skip-migrate  Do not run Flyway before deploying.
+  --with-tests    Run the unit and integration tests during the build.
   -h, --help      Show this help.
 
 Set WILDFLY_PORT_OFFSET in .env when the default WildFly ports are in use.
@@ -29,6 +30,7 @@ EOF
 start_database="false"
 build_application="true"
 run_migrations="true"
+run_tests="false"
 
 while (( $# > 0 ))
 do
@@ -41,6 +43,9 @@ do
             ;;
         --skip-migrate)
             run_migrations="false"
+            ;;
+        --with-tests)
+            run_tests="true"
             ;;
         -h|--help)
             usage
@@ -143,8 +148,14 @@ build_war()
         return
     fi
 
-    echo "Building dess-app..."
-    (cd "$DESS_REPO_ROOT" && mvn -B -ntp -pl dess-app package)
+    echo "Building dess-app with a clean target directory..."
+    maven_args=(-B -ntp -pl dess-app clean package)
+    if [[ "$run_tests" != "true" ]]
+    then
+        maven_args+=(-DskipTests)
+    fi
+
+    (cd "$DESS_REPO_ROOT" && mvn "${maven_args[@]}")
 }
 
 migrate_database()
