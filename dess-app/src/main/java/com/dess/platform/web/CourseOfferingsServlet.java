@@ -1,0 +1,239 @@
+package com.dess.platform.web;
+
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.TeachingSessionService;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.TeachingSession;
+import com.dess.platform.web.view.CourseOfferingDetailView;
+import com.dess.platform.web.view.CourseOfferingRow;
+import com.dess.platform.web.view.OfferingsView;
+import com.dess.platform.web.view.PageView;
+import com.dess.platform.web.view.TeachingSessionRow;
+import com.dess.platform.web.view.Views;
+import com.dess.security.application.AuthorizationService;
+import com.dess.security.domain.RoleCatalog;
+import jakarta.inject.Inject;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.io.IOException;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * Course offerings page: list offerings and create new ones.
+ *
+ * <p>Teachers may read only.</p>
+ */
+@WebServlet("/app/academic/offerings")
+public class CourseOfferingsServlet extends HttpServlet
+{
+    @Inject
+    private CourseOfferingService offeringService;
+
+    @Inject
+    private CourseService courseService;
+
+    @Inject
+    private TeachingSessionService sessionService;
+
+    @Inject
+    private AuthorizationService authorizationService;
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.ACADEMIC_READ))
+        {
+            return;
+        }
+
+        Web.exposeFlash(request);
+        String action = Web.param(request, "action");
+
+        if ("detail".equals(action))
+        {
+            renderDetail(request, response);
+        }
+        else
+        {
+            renderList(request, response);
+        }
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        request.setCharacterEncoding("UTF-8");
+
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.ACADEMIC_WRITE))
+        {
+            return;
+        }
+
+        String action = Web.param(request, "action");
+
+        switch (action)
+        {
+            case "createOffering" -> createOffering(request, response);
+            default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "Unknown action.");
+        }
+    }
+
+    private void renderList(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        List<CourseOfferingRow> offerings = new ArrayList<>();
+        boolean canWrite = Web.canWrite(request, authorizationService,
+                RoleCatalog.ACADEMIC_WRITE);
+
+        OfferingsView view = new OfferingsView(
+                offerings, canWrite,
+                Web.form(), Web.errors()
+        );
+
+        Views.render(request, response, view);
+    }
+
+    private void renderDetail(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        UUID offeringId = Web.parseUuid(Web.param(request, "offeringId"), "offering",
+                Web.errors(), "offeringId");
+        if (offeringId == null)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing offering id.");
+            return;
+        }
+
+        CourseOffering offering = offeringService.findById(offeringId)
+                .orElseGet(() -> {
+                    try
+                    {
+                        response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                                "Offering not found.");
+                    }
+                    catch (IOException exception)
+                    {
+                        throw new RuntimeException(exception);
+                    }
+                    return null;
+                });
+        if (offering == null)
+        {
+            return;
+        }
+
+        List<TeachingSessionRow> sessions = sessionService.findByOffering(offeringId)
+                .stream()
+                .map(session -> new TeachingSessionRow(
+                        session.id(), session.startsAt(), session.endsAt(),
+                        session.roomId(), session.roomId().toString(),
+                        session.isCancelled(), session.cancelledBy()))
+                .toList();
+
+        boolean canWrite = Web.canWrite(request, authorizationService,
+                RoleCatalog.ACADEMIC_WRITE);
+
+        CourseOfferingDetailView view = new CourseOfferingDetailView(
+                offering.id(), "COURSE", "Course", offering.academicPeriodId(),
+                List.of(), sessions, canWrite,
+                Web.form(), Web.errors()
+        );
+
+        Views.render(request, response, view);
+    }
+
+    private void createOffering(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "courseId", "periodId", "groupIds");
+        Map<String, String> errors = Web.errors();
+
+        UUID courseId;
+        long periodId;
+        List<UUID> groupIds = new ArrayList<>();
+
+        try
+        {
+            courseId = UUID.fromString(form.get("courseId"));
+            periodId = Long.parseLong(form.get("periodId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("form", "Invalid course id or period.");
+            renderError(request, response, form, errors);
+            return;
+        }
+
+        String[] groupIdArray = form.get("groupIds").split(",");
+        for (String gid : groupIdArray)
+        {
+            gid = gid.trim();
+            if (!gid.isBlank())
+            {
+                try
+                {
+                    groupIds.add(UUID.fromString(gid));
+                }
+                catch (IllegalArgumentException exception)
+                {
+                    errors.put("groupIds", "Invalid group id: " + gid);
+                    renderError(request, response, form, errors);
+                    return;
+                }
+            }
+        }
+
+        if (groupIds.isEmpty())
+        {
+            errors.put("groupIds", "At least one group is required.");
+            renderError(request, response, form, errors);
+            return;
+        }
+
+        try
+        {
+            CourseOffering offering = offeringService.create(
+                    new com.dess.academic.application.CreateCourseOfferingCommand(
+                            courseId, periodId, groupIds));
+            Web.flash(request, "success", "Course offering was created.");
+            Web.redirect(request, response, "/app/academic/offerings?action=detail&offeringId="
+                    + offering.id());
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("form", exception.getMessage());
+            renderError(request, response, form, errors);
+        }
+    }
+
+    private void renderError(HttpServletRequest request, HttpServletResponse response,
+                             Map<String, String> form, Map<String, String> errors)
+            throws ServletException, IOException
+    {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+
+        List<CourseOfferingRow> offerings = new ArrayList<>();
+        boolean canWrite = Web.canWrite(request, authorizationService,
+                RoleCatalog.ACADEMIC_WRITE);
+
+        OfferingsView view = new OfferingsView(
+                offerings, canWrite, form, errors
+        );
+
+        Views.render(request, response, view);
+    }
+}
