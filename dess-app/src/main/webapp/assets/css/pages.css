@@ -747,3 +747,90 @@
 .menu-card:focus-visible .menu-card-note {
     color: var(--dess-on-dark-muted);
 }
+
+.class-tree {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.class-tree li {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--dess-border);
+}
+
+.class-unit {
+    font-weight: 700;
+    color: var(--dess-primary);
+}
+
+.class-leaf {
+    font-weight: 600;
+    color: var(--dess-accent-strong);
+    text-decoration: none;
+}
+
+.class-leaf:hover,
+.class-leaf:focus-visible {
+    text-decoration: underline;
+}
+
+.timetable-grid {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: var(--dess-space-2, 12px);
+    margin-top: var(--dess-space-3, 16px);
+}
+
+@media (max-width: 900px) {
+    .timetable-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 560px) {
+    .timetable-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.timetable-day {
+    border: 1px solid var(--dess-border);
+    border-radius: var(--dess-radius-md, 12px);
+    padding: 10px;
+    background: var(--dess-background);
+}
+
+.timetable-day-title {
+    font-size: 0.95rem;
+    margin: 0 0 8px;
+    color: var(--dess-primary);
+}
+
+.timetable-block {
+    background: var(--dess-accent-soft);
+    border-left: 4px solid var(--dess-accent);
+    border-radius: var(--dess-radius-sm, 8px);
+    padding: 8px;
+    margin-bottom: 8px;
+}
+
+.timetable-time {
+    font-weight: 700;
+    margin: 0;
+}
+
+.timetable-label {
+    margin: 2px 0 0;
+}
+
+.timetable-empty {
+    color: var(--dess-text-muted);
+    margin: 0;
+}
+
+.timetable-cancelled {
+    color: var(--dess-danger-strong);
+    font-weight: 600;
+    margin: 2px 0 0;
+}

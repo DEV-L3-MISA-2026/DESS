@@ -14,6 +14,9 @@ public final class SchedulingView implements PageView {
     private final EmptyState roomsEmpty;
     private final EmptyState bookingsEmpty;
     private final String section;
+    private final java.util.List<ClassRow> classes;
+    private final String selectedGroup;
+    private final List<TimetableDay> timetableDays;
 
     /**
      * @param rooms      rooms
@@ -24,7 +27,7 @@ public final class SchedulingView implements PageView {
      */
     public SchedulingView(List<RoomRow> rooms, List<BookingRow> bookings, boolean canWrite,
             Map<String, String> roomForm, Map<String, String> roomErrors,
-            String section) {
+            String section, List<ClassRow> classes, String selectedGroup, List<TimetableDay> timetableDays) {
         this.chrome = PageChrome.builder("Scheduling", "Rooms and bookings", "scheduling",
                 "/WEB-INF/views/scheduling/index.jsp")
                 .description("Rooms and the bookings that reserve them. A booking appears "
@@ -43,6 +46,9 @@ public final class SchedulingView implements PageView {
         this.bookingsEmpty = EmptyState.of("No booking yet.",
                 "Teaching sessions and examinations will appear here once they are scheduled.");
         this.section = section;
+        this.classes = classes;
+        this.selectedGroup = selectedGroup;
+        this.timetableDays = List.copyOf(timetableDays);
     }
 
     @Override
@@ -80,5 +86,17 @@ public final class SchedulingView implements PageView {
 
     public String getSection() {
         return section;
+    }
+
+    public java.util.List<ClassRow> getClasses() {
+        return classes;
+    }
+
+    public String getSelectedGroup() {
+        return selectedGroup;
+    }
+
+    public List<TimetableDay> getTimetableDays() {
+        return timetableDays;
     }
 }

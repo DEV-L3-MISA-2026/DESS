@@ -231,75 +231,86 @@
             </c:if>
 
             <c:if test="${page.section == 'timetable'}">
-                <section class="panel" aria-labelledby="bookings-title">
-                    <div class="panel-head">
-                        <div>
-                            <h2 class="section-title" id="bookings-title">Bookings</h2>
-                            <p class="panel-note">Newest first. Times are in UTC. A cancelled booking keeps its record
-                                and time range.</p>
-                        </div>
-                    </div>
-
-                    <c:choose>
-                        <c:when test="${empty page.bookings}">
-                            <c:set var="emptyState" value="${page.bookingsEmpty}" />
-                            <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
-                        </c:when>
-                        <c:otherwise>
-                            <div class="table-wrap" tabindex="0" role="region" aria-label="Bookings">
-                                <table>
-                                    <thead>
-                                        <tr>
-                                            <th scope="col">Owner</th>
-                                            <th scope="col">Reserved resources</th>
-                                            <th scope="col">Starts (UTC)</th>
-                                            <th scope="col">Ends (UTC)</th>
-                                            <th scope="col">Status</th>
-                                            <c:if test="${canWrite}">
-                                                <th scope="col">Actions</th>
-                                            </c:if>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        <c:forEach var="booking" items="${page.bookings}">
-                                            <tr>
-                                                <td>
-                                                    <c:out value="${booking.ownerType}" />
-                                                </td>
-                                                <td>
-                                                    <c:out value="${booking.resources}" />
-                                                </td>
-                                                <td class="mono">
-                                                    <c:out value="${booking.startsAt}" />
-                                                </td>
-                                                <td class="mono">
-                                                    <c:out value="${booking.endsAt}" />
-                                                </td>
-                                                <td>${booking.active ? 'Active' : 'Cancelled'}</td>
-                                                <c:if test="${canWrite}">
-                                                    <td>
-                                                        <c:if test="${booking.active}">
-                                                            <form method="post" action="${ctx}/app/scheduling"
-                                                                class="inline-form">
-                                                                <input type="hidden" name="csrfToken"
-                                                                    value="${csrfToken}">
-                                                                <input type="hidden" name="action"
-                                                                    value="cancelBooking">
-                                                                <input type="hidden" name="bookingId"
-                                                                    value="${booking.id}">
-                                                                <button type="submit">Cancel</button>
-                                                            </form>
-                                                        </c:if>
-                                                    </td>
-                                                </c:if>
-                                            </tr>
-                                        </c:forEach>
-                                    </tbody>
-                                </table>
+                <c:if test="${not empty page.selectedGroup}">
+                    <section class="panel" aria-labelledby="timetable-title">
+                        <div class="panel-head">
+                            <div>
+                                <h2 class="section-title" id="timetable-title">Timetable -
+                                    <c:out value="${page.selectedGroup}" />
+                                </h2>
+                                <p class="panel-note">Current week, Monday to Saturday. Times are in UTC.</p>
                             </div>
-                        </c:otherwise>
-                    </c:choose>
-                </section>
-            </c:if>
+                        </div>
+                        <p><a href="${ctx}/app/scheduling?section=timetable">Back to classes</a></p>
+                        <div class="timetable-grid">
+                            <c:forEach var="day" items="${page.timetableDays}">
+                                <div class="timetable-day">
+                                    <h3 class="timetable-day-title">
+                                        <c:out value="${day.label}" />
+                                    </h3>
+                                    <c:choose>
+                                        <c:when test="${empty day.blocks}">
+                                            <p class="timetable-empty">No session</p>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <c:forEach var="block" items="${day.blocks}">
+                                                <div class="timetable-block">
+                                                    <p class="timetable-time">
+                                                        <c:out value="${block.timeLabel}" />
+                                                    </p>
+                                                    <p class="timetable-label">
+                                                        <c:out value="${block.label}" />
+                                                    </p>
+                                                    <c:if test="${not block.active}">
+                                                        <p class="timetable-cancelled">Cancelled</p>
+                                                    </c:if>
+                                                </div>
+                                            </c:forEach>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </div>
+                            </c:forEach>
+                        </div>
+                    </section>
+                </c:if>
 
+                <c:if test="${empty page.selectedGroup}">
+                    <section class="panel" aria-labelledby="classes-title">
+                        <div class="panel-head">
+                            <div>
+                                <h2 class="section-title" id="classes-title">Classes</h2>
+                                <p class="panel-note">Choose a class to see its timetable.</p>
+                            </div>
+                        </div>
+
+                        <c:choose>
+                            <c:when test="${empty page.classes}">
+                                <p>No class yet. Classes appear here once the institution structure and the student
+                                    groups exist.</p>
+                            </c:when>
+                            <c:otherwise>
+                                <ul class="class-tree">
+                                    <c:forEach var="row" items="${page.classes}">
+                                        <li style="padding-left: ${row.depth * 24}px">
+                                            <c:choose>
+                                                <c:when test="${not empty row.groupId}">
+                                                    <a class="class-leaf"
+                                                        href="${ctx}/app/scheduling?section=timetable&amp;group=${row.groupId}">
+                                                        <c:out value="${row.label}" />
+                                                    </a>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <span class="class-unit">
+                                                        <c:out value="${row.label}" />
+                                                    </span>
+                                                </c:otherwise>
+                                            </c:choose>
+                                        </li>
+                                    </c:forEach>
+                                </ul>
+                            </c:otherwise>
+                        </c:choose>
+                    </section>
+                </c:if>
+            </c:if>
             <%@ include file="/WEB-INF/views/components/foot.jspf" %>
