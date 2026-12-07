@@ -21,6 +21,7 @@
         <class>com.dess.academic.infrastructure.ProgramVersionEntity</class>
         <class>com.dess.academic.infrastructure.ProgramEnrollmentEntity</class>
         <class>com.dess.academic.infrastructure.CourseEntity</class>
+        <class>com.dess.academic.infrastructure.CoursePrerequisiteEntity</class>
         <class>com.dess.assessment.infrastructure.AssessmentEntity</class>
         <class>com.dess.assessment.infrastructure.ResultEntity</class>
         <class>com.dess.assessment.infrastructure.ResultCorrectionEntity</class>

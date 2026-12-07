@@ -12,6 +12,7 @@
     <persistence-unit name="courseTestPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
         <class>com.dess.academic.infrastructure.CourseEntity</class>
+        <class>com.dess.academic.infrastructure.CoursePrerequisiteEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionModuleEntity</class>
         <class>com.dess.academic.infrastructure.AcademicProgramEntity</class>
@@ -105,6 +106,7 @@
         <class>com.dess.people.infrastructure.TeacherEntity</class>
         <class>com.dess.academic.infrastructure.PeriodEntity</class>
         <class>com.dess.academic.infrastructure.CourseEntity</class>
+        <class>com.dess.academic.infrastructure.CoursePrerequisiteEntity</class>
         <class>com.dess.academic.infrastructure.StudentGroupEntity</class>
         <class>com.dess.academic.infrastructure.GroupEnrollmentEntity</class>
         <class>com.dess.academic.infrastructure.AcademicProgramEntity</class>
