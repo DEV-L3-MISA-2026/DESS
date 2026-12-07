@@ -40,6 +40,12 @@ public interface TeachingSessionRepository
     List<TeachingSession> findByDay(LocalDate day);
 
     /**
+     * @param patternId pattern id
+     * @return the sessions generated from that pattern, earliest first
+     */
+    List<TeachingSession> findByPattern(UUID patternId);
+
+    /**
      * @return all stored sessions, cancelled ones included, newest first
      */
     List<TeachingSession> findAll();

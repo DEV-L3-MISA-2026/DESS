@@ -116,7 +116,7 @@ class TeachingSessionTest
                 () -> new TeachingSession(session.id(), OFFERING_ID, ROOM_ID,
                         session.startsAt(), session.endsAt(), session.createdAt(),
                         session.createdBy(), TeachingSessionStatus.CANCELLED,
-                        null, session.createdAt()));
+                        null, session.createdAt(), null));
     }
 
     @Test
@@ -129,7 +129,7 @@ class TeachingSessionTest
                 () -> new TeachingSession(session.id(), OFFERING_ID, ROOM_ID,
                         session.startsAt(), session.endsAt(), session.createdAt(),
                         session.createdBy(), TeachingSessionStatus.ACTIVE,
-                        "admin@example.com", session.createdAt()));
+                        "admin@example.com", session.createdAt(), null));
     }
 
     @Test

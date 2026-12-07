@@ -21,7 +21,7 @@ baseline is in [docs/design/](docs/design/).
 | --- | --- |
 | Institution module | Working: XML config, validation, graph editor and export. |
 | Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks, request filtering and email invitations. Accounts and invitations are stored in PostgreSQL. |
-| People, academic, scheduling | Working through JSP pages and JPA: people directory with edit and deactivation, periods, programs, groups, courses, offerings, teaching sessions, rooms and bookings. |
+| People, academic, scheduling | Working through JSP pages and JPA: people directory with edit and deactivation, periods, programs, groups, courses, offerings, teaching sessions and weekly teaching patterns, rooms and bookings. |
 | Assessment | Working through the application layer, JSP pages and JPA: assessment definitions, eligibility, bulk result entry and correction, and exam sessions with seating and invigilation. |
 | JPA entities | Implemented for people, academic, scheduling, assessment and security. Flyway owns the schema. |
 | Web interface | JSP pages under `WEB-INF/views/` served by Java servlets, plus the institution editor. |
@@ -40,7 +40,7 @@ baseline is in [docs/design/](docs/design/).
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Delivery lifecycle, MVP schedule and milestone horizons. |
 | [docs/PMP.md](docs/PMP.md) | Two-week MVP plan. |
 | [docs/architecture_farany.md](docs/architecture_farany.md) | Architecture summary. |
-| [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments and teaching sessions. |
+| [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments, weekly teaching patterns and teaching sessions. |
 | [docs/operations.md](docs/operations.md) | Local bootstrap, health, logs, backup and release rehearsal. |
 | [docs/design/](docs/design/) | UI/UX design system, tokens, components, page specifications and UX rules. |
 

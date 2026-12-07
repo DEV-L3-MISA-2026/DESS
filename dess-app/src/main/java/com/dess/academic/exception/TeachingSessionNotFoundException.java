@@ -9,4 +9,9 @@ public class TeachingSessionNotFoundException extends AcademicException
     {
         super("teaching session not found: " + id);
     }
+
+    public TeachingSessionNotFoundException(String message)
+    {
+        super(message);
+    }
 }
