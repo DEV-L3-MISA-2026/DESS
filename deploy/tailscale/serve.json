@@ -1,5 +1,6 @@
 {
   "TCP": {
+    "80": { "TCPForward": "app:8080" },
     "443": { "HTTPS": true }
   },
   "Web": {
