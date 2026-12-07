@@ -24,26 +24,37 @@ public class RoomEntity
     @Column(nullable = false)
     private int capacity;
 
+    @Column(nullable = false)
+    private boolean active = true;
+
     protected RoomEntity()
     {
     }
 
     public RoomEntity(UUID id, String code, String name, int capacity)
     {
+        this(id, code, name, capacity, true);
+    }
+
+    public RoomEntity(UUID id, String code, String name, int capacity, boolean active)
+    {
         this.id = id;
         this.code = code;
         this.name = name;
         this.capacity = capacity;
+        this.active = active;
     }
 
     public UUID getId() { return id; }
     public String getCode() { return code; }
     public String getName() { return name; }
     public int getCapacity() { return capacity; }
+    public boolean isActive() { return active; }
 
-    public void update(String name, int capacity)
+    public void update(String name, int capacity, boolean active)
     {
         this.name = name;
         this.capacity = capacity;
+        this.active = active;
     }
 }

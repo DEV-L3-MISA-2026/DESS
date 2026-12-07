@@ -24,12 +24,12 @@ public class JpaRoomRepository implements RoomRepository
         RoomEntity entity = entityManager.find(RoomEntity.class, room.id());
         if (entity == null)
         {
-            entity = new RoomEntity(room.id(), room.code(), room.name(), room.capacity());
+            entity = new RoomEntity(room.id(), room.code(), room.name(), room.capacity(), room.active());
             entityManager.persist(entity);
         }
         else
         {
-            entity.update(room.name(), room.capacity());
+            entity.update(room.name(), room.capacity(), room.active());
         }
         return toDomain(entity);
     }
@@ -55,11 +55,12 @@ public class JpaRoomRepository implements RoomRepository
     public List<Room> findAll()
     {
         return entityManager.createQuery("select r from RoomEntity r", RoomEntity.class)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private Room toDomain(RoomEntity entity)
     {
-        return new Room(entity.getId(), entity.getCode(), entity.getName(), entity.getCapacity());
+        return new Room(entity.getId(), entity.getCode(), entity.getName(), entity.getCapacity(),
+                entity.isActive());
     }
 }

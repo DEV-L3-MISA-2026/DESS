@@ -1,6 +1,7 @@
 package com.dess.security.web.filter;
 
 import com.dess.security.web.CsrfTokens;
+import com.dess.security.web.RequestPaths;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,13 +17,14 @@ import java.io.IOException;
  * Rejects state-changing requests without a valid CSRF token.
  *
  * <p>Safe methods pass through; the token is created on the first GET so every form can
- * render it. Login is the only state-changing request that a caller may send before a
- * session exists, and that request still needs the token created by the login page.</p>
+ * render it. Login and join are the two public forms: their first GET creates the
+ * session, and the matching POST still needs the token that GET produced.</p>
  */
 public class CsrfFilter implements Filter
 {
     private static final String LOGIN_PATH = "/login";
     private static final String LOGIN_API_PATH = "/api/auth/login";
+    private static final String JOIN_PATH = "/join";
 
     @Override
     public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
@@ -30,13 +32,20 @@ public class CsrfFilter implements Filter
     {
         HttpServletRequest request = (HttpServletRequest) req;
         HttpServletResponse response = (HttpServletResponse) res;
-        String path = path(request);
+
+        // The container decodes a form body the first time a parameter is read.
+        // This filter reads the CSRF token before the servlet runs, so the
+        // encoding has to be in place here or accented text is decoded as
+        // ISO-8859-1.
+        request.setCharacterEncoding("UTF-8");
+
+        String path = RequestPaths.path(request);
 
         if (isSafe(request.getMethod()))
         {
             HttpSession session = request.getSession(false);
 
-            if (session == null && LOGIN_PATH.equals(path))
+            if (session == null && (LOGIN_PATH.equals(path) || JOIN_PATH.equals(path)))
             {
                 session = request.getSession(true);
             }
@@ -60,8 +69,8 @@ public class CsrfFilter implements Filter
         HttpSession session = request.getSession(false);
 
         // Without a session there is nothing to protect; SecurityFilter answers the
-        // request. The login form is the exception: it must carry a token.
-        if (session == null && !LOGIN_PATH.equals(path))
+        // request. The public forms are the exception: they must carry a token.
+        if (session == null && !LOGIN_PATH.equals(path) && !JOIN_PATH.equals(path))
         {
             chain.doFilter(req, res);
             return;
@@ -80,6 +89,9 @@ public class CsrfFilter implements Filter
             return;
         }
 
+        // A validation error re-renders the form from this POST, so the page
+        // needs the token again. Safe requests expose it in the branch above.
+        request.setAttribute(CsrfTokens.REQUEST_ATTRIBUTE, CsrfTokens.ensure(session));
         chain.doFilter(req, res);
     }
 
@@ -90,20 +102,10 @@ public class CsrfFilter implements Filter
                 || "OPTIONS".equalsIgnoreCase(method);
     }
 
-    private static String path(HttpServletRequest request)
-    {
-        String uri = request.getRequestURI();
-        String context = request.getContextPath();
-
-        return uri != null && context != null && uri.startsWith(context)
-                ? uri.substring(context.length())
-                : uri;
-    }
-
     private static void reject(HttpServletRequest request, HttpServletResponse response)
             throws IOException
     {
-        if (path(request).startsWith("/api/"))
+        if (RequestPaths.isApi(request))
         {
             response.setStatus(HttpServletResponse.SC_FORBIDDEN);
             response.setContentType("application/json");

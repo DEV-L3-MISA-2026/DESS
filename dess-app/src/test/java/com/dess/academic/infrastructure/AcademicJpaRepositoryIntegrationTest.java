@@ -1,11 +1,12 @@
 package com.dess.academic.infrastructure;
 
+import com.dess.PostgresTestImage;
 import com.dess.academic.application.CreatePeriodCommand;
 import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.CreateProgramVersionCommand;
+import com.dess.academic.application.ProgramService;
+import com.dess.academic.application.impl.ProgramServiceImpl;
 import com.dess.academic.application.spi.PeriodRepository;
-import com.dess.academic.application.spi.ProgramRepository;
-import com.dess.academic.application.spi.ProgramVersionRepository;
 import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
@@ -19,6 +20,7 @@ import jakarta.persistence.Persistence;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -33,10 +35,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Tests d'intégration des repositories JPA period/programme/version. */
+@Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
 class AcademicJpaRepositoryIntegrationTest {
     @Container
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16-alpine")
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresTestImage.NAME)
             .withDatabaseName("dess_test")
             .withUsername("dess")
             .withPassword("dess");
@@ -110,6 +113,47 @@ class AcademicJpaRepositoryIntegrationTest {
             assertThrows(AcademicException.class,
                     () -> versions.create(new CreateProgramVersionCommand(
                             program.id(), "2026-L3", LocalDate.of(2026, 9, 1), null)));
+
+            entityManager.getTransaction().rollback();
+        } catch (RuntimeException exception) {
+            if (entityManager.getTransaction().isActive()) entityManager.getTransaction().rollback();
+            throw exception;
+        } finally {
+            entityManager.close();
+        }
+    }
+
+    @Test
+    void programVersionLifecycle() {
+        EntityManager entityManager = entityManagerFactory.createEntityManager();
+        entityManager.getTransaction().begin();
+        try {
+            JpaProgramRepository programs = new JpaProgramRepository(entityManager);
+            JpaProgramVersionRepository versions = new JpaProgramVersionRepository(entityManager);
+            ProgramService service = new ProgramServiceImpl(programs, versions);
+
+            AcademicProgram program = service.create(new CreateProgramCommand(
+                    "L3-LIFECYCLE-54", "Licence cycle 54"));
+            ProgramVersion draft = service.createVersion(new CreateProgramVersionCommand(
+                    program.id(), "2026-L3-LIFECYCLE-54",
+                    LocalDate.of(2026, 9, 1), null));
+            assertEquals(ProgramVersionStatus.DRAFT, draft.status());
+
+            ProgramVersion active = service.activateVersion(draft.id());
+            assertEquals(ProgramVersionStatus.ACTIVE, active.status());
+            assertEquals(ProgramVersionStatus.ACTIVE,
+                    service.findVersion(draft.id()).orElseThrow().status());
+
+            ProgramVersion archived = service.archiveVersion(active.id());
+            assertEquals(ProgramVersionStatus.ARCHIVED, archived.status());
+            assertEquals(ProgramVersionStatus.ARCHIVED,
+                    service.findVersion(active.id()).orElseThrow().status());
+
+            IllegalStateException error = assertThrows(IllegalStateException.class,
+                    () -> service.activateVersion(archived.id()));
+            assertTrue(error.getMessage().contains("ARCHIVED -> ACTIVE"));
+            assertEquals(ProgramVersionStatus.ARCHIVED,
+                    service.findVersion(archived.id()).orElseThrow().status());
 
             entityManager.getTransaction().rollback();
         } catch (RuntimeException exception) {

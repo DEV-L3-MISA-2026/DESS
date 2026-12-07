@@ -4,8 +4,12 @@ import com.dess.academic.application.CourseService;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.ProgramService;
 import com.dess.people.application.PeopleService;
+import com.dess.platform.web.view.BookingRow;
+import com.dess.platform.web.view.DashboardView;
+import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.BookingStatus;
 import com.dess.security.application.UserManagementService;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -15,9 +19,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.time.format.DateTimeFormatter;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Overview page.
@@ -28,10 +35,6 @@ import java.util.Map;
 @WebServlet({"/app", "/app/"})
 public class HomeServlet extends HttpServlet
 {
-    private static final String VIEW = "/WEB-INF/views/dashboard/index.jsp";
-    private static final DateTimeFormatter DATE_TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
     @Inject
     private PeopleService peopleService;
 
@@ -59,27 +62,34 @@ public class HomeServlet extends HttpServlet
     {
         Web.exposeFlash(request);
 
-        request.setAttribute("studentCount", peopleService.listStudents().size());
-        request.setAttribute("courseCount", courseService.list().size());
-        request.setAttribute("periodCount", periodService.listAll().size());
-        request.setAttribute("programCount", programService.listAll().size());
-        request.setAttribute("roomCount", roomService.findAll().size());
-
-        List<Map<String, Object>> bookings = bookingService.findAll().stream()
-                .limit(6)
-                .map(booking -> Map.<String, Object>of(
-                        "id", booking.id().toString(),
-                        "ownerType", booking.ownerType(),
-                        "startsAt", DATE_TIME.format(booking.startsAt()),
-                        "endsAt", DATE_TIME.format(booking.endsAt()),
-                        "status", booking.status().name()))
+        var allBookings = bookingService.findAll();
+        Map<UUID, String> roomCodes = roomService.findAll().stream()
+                .collect(Collectors.toMap(room -> room.id(), room -> room.code()));
+        List<BookingRow> upcoming = BookingPresentation
+                .upcoming(allBookings, OffsetDateTime.now(ZoneOffset.UTC), 6)
+                .stream()
+                .map(booking -> new BookingRow(
+                        BookingPresentation.ownerLabel(booking.ownerType()),
+                        BookingPresentation.resources(
+                                bookingService.findSlotsByBookingId(booking.id()), roomCodes),
+                        Web.moment(booking.startsAt()),
+                        Web.moment(booking.endsAt()),
+                        booking.status() == BookingStatus.ACTIVE))
                 .toList();
 
-        request.setAttribute("bookingCount", bookingService.findAll().size());
-        request.setAttribute("recentBookings", bookings);
-        request.setAttribute("accountCount", userManagementService.findAll().size());
-        request.setAttribute("activeNav", "overview");
+        var user = Web.currentUser(request);
 
-        request.getRequestDispatcher(VIEW).forward(request, response);
+        DashboardView view = new DashboardView(
+                user != null && user.isAdmin(),
+                peopleService.listStudents().size(),
+                courseService.list().size(),
+                periodService.listAll().size(),
+                programService.listAll().size(),
+                roomService.findAll().size(),
+                allBookings.size(),
+                userManagementService.findAll().size(),
+                upcoming);
+
+        Views.render(request, response, view);
     }
 }

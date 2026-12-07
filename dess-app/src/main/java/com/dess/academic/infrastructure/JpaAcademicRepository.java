@@ -38,7 +38,7 @@ public class JpaAcademicRepository implements AcademicRepository {
 
     @Override
     public List<AcademicPeriod> listPeriods() {
-        return entityManager.createQuery("select p from PeriodEntity p", PeriodEntity.class).getResultList().stream()
+        return entityManager.createQuery("select p from PeriodEntity p", PeriodEntity.class).getResultStream()
                 .map(p -> new AcademicPeriod(p.getId(), p.getAcademicYear(), p.getTerm())).toList();
     }
 
@@ -70,7 +70,7 @@ public class JpaAcademicRepository implements AcademicRepository {
 
     @Override
     public List<AcademicProgram> listPrograms() {
-        return entityManager.createQuery("select p from AcademicProgramEntity p", AcademicProgramEntity.class).getResultList().stream()
+        return entityManager.createQuery("select p from AcademicProgramEntity p", AcademicProgramEntity.class).getResultStream()
                 .map(this::toProgram).toList();
     }
 
@@ -105,7 +105,7 @@ public class JpaAcademicRepository implements AcademicRepository {
     @Override
     public List<ProgramVersion> listVersions(long programId) {
         return entityManager.createQuery("select v from ProgramVersionEntity v where v.programId = :programId", ProgramVersionEntity.class)
-                .setParameter("programId", programId).getResultList().stream().map(this::toVersion).toList();
+                .setParameter("programId", programId).getResultStream().map(this::toVersion).toList();
     }
 
     @Override
@@ -139,7 +139,7 @@ public class JpaAcademicRepository implements AcademicRepository {
     @Override
     public List<ProgramEnrollment> listEnrollmentsByStudent(long studentId) {
         return entityManager.createQuery("select e from ProgramEnrollmentEntity e where e.studentId = :studentId", ProgramEnrollmentEntity.class)
-                .setParameter("studentId", studentId).getResultList().stream().map(this::toEnrollment).toList();
+                .setParameter("studentId", studentId).getResultStream().map(this::toEnrollment).toList();
     }
 
     @Override

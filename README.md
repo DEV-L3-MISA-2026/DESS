@@ -5,26 +5,27 @@
 # DESS - academic management app
 
 DESS manages the academic activities of one institution. It is a Jakarta EE application that
-runs locally on WildFly with PostgreSQL. The institution structure is stored in XML. The current
-frontend is a set of JSP pages: an authenticated application shell with working people, academic,
-scheduling and security pages, plus the institution graph editor.
+runs locally on WildFly with PostgreSQL. The institution structure is stored in XML. The
+interface is a set of JSP pages served by Java servlets: an authenticated application shell with
+working people, academic, scheduling, assessment and security pages, plus the institution graph
+editor.
 
-The team plan targets a REST API and a React frontend. This repository does not have them yet.
-The plan is in [docs/PMP.md](docs/PMP.md); the architecture summary is in
-[docs/architecture_farany.md](docs/architecture_farany.md). The UI/UX baseline is in
-[docs/design/](docs/design/).
+There is no separate REST application programming interface (API) and no React frontend. The
+servlet and JSP layers are the interface. The plan is in [docs/PMP.md](docs/PMP.md); the
+architecture summary is in [docs/architecture_farany.md](docs/architecture_farany.md). The UI/UX
+baseline is in [docs/design/](docs/design/).
 
 ## Current status
 
 | Area | State |
 | --- | --- |
 | Institution module | Working: XML config, validation, graph editor and export. |
-| Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks and request filtering. Accounts are held in memory. |
-| People, academic, scheduling | Working through JSP pages: lists and create forms backed by JPA. |
-| Assessment | Package placeholder. |
-| REST API | Health endpoint only; domain endpoints are not implemented. |
-| JPA entities | Implemented for people, academic and scheduling. Flyway owns the schema. |
-| Frontend | JSP pages under `WEB-INF/views/` plus the institution editor. React is a target, not current code. |
+| Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks, request filtering and email invitations. Accounts and invitations are stored in PostgreSQL. |
+| People, academic, scheduling | Working through JSP pages and JPA: people directory with edit and deactivation, periods, programs, groups, courses, offerings, teaching sessions, rooms and bookings. |
+| Assessment | Working through the application layer, JSP pages and JPA: assessment definitions, eligibility, bulk result entry and correction, and exam sessions with seating and invigilation. |
+| JPA entities | Implemented for people, academic, scheduling, assessment and security. Flyway owns the schema. |
+| Web interface | JSP pages under `WEB-INF/views/` served by Java servlets, plus the institution editor. |
+| HTTP endpoints | `/api/health` and the JSON auth endpoints remain as small technical endpoints. There is no domain REST API. |
 | Design system | Baseline in `docs/design/`; implemented on the application pages and the institution page. |
 
 ## Documentation
@@ -35,8 +36,12 @@ The plan is in [docs/PMP.md](docs/PMP.md); the architecture summary is in
 | [AGENTS.md](AGENTS.md) | Rules for AI coding agents. |
 | [docs/security-module.md](docs/security-module.md) | Security module layout and current gaps. |
 | [docs/institution-dependency-graph.md](docs/institution-dependency-graph.md) | Institution module dependencies. |
+| [docs/phase-1-history.md](docs/phase-1-history.md) | Phase 1 record: commits, pull requests and branch lifecycle. |
+| [docs/ROADMAP.md](docs/ROADMAP.md) | Delivery lifecycle, MVP schedule and milestone horizons. |
 | [docs/PMP.md](docs/PMP.md) | Two-week MVP plan. |
 | [docs/architecture_farany.md](docs/architecture_farany.md) | Architecture summary. |
+| [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments and teaching sessions. |
+| [docs/operations.md](docs/operations.md) | Local bootstrap, health, logs, backup and release rehearsal. |
 | [docs/design/](docs/design/) | UI/UX design system, tokens, components, page specifications and UX rules. |
 
 ## Repository layout
@@ -52,8 +57,8 @@ DESS/
 │   │   ├── security/          # Accounts, roles, filters and servlets
 │   │   ├── people/            # JPA entities and services
 │   │   ├── academic/          # JPA entities and services
-│   │   ├── assessment/        # Package placeholder
-│   │   ├── scheduling/        # JPA entities and services
+│   │   ├── assessment/        # Assessment definitions, eligibility, results and exams
+│   │   ├── scheduling/        # Rooms, bookings and availability
 │   │   └── shared/
 │   └── src/main/webapp/
 │       ├── index.jsp          # Institution graph editor
@@ -63,7 +68,8 @@ DESS/
 ├── docs/                      # Architecture, module notes and design system
 │   └── design/                # UI/UX baseline
 ├── ops/
-│   ├── db/                    # Flyway helper
+│   ├── db/                    # Flyway, backup and restore helpers
+│   ├── dev/                   # Bootstrap, health, logs and release rehearsal
 │   ├── lib/                   # Shared shell helpers
 │   ├── postgres/              # Local PostgreSQL Compose file
 │   └── wildfly/               # WildFly run and stop scripts
@@ -121,13 +127,14 @@ cp .env.example .env
 | `DESS_DB_PASSWORD` | none | Database password; required by migrations and datasource setup |
 | `WILDFLY_HOME` | none | WildFly installation directory |
 | `WILDFLY_PORT_OFFSET` | `0` | Shifts every WildFly port; `100` moves HTTP 8080 to 8180 and management 9990 to 10090 |
-| `POSTGRES_JDBC_VERSION` | `42.7.7` | Optional JDBC driver version for the WildFly module installer |
+| `POSTGRES_JDBC_VERSION` | `42.7.15` | Optional JDBC driver version for the WildFly module installer |
 | `DESS_ADMIN_PASSWORD` | none | Password of the initial `admin` account. No account is created when it is unset |
 | `DESS_PROFESSOR_PASSWORD` | none | Password of the initial `professor` account. No account is created when it is unset |
 | `DESS_INSTITUTION_CONFIG` | `config/institution.xml` | Institution XML file used by the graph editor |
 
-Initial accounts live in memory. They are recreated on every restart, and accounts created from
-the security page are lost when the application restarts.
+The initial accounts are seeded into the `security_account` table only on first start, when the
+table is empty. A restart keeps the stored accounts and their passwords. To seed again, delete the
+rows from `security_account` and restart with the variables set.
 
 For local testing, seed one account per role with:
 
@@ -149,8 +156,18 @@ used when `.env` does not define them.
 cp .env.example .env
 # edit DESS_DB_PASSWORD and WILDFLY_HOME in .env
 
+./ops/dev/bootstrap.sh
+```
+
+`bootstrap.sh` checks the prerequisites and runs the full local setup in one command. The
+underlying script is still available when you need its options:
+
+```bash
 ./ops/wildfly/run.sh --with-db
 ```
+
+Operations commands for health, logs, backup, restore and release rehearsal are documented in
+[docs/operations.md](docs/operations.md).
 
 If port 8080 is already used by another local service, set a port offset in `.env`:
 
@@ -180,7 +197,8 @@ The application is available at <http://localhost:8080/dess-app/> (port 8080 plu
 overview page is at `/app` and the institution graph editor is at `/`.
 
 Sign in with `admin` or `professor` and the passwords you put in `.env`. When no password is
-configured, the login page explains which variables to set.
+configured, the login page explains which variables to set. An administrator can invite a
+student, professor or administrator from `/app/security`, then send the generated `/join` link.
 
 Stop WildFly and the local database:
 
@@ -204,36 +222,39 @@ stays in `$WILDFLY_HOME/standalone/log/server.log`.
 
 ## Application pages and access control
 
-Every page except the login page, the error pages and `/api/health` requires a session. The
-shared shell is made of JSP fragments under `WEB-INF/views/components/`, and each page declares
-the JSTL core library once.
+Every page except the login page, the join page, the error pages and `/api/health` requires a
+session. The shared shell is made of JSP fragments under `WEB-INF/views/components/`, and each
+page declares the JSTL core library once.
 
 | Route | Page | Who may open it |
 | --- | --- | --- |
 | `/login` | Sign in | Everyone |
+| `/join` | Create an account from an invitation link | Everyone with a valid token |
 | `/logout` | Ends the session (POST with a CSRF token) | Signed-in users |
-| `/` and `/index.jsp` | Institution structure editor | Signed-in users; only administrators can change it |
+| `/` and `/index.jsp` | Institution structure editor | Signed-in users with `institution:read`; only administrators can change it |
 | `/app` | Overview with counts | Signed-in users |
-| `/app/people` | Student and teacher lists, create form | Signed-in users; only administrators can create |
-| `/app/academic` | Periods, programs and courses | Signed-in users; only administrators can create |
-| `/app/scheduling` | Rooms and bookings | Signed-in users; only administrators can create |
-| `/app/security` | Account management | Administrators only |
-| `/api/health` | Health check | Everyone |
-| `/api/auth/login` | JSON login | Everyone |
-| `/api/*` other paths | JSON API | Signed-in users |
+| `/app/people` | Student and teacher lists, create form | Administrators and professors; only administrators can create |
+| `/app/academic` | Periods, programs and courses | Signed-in users with `academic:read`; only administrators can create |
+| `/app/scheduling` | Rooms and bookings | Signed-in users with `scheduling:read`; only administrators can create |
+| `/app/security` | Accounts and invitations | Administrators only |
+| `/api/health` | Technical health check | Everyone |
+| `/api/auth/login` | JSON login for technical clients | Everyone |
+| `/api/auth/logout`, `/api/auth/password` | JSON session endpoints | Signed-in users |
 
 Behaviour:
 
 - Passwords are stored as PBKDF2 hashes with a per-account salt. The session holds the account
   id, username, display name and roles, never the password hash.
 - `SecurityFilter` redirects anonymous page requests to `/login` and keeps the original path in
-  `next`. API requests receive a JSON `401` instead of a redirect.
+  `next`. Requests under `/api/` receive a JSON `401` instead of a redirect.
 - `CsrfFilter` runs before `SecurityFilter` and rejects any POST without a valid token with
   `403`. Every POST form in the application carries `csrfToken`.
 - The session id is changed after sign-in, cookies are HTTP-only and the session expires after
   30 minutes.
-- The sidebar hides the administration section from professors. That is navigation only; the
-  server enforces the same rule on every request.
+- The sidebar hides links the signed-in role cannot open: students see no People or Security
+  link. That is navigation only; the server enforces the same permission on every request.
+- Accounts can be created from an invitation link or directly by an administrator. An invitation
+  link expires after seven days and can be revoked.
 - The institution editor requires `institution:write` for every non-GET request. Professors see a
   read-only page and receive `403` for a write attempt, including paths that map to the editor
   through a path parameter or an encoded segment.
@@ -247,23 +268,35 @@ development tool, not a production interface.
 
 The page lets you:
 
+- set up the institution on first launch with the setup assistant (`/app/institution/setup`):
+  details, unit types (optionally from a template), the relation matrix, the first units, then a
+  review before anything is saved. The same assistant edits the architecture later;
+
 - create a named tree, or copy one of the bundled XML examples;
-- see the hierarchy as an interactive SVG canvas;
-- click a node to edit its code, name, description and custom attribute values;
-- drag nodes to arrange the canvas, or press `Tidy layout` to restore the automatic tree;
-- move a node with the parent selector or by Shift-dragging it onto another node;
-- add a child with the `+` handle, or a root with `New root`;
+- manage unit types and allowed relations in two panels at the top of the page;
+- see the hierarchy as an SVG tree;
+- select a unit to edit its code, name, description and custom attribute values;
+- move a unit with the parent selector;
+- add a child with the `+` control, or a root with `New root unit`;
 - activate units, or deactivate them together with their descendants;
 - delete leaf units, unit types and allowed relations;
-- reload the XML file, check the configuration, preview the XML and download it as `CODE.xml`.
+- import an XML file: check it first, read the report (line, column and rule for each problem),
+  then apply it after a confirmation;
+- see the history of applied configurations (the last 50), preview what restoring one would
+  change, and restore it after a confirmation;
+- reload the XML file, check the configuration and download it as `CODE.xml`.
 
 Every edit goes through the institution services. The module validates the complete
 configuration, including allowed relations, cycles, required attributes and activation rules,
-before it saves. A rejected edit is shown at the top of the page and leaves the old
+before it saves. A rejected edit is shown in the section it concerns and leaves the old
 configuration untouched.
 
 The page requires a signed-in session and every POST form carries a CSRF token. It still
 assumes a local WildFly instance bound to localhost. Do not expose it on a network.
+
+To write a configuration file, read the
+[institution configuration guide](docs/institution-configuration-guide.md). It describes the
+structure, the rules, a complete example and the common errors.
 
 The XML file path is resolved in this order:
 
@@ -275,12 +308,15 @@ When WildFly is started with `ops/wildfly/run.sh` from the repository root, the 
 `config/institution.xml` at the repository root. The page shows the resolved absolute path.
 Example files stay on the classpath under `dess-app/src/main/resources/examples/` and are copied
 to that path only when the module is not initialized. Every write is validated, saved
-atomically and preceded by a `.bak` copy of the previous file.
+atomically and preceded by a `.bak` copy of the previous file. A copy of every saved
+configuration is also kept in `institution.xml.history/` next to the file (the last 50).
 
 The frontend is a JSP on purpose: the architecture guard forbids servlet and JPA imports in
 `src/main/java` for the institution module. `index.jsp` calls the CDI producers of the module
-and never uses the XML infrastructure directly. `export.jsp` streams the saved configuration as
-an attachment and uses the tree code as the file name.
+and never uses the XML infrastructure directly. `export.jsp` downloads the current configuration as
+XML, named after the institution code. `InstitutionService.exportXml` writes it from memory and
+checks it first: business rules, schema, and a lossless read-back. A file that fails a check is
+never offered; the editor shows the reason instead.
 
 ## Design system
 
@@ -324,10 +360,26 @@ Run Flyway at any time:
 `clean` is destructive. It drops the application tables and `flyway_schema_history`, so run
 `./ops/db/migrate.sh` afterwards to rebuild the schema. It exists for local development only.
 
+To load a complete teaching-path demo, run:
+
+```bash
+./ops/dev/seed-teaching-path.sh
+```
+
+The script applies Flyway migrations when the teaching-path schema is missing, then inserts one
+period, group, two students, course, teacher, offering, assignment, room and session with its
+booking. The ids are fixed and the inserts are idempotent, so rerunning the script does not
+duplicate rows. See [`docs/teaching-path.md`](docs/teaching-path.md) for the seeded values.
+
 Applied migrations are immutable. Never edit a file that a database has already applied: Flyway
 stores a checksum and rejects the changed file with a validation error. Add a new migration
 instead. If a local database was already migrated from an older version of the files, run
 `./ops/db/migrate.sh clean` once and then `./ops/db/migrate.sh`.
+
+Two migrations must never share a version. `MigrationVersionGuardTest` fails the build before
+Flyway runs and names both files when they do. A migration must also sort after every migration
+a database has already applied. Flyway refuses an older version at migration time; rename the
+new file to a later version when it was never applied, or add a new migration when it was.
 
 Extra arguments are passed to Maven:
 
@@ -356,6 +408,64 @@ docker network connect postgres_default dess-postgres
 Set `DESS_SKIP_DB_PORT_CHECK=1` to skip the check when the port is reachable from Java but not
 from Bash.
 
+## Tests
+
+Run the suite from the repository root:
+
+```bash
+mvn -B -ntp test
+```
+
+The suite contains 864 tests: 791 unit tests and 73 PostgreSQL integration tests that use
+Testcontainers. The default command runs both. Docker must be running and reachable;
+`docker info` should succeed before you start.
+
+The two Maven profiles split the suite when you need one half:
+
+```bash
+mvn -B -ntp -Punit-tests test       # 791 tests, no Docker needed
+mvn -B -ntp -Pcontainer-tests test  # 73 tests, starts postgres:17-alpine
+```
+
+Every container test uses the same fixed image, `postgres:17-alpine`, defined in
+`dess-app/src/test/java/com/dess/PostgresTestImage.java`. Change the tag there only.
+
+The MVP journey regression walks institution, people, program enrollment, period, group,
+offering, teaching session, assessment, exam session and result on PostgreSQL. Run it alone
+with:
+
+```bash
+mvn -B -ntp -Pcontainer-tests -Dtest=MvpJourneyIntegrationTest test
+```
+
+A failure names the step that broke, for example `MVP journey failed at step "exam session"`.
+
+Without Docker, Testcontainers skips the 19 container classes and the default run reports 73
+skipped. A skipped test means the database tests did not run; do not treat that run as
+complete.
+
+CI runs the two profiles in separate steps, so a unit-test failure is reported before the
+container tests start. The GitHub runner has Docker, so the container tests run there too. The
+final `Tests run:` line in each step records the count; a skipped test in a green CI run means
+Testcontainers could not start and the database tests did not run.
+
+### Coverage
+
+The test phase instruments the code with JaCoCo and writes an HTML report to
+`dess-app/target/site/jacoco/index.html`. It also checks line coverage for every package that
+matches `com.dess.*.domain`; each domain package must stay at or above 80%.
+
+```bash
+mvn -B -ntp -Punit-tests test   # run the unit tests, write the report and check the threshold
+```
+
+The unit suite currently covers 92.4% of the domain lines (764 of 827). The threshold is
+deliberately below that so normal changes do not fail the build. A drop below 80% in any domain
+package fails the build with `Rule violated for package ...`.
+
+The `container-tests` profile sets `jacoco.skip=true`: it runs only the database tests, so its
+coverage would not be comparable.
+
 ## Persistence
 
 `dess-app/src/main/resources/META-INF/persistence.xml` declares the JTA persistence unit
@@ -367,9 +477,9 @@ from Bash.
   `jakarta.persistence.schema-generation.database.action=none` and
   `hibernate.hbm2ddl.auto=none`.
 
-Entities exist for the people, academic and scheduling modules under their `infrastructure`
-packages. Security accounts are still held in memory. Request account persistence before adding
-an entity or migration for them. Flyway is the only component that changes the database schema.
+Entities exist for the people, academic, scheduling, assessment and security modules under their
+`infrastructure` packages. Security accounts live in their own `security_account` table, not in
+`people.app_user`. Flyway is the only component that changes the database schema.
 
 ## Branches and contributions
 

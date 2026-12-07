@@ -1,9 +1,24 @@
 package com.dess.security.web.filter;
 
+import com.dess.security.domain.RoleCatalog;
+import com.dess.security.domain.UserAccount;
+import com.dess.security.web.SessionUser;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Proxy;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -30,6 +45,7 @@ class SecurityFilterTest
     void loginPageAndAssetsArePublic()
     {
         assertTrue(filter.estRoutePublique("/login"));
+        assertTrue(filter.estRoutePublique("/join"));
         assertTrue(filter.estRoutePublique("/assets/css/tokens.css"));
         assertTrue(filter.estRoutePublique("/assets/js/shell.js"));
     }
@@ -52,10 +68,63 @@ class SecurityFilterTest
     }
 
     @Test
-    void jsonErrorsContainCodeAndMessage()
+    void applicationPagesAskTheBrowserNotToCacheThem() throws Exception
     {
-        assertTrue(filter.construireJson401().contains("UNAUTHORIZED"));
-        assertTrue(filter.construireJson403().contains("FORBIDDEN"));
+        AtomicReference<String> cacheControl = new AtomicReference<>();
+
+        filter.doFilter(request("/app/app", "/app"), response(cacheControl),
+                noOpChain());
+
+        assertEquals("no-store", cacheControl.get());
+    }
+
+    @Test
+    void staticAssetsKeepTheirNormalCaching() throws Exception
+    {
+        AtomicReference<String> cacheControl = new AtomicReference<>();
+
+        filter.doFilter(request("/app/assets/css/tokens.css", "/app"),
+                response(cacheControl), noOpChain());
+
+        assertNull(cacheControl.get());
+    }
+
+    private static HttpServletRequest request(String uri, String context)
+    {
+        return (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(),
+                new Class<?>[]{HttpServletRequest.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getRequestURI" -> uri;
+                    case "getContextPath" -> context;
+                    case "getSession" -> null;
+                    case "getQueryString" -> null;
+                    default -> null;
+                });
+    }
+
+    private static HttpServletResponse response(AtomicReference<String> cacheControl)
+    {
+        return (HttpServletResponse) Proxy.newProxyInstance(
+                HttpServletResponse.class.getClassLoader(),
+                new Class<?>[]{HttpServletResponse.class},
+                (proxy, method, args) ->
+                {
+                    if ("setHeader".equals(method.getName())
+                            && "Cache-Control".equals(args[0]))
+                    {
+                        cacheControl.set((String) args[1]);
+                    }
+                    return null;
+                });
+    }
+
+    private static FilterChain noOpChain()
+    {
+        return (request, response) ->
+        {
+        };
     }
 
     @Test
@@ -85,5 +154,137 @@ class SecurityFilterTest
         assertFalse(filter.estEcritureInstitution("/favicon.ico", "POST"));
         assertFalse(filter.estEcritureInstitution(null, "POST"));
         assertFalse(filter.estEcritureInstitution("/", null));
+    }
+
+    @Test
+    void requiredPermissionMapsEveryModuleRoute()
+    {
+        assertEquals(RoleCatalog.SECURITY_MANAGE, filter.requiredPermission("/app/security", "GET"));
+        assertEquals(RoleCatalog.SECURITY_MANAGE, filter.requiredPermission("/app/security", "POST"));
+
+        assertEquals(RoleCatalog.PEOPLE_READ, filter.requiredPermission("/app/people", "GET"));
+        assertEquals(RoleCatalog.PEOPLE_WRITE, filter.requiredPermission("/app/people", "POST"));
+
+        assertEquals(RoleCatalog.ACADEMIC_READ, filter.requiredPermission("/app/academic", "GET"));
+        assertEquals(RoleCatalog.ACADEMIC_WRITE, filter.requiredPermission("/app/academic", "POST"));
+
+        assertEquals(RoleCatalog.SCHEDULING_READ, filter.requiredPermission("/app/scheduling", "GET"));
+        assertEquals(RoleCatalog.SCHEDULING_WRITE, filter.requiredPermission("/app/scheduling", "POST"));
+
+        assertEquals(RoleCatalog.ASSESSMENT_READ, filter.requiredPermission("/app/assessments", "GET"));
+        assertEquals(RoleCatalog.ASSESSMENT_WRITE, filter.requiredPermission("/app/assessments", "POST"));
+        assertEquals(RoleCatalog.ASSESSMENT_READ, filter.requiredPermission("/app/exam-sessions", "GET"));
+        assertEquals(RoleCatalog.ASSESSMENT_WRITE, filter.requiredPermission("/app/exam-sessions/seating", "POST"));
+        assertEquals(RoleCatalog.ASSESSMENT_READ, filter.requiredPermission("/app/examinations", "GET"));
+        assertEquals(RoleCatalog.ASSESSMENT_READ, filter.requiredPermission("/app/results/detail", "GET"));
+        assertEquals(RoleCatalog.ASSESSMENT_WRITE, filter.requiredPermission("/app/results/entry", "POST"));
+
+        assertEquals(RoleCatalog.INSTITUTION_READ, filter.requiredPermission("/", "GET"));
+        assertEquals(RoleCatalog.INSTITUTION_READ, filter.requiredPermission("/index.jsp", "GET"));
+        assertEquals(RoleCatalog.INSTITUTION_WRITE, filter.requiredPermission("/", "POST"));
+
+        assertNull(filter.requiredPermission("/app", "GET"));
+        assertNull(filter.requiredPermission("/logout", "POST"));
+        assertNull(filter.requiredPermission("/api/auth/password", "POST"));
+    }
+
+    @Test
+    void roleLimitedToOneModuleCanAccessOnlyItsModuleInFilter() throws Exception
+    {
+        SessionUser scheduler = SessionUser.from(new UserAccount(
+                "u-sched", "scheduler", "Scheduler", "hash", true,
+                Set.of(RoleCatalog.forModule("scheduling", true))));
+
+        assertAllowed(scheduler, "/dess-app/app/scheduling", "/dess-app", "GET");
+        assertAllowed(scheduler, "/dess-app/app/scheduling", "/dess-app", "POST");
+        assertAllowed(scheduler, "/dess-app/app", "/dess-app", "GET");
+
+        assertForbidden(scheduler, "/dess-app/app/people", "/dess-app", "GET");
+        assertForbidden(scheduler, "/dess-app/app/academic", "/dess-app", "GET");
+        assertForbidden(scheduler, "/dess-app/app/exam-sessions", "/dess-app", "GET");
+        assertForbidden(scheduler, "/dess-app/app/security", "/dess-app", "GET");
+        assertForbidden(scheduler, "/dess-app/", "/dess-app", "GET");
+        assertForbidden(scheduler, "/dess-app/", "/dess-app", "POST");
+    }
+
+    @Test
+    void adminKeepsAccessToEveryModuleInFilter() throws Exception
+    {
+        SessionUser admin = SessionUser.from(new UserAccount(
+                "u-admin", "admin", "Administrator", "hash", true,
+                Set.of(RoleCatalog.admin())));
+
+        assertAllowed(admin, "/dess-app/app/security", "/dess-app", "POST");
+        assertAllowed(admin, "/dess-app/app/people", "/dess-app", "POST");
+        assertAllowed(admin, "/dess-app/app/academic", "/dess-app", "POST");
+        assertAllowed(admin, "/dess-app/app/scheduling", "/dess-app", "POST");
+        assertAllowed(admin, "/dess-app/app/results/entry", "/dess-app", "POST");
+        assertAllowed(admin, "/dess-app/", "/dess-app", "POST");
+    }
+
+    private void assertAllowed(SessionUser user, String uri, String context, String method)
+            throws Exception
+    {
+        AtomicInteger status = new AtomicInteger(200);
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        filter.doFilter(
+                authenticatedRequest(uri, context, method, user),
+                statusResponse(status),
+                (req, res) -> chainCalled.set(true));
+
+        assertTrue(chainCalled.get(), "Expected access allowed for " + method + " " + uri);
+        assertEquals(200, status.get());
+    }
+
+    private void assertForbidden(SessionUser user, String uri, String context, String method)
+            throws Exception
+    {
+        AtomicInteger status = new AtomicInteger(200);
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        filter.doFilter(
+                authenticatedRequest(uri, context, method, user),
+                statusResponse(status),
+                (req, res) -> chainCalled.set(true));
+
+        assertFalse(chainCalled.get(), "Expected 403 for " + method + " " + uri);
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, status.get());
+    }
+
+    private static HttpServletRequest authenticatedRequest(String uri, String context,
+                                                           String httpMethod, SessionUser user)
+    {
+        HttpSession session = (HttpSession) Proxy.newProxyInstance(
+                HttpSession.class.getClassLoader(),
+                new Class<?>[]{HttpSession.class},
+                (proxy, method, args) -> "getAttribute".equals(method.getName())
+                        && SessionUser.SESSION_ATTRIBUTE.equals(args[0]) ? user : null);
+
+        return (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(),
+                new Class<?>[]{HttpServletRequest.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getRequestURI" -> uri;
+                    case "getContextPath" -> context;
+                    case "getMethod" -> httpMethod;
+                    case "getSession" -> session;
+                    case "getQueryString" -> null;
+                    default -> null;
+                });
+    }
+
+    private static HttpServletResponse statusResponse(AtomicInteger status)
+    {
+        return (HttpServletResponse) Proxy.newProxyInstance(
+                HttpServletResponse.class.getClassLoader(),
+                new Class<?>[]{HttpServletResponse.class},
+                (proxy, method, args) ->
+                {
+                    if ("sendError".equals(method.getName()) || "setStatus".equals(method.getName()))
+                    {
+                        status.set((Integer) args[0]);
+                    }
+                    return null;
+                });
     }
 }

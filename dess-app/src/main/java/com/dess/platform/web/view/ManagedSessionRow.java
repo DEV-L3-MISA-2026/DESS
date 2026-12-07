@@ -1,0 +1,104 @@
+package com.dess.platform.web.view;
+
+import java.util.Objects;
+
+/** One row on the exam-session management page. */
+public final class ManagedSessionRow
+{
+    private final String id;
+    private final String assessment;
+    private final String startsAt;
+    private final String endsAt;
+    private final String room;
+    private final int candidateCount;
+    private final String invigilators;
+    private final Badge booking;
+    private final String createdBy;
+    private final String cancelledLabel;
+    private final boolean cancelled;
+
+    /**
+     * @param id session id
+     * @param assessment assessment title or unknown label
+     * @param startsAt formatted UTC start
+     * @param endsAt formatted UTC end
+     * @param room room label
+     * @param candidateCount linked candidates
+     * @param invigilators comma-separated invigilator ids
+     * @param createdBy the account that created the session
+     * @param cancelledLabel who cancelled the session and when, empty when active
+     * @param cancelled whether the session was cancelled
+     */
+    public ManagedSessionRow(String id, String assessment, String startsAt, String endsAt,
+                             String room, int candidateCount, String invigilators,
+                             String createdBy, String cancelledLabel, boolean cancelled)
+    {
+        this.id = Objects.requireNonNull(id, "id is required");
+        this.assessment = Objects.requireNonNull(assessment, "assessment is required");
+        this.startsAt = Objects.requireNonNull(startsAt, "startsAt is required");
+        this.endsAt = Objects.requireNonNull(endsAt, "endsAt is required");
+        this.room = Objects.requireNonNull(room, "room is required");
+        this.candidateCount = candidateCount;
+        this.invigilators = Objects.requireNonNull(invigilators, "invigilators is required");
+        this.booking = cancelled ? Badge.booking(false) : Badge.confirmed();
+        this.createdBy = Objects.requireNonNull(createdBy, "createdBy is required");
+        this.cancelledLabel =
+                Objects.requireNonNull(cancelledLabel, "cancelledLabel is required");
+        this.cancelled = cancelled;
+    }
+
+    public String getId()
+    {
+        return id;
+    }
+
+    public String getAssessment()
+    {
+        return assessment;
+    }
+
+    public String getStartsAt()
+    {
+        return startsAt;
+    }
+
+    public String getEndsAt()
+    {
+        return endsAt;
+    }
+
+    public String getRoom()
+    {
+        return room;
+    }
+
+    public int getCandidateCount()
+    {
+        return candidateCount;
+    }
+
+    public String getInvigilators()
+    {
+        return invigilators;
+    }
+
+    public boolean isCancelled()
+    {
+        return cancelled;
+    }
+
+    public Badge getBooking()
+    {
+        return booking;
+    }
+
+    public String getCreatedBy()
+    {
+        return createdBy;
+    }
+
+    public String getCancelledLabel()
+    {
+        return cancelledLabel;
+    }
+}

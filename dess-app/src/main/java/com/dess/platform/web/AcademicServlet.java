@@ -6,9 +6,15 @@ import com.dess.academic.application.CreatePeriodCommand;
 import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.ProgramService;
+import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.DuplicateCourseCodeException;
 import com.dess.academic.exception.DuplicatePeriodException;
+import com.dess.platform.web.view.AcademicView;
+import com.dess.platform.web.view.CourseRow;
+import com.dess.platform.web.view.PeriodRow;
+import com.dess.platform.web.view.ProgramRow;
+import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
 import jakarta.inject.Inject;
@@ -19,7 +25,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -32,7 +37,6 @@ import java.util.Map;
 @WebServlet("/app/academic")
 public class AcademicServlet extends HttpServlet
 {
-    private static final String VIEW = "/WEB-INF/views/academic/index.jsp";
     private static final String LIST_PATH = "/app/academic";
 
     @Inject
@@ -51,14 +55,17 @@ public class AcademicServlet extends HttpServlet
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.ACADEMIC_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
-        request.setAttribute("courseForm", Web.form());
-        request.setAttribute("periodForm", Web.form());
-        request.setAttribute("programForm", Web.form());
-        request.setAttribute("courseErrors", Map.of());
-        request.setAttribute("periodErrors", Map.of());
-        request.setAttribute("programErrors", Map.of());
-        showPage(request, response);
+        render(request, response,
+                Web.form(), Map.of(),
+                Web.form(), Map.of(),
+                Web.form(), Map.of());
     }
 
     @Override
@@ -88,32 +95,30 @@ public class AcademicServlet extends HttpServlet
     private void createCourse(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("code", Web.param(request, "code"));
-        form.put("title", Web.param(request, "title"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "code", "title");
+        Map<String, String> errors = Web.errors();
 
         try
         {
             courseService.create(new CreateCourseCommand(form.get("code"), form.get("title")));
             Web.flash(request, "success", "Course " + form.get("code").toUpperCase()
                     + " was added to the catalogue.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (DuplicateCourseCodeException exception)
         {
-            errors.put("code", "This course code is already in use.");
+            errors.put("courseCode", "This course code is already in use.");
             renderError(request, response, "course", form, errors);
         }
         catch (IllegalArgumentException exception)
         {
             if (form.get("code").isBlank())
             {
-                errors.put("code", "Enter a course code.");
+                errors.put("courseCode", "Enter a course code.");
             }
             if (form.get("title").isBlank())
             {
-                errors.put("title", "Enter a course title.");
+                errors.put("courseTitle", "Enter a course title.");
             }
             errors.putIfAbsent("form", exception.getMessage());
             renderError(request, response, "course", form, errors);
@@ -123,10 +128,8 @@ public class AcademicServlet extends HttpServlet
     private void createPeriod(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("academicYear", Web.param(request, "academicYear"));
-        form.put("term", Web.param(request, "term"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "academicYear", "term");
+        Map<String, String> errors = Web.errors();
 
         try
         {
@@ -134,7 +137,7 @@ public class AcademicServlet extends HttpServlet
             periodService.create(new CreatePeriodCommand(form.get("academicYear"), term));
             Web.flash(request, "success", "Academic period " + form.get("academicYear")
                     + " term " + term + " was created.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (NumberFormatException exception)
         {
@@ -156,65 +159,57 @@ public class AcademicServlet extends HttpServlet
     private void createProgram(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form();
-        form.put("code", Web.param(request, "code"));
-        form.put("name", Web.param(request, "name"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "code", "name");
+        Map<String, String> errors = Web.errors();
 
         try
         {
             programService.create(new CreateProgramCommand(form.get("code"), form.get("name")));
             Web.flash(request, "success", "Program " + form.get("code").toUpperCase()
                     + " was created.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (AcademicException | IllegalArgumentException exception)
         {
             if (form.get("code").isBlank())
             {
-                errors.put("code", "Enter a program code.");
+                errors.put("programCode", "Enter a program code.");
             }
             if (form.get("name").isBlank())
             {
-                errors.put("name", "Enter a program name.");
+                errors.put("programName", "Enter a program name.");
             }
             errors.putIfAbsent("form", exception.getMessage());
             renderError(request, response, "program", form, errors);
         }
     }
 
-    private void showPage(HttpServletRequest request, HttpServletResponse response)
+    private void render(HttpServletRequest request, HttpServletResponse response,
+                        Map<String, String> periodForm, Map<String, String> periodErrors,
+                        Map<String, String> programForm, Map<String, String> programErrors,
+                        Map<String, String> courseForm, Map<String, String> courseErrors)
             throws ServletException, IOException
     {
-        List<Map<String, Object>> periods = periodService.listAll().stream()
-                .map(period -> Map.<String, Object>of(
-                        "id", period.id(),
-                        "academicYear", period.academicYear(),
-                        "term", period.term()))
+        List<PeriodRow> periods = periodService.listAll().stream()
+                .map(period -> new PeriodRow(period.academicYear(), period.term()))
                 .toList();
 
-        List<Map<String, Object>> programs = programService.listAll().stream()
-                .map(program -> Map.<String, Object>of(
-                        "id", program.id(),
-                        "code", program.code(),
-                        "name", program.name(),
-                        "status", program.status().name()))
+        List<ProgramRow> programs = programService.listAll().stream()
+                .map(program -> new ProgramRow(program.code(), program.name(),
+                        program.status() == AcademicProgramStatus.ACTIVE))
                 .toList();
 
-        List<Map<String, Object>> courses = courseService.list().stream()
-                .map(course -> Map.<String, Object>of(
-                        "id", course.id().toString(),
-                        "code", course.code(),
-                        "title", course.title(),
-                        "active", course.active()))
+        List<CourseRow> courses = courseService.list().stream()
+                .map(course -> new CourseRow(course.code(), course.title(), course.active()))
                 .toList();
 
-        request.setAttribute("periods", periods);
-        request.setAttribute("programs", programs);
-        request.setAttribute("courses", courses);
-        request.setAttribute("canWrite", canWrite(request));
-        request.setAttribute("activeNav", "academic");
-        request.getRequestDispatcher(VIEW).forward(request, response);
+        AcademicView view = new AcademicView(periods, programs, courses,
+                Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
+                periodForm, periodErrors,
+                programForm, programErrors,
+                courseForm, courseErrors);
+
+        Views.render(request, response, view);
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,
@@ -223,23 +218,18 @@ public class AcademicServlet extends HttpServlet
             throws ServletException, IOException
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        request.setAttribute("courseForm", Web.form());
-        request.setAttribute("periodForm", Web.form());
-        request.setAttribute("programForm", Web.form());
-        request.setAttribute("courseErrors", Map.of());
-        request.setAttribute("periodErrors", Map.of());
-        request.setAttribute("programErrors", Map.of());
 
-        request.setAttribute(formName + "Form", form);
-        request.setAttribute(formName + "Errors", errors);
-        showPage(request, response);
-    }
+        Map<String, String> empty = Map.of();
+        Map<String, String> periodForm = "period".equals(formName) ? form : Web.form();
+        Map<String, String> periodErrors = "period".equals(formName) ? errors : empty;
+        Map<String, String> programForm = "program".equals(formName) ? form : Web.form();
+        Map<String, String> programErrors = "program".equals(formName) ? errors : empty;
+        Map<String, String> courseForm = "course".equals(formName) ? form : Web.form();
+        Map<String, String> courseErrors = "course".equals(formName) ? errors : empty;
 
-    private boolean canWrite(HttpServletRequest request)
-    {
-        var user = Web.currentUser(request);
-
-        return user != null && authorizationService.isPermitted(user.toAccount(),
-                RoleCatalog.ACADEMIC_WRITE);
+        render(request, response,
+                periodForm, periodErrors,
+                programForm, programErrors,
+                courseForm, courseErrors);
     }
 }

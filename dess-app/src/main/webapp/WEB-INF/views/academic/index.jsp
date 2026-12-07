@@ -1,39 +1,20 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<c:set var="pageTitle" value="Academic"/>
-<c:set var="topbarContext" value="Catalogue and calendar"/>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
-<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
-<div class="dess-page-header">
-    <div class="dess-page-heading">
-        <nav class="dess-breadcrumb" aria-label="Breadcrumb">
-            <ol>
-                <li><a href="${ctx}/app">Overview</a></li>
-                <li aria-current="page">Academic</li>
-            </ol>
-        </nav>
-        <h1 class="dess-page-title">Academic</h1>
-        <p class="dess-page-description">
-            Periods set the calendar; programs describe credentials; courses form the catalogue.
-            A course is not yet an offering.
-        </p>
-    </div>
-</div>
+<%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
 <section class="panel" aria-labelledby="periods-title">
     <div class="panel-head">
         <div>
             <h2 class="section-title" id="periods-title">Academic periods</h2>
-            <p class="panel-note"><c:out value="${fn:length(periods)}"/> period(s).</p>
+            <p class="panel-note"><c:out value="${page.periodCountLabel}"/></p>
         </div>
     </div>
 
     <c:choose>
-        <c:when test="${empty periods}">
-            <div class="empty">
-                <strong>No academic period yet.</strong>
-                <p>A period is the year and term that academic operations refer to.</p>
-            </div>
+        <c:when test="${empty page.periods}">
+            <c:set var="emptyState" value="${page.periodsEmpty}"/>
+            <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="Academic periods">
@@ -45,10 +26,10 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <c:forEach var="period" items="${periods}">
+                    <c:forEach var="period" items="${page.periods}">
                         <tr>
                             <td class="mono"><c:out value="${period.academicYear}"/></td>
-                            <td>Term <c:out value="${period.term}"/></td>
+                            <td><c:out value="${period.termLabel}"/></td>
                         </tr>
                     </c:forEach>
                     </tbody>
@@ -59,32 +40,34 @@
 
     <c:if test="${canWrite}">
         <h3 class="form-section-title">Add a period</h3>
-        <c:if test="${not empty periodErrors.form}">
-            <div class="flash error" role="alert"><c:out value="${periodErrors.form}"/></div>
+        <c:if test="${not empty page.periodErrors.form}">
+            <div class="flash error" role="alert"><c:out value="${page.periodErrors.form}"/></div>
         </c:if>
+        <c:set var="validationErrors" value="${page.periodErrors}"/>
+        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
         <form method="post" action="${ctx}/app/academic" class="form-row">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createPeriod">
             <div class="field">
-                <label for="academicYear">Academic year <span class="req" aria-hidden="true">*</span></label>
+                <label for="academicYear">Academic year <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                 <input id="academicYear" name="academicYear" type="text" required
                        placeholder="2026-2027"
-                       value="<c:out value='${periodForm.academicYear}'/>"
-                       <c:if test="${not empty periodErrors.academicYear}">aria-invalid="true" aria-describedby="academicYear-error"</c:if>>
-                <c:if test="${not empty periodErrors.academicYear}">
-                    <p class="field-error" id="academicYear-error"><c:out value="${periodErrors.academicYear}"/></p>
+                       value="<c:out value='${page.periodForm.academicYear}'/>"
+                       <c:if test="${not empty page.periodErrors.academicYear}">aria-invalid="true" aria-describedby="academicYear-error"</c:if>>
+                <c:if test="${not empty page.periodErrors.academicYear}">
+                    <p class="field-error" id="academicYear-error"><c:out value="${page.periodErrors.academicYear}"/></p>
                 </c:if>
             </div>
             <div class="field">
-                <label for="term">Term <span class="req" aria-hidden="true">*</span></label>
+                <label for="term">Term <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                 <select id="term" name="term" required
-                        <c:if test="${not empty periodErrors.term}">aria-invalid="true" aria-describedby="term-error"</c:if>>
-                    <option value="1" ${periodForm.term == '1' ? 'selected' : ''}>1</option>
-                    <option value="2" ${periodForm.term == '2' ? 'selected' : ''}>2</option>
-                    <option value="3" ${periodForm.term == '3' ? 'selected' : ''}>3</option>
+                        <c:if test="${not empty page.periodErrors.term}">aria-invalid="true" aria-describedby="term-error"</c:if>>
+                    <c:forEach var="option" items="${page.termOptions}">
+                        <option value="${option.value}" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
+                    </c:forEach>
                 </select>
-                <c:if test="${not empty periodErrors.term}">
-                    <p class="field-error" id="term-error"><c:out value="${periodErrors.term}"/></p>
+                <c:if test="${not empty page.periodErrors.term}">
+                    <p class="field-error" id="term-error"><c:out value="${page.periodErrors.term}"/></p>
                 </c:if>
             </div>
             <div class="form-actions compact">
@@ -98,16 +81,14 @@
     <div class="panel-head">
         <div>
             <h2 class="section-title" id="programs-title">Programs</h2>
-            <p class="panel-note"><c:out value="${fn:length(programs)}"/> program(s).</p>
+            <p class="panel-note"><c:out value="${page.programCountLabel}"/></p>
         </div>
     </div>
 
     <c:choose>
-        <c:when test="${empty programs}">
-            <div class="empty">
-                <strong>No program yet.</strong>
-                <p>Create a program before adding its versions and enrollments.</p>
-            </div>
+        <c:when test="${empty page.programs}">
+            <c:set var="emptyState" value="${page.programsEmpty}"/>
+            <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="Academic programs">
@@ -120,14 +101,13 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <c:forEach var="program" items="${programs}">
+                    <c:forEach var="program" items="${page.programs}">
                         <tr>
                             <td class="mono"><c:out value="${program.code}"/></td>
                             <td><c:out value="${program.name}"/></td>
                             <td>
-                                <span class="badge ${program.status == 'ACTIVE' ? 'ok' : 'off'}">
-                                    <c:out value="${program.status == 'ACTIVE' ? 'Active' : 'Inactive'}"/>
-                                </span>
+                                <c:set var="badge" value="${program.status}"/>
+                                <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
                         </tr>
                     </c:forEach>
@@ -139,28 +119,30 @@
 
     <c:if test="${canWrite}">
         <h3 class="form-section-title">Add a program</h3>
-        <c:if test="${not empty programErrors.form}">
-            <div class="flash error" role="alert"><c:out value="${programErrors.form}"/></div>
+        <c:if test="${not empty page.programErrors.form}">
+            <div class="flash error" role="alert"><c:out value="${page.programErrors.form}"/></div>
         </c:if>
+        <c:set var="validationErrors" value="${page.programErrors}"/>
+        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
         <form method="post" action="${ctx}/app/academic" class="form-row">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createProgram">
             <div class="field">
-                <label for="programCode">Code <span class="req" aria-hidden="true">*</span></label>
+                <label for="programCode">Code <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                 <input id="programCode" name="code" type="text" required
-                       value="<c:out value='${programForm.code}'/>"
-                       <c:if test="${not empty programErrors.code}">aria-invalid="true" aria-describedby="programCode-error"</c:if>>
-                <c:if test="${not empty programErrors.code}">
-                    <p class="field-error" id="programCode-error"><c:out value="${programErrors.code}"/></p>
+                       value="<c:out value='${page.programForm.code}'/>"
+                       <c:if test="${not empty page.programErrors.programCode}">aria-invalid="true" aria-describedby="programCode-error"</c:if>>
+                <c:if test="${not empty page.programErrors.programCode}">
+                    <p class="field-error" id="programCode-error"><c:out value="${page.programErrors.programCode}"/></p>
                 </c:if>
             </div>
             <div class="field grow">
-                <label for="programName">Name <span class="req" aria-hidden="true">*</span></label>
+                <label for="programName">Name <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                 <input id="programName" name="name" type="text" required
-                       value="<c:out value='${programForm.name}'/>"
-                       <c:if test="${not empty programErrors.name}">aria-invalid="true" aria-describedby="programName-error"</c:if>>
-                <c:if test="${not empty programErrors.name}">
-                    <p class="field-error" id="programName-error"><c:out value="${programErrors.name}"/></p>
+                       value="<c:out value='${page.programForm.name}'/>"
+                       <c:if test="${not empty page.programErrors.programName}">aria-invalid="true" aria-describedby="programName-error"</c:if>>
+                <c:if test="${not empty page.programErrors.programName}">
+                    <p class="field-error" id="programName-error"><c:out value="${page.programErrors.programName}"/></p>
                 </c:if>
             </div>
             <div class="form-actions compact">
@@ -174,16 +156,14 @@
     <div class="panel-head">
         <div>
             <h2 class="section-title" id="courses-title">Courses</h2>
-            <p class="panel-note"><c:out value="${fn:length(courses)}"/> course(s) in the catalogue.</p>
+            <p class="panel-note"><c:out value="${page.courseCountLabel}"/></p>
         </div>
     </div>
 
     <c:choose>
-        <c:when test="${empty courses}">
-            <div class="empty">
-                <strong>No course yet.</strong>
-                <p>Add the first course to the catalogue.</p>
-            </div>
+        <c:when test="${empty page.courses}">
+            <c:set var="emptyState" value="${page.coursesEmpty}"/>
+            <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="Course catalogue">
@@ -196,14 +176,13 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <c:forEach var="course" items="${courses}">
+                    <c:forEach var="course" items="${page.courses}">
                         <tr>
                             <td class="mono"><c:out value="${course.code}"/></td>
                             <td><c:out value="${course.title}"/></td>
                             <td>
-                                <span class="badge ${course.active ? 'ok' : 'off'}">
-                                    <c:out value="${course.active ? 'Active' : 'Inactive'}"/>
-                                </span>
+                                <c:set var="badge" value="${course.status}"/>
+                                <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
                         </tr>
                     </c:forEach>
@@ -215,28 +194,30 @@
 
     <c:if test="${canWrite}">
         <h3 class="form-section-title">Add a course</h3>
-        <c:if test="${not empty courseErrors.form}">
-            <div class="flash error" role="alert"><c:out value="${courseErrors.form}"/></div>
+        <c:if test="${not empty page.courseErrors.form}">
+            <div class="flash error" role="alert"><c:out value="${page.courseErrors.form}"/></div>
         </c:if>
+        <c:set var="validationErrors" value="${page.courseErrors}"/>
+        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
         <form method="post" action="${ctx}/app/academic" class="form-row">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createCourse">
             <div class="field">
-                <label for="courseCode">Code <span class="req" aria-hidden="true">*</span></label>
+                <label for="courseCode">Code <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                 <input id="courseCode" name="code" type="text" required
-                       value="<c:out value='${courseForm.code}'/>"
-                       <c:if test="${not empty courseErrors.code}">aria-invalid="true" aria-describedby="courseCode-error"</c:if>>
-                <c:if test="${not empty courseErrors.code}">
-                    <p class="field-error" id="courseCode-error"><c:out value="${courseErrors.code}"/></p>
+                       value="<c:out value='${page.courseForm.code}'/>"
+                       <c:if test="${not empty page.courseErrors.courseCode}">aria-invalid="true" aria-describedby="courseCode-error"</c:if>>
+                <c:if test="${not empty page.courseErrors.courseCode}">
+                    <p class="field-error" id="courseCode-error"><c:out value="${page.courseErrors.courseCode}"/></p>
                 </c:if>
             </div>
             <div class="field grow">
-                <label for="courseTitle">Title <span class="req" aria-hidden="true">*</span></label>
+                <label for="courseTitle">Title <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                 <input id="courseTitle" name="title" type="text" required
-                       value="<c:out value='${courseForm.title}'/>"
-                       <c:if test="${not empty courseErrors.title}">aria-invalid="true" aria-describedby="courseTitle-error"</c:if>>
-                <c:if test="${not empty courseErrors.title}">
-                    <p class="field-error" id="courseTitle-error"><c:out value="${courseErrors.title}"/></p>
+                       value="<c:out value='${page.courseForm.title}'/>"
+                       <c:if test="${not empty page.courseErrors.courseTitle}">aria-invalid="true" aria-describedby="courseTitle-error"</c:if>>
+                <c:if test="${not empty page.courseErrors.courseTitle}">
+                    <p class="field-error" id="courseTitle-error"><c:out value="${page.courseErrors.courseTitle}"/></p>
                 </c:if>
             </div>
             <div class="form-actions compact">

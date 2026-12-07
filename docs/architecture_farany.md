@@ -186,7 +186,7 @@ Recommended initial deployment: a **modular monolith**. The modules are separate
 
 ```mermaid
 flowchart TB
-    UI[Web UI / REST API]
+    UI[Web interface: JSP pages and Java servlets]
 
     subgraph APP[Application modules]
       INST[Institution and Organization]
@@ -230,6 +230,8 @@ flowchart TB
 ```
 
 The arrows indicate conceptual dependencies, not necessarily direct calls between every pair of modules. Keep dependencies explicit and avoid circular module dependencies. In particular, an assessment use case should use academic/application interfaces rather than directly manipulating another module's tables.
+
+The interface is server-rendered JSP served by Java servlets. There is no separate REST API and no single-page frontend. The servlet layer calls module application interfaces and forwards to JSP views under `WEB-INF/views/`; JSP stays presentation-only. The small `/api/health` and JSON auth endpoints are technical exceptions, not a domain API.
 
 ### Suggested Java package layout
 
@@ -532,7 +534,7 @@ These were not fully settled in the discussion and should be decided during doma
 
 1. **Program representation:** Is an academic program an organizational unit, an explicit academic entity, or an entity linked to an organizational unit? Recommendation: explicit entity when it has curriculum, enrollment, and versioning behavior.
 2. **Class/group representation:** Is a class group purely structural, or does it have its own roster, timetable, and lifecycle? Recommendation: explicit `StudentGroup` when it has operational academic responsibilities.
-3. **Institutional cardinalities:** Can an institution have multiple campuses? Can a department belong to more than one faculty? Can a program be jointly managed by departments?
+3. **Institutional cardinalities:** Can an institution have multiple campuses? Can a department belong to more than one faculty? Can a program be jointly managed by departments? **Decided, see [12.1](#121-decision-multi-campus-and-shared-units).**
 4. **Student participation:** Can a student be enrolled in multiple programs or groups simultaneously? How are transfers and historical enrollments represented?
 5. **Teaching assignments:** Can a course offering have multiple professors? Can one professor teach multiple groups together?
 6. **Academic calendar:** Which period types are needed, and can periods overlap?
@@ -541,6 +543,52 @@ These were not fully settled in the discussion and should be decided during doma
 9. **Configuration changes:** Should configuration versions be tied to academic years or effective dates?
 
 These questions should be answered from actual use cases rather than by trying to anticipate every possible institution.
+
+### 12.1 Decision: multi-campus and shared units
+
+Issue #149. Status: **proposed**, and it becomes accepted when the pull request is merged.
+
+#### Question
+
+- Can one institution have several campuses?
+- Can one unit, such as a department, belong to two faculties?
+- Can a program be managed jointly by several units?
+
+#### Options
+
+| Option | Model | Consequences |
+| --- | --- | --- |
+| A. One tree | Every unit has at most one parent. A campus is an ordinary unit type, placed where the institution needs it. A link that is not containment is a reference held by the module that owns it. | It matches the current XML nesting, validator, editor and export. Paths, ancestors, code scopes and "inactive parent" stay unambiguous. A unit cannot appear twice in the tree. |
+| B. Several parents (a graph) | A unit may have several parents. | XML nesting cannot express it, so every child would need parent references. A unit no longer has one path, one code scope or one inactive-parent rule. Cycle detection, the editor, the round trip and every recursive query would need to be rewritten. |
+| C. Several trees | An administrative tree plus a separate tree, for example by location. | Every unit could sit in two trees, so the file, the matrix and the editor would double. It is useful only if both trees drive real behaviour, and no current use case needs that. |
+
+#### Decision
+
+**Option A: one tree per institution, with one parent per unit.**
+
+- **Several campuses.** Declare a campus unit type in the configuration. Put campuses where they
+  belong for the institution: as roots, or as a level under the institution root, with faculties
+  under them, or the other way round. The matrix enforces the chosen order. The code needs no
+  change.
+- **A department shared by two faculties.** It is not represented as two parents. Place the unit
+  under the faculty that administers it. If another faculty must be recorded, add a custom
+  attribute, for example a text attribute holding the other faculty's code.
+- **Joint programs and cross-unit teaching.** These are relationships, not containment (see
+  section 3, "Where Composite does not fit"). The academic module records them, for example a
+  program with a managing unit id and optional co-managing unit ids. It refers to institution units
+  by their stable `id`.
+- **Location of rooms and sessions.** Rooms and bookings belong to the scheduling module. A room
+  may refer to a campus unit by `id`. It does not become a child in the institution tree.
+
+#### Consequences
+
+- The institution module keeps its rules: one parent, no cycles, a unit code unique among the
+  children of one parent, and active units under active parents only. It needs no SQL, so there is
+  no recursive query to test in PostgreSQL (issue #142).
+- The configuration guide (`docs/institution-configuration-guide.md`, issue #146) explains how to
+  model campuses with a unit type.
+- If a real case ever needs a unit with two parents, it needs a new decision. It changes the
+  schema, the validator and the editor, so it cannot be added quietly.
 
 ---
 
@@ -554,6 +602,7 @@ The proposed direction is:
 - **Explicit relationships:** represent enrollment, teaching assignments, course offerings, exam participation, and results as domain relationships.
 - **Configuration:** XML/XSD for institutional structure and configuration, with Java semantic validation.
 - **Persistence:** relational database for operational data.
+- **Interface:** server-rendered JSP pages handled by Java servlets; no separate REST API or single-page frontend.
 - **Deployment:** modular monolith as the initial architecture.
 
 The guiding principle is: **explicit academic semantics, flexible organizational structure, and no universal object model for unrelated concepts.**

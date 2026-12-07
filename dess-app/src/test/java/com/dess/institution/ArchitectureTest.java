@@ -301,4 +301,169 @@ class ArchitectureTest
             }
         }
     }
+
+    @Test
+    void academicCallsPeopleOnlyThroughApplication() throws IOException
+    {
+        for (Path source : moduleSources("academic"))
+        {
+            for (String line : Files.readAllLines(source))
+            {
+                String trimmed = line.trim();
+                if (!trimmed.startsWith("import com.dess.people")) continue;
+                assertTrue(trimmed.startsWith("import com.dess.people.application"),
+                        source + " accède à people hors de com.dess.people.application");
+            }
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // Tests #68 : assessment et security
+    // -------------------------------------------------------------------------
+
+    /**
+     * @brief Le domaine assessment ne doit pas importer JPA, REST ou Servlet.
+     *
+     * <p>Le domaine contient uniquement la logique métier pure (entités, règles).
+     * Les détails techniques (base de données, HTTP) appartiennent à l'infrastructure.</p>
+     */
+    @Test
+    void assessmentDomainHasNoTechnicalDependencies() throws IOException
+    {
+        for (Path source : moduleSources("assessment"))
+        {
+            // On ne regarde que les fichiers dans le package /domain/
+            if (!source.toString().contains("/domain/"))
+            {
+                continue;
+            }
+
+            for (String line : Files.readAllLines(source))
+            {
+                String trimmed = line.trim();
+
+                // Ces imports sont interdits dans le domaine
+                assertFalse(trimmed.startsWith("import jakarta.persistence"),
+                        source + " importe JPA dans le domaine assessment");
+                assertFalse(trimmed.startsWith("import jakarta.ws.rs"),
+                        source + " importe REST dans le domaine assessment");
+                assertFalse(trimmed.startsWith("import jakarta.servlet"),
+                        source + " importe Servlet dans le domaine assessment");
+
+                // Le domaine ne doit pas dépendre directement de son infrastructure
+                assertFalse(trimmed.contains("com.dess.assessment.infrastructure"),
+                        source + " dépend de l'infrastructure depuis le domaine assessment");
+            }
+        }
+    }
+
+    /**
+     * @brief Le domaine security ne doit pas importer JPA, REST ou Servlet.
+     *
+     * <p>Les classes de domain (UserAccount, Role, Permission…) sont de la logique pure.
+     * L'infrastructure (InMemoryUserAccountRepository…) peut utiliser la technique.</p>
+     */
+    @Test
+    void securityDomainHasNoTechnicalDependencies() throws IOException
+    {
+        for (Path source : moduleSources("security"))
+        {
+            // On ne regarde que les fichiers dans le package /domain/
+            if (!source.toString().contains("/domain/"))
+            {
+                continue;
+            }
+
+            for (String line : Files.readAllLines(source))
+            {
+                String trimmed = line.trim();
+
+                assertFalse(trimmed.startsWith("import jakarta.persistence"),
+                        source + " importe JPA dans le domaine security");
+                assertFalse(trimmed.startsWith("import jakarta.ws.rs"),
+                        source + " importe REST dans le domaine security");
+                assertFalse(trimmed.startsWith("import jakarta.servlet"),
+                        source + " importe Servlet dans le domaine security");
+
+                assertFalse(trimmed.contains("com.dess.security.infrastructure"),
+                        source + " dépend de l'infrastructure depuis le domaine security");
+            }
+        }
+    }
+
+    /**
+     * @brief Les annotations JPA dans assessment ne sont autorisées que dans /infrastructure/ ou /cdi/.
+     *
+     * <p>Le package /cdi/ contient les producers CDI qui câblent l'EntityManager ;
+     * c'est un rôle de configuration technique, donc JPA y est toléré.</p>
+     */
+    @Test
+    void assessmentPersistenceOnlyInInfrastructure() throws IOException
+    {
+        for (Path source : moduleSources("assessment"))
+        {
+            // JPA est autorisé dans infrastructure ET dans cdi (producers de configuration)
+            boolean isAllowed = source.toString().contains("/assessment/infrastructure/")
+                    || source.toString().contains("/assessment/cdi/");
+
+            for (String line : Files.readAllLines(source))
+            {
+                String trimmed = line.trim();
+
+                if (trimmed.startsWith("import jakarta.persistence"))
+                {
+                    assertTrue(isAllowed,
+                            source + " utilise JPA en dehors de l'infrastructure ou du CDI assessment");
+                }
+            }
+        }
+    }
+
+    /**
+     * @brief assessment accède à academic et people uniquement via leur couche application.
+     *
+     * <p>On ne doit pas appeler directement le domaine ou l'infrastructure d'un autre module.</p>
+     *
+     * <p>Exception documentée : EligibilityServiceImpl importe EnrollmentStatus depuis
+     * com.dess.academic.domain. EnrollmentStatus devrait être ré-exporté par la couche
+     * application de academic, mais ce n'est pas encore le cas. Ce problème est suivi dans
+     * l'issue #68 et devra être corrigé par l'équipe academic.</p>
+     */
+    @Test
+    void assessmentCallsAcademicAndPeopleOnlyThroughApplication() throws IOException
+    {
+        // Types de domaine academic qui sont utilisés directement par assessment.
+        // Idéalement ils devraient être accessibles via la couche application de academic.
+        // Cette liste sert à documenter les exceptions connues en attendant la correction.
+        List<String> knownExceptions = List.of(
+                "com.dess.academic.domain.EnrollmentStatus",  // utilisé dans EligibilityServiceImpl
+                "com.dess.academic.exception."                // exceptions academic utilisées dans assessment
+        );
+
+        for (Path source : moduleSources("assessment"))
+        {
+            for (String line : Files.readAllLines(source))
+            {
+                String trimmed = line.trim();
+
+                // Si assessment importe academic, ce doit être uniquement via .application.*
+                if (trimmed.startsWith("import com.dess.academic"))
+                {
+                    // On tolère les exceptions documentées ci-dessus
+                    boolean isKnownException = knownExceptions.stream()
+                            .anyMatch(known -> trimmed.contains(known));
+
+                    assertTrue(trimmed.startsWith("import com.dess.academic.application") || isKnownException,
+                            source + " accède à academic hors de com.dess.academic.application");
+                }
+
+                // Si assessment importe people, ce doit être uniquement via .application.*
+                if (trimmed.startsWith("import com.dess.people"))
+                {
+                    assertTrue(trimmed.startsWith("import com.dess.people.application"),
+                            source + " accède à people hors de com.dess.people.application");
+                }
+            }
+        }
+    }
 }

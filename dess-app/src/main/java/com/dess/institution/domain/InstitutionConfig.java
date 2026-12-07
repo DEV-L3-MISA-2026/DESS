@@ -88,8 +88,11 @@ public record InstitutionConfig(
     /**
      * Finds an organizational unit by business code.
      *
-     * @param unitCode unit code
-     * @return the unit, or an empty optional when it does not exist
+     * <p>A code is unique only among the children of one parent. When several units share the code,
+     * the first one in file order is returned; use the identifier for an exact reference.</p>
+     *
+     * @param unitCode unit code, compared exactly
+     * @return the first matching unit, or an empty optional when none exists
      */
     public Optional<OrganizationalUnit> findUnitByCode(String unitCode)
     {
@@ -261,14 +264,9 @@ public record InstitutionConfig(
      */
     public InstitutionConfig replaceUnit(OrganizationalUnit updated)
     {
-        List<OrganizationalUnit> copy = new ArrayList<>(units.size());
-
-        for (OrganizationalUnit unit : units)
-        {
-            copy.add(unit.id().equals(updated.id()) ? updated : unit);
-        }
-
-        return withUnits(copy);
+        return withUnits(units.stream()
+                .map(unit -> unit.id().equals(updated.id()) ? updated : unit)
+                .toList());
     }
 
     /**
@@ -279,14 +277,9 @@ public record InstitutionConfig(
      */
     public InstitutionConfig replaceType(UnitTypeDefinition updated)
     {
-        List<UnitTypeDefinition> copy = new ArrayList<>(unitTypes.size());
-
-        for (UnitTypeDefinition type : unitTypes)
-        {
-            copy.add(type.code().equals(updated.code()) ? updated : type);
-        }
-
-        return withUnitTypes(copy);
+        return withUnitTypes(unitTypes.stream()
+                .map(type -> type.code().equals(updated.code()) ? updated : type)
+                .toList());
     }
 
     private static void collectDescendants(Map<String, List<OrganizationalUnit>> byParent, String unitId,

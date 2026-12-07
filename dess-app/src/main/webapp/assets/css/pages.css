@@ -5,60 +5,26 @@
  * colours, type sizes or spacing values.
  */
 
-/* ---------- Panels and section headings ---------- */
+/* ---------- Panels and section headings ----------
 
-.section-title {
-    margin: 0;
-    color: var(--dess-text);
-    font-size: var(--dess-font-size-section-title);
-    font-weight: 600;
-    line-height: 1.3;
-}
+   The panel surface, section title, panel head and form section title are
+   shared components. They live in components.css. */
 
-.panel {
+/* ---------- Overview ---------- */
+
+.overview-section {
     margin-top: var(--dess-space-5);
-    padding: var(--dess-space-5);
-    border: var(--dess-border-width) solid var(--dess-border);
-    border-radius: var(--dess-radius-lg);
-    background: var(--dess-surface);
-    box-shadow: var(--dess-shadow-panel);
 }
 
-.panel-head {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-between;
-    gap: var(--dess-space-3);
-    margin-bottom: var(--dess-space-4);
+.overview-section .section-title {
+    margin-bottom: var(--dess-space-3);
 }
-
-.panel-note {
-    margin: var(--dess-space-1) 0 0;
-    color: var(--dess-text-muted);
-    font-size: var(--dess-font-size-label);
-}
-
-.panel .table-wrap {
-    margin-top: var(--dess-space-2);
-}
-
-.form-section-title {
-    margin: var(--dess-space-5) 0 var(--dess-space-3);
-    padding-top: var(--dess-space-4);
-    border-top: var(--dess-border-width) solid var(--dess-border);
-    color: var(--dess-text);
-    font-size: var(--dess-font-size-component-title);
-    font-weight: 600;
-}
-
-/* ---------- Overview cards ---------- */
 
 .stat-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    grid-template-columns: repeat(4, minmax(0, 1fr));
     gap: var(--dess-space-3);
-    margin: var(--dess-space-3) 0 0;
+    margin: 0;
     padding: 0;
     list-style: none;
 }
@@ -69,20 +35,48 @@
     border-radius: var(--dess-radius-md);
     background: var(--dess-surface);
     box-shadow: var(--dess-shadow-panel);
+    transition: border-color var(--dess-transition-fast);
+}
+
+.stat-card:hover {
+    border-color: var(--dess-accent);
 }
 
 .stat-link {
-    display: grid;
-    gap: var(--dess-space-1);
+    display: flex;
+    align-items: center;
+    gap: var(--dess-space-3);
     padding: var(--dess-space-4);
+    border-radius: inherit;
     color: var(--dess-text);
     text-decoration: none;
 }
 
 .stat-link:hover {
-    background: var(--dess-accent-soft);
     color: var(--dess-text);
     text-decoration: none;
+}
+
+.stat-icon {
+    display: grid;
+    flex: none;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--dess-radius-lg);
+    background: var(--dess-accent-soft);
+    color: var(--dess-accent-strong);
+}
+
+.stat-icon svg {
+    width: 21px;
+    height: 21px;
+}
+
+.stat-copy {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
 }
 
 .stat-label {
@@ -95,12 +89,104 @@
     color: var(--dess-primary);
     font-size: var(--dess-font-size-page-title);
     font-weight: 700;
-    line-height: 1.1;
+    line-height: 1.15;
 }
 
 .stat-note {
+    overflow: hidden;
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-meta);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The bookings table keeps the width; the shortcuts column stays narrow. */
+.overview-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--dess-space-4);
+    align-items: start;
+    margin-top: var(--dess-space-5);
+}
+
+.overview-grid .panel {
+    margin-top: 0;
+}
+
+.overview-grid-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.overview-bookings table td:first-child {
+    font-weight: 600;
+}
+
+.overview-bookings .mono {
+    white-space: nowrap;
+}
+
+.quick-panel {
+    border-color: var(--dess-primary);
+    background: var(--dess-primary);
+    color: var(--dess-on-dark);
+}
+
+.quick-panel .section-title {
+    color: var(--dess-on-dark);
+}
+
+.quick-panel .panel-note {
+    color: var(--dess-on-dark-muted);
+}
+
+.quick-actions {
+    display: grid;
+    gap: var(--dess-space-2);
+    margin: var(--dess-space-4) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.quick-actions .btn {
+    justify-content: flex-start;
+    width: 100%;
+    border-color: var(--dess-surface);
+    background: var(--dess-surface);
+    color: var(--dess-primary);
+}
+
+.quick-actions .btn:hover {
+    border-color: var(--dess-accent-soft);
+    background: var(--dess-accent-soft);
+    color: var(--dess-primary);
+}
+
+.quick-actions .btn:active {
+    border-color: var(--dess-accent);
+    background: var(--dess-accent-soft);
+    color: var(--dess-primary);
+}
+
+.quick-actions .btn-ghost {
+    border-color: var(--dess-border-on-dark);
+    background: transparent;
+    color: var(--dess-on-dark);
+}
+
+.quick-actions .btn-ghost:hover {
+    border-color: var(--dess-on-dark-muted);
+    background: var(--dess-on-dark-hover);
+    color: var(--dess-on-dark);
+}
+
+.quick-actions .btn-ghost:active {
+    border-color: var(--dess-on-dark-muted);
+    background: var(--dess-on-dark-active);
+    color: var(--dess-on-dark);
+}
+
+.quick-panel .btn:focus-visible {
+    box-shadow: var(--dess-focus-ring-on-dark);
 }
 
 /* ---------- Forms ---------- */
@@ -146,6 +232,10 @@
 
 .form-row .field {
     flex: 0 1 180px;
+}
+
+.form-row .field.grow {
+    flex: 1 1 260px;
 }
 
 .form-actions.compact {
@@ -247,6 +337,135 @@
     line-height: 1.5;
 }
 
+/* Auth pages do not use the .dess-content shell, so they restate the link
+   treatment instead of falling back to the browser blue. */
+.auth-card a:not(.btn) {
+    color: var(--dess-accent-strong);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 2px;
+}
+
+.auth-card a:not(.btn):hover {
+    color: var(--dess-primary);
+    text-decoration-thickness: 2px;
+}
+
+.auth-card-wide {
+    max-width: 520px;
+}
+
+.auth-eyebrow {
+    margin: 0 0 var(--dess-space-1);
+    color: var(--dess-accent-strong);
+    font-size: var(--dess-font-size-label);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+/* The join page repeats the invited identity so the person can check it
+   before choosing a password. */
+.join-identity {
+    display: grid;
+    gap: var(--dess-space-2);
+    margin: 0 0 var(--dess-space-5);
+    padding: var(--dess-space-3) var(--dess-space-4);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-background);
+}
+
+.join-identity dt {
+    margin: 0;
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    font-weight: 600;
+}
+
+.join-identity dd {
+    margin: var(--dess-space-0) 0 0;
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-body);
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Security page ---------- */
+
+.security-details {
+    margin-top: var(--dess-space-5);
+}
+
+.card-body {
+    padding: 0 var(--dess-space-5) var(--dess-space-5);
+}
+
+.copy-control {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dess-space-2);
+}
+
+.copy-control input {
+    flex: 1 1 320px;
+    min-width: 0;
+    font-size: var(--dess-font-size-label);
+}
+
+.copy-feedback {
+    color: var(--dess-success);
+    font-size: var(--dess-font-size-label);
+    font-weight: 600;
+}
+
+.identity {
+    display: grid;
+    gap: var(--dess-space-0);
+}
+
+.identity strong {
+    color: var(--dess-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.identity span {
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    overflow-wrap: anywhere;
+}
+
+/* Seven columns do not fit a phone, so the invitations table keeps its
+   readable width and the documented .table-wrap scrolls instead of squeezing
+   every cell into a tall column. */
+.table-wide {
+    min-width: 54rem;
+}
+
+/* The wide table scrolls, so an address does not need to break mid-word. */
+.table-wide .identity strong {
+    overflow-wrap: normal;
+    white-space: nowrap;
+}
+
+.row-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--dess-space-1);
+}
+
+.row-actions .copy-control {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dess-space-1);
+}
+
+.actions .btn + .btn {
+    margin-left: 0;
+}
+
 .error-code {
     margin: 0 0 var(--dess-space-1);
     color: var(--dess-text-muted);
@@ -254,15 +473,104 @@
     font-weight: 600;
 }
 
+/* ---------- Result entry ---------- */
+
+.result-entry-table td {
+    vertical-align: top;
+}
+
+.result-entry-table .field {
+    min-width: 9rem;
+}
+
+.result-entry-table .hint {
+    display: block;
+}
+
+.dess-content .result-entry-table tr.row-invalid {
+    background: var(--dess-danger-soft);
+}
+
+/* At phone width the results table becomes one card per candidate. The
+   column labels move into each cell so the controls keep a readable width. */
+@media (max-width: 720px) {
+    .result-entry-table,
+    .result-entry-table tbody,
+    .result-entry-table tr,
+    .result-entry-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .result-entry-table thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        padding: 0;
+        margin: -1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+        border: 0;
+    }
+
+    .result-entry-table tr {
+        padding: var(--dess-space-3) var(--dess-space-4);
+        border-bottom: var(--dess-border-width) solid var(--dess-border);
+    }
+
+    .result-entry-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .result-entry-table td {
+        padding: var(--dess-space-1) 0;
+        border: 0;
+    }
+
+    .result-entry-table td[data-label]::before {
+        content: attr(data-label);
+        display: block;
+        margin-bottom: var(--dess-space-1);
+        color: var(--dess-text-muted);
+        font-size: var(--dess-font-size-label);
+        font-weight: 600;
+    }
+
+    .result-entry-table td[data-label="Candidate"]::before {
+        display: none;
+    }
+
+    .result-entry-table td[data-label="Candidate"] {
+        padding-bottom: var(--dess-space-2);
+    }
+
+    .result-entry-table .field {
+        min-width: 0;
+    }
+}
+
 /* ---------- Responsive ---------- */
+
+@media (max-width: 1180px) {
+    .overview-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .quick-actions {
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    }
+}
+
+@media (max-width: 1120px) {
+    .stat-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
 
 @media (max-width: 720px) {
     .field-grid {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .panel {
-        padding: var(--dess-space-4);
     }
 
     .auth-card {
@@ -290,7 +598,102 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .stat-link {
+    .stat-card {
         transition: none;
     }
+}
+
+/* Institution setup assistant */
+
+.setup-steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dess-space-2);
+    margin: 0 0 var(--dess-space-5);
+    padding: 0;
+    list-style: none;
+}
+
+.setup-steps li > a,
+.setup-steps li > span {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--dess-space-2);
+    min-height: var(--dess-control-height-sm);
+    padding: var(--dess-space-1) var(--dess-space-3);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-surface);
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.setup-steps li.done > a {
+    color: var(--dess-text);
+}
+
+.setup-steps li.current > span {
+    border-color: var(--dess-accent);
+    background: var(--dess-accent-soft);
+    color: var(--dess-text);
+}
+
+.setup-step-number {
+    display: inline-grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: var(--dess-background);
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-meta);
+}
+
+.setup-steps li.current .setup-step-number {
+    background: var(--dess-accent);
+    color: var(--dess-surface);
+}
+
+.setup-nav {
+    justify-content: flex-end;
+    margin-top: var(--dess-space-5);
+    padding-top: var(--dess-space-4);
+    border-top: var(--dess-border-width) solid var(--dess-border);
+}
+
+.setup-matrix th[scope="row"] {
+    background: var(--dess-background);
+    white-space: nowrap;
+}
+
+.setup-matrix td {
+    text-align: center;
+}
+
+.setup-matrix input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    accent-color: var(--dess-accent);
+}
+
+.setup-in-use {
+    display: block;
+    margin-top: 0;
+}
+
+.setup-review {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--dess-space-4);
+}
+
+.setup-review ul {
+    margin: 0;
+    padding-left: var(--dess-space-5);
+}
+
+.setup-start {
+    border-left: 4px solid var(--dess-accent);
 }

@@ -1,39 +1,20 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
-<c:set var="pageTitle" value="Scheduling"/>
-<c:set var="topbarContext" value="Rooms and bookings"/>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
-<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 
-<div class="dess-page-header">
-    <div class="dess-page-heading">
-        <nav class="dess-breadcrumb" aria-label="Breadcrumb">
-            <ol>
-                <li><a href="${ctx}/app">Overview</a></li>
-                <li aria-current="page">Scheduling</li>
-            </ol>
-        </nav>
-        <h1 class="dess-page-title">Scheduling</h1>
-        <p class="dess-page-description">
-            Rooms and the bookings that reserve them. A booking appears as active only after the
-            scheduling service has stored it.
-        </p>
-    </div>
-</div>
+<%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
 <section class="panel" aria-labelledby="rooms-title">
     <div class="panel-head">
         <div>
             <h2 class="section-title" id="rooms-title">Rooms</h2>
-            <p class="panel-note"><c:out value="${fn:length(rooms)}"/> room(s).</p>
+            <p class="panel-note"><c:out value="${page.roomCountLabel}"/></p>
         </div>
     </div>
 
     <c:choose>
-        <c:when test="${empty rooms}">
-            <div class="empty">
-                <strong>No room yet.</strong>
-                <p>Add a room before a teaching session or an examination can use it.</p>
-            </div>
+        <c:when test="${empty page.rooms}">
+            <c:set var="emptyState" value="${page.roomsEmpty}"/>
+            <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="Rooms">
@@ -46,7 +27,7 @@
                     </tr>
                     </thead>
                     <tbody>
-                    <c:forEach var="room" items="${rooms}">
+                    <c:forEach var="room" items="${page.rooms}">
                         <tr>
                             <td class="mono"><c:out value="${room.code}"/></td>
                             <td><c:out value="${room.name}"/></td>
@@ -61,37 +42,39 @@
 
     <c:if test="${canWrite}">
         <h3 class="form-section-title">Add a room</h3>
-        <c:if test="${not empty roomErrors.form}">
-            <div class="flash error" role="alert"><c:out value="${roomErrors.form}"/></div>
+        <c:if test="${not empty page.roomErrors.form}">
+            <div class="flash error" role="alert"><c:out value="${page.roomErrors.form}"/></div>
         </c:if>
+        <c:set var="validationErrors" value="${page.roomErrors}"/>
+        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
         <form method="post" action="${ctx}/app/scheduling" class="form-row">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createRoom">
             <div class="field">
-                <label for="roomCode">Code <span class="req" aria-hidden="true">*</span></label>
+                <label for="roomCode">Code <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                 <input id="roomCode" name="code" type="text" required
-                       value="<c:out value='${roomForm.code}'/>"
-                       <c:if test="${not empty roomErrors.code}">aria-invalid="true" aria-describedby="roomCode-error"</c:if>>
-                <c:if test="${not empty roomErrors.code}">
-                    <p class="field-error" id="roomCode-error"><c:out value="${roomErrors.code}"/></p>
+                       value="<c:out value='${page.roomForm.code}'/>"
+                       <c:if test="${not empty page.roomErrors.roomCode}">aria-invalid="true" aria-describedby="roomCode-error"</c:if>>
+                <c:if test="${not empty page.roomErrors.roomCode}">
+                    <p class="field-error" id="roomCode-error"><c:out value="${page.roomErrors.roomCode}"/></p>
                 </c:if>
             </div>
             <div class="field grow">
-                <label for="roomName">Name <span class="req" aria-hidden="true">*</span></label>
+                <label for="roomName">Name <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                 <input id="roomName" name="name" type="text" required
-                       value="<c:out value='${roomForm.name}'/>"
-                       <c:if test="${not empty roomErrors.name}">aria-invalid="true" aria-describedby="roomName-error"</c:if>>
-                <c:if test="${not empty roomErrors.name}">
-                    <p class="field-error" id="roomName-error"><c:out value="${roomErrors.name}"/></p>
+                       value="<c:out value='${page.roomForm.name}'/>"
+                       <c:if test="${not empty page.roomErrors.roomName}">aria-invalid="true" aria-describedby="roomName-error"</c:if>>
+                <c:if test="${not empty page.roomErrors.roomName}">
+                    <p class="field-error" id="roomName-error"><c:out value="${page.roomErrors.roomName}"/></p>
                 </c:if>
             </div>
             <div class="field field-small">
-                <label for="roomCapacity">Capacity <span class="req" aria-hidden="true">*</span></label>
+                <label for="roomCapacity">Capacity <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                 <input id="roomCapacity" name="capacity" type="number" min="1" step="1" required
-                       value="<c:out value='${roomForm.capacity}'/>"
-                       <c:if test="${not empty roomErrors.capacity}">aria-invalid="true" aria-describedby="roomCapacity-error"</c:if>>
-                <c:if test="${not empty roomErrors.capacity}">
-                    <p class="field-error" id="roomCapacity-error"><c:out value="${roomErrors.capacity}"/></p>
+                       value="<c:out value='${page.roomForm.capacity}'/>"
+                       <c:if test="${not empty page.roomErrors.roomCapacity}">aria-invalid="true" aria-describedby="roomCapacity-error"</c:if>>
+                <c:if test="${not empty page.roomErrors.roomCapacity}">
+                    <p class="field-error" id="roomCapacity-error"><c:out value="${page.roomErrors.roomCapacity}"/></p>
                 </c:if>
             </div>
             <div class="form-actions compact">
@@ -105,16 +88,14 @@
     <div class="panel-head">
         <div>
             <h2 class="section-title" id="bookings-title">Bookings</h2>
-            <p class="panel-note">Newest first. A cancelled booking keeps its record and time range.</p>
+            <p class="panel-note">Newest first. Times are in UTC. A cancelled booking keeps its record and time range.</p>
         </div>
     </div>
 
     <c:choose>
-        <c:when test="${empty bookings}">
-            <div class="empty">
-                <strong>No booking yet.</strong>
-                <p>Teaching sessions and examinations will appear here once they are scheduled.</p>
-            </div>
+        <c:when test="${empty page.bookings}">
+            <c:set var="emptyState" value="${page.bookingsEmpty}"/>
+            <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="Bookings">
@@ -122,24 +103,22 @@
                     <thead>
                     <tr>
                         <th scope="col">Owner</th>
-                        <th scope="col">Starts</th>
-                        <th scope="col">Ends</th>
+                        <th scope="col">Reserved resources</th>
+                        <th scope="col">Starts (UTC)</th>
+                        <th scope="col">Ends (UTC)</th>
                         <th scope="col">Status</th>
                     </tr>
                     </thead>
                     <tbody>
-                    <c:forEach var="booking" items="${bookings}">
+                    <c:forEach var="booking" items="${page.bookings}">
                         <tr>
-                            <td>
-                                <c:out value="${booking.ownerType}"/>
-                                <span class="mono muted"><c:out value="${booking.ownerId}"/></span>
-                            </td>
+                            <td><c:out value="${booking.ownerType}"/></td>
+                            <td><c:out value="${booking.resources}"/></td>
                             <td class="mono"><c:out value="${booking.startsAt}"/></td>
                             <td class="mono"><c:out value="${booking.endsAt}"/></td>
                             <td>
-                                <span class="badge ${booking.status == 'ACTIVE' ? 'ok' : 'off'}">
-                                    <c:out value="${booking.status == 'ACTIVE' ? 'Active' : 'Cancelled'}"/>
-                                </span>
+                                <c:set var="badge" value="${booking.status}"/>
+                                <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
                         </tr>
                     </c:forEach>

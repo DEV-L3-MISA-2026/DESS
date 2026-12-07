@@ -1,7 +1,12 @@
 package com.dess.platform.web;
 
+import com.dess.platform.web.view.BookingRow;
+import com.dess.platform.web.view.RoomRow;
+import com.dess.platform.web.view.SchedulingView;
+import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.Room;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
@@ -13,10 +18,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.time.format.DateTimeFormatter;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Rooms and bookings list.
@@ -28,11 +33,7 @@ import java.util.Map;
 @WebServlet("/app/scheduling")
 public class SchedulingServlet extends HttpServlet
 {
-    private static final String VIEW = "/WEB-INF/views/scheduling/index.jsp";
     private static final String LIST_PATH = "/app/scheduling";
-    private static final DateTimeFormatter DATE_TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
     @Inject
     private RoomService roomService;
 
@@ -46,10 +47,14 @@ public class SchedulingServlet extends HttpServlet
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.SCHEDULING_READ))
+        {
+            return;
+        }
+
         Web.exposeFlash(request);
-        request.setAttribute("roomForm", Web.form());
-        request.setAttribute("roomErrors", Map.of());
-        showPage(request, response);
+        render(request, response, Web.form(), Map.of());
     }
 
     @Override
@@ -72,65 +77,82 @@ public class SchedulingServlet extends HttpServlet
             return;
         }
 
-        Map<String, String> form = Web.form();
-        form.put("code", Web.param(request, "code"));
-        form.put("name", Web.param(request, "name"));
-        form.put("capacity", Web.param(request, "capacity"));
-        Map<String, String> errors = new LinkedHashMap<>();
+        Map<String, String> form = Web.form(request, "code", "name", "capacity");
+        Map<String, String> errors = Web.errors();
+
+        if (form.get("code").isBlank())
+        {
+            errors.put("roomCode", "Enter a room code.");
+        }
+        if (form.get("name").isBlank())
+        {
+            errors.put("roomName", "Enter a room name.");
+        }
+
+        int capacity = 0;
 
         try
         {
-            int capacity = Integer.parseInt(form.get("capacity"));
-            Room room = roomService.create(form.get("code"), form.get("name"), capacity);
-            Web.flash(request, "success", "Room " + room.code() + " was created.");
-            response.sendRedirect(request.getContextPath() + LIST_PATH);
+            capacity = Integer.parseInt(form.get("capacity"));
+            if (capacity < 1)
+            {
+                errors.put("roomCapacity", "Enter a whole number greater than zero.");
+            }
         }
         catch (NumberFormatException exception)
         {
-            errors.put("capacity", "Enter a whole number greater than zero.");
+            errors.put("roomCapacity", "Enter a whole number greater than zero.");
+        }
+
+        if (!errors.isEmpty())
+        {
             renderError(request, response, form, errors);
+            return;
+        }
+
+        try
+        {
+            Room room = roomService.create(form.get("code"), form.get("name"), capacity);
+            Web.flash(request, "success", "Room " + room.code() + " was created.");
+            Web.redirect(request, response, LIST_PATH);
         }
         catch (IllegalArgumentException exception)
         {
-            if (form.get("code").isBlank())
-            {
-                errors.put("code", "Enter a room code.");
-            }
-            if (form.get("name").isBlank())
-            {
-                errors.put("name", "Enter a room name.");
-            }
             errors.putIfAbsent("form", exception.getMessage());
             renderError(request, response, form, errors);
         }
     }
 
-    private void showPage(HttpServletRequest request, HttpServletResponse response)
+    private void render(HttpServletRequest request, HttpServletResponse response,
+                        Map<String, String> roomForm, Map<String, String> roomErrors)
             throws ServletException, IOException
     {
-        List<Map<String, Object>> rooms = roomService.findAll().stream()
-                .map(room -> Map.<String, Object>of(
-                        "id", room.id().toString(),
-                        "code", room.code(),
-                        "name", room.name(),
-                        "capacity", room.capacity()))
+        var allRooms = roomService.findAll();
+
+        List<RoomRow> rooms = allRooms.stream()
+                .map(room -> new RoomRow(room.code(), room.name(), room.capacity()))
                 .toList();
 
-        List<Map<String, Object>> bookings = bookingService.findAll().stream()
-                .map(booking -> Map.<String, Object>of(
-                        "id", booking.id().toString(),
-                        "ownerType", booking.ownerType(),
-                        "ownerId", booking.ownerId().toString(),
-                        "startsAt", DATE_TIME.format(booking.startsAt()),
-                        "endsAt", DATE_TIME.format(booking.endsAt()),
-                        "status", booking.status().name()))
+        Map<UUID, String> roomCodes = allRooms.stream()
+                .collect(Collectors.toMap(Room::id, Room::code));
+
+        // The service has no bulk slot query yet. The list is small, so one
+        // lookup per booking keeps the resource labels accurate for now.
+        List<BookingRow> bookings = bookingService.findAll().stream()
+                .map(booking -> new BookingRow(
+                        BookingPresentation.ownerLabel(booking.ownerType()),
+                        BookingPresentation.resources(
+                                bookingService.findSlotsByBookingId(booking.id()), roomCodes),
+                        Web.moment(booking.startsAt()),
+                        Web.moment(booking.endsAt()),
+                        booking.status() == BookingStatus.ACTIVE))
                 .toList();
 
-        request.setAttribute("rooms", rooms);
-        request.setAttribute("bookings", bookings);
-        request.setAttribute("canWrite", canWrite(request));
-        request.setAttribute("activeNav", "scheduling");
-        request.getRequestDispatcher(VIEW).forward(request, response);
+        SchedulingView view = new SchedulingView(rooms, bookings,
+                Web.canWrite(request, authorizationService, RoleCatalog.SCHEDULING_WRITE),
+                roomForm, roomErrors);
+
+        Views.render(request, response, view);
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,
@@ -138,16 +160,6 @@ public class SchedulingServlet extends HttpServlet
             throws ServletException, IOException
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        request.setAttribute("roomForm", form);
-        request.setAttribute("roomErrors", errors);
-        showPage(request, response);
-    }
-
-    private boolean canWrite(HttpServletRequest request)
-    {
-        var user = Web.currentUser(request);
-
-        return user != null && authorizationService.isPermitted(user.toAccount(),
-                RoleCatalog.SCHEDULING_WRITE);
+        render(request, response, form, errors);
     }
 }

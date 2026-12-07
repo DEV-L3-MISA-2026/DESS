@@ -9,6 +9,7 @@ target/
 backups/
 config/institution.xml
 config/institution.xml.bak
+config/institution.xml.history/
 config/institution.xml*.tmp
 
 # Frontend

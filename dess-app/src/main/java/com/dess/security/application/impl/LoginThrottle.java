@@ -30,7 +30,7 @@ public class LoginThrottle
         this(Clock.systemUTC());
     }
 
-    LoginThrottle(Clock clock)
+    public LoginThrottle(Clock clock)
     {
         this.clock = clock;
     }

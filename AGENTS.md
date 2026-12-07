@@ -6,14 +6,15 @@ This file tells AI coding agents how to work in this repository. Read it before 
 
 DESS (Department Exam and Schedule System) is a Jakarta EE 11 application for one academic
 institution. It runs locally on WildFly 42 with PostgreSQL and Java 21. The architecture is a
-modular monolith. The current frontend is a JSP graph editor for the institution module.
+modular monolith. The interface is JSP pages served by Java servlets, including the institution
+graph editor.
 
 The back end uses Java 21, Jakarta EE 11, CDI, Jakarta Persistence (JPA) with the Hibernate
 version supplied by WildFly, PostgreSQL, Flyway and Maven. The frontend is JSP with custom CSS
 and vanilla JavaScript. The design baseline targets Jakarta JSTL and Bootstrap 5.
 
-The team plan targets a REST API and a React frontend. The repository does not have them yet.
-Do not assume they exist. Do not add React, Angular, Vue, Node or a separate frontend
+There is no separate REST API and no React frontend. The servlet and JSP layers are the
+interface. Do not add React, Angular, Vue, Node, a REST domain API or a separate frontend
 application without an explicit architecture decision from Sergio.
 
 ## Read first
@@ -60,12 +61,12 @@ application without an explicit architecture decision from Sergio.
 | Area | State |
 | --- | --- |
 | `institution` | Working: XML config, validation, graph editor and export. |
-| `security` | Working for local use: PBKDF2 passwords, login, roles, CSRF and request filters. Accounts are in memory. |
+| `security` | Working for local use: PBKDF2 passwords, login, roles, CSRF, request filters, email invitations and accounts in PostgreSQL. |
 | `people`, `academic`, `scheduling` | Working through JSP pages and JPA. |
-| `assessment` | Package placeholder. |
-| Platform and REST | Health and login endpoints only; domain endpoints are not implemented. |
-| JPA entities | People, academic and scheduling. Flyway owns the schema. |
-| Frontend | JSP application pages plus the institution editor. React is a target, not current code. |
+| `assessment` | Working through the application layer and JPA: exam sessions with a management page, plus assessment definitions, eligibility and results. |
+| Platform and web | JSP pages served by Java servlets. `/api/health` and JSON auth endpoints only; no domain REST API. |
+| JPA entities | People, academic, scheduling, assessment and security tables. Flyway owns the schema. |
+| Frontend | JSP application pages plus the institution editor. No React code or build. |
 | Design system | Baseline in `docs/design/`; implemented on the application pages and the institution structure page. |
 
 ## Module map
@@ -212,11 +213,15 @@ Small documentation changes may go directly to `dev`. Code changes should use a 
 - Passwords use PBKDF2-HMAC-SHA256 with a per-account salt. No password ships in the code.
   Accounts are seeded from `DESS_ADMIN_PASSWORD` and `DESS_PROFESSOR_PASSWORD` only. For local
   testing, `ops/dev/seed-accounts.sh` writes those variables to `.env`.
-- Accounts live in memory and reset on restart. Persisting them needs a Flyway migration, a JPA
-  entity and an explicit decision from Sergio.
+- Accounts live in `security_account` and survive a restart. `admin` and `professor` are seeded
+  on first start only, when the table is empty.
+- Administrators invite people by email from `/app/security`. There is no mail server: the page
+  shows a link that the administrator copies and sends. The invited person opens `/join`, chooses
+  a password, and signs in with the invited address. Links expire after seven days and can be
+  revoked.
 - `CsrfFilter` runs before `SecurityFilter`. Every POST form must carry `csrfToken`.
-- Pages require a session except `/login`, `/api/auth/login`, `/api/health`, `/assets/` and
-  `/favicon.ico`. `/app/security` also requires the `ADMIN` role.
+- Pages require a session except `/login`, `/join`, `/api/auth/login`, `/api/health`, `/assets/`
+  and `/favicon.ico`. `/app/security` also requires the `ADMIN` role.
 - The application is for localhost development. It has no TLS, no credential store and no
   production hardening.
 

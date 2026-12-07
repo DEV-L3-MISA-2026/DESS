@@ -48,11 +48,30 @@ Icon-only buttons need an accessible name. Prefer an icon with text when the mea
 - Primary action (optional)
 - Secondary actions (optional)
 
+The application pages render the header, breadcrumb, empty state and status badge
+from shared JSP fragments under `WEB-INF/views/components/`: `page-header.jspf`,
+`breadcrumb.jspf`, `empty-state.jspf` and `status-badge.jspf`. Pages set EL variables
+and include the fragment; they do not repeat the markup.
+
 ### Section header
 A small heading and optional supporting action used to organize long pages.
 
 ### Panel
 A restrained white surface with a subtle border. Use for grouping related content, not as a wrapper around every element.
+
+`.panel` is the shared class for application pages. The institution editor still uses
+`.card`; both render the same surface, padding, radius and shadow, so they cannot drift
+apart. Only the stacking margin differs.
+
+### Summary tile
+A linked count with a small decorative icon, a label, the value and a supporting note.
+Four tiles per row on wide screens, two from 1120px and one from 560px. The icon is
+`aria-hidden`; the visible label carries the meaning. Used on the overview page.
+
+### Quick actions panel
+A navy panel of secondary buttons that link to the create forms the signed-in account
+may use. Render it only when at least one action is permitted. Hiding an action is not
+authorization: the server still guards every form. Used on the overview page.
 
 ## 5. Data components
 
@@ -107,7 +126,7 @@ Variants: draft, pending, confirmed, conflict, inactive, cancelled. Always inclu
 Used for irreversible or consequential actions. State the object and consequence explicitly. Destructive action must not be the default focused action. Use a native `<dialog>`: it traps focus, closes on Escape, and returns focus to the control that opened it. Use the shared head, body and foot parts.
 
 ### Validation summary
-Summarizes form errors and links/focuses the corresponding fields where practical.
+Summarizes form errors and links/focuses the corresponding fields where practical. Implemented as `validation-summary.jspf`. Servlets use the field's DOM id as the error-map key, so each message links to `#<key>`. A `form` key is reserved for a form-level message and stays in the page's own alert.
 
 ## 8. Scheduling components
 
@@ -132,16 +151,29 @@ Chronological list grouped by day, preserving the same information as the calend
 Suggested JSP fragments/tag files:
 ```text
 WEB-INF/views/components/
+├── head.jspf
 ├── sidebar.jsp
-├── navbar.jsp
-├── breadcrumb.jsp
-├── page-header.jsp
-├── alert.jsp
-├── status-badge.jsp
-├── pagination.jsp
-├── empty-state.jsp
-└── validation-summary.jsp
+├── topbar.jsp
+├── breadcrumb.jspf
+├── page-header.jspf
+├── flash.jsp
+├── status-badge.jspf
+├── empty-state.jspf
+└── validation-summary.jspf
 ```
+
+### Page view models
+
+Application pages expose one `page` request attribute built under
+`com.dess.platform.web.view`. A page view carries the shell (`PageChrome`), the
+count labels, the empty states, the badges and typed rows. The JSP reads
+`${page.*}` and keeps markup only; it does not build labels or choose badge
+tones.
+
+`Views.render` also sets the flat shell attributes, so the institution editor,
+login and error pages keep working. Hrefs inside a view model are
+application-relative. `Views.render` adds the context path for shell values and
+`empty-state.jspf` adds it for empty-state actions.
 
 Suggested CSS organization:
 - `tokens.css`: canonical variables.

@@ -57,7 +57,7 @@ public class JpaProgramRepository implements ProgramRepository {
     @Override
     public List<AcademicProgram> findAll() {
         return entityManager.createQuery("select p from AcademicProgramEntity p", AcademicProgramEntity.class)
-                .getResultList().stream().map(this::toDomain).toList();
+                .getResultStream().map(this::toDomain).toList();
     }
 
     private AcademicProgram toDomain(AcademicProgramEntity entity) {

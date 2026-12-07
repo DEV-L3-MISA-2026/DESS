@@ -93,22 +93,14 @@
     min-width: 0;
 }
 
-.dess-context-label {
-    color: var(--dess-text-muted);
-    font-size: var(--dess-font-size-meta);
-    font-weight: 700;
-    letter-spacing: 0.01em;
-}
+/* Panels and sections.
 
-.dess-context-value {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
+   .panel is the shared surface for grouping page content. .card is the older
+   name kept by the institution editor; both render the same surface so the
+   two pages sets cannot drift apart. Only their stacking margin differs. */
 
-/* Panels and sections */
-
+.panel,
 .card {
-    margin-bottom: var(--dess-space-4);
     padding: var(--dess-space-5);
     border: var(--dess-border-width) solid var(--dess-border);
     border-radius: var(--dess-radius-md);
@@ -116,11 +108,28 @@
     box-shadow: var(--dess-shadow-panel);
 }
 
+.panel {
+    margin-top: var(--dess-space-5);
+}
+
+.card {
+    margin-bottom: var(--dess-space-4);
+}
+
+.section-title,
+.card h2 {
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-section-title);
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.section-title {
+    margin: 0;
+}
+
 .card h2 {
     margin: 0 0 var(--dess-space-3);
-    color: var(--dess-primary);
-    font-size: var(--dess-font-size-section-title);
-    line-height: 1.3;
 }
 
 .card h3 {
@@ -141,17 +150,44 @@
     margin-top: var(--dess-space-1);
 }
 
+.panel-head,
 .card-head {
     display: flex;
     flex-wrap: wrap;
-    align-items: baseline;
+    align-items: flex-start;
     justify-content: space-between;
+    gap: var(--dess-space-3);
+    margin-bottom: var(--dess-space-4);
+}
+
+/* The institution editor head sits tighter than a full panel head. */
+.card-head {
+    align-items: baseline;
     gap: var(--dess-space-2);
     margin-bottom: var(--dess-space-3);
 }
 
 .card-head h2 {
     margin: 0;
+}
+
+.panel-note {
+    margin: var(--dess-space-1) 0 0;
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+}
+
+.panel .table-wrap {
+    margin-top: var(--dess-space-2);
+}
+
+.form-section-title {
+    margin: var(--dess-space-5) 0 var(--dess-space-3);
+    padding-top: var(--dess-space-4);
+    border-top: var(--dess-border-width) solid var(--dess-border);
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-component-title);
+    font-weight: 600;
 }
 
 hr {
@@ -282,13 +318,13 @@ hr {
 }
 
 .btn-ghost {
-    border-color: var(--dess-border);
+    border-color: var(--dess-border-control);
     background: var(--dess-surface);
     color: var(--dess-text);
 }
 
 .btn-ghost:hover {
-    border-color: var(--dess-border-strong);
+    border-color: var(--dess-text-muted);
     background: var(--dess-background);
     color: var(--dess-text);
 }
@@ -341,23 +377,6 @@ hr {
 
 .icon-btn:active {
     background: var(--dess-accent-soft);
-}
-
-/* Touch screens need a larger target than a mouse pointer. */
-@media (pointer: coarse) {
-    .btn,
-    .btn-sm,
-    .icon-btn,
-    .dess-content input,
-    .dess-content select,
-    .dess-content textarea {
-        min-height: var(--dess-touch-target);
-    }
-
-    .icon-btn {
-        width: var(--dess-touch-target);
-        height: var(--dess-touch-target);
-    }
 }
 
 /* Badges */
@@ -421,7 +440,7 @@ hr {
 .badge.info {
     border-left-color: var(--dess-info);
     background: var(--dess-info-soft);
-    color: var(--dess-info);
+    color: var(--dess-info-strong);
 }
 
 .badge.info::before {
@@ -485,7 +504,7 @@ hr {
 }
 
 .flash.info strong {
-    color: var(--dess-info);
+    color: var(--dess-info-strong);
 }
 
 .flash ul {
@@ -557,16 +576,23 @@ hr {
     font-weight: 600;
 }
 
+/* Text-like controls share one visual definition. `.field` and `.toolbar`
+   place the control beside its label, so match them explicitly instead of
+   relying on the control being nested inside a label. */
 .dess-content label input,
 .dess-content label select,
 .dess-content label textarea,
+.dess-content .field > input,
+.dess-content .field > select,
+.dess-content .field > textarea,
+.dess-content .toolbar > input,
 .dess-content .row select {
     display: block;
     width: 100%;
     min-height: var(--dess-control-height);
     margin-top: var(--dess-space-1);
     padding: 8px 10px;
-    border: var(--dess-border-width) solid var(--dess-border);
+    border: var(--dess-border-width) solid var(--dess-border-control);
     border-radius: var(--dess-radius-sm);
     background: var(--dess-surface);
     color: var(--dess-text);
@@ -574,7 +600,16 @@ hr {
     font-weight: 400;
 }
 
-.dess-content label textarea {
+/* `.field` already spaces its children, so its control adds no margin. */
+.dess-content .field > input,
+.dess-content .field > select,
+.dess-content .field > textarea,
+.dess-content .toolbar > input {
+    margin-top: 0;
+}
+
+.dess-content label textarea,
+.dess-content .field > textarea {
     min-height: 84px;
     resize: vertical;
 }
@@ -582,7 +617,7 @@ hr {
 .dess-content input:hover,
 .dess-content select:hover,
 .dess-content textarea:hover {
-    border-color: var(--dess-border-strong);
+    border-color: var(--dess-text-muted);
 }
 
 .dess-content input:focus-visible,
@@ -751,62 +786,6 @@ details.card > summary:focus-visible {
     box-shadow: var(--dess-focus-ring);
 }
 
-.summary-title {
-    margin: 0;
-    color: var(--dess-primary);
-    font-size: var(--dess-font-size-section-title);
-    line-height: 1.3;
-}
-
-.summary-note {
-    color: var(--dess-text-muted);
-    font-size: var(--dess-font-size-label);
-    font-weight: 400;
-}
-
-.details-body {
-    padding: var(--dess-space-5);
-}
-
-details.subdetails {
-    margin: 0;
-    padding: var(--dess-space-2) var(--dess-space-3);
-    border: var(--dess-border-width) solid var(--dess-border);
-    border-radius: var(--dess-radius-sm);
-}
-
-details.subdetails > summary {
-    list-style: none;
-    color: var(--dess-text);
-    font-size: var(--dess-font-size-label);
-    font-weight: 600;
-    cursor: pointer;
-}
-
-details.subdetails > summary::before {
-    content: "\25B8";
-    margin-right: var(--dess-space-2);
-    color: var(--dess-text-muted);
-    font-size: 0.75rem;
-}
-
-details.subdetails[open] > summary::before {
-    content: "\25BE";
-}
-
-details.subdetails > summary::-webkit-details-marker {
-    display: none;
-}
-
-details.subdetails[open] > summary {
-    margin-bottom: var(--dess-space-3);
-}
-
-details.subdetails > summary:focus-visible {
-    outline: none;
-    box-shadow: var(--dess-focus-ring);
-}
-
 /* Dialogs */
 
 dialog {
@@ -919,47 +898,12 @@ dialog::backdrop {
     overflow-wrap: anywhere;
 }
 
-.preview {
-    max-height: 520px;
-    margin: 0;
-    padding: var(--dess-space-4);
-    border-radius: var(--dess-radius-sm);
-    background: var(--dess-primary);
-    color: var(--dess-surface);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: var(--dess-font-size-table);
-    line-height: 1.55;
-    overflow: auto;
-}
-
-.dess-content a:not(.btn):not(.dess-nav-link) {
-    color: var(--dess-accent);
-    text-decoration: none;
-}
-
-.dess-content a:not(.btn):not(.dess-nav-link):hover {
-    text-decoration: underline;
-}
-
 .flush {
     margin: 0;
 }
 
 .flush-top {
     margin-top: 0;
-}
-
-.details-actions {
-    margin-top: var(--dess-space-3);
-}
-
-.details-note {
-    margin-top: var(--dess-space-3);
-    overflow-wrap: anywhere;
-}
-
-.form-row-spaced {
-    margin-top: var(--dess-space-3);
 }
 
 .dialog-fieldset {
@@ -984,8 +928,6 @@ dialog::backdrop {
         margin-top: var(--dess-space-3);
     }
 
-    .details-body,
-    details.card > summary,
     .dialog-body,
     .dialog-head,
     .dialog-foot {
@@ -993,7 +935,8 @@ dialog::backdrop {
         padding-right: var(--dess-space-4);
     }
 
-    .card {
+    .card,
+    .panel {
         padding: var(--dess-space-4);
     }
 }
@@ -1001,20 +944,21 @@ dialog::backdrop {
 /* Touch targets: aim for at least 44px on coarse pointers. */
 @media (pointer: coarse) {
     .btn,
+    .btn-sm,
     .icon-btn,
     .dess-nav-link {
-        min-height: 44px;
+        min-height: var(--dess-touch-target);
     }
 
     .icon-btn {
-        width: 44px;
-        height: 44px;
+        width: var(--dess-touch-target);
+        height: var(--dess-touch-target);
     }
 
-    .dess-content input:not([type="checkbox"]),
+    .dess-content input:not([type="checkbox"]):not([type="radio"]),
     .dess-content select,
     .dess-content textarea {
-        min-height: 44px;
+        min-height: var(--dess-touch-target);
     }
 
     .dess-content label.checkbox input[type="checkbox"] {

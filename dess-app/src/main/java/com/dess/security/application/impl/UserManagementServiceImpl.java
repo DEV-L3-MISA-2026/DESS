@@ -2,6 +2,7 @@ package com.dess.security.application.impl;
 
 import com.dess.security.application.UserManagementService;
 import com.dess.security.application.spi.PasswordEncoder;
+import com.dess.security.domain.PasswordPolicy;
 import com.dess.security.domain.Role;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
@@ -66,7 +67,7 @@ public class UserManagementServiceImpl implements UserManagementService
     {
         String normalizedUsername = requireText(username, "A username is required");
         String normalizedName = requireText(displayName, "A display name is required");
-        requireText(rawPassword, "A password is required");
+        PasswordPolicy.requireValid(rawPassword);
 
         if (repository.findByUsername(normalizedUsername).isPresent())
         {
@@ -74,8 +75,9 @@ public class UserManagementServiceImpl implements UserManagementService
         }
 
         Set<Role> roles = resolveRoles(roleCodes);
+        // The identifier column is 36 characters, so it holds a bare UUID.
         UserAccount account = new UserAccount(
-                "usr-" + UUID.randomUUID(),
+                UUID.randomUUID().toString(),
                 normalizedUsername,
                 normalizedName,
                 passwordEncoder.encode(rawPassword),
@@ -112,10 +114,27 @@ public class UserManagementServiceImpl implements UserManagementService
     public void changePassword(String id, String rawPassword)
     {
         UserAccount account = requireAccount(id);
-        requireText(rawPassword, "A password is required");
+        PasswordPolicy.requireValid(rawPassword);
 
         repository.save(new UserAccount(account.id(), account.username(),
                 account.displayName(), passwordEncoder.encode(rawPassword),
+                account.active(), account.roles()));
+    }
+
+    @Override
+    public void changeOwnPassword(String id, String currentPassword, String newPassword)
+    {
+        UserAccount account = requireAccount(id);
+        requireText(currentPassword, "Current password is required");
+        PasswordPolicy.requireValid(newPassword);
+
+        if (!passwordEncoder.matches(currentPassword, account.passwordHash()))
+        {
+            throw new IllegalArgumentException("Current password is incorrect");
+        }
+
+        repository.save(new UserAccount(account.id(), account.username(),
+                account.displayName(), passwordEncoder.encode(newPassword),
                 account.active(), account.roles()));
     }
 

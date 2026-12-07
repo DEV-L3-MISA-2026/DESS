@@ -1,0 +1,188 @@
+# Operations runbook
+
+This runbook covers the local runtime used for development and release rehearsal. It does not
+describe a production deployment: the application has no TLS, no credential store and no
+production hardening.
+
+All commands run from the repository root and load `.env` through `ops/lib/env.sh`.
+
+## Prerequisites
+
+- Java 21 and Maven 3.9 or newer.
+- WildFly 42 with a writable `standalone/` directory, named by `WILDFLY_HOME`.
+- Docker with Compose for the local PostgreSQL container, or another PostgreSQL 17 server.
+- `curl` for the health check.
+- The PostgreSQL client tools (`pg_dump`, `pg_restore`, `pg_isready`) when the database is not
+  the local Compose container.
+
+Create `.env` once:
+
+```bash
+cp .env.example .env
+# set DESS_DB_PASSWORD and WILDFLY_HOME
+```
+
+## Bootstrap from a clean checkout
+
+```bash
+./ops/dev/bootstrap.sh
+```
+
+The script checks `.env`, Java, Maven, Docker and WildFly. It then runs
+`ops/wildfly/run.sh --with-db`: start PostgreSQL, build the WAR, apply Flyway migrations, install
+the JDBC driver, start WildFly, configure `java:/jdbc/DessDS` and deploy the application.
+
+The application is at the URL printed by the script, normally
+<http://localhost:8080/dess-app/>. With `WILDFLY_PORT_OFFSET=100`, it is
+<http://localhost:8180/dess-app/>.
+
+Options are passed to `run.sh`, for example:
+
+```bash
+./ops/dev/bootstrap.sh --skip-build
+```
+
+Stop the runtime with:
+
+```bash
+./ops/wildfly/stop.sh --with-db
+```
+
+## Health check
+
+```bash
+./ops/dev/health.sh
+./ops/dev/health.sh --app
+./ops/dev/health.sh --db
+```
+
+The check prints one line per target and exits 1 when a target is down. The application check
+reads `/api/health` and requires HTTP 200 with `"status":"UP"`.
+
+When the local Compose container is healthy but its published port is unreachable from the host,
+the database check still reports `UP inside container <name>`. This is the state the run scripts
+detect; see the troubleshooting section.
+
+Exit codes: `0` all checks pass, `1` a check failed, `64` usage error.
+
+## Logs
+
+```bash
+./ops/dev/logs.sh                 # last 50 lines of WildFly and PostgreSQL
+./ops/dev/logs.sh --app --lines 200
+./ops/dev/logs.sh --db --follow
+```
+
+- WildFly writes to `$WILDFLY_HOME/standalone/log/server.log`.
+- PostgreSQL logs come from the local Compose container. An external database keeps its own
+  logs; the script says so instead of inventing a path.
+- `--follow` keeps reading. Without `--app` or `--db`, both sources are labelled `[app]` and
+  `[db]`.
+
+Exit codes: `0` success, `1` missing log or runtime error, `64` usage error.
+
+## Backup and restore
+
+Write a custom-format dump:
+
+```bash
+./ops/db/backup.sh
+```
+
+The file is `<database>-<UTC timestamp>.dump` in `backups/`, or in `DESS_BACKUP_DIR` when set.
+The script uses the local `pg_dump` when the database is reachable and runs `pg_dump` inside the
+Compose container otherwise.
+
+Restore a dump:
+
+```bash
+./ops/db/restore.sh backups/dess-20261204T120000Z.dump
+```
+
+The restore drops the objects stored in the dump before recreating them. It asks for confirmation;
+`--yes` skips the prompt for a scripted local check.
+
+Verify the restore with a known row:
+
+```bash
+PGPASSWORD="$DESS_DB_PASSWORD" psql \
+  -h "$DESS_DB_HOST" -p "$DESS_DB_PORT" -U "$DESS_DB_USER" -d "$DESS_DB_NAME" \
+  -c 'select count(*) from app_user;'
+```
+
+A local restore check is: dump, record a row count, drop or change that row, restore, and check the
+same count. The scripts exit 1 when the dump is empty or the database cannot be reached.
+
+## Release rehearsal
+
+```bash
+./ops/dev/release-rehearsal.sh
+```
+
+The rehearsal:
+
+1. runs `mvn -B -ntp clean verify`;
+2. starts the runtime with `run.sh --skip-build`, adding `--with-db` unless `--skip-db` is set;
+3. checks `/api/health`;
+4. checks that `/login` returns HTTP 200;
+5. checks that `/app` without a session redirects instead of leaking a page;
+6. prints an evidence block with the commit, test count, URLs and HTTP codes.
+
+`--skip-tests` builds the WAR without running the suite. Use it only when the suite already ran
+on the same commit.
+
+`--skip-db` uses the database already configured in `.env` instead of starting the Compose
+container. Use it when PostgreSQL runs on the host or in another container.
+
+The evidence block reports the Surefire summary, including skipped tests. A release rehearsal
+should show `Skipped: 0`. When Testcontainers cannot reach Docker, the 73 PostgreSQL tests are
+skipped; run `mvn -B -ntp -Pcontainer-tests test` on a host with a reachable Docker daemon
+before release.
+
+Attach the evidence block to the release task or pull request. A release is not rehearsed until
+the block shows a green health check and the redirect.
+
+## Troubleshooting
+
+### The database port is unreachable
+
+Symptom: `dess-postgres` is healthy, but `pg_isready -h localhost -p 5433` fails and the
+application cannot connect.
+
+The run scripts print the repair commands. In short, the container lost its Docker network:
+
+```bash
+docker network connect <project>_default dess-postgres
+```
+
+If Docker says the network is already connected, something else owns the port. Recreate the
+container; the named volume keeps the data:
+
+```bash
+docker compose --env-file .env -f ops/postgres/compose.yaml up -d --force-recreate
+```
+
+The backup, restore and health scripts can still work through `docker exec` while the published
+port is broken.
+
+### WildFly does not start
+
+Read the last lines of the deployment log:
+
+```bash
+./ops/dev/logs.sh --app --lines 100
+```
+
+Check that `WILDFLY_HOME` points to a writable installation and that no other process uses the
+HTTP or management port. Set `WILDFLY_PORT_OFFSET` in `.env` to shift every port.
+
+### Flyway reports a failed migration
+
+Inspect the status:
+
+```bash
+./ops/db/migrate.sh info
+```
+
+Do not edit a migration that already ran. Add a new migration with a higher version. `clean` is
+destructive and reserved for local development.

@@ -7,8 +7,12 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.UUID;
 
 /**
  * Small helpers shared by the server-rendered pages.
@@ -20,6 +24,8 @@ public final class Web
 {
     private static final String FLASH_KIND = "flashKind";
     private static final String FLASH_MESSAGE = "flashMessage";
+    private static final DateTimeFormatter MOMENT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private Web()
     {
@@ -102,7 +108,7 @@ public final class Web
             return false;
         }
 
-        if (!authorization.isPermitted(user.toAccount(), permissionCode))
+        if (!canWrite(request, authorization, permissionCode))
         {
             response.sendError(HttpServletResponse.SC_FORBIDDEN,
                     "Your account cannot perform this action.");
@@ -110,6 +116,24 @@ public final class Web
         }
 
         return true;
+    }
+
+    /**
+     * Tells whether the signed-in user holds a write permission. Pages use it to
+     * show or hide their write controls.
+     *
+     * @param request current request
+     * @param authorization authorization service
+     * @param permissionCode permission to test
+     * @return true when a user is signed in and holds the permission
+     */
+    public static boolean canWrite(HttpServletRequest request,
+                                   AuthorizationService authorization,
+                                   String permissionCode)
+    {
+        SessionUser user = currentUser(request);
+
+        return user != null && authorization.isPermitted(user.toAccount(), permissionCode);
     }
 
     /**
@@ -127,12 +151,14 @@ public final class Web
     }
 
     /**
-     * @param request current request
-     * @return the application context path
+     * Formats an instant the way the timetable pages display it.
+     *
+     * @param value instant to format, possibly with a non-UTC offset
+     * @return {@code yyyy-MM-dd HH:mm} in UTC
      */
-    public static String context(HttpServletRequest request)
+    public static String moment(OffsetDateTime value)
     {
-        return request.getContextPath();
+        return MOMENT.format(value.withOffsetSameInstant(ZoneOffset.UTC));
     }
 
     /**
@@ -141,5 +167,76 @@ public final class Web
     public static Map<String, String> form()
     {
         return new LinkedHashMap<>();
+    }
+
+    /**
+     * Reads several trimmed request parameters into a form map.
+     *
+     * @param request current request
+     * @param names parameter names, in display order
+     * @return a mutable map with one trimmed value per name
+     */
+    public static Map<String, String> form(HttpServletRequest request, String... names)
+    {
+        Map<String, String> form = new LinkedHashMap<>();
+
+        for (String name : names)
+        {
+            form.put(name, param(request, name));
+        }
+
+        return form;
+    }
+
+    /**
+     * @return a mutable map for field errors
+     */
+    public static Map<String, String> errors()
+    {
+        return new LinkedHashMap<>();
+    }
+
+    /**
+     * Redirects to an application-relative path.
+     *
+     * @param request current request
+     * @param response current response
+     * @param path path starting with a slash, optionally with a query string
+     * @throws IOException when the redirect cannot be written
+     */
+    public static void redirect(HttpServletRequest request, HttpServletResponse response,
+                                String path) throws IOException
+    {
+        response.sendRedirect(request.getContextPath() + path);
+    }
+
+    /**
+     * Parses a UUID form field and records a readable error when it is missing
+     * or malformed.
+     *
+     * @param value submitted value
+     * @param label noun used in the error message, for example {@code session}
+     * @param errors map receiving the error
+     * @param field form field name
+     * @return the parsed id, or {@code null} when the value is invalid
+     */
+    public static UUID parseUuid(String value, String label, Map<String, String> errors,
+                                 String field)
+    {
+        if (value == null || value.isBlank())
+        {
+            errors.put(field, "Enter the " + label + " id.");
+            return null;
+        }
+
+        try
+        {
+            return UUID.fromString(value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put(field, "Enter a valid " + label + " id.");
+            return null;
+        }
     }
 }

@@ -38,4 +38,9 @@ public interface AuthorizationService
      * @return the permissions from all of the account's roles
      */
     Set<Permission> permissionsOf(UserAccount account);
+
+    // Check if the given permission exists in
+    // account.roles().stream().flatMap(roles -> roles.permissions().stream())
+    // Will be used with dynamic role management.
+    boolean hasPermissions(UserAccount account, String permissionCode);
 }

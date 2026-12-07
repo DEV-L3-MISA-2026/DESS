@@ -7,7 +7,7 @@
         <span class="dess-topbar-title"><c:out value="${pageTitle}"/></span>
         <c:if test="${not empty topbarContext}">
             <span class="dess-topbar-separator" aria-hidden="true">/</span>
-            <span><c:out value="${topbarContext}"/></span>
+            <span class="dess-topbar-section"><c:out value="${topbarContext}"/></span>
         </c:if>
     </div>
     <div class="dess-topbar-right">

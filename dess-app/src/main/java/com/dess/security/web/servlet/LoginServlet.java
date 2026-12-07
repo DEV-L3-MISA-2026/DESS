@@ -48,6 +48,8 @@ public class LoginServlet extends HttpServlet
         }
 
         request.setAttribute("next", safeNext(request, request.getParameter("next")));
+        request.setAttribute("username", trim(request.getParameter("username")));
+        request.setAttribute("joined", "1".equals(request.getParameter("joined")));
         request.setAttribute("logout", request.getParameter("logout") != null);
         request.setAttribute("noAccounts", userManagementService.findAll().isEmpty());
         request.getRequestDispatcher(LOGIN_VIEW).forward(request, response);
