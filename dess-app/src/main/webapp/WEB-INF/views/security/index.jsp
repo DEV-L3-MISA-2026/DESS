@@ -83,7 +83,8 @@
     <c:if test="${not empty page.newInvite}">
         <h2>Invitation link</h2>
         <p>Email: <c:out value="${page.newInvite.email}"/></p>
-        <input type="text" readonly
+        <label for="invitation-link">Invitation link</label>
+        <input id="invitation-link" type="text" readonly
                value="<c:out value='${page.newInvite.joinUrl}'/>" size="70">
     </c:if>
 
