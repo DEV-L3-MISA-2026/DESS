@@ -110,14 +110,26 @@ http_code()
 
 smoke_test()
 {
-    local env="$1" sha="$2" health login protected
+    local env="$1" sha="$2" health login protected tailnet="down" attempt
     health="$(compose "$env" "$sha" exec -T app \
         curl -fsS --max-time 10 http://localhost:8080/dess-app/api/health 2>/dev/null || true)"
     login="$(http_code "$env" "$sha" login)"
     protected="$(http_code "$env" "$sha" app)"
 
-    echo "smoke: health=${health:-none} login=$login protected=$protected"
-    [[ "$health" == *'"UP"'* && "$login" == "200" && "$protected" =~ ^30[1-3]$ ]]
+    # The app is useless if nobody can reach it: the node must be logged in to the tailnet.
+    for attempt in 1 2 3 4 5 6
+    do
+        if compose "$env" "$sha" exec -T tailscale tailscale status --json 2>/dev/null \
+            | grep -q '"BackendState": *"Running"'
+        then
+            tailnet="up"
+            break
+        fi
+        sleep 5
+    done
+
+    echo "smoke: health=${health:-none} login=$login protected=$protected tailnet=$tailnet"
+    [[ "$health" == *'"UP"'* && "$login" == "200" && "$protected" =~ ^30[1-3]$ && "$tailnet" == "up" ]]
 }
 
 cmd_up()
