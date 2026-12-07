@@ -4,7 +4,8 @@
 # Build from the repository root:  docker build -f deploy/Dockerfile --target app .
 
 ARG WILDFLY_IMAGE=quay.io/wildfly/wildfly:42.0.1.Final-jdk21
-ARG FLYWAY_IMAGE=flyway/flyway:11.8.2
+# No image exists for 11.8.2, the version of the Maven plugin; 11.8.1 reads the same migrations.
+ARG FLYWAY_IMAGE=flyway/flyway:11.8.1-alpine
 
 # ---------------------------------------------------------------------------
 # Maven build. The tests already ran in CI on the same commit, so they are skipped here.
