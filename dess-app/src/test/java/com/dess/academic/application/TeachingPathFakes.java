@@ -1,5 +1,6 @@
 package com.dess.academic.application;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -285,6 +286,17 @@ final class TeachingPathFakes
 
         @Override
         public List<GroupEnrollment> findByGroupAndPeriod(UUID groupId, long periodId)
+        {
+            return values.values().stream()
+                    .filter(enrollment -> enrollment.groupId().equals(groupId))
+                    .filter(enrollment -> enrollment.academicPeriodId() == periodId)
+                    .filter(GroupEnrollment::isCurrent)
+                    .sorted(Comparator.comparing(GroupEnrollment::enrolledAt))
+                    .toList();
+        }
+
+        @Override
+        public List<GroupEnrollment> findAllByGroupAndPeriod(UUID groupId, long periodId)
         {
             return values.values().stream()
                     .filter(enrollment -> enrollment.groupId().equals(groupId))

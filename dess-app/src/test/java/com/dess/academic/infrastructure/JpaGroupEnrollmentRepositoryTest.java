@@ -1,6 +1,8 @@
 package com.dess.academic.infrastructure;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -115,11 +117,11 @@ class JpaGroupEnrollmentRepositoryTest
         UUID otherGroup = studentGroup();
 
         GroupEnrollment later = repository.save(new GroupEnrollment(UUID.randomUUID(),
-                secondStudent, groupId, periodId, Instant.parse("2026-12-04T10:00:00Z")));
+                secondStudent, groupId, periodId, Instant.parse("2026-12-04T10:00:00Z"), null));
         GroupEnrollment earlier = repository.save(new GroupEnrollment(UUID.randomUUID(),
-                firstStudent, groupId, periodId, Instant.parse("2026-12-04T09:00:00Z")));
+                firstStudent, groupId, periodId, Instant.parse("2026-12-04T09:00:00Z"), null));
         repository.save(new GroupEnrollment(UUID.randomUUID(),
-                firstStudent, otherGroup, periodId, Instant.parse("2026-12-04T08:00:00Z")));
+                firstStudent, otherGroup, periodId, Instant.parse("2026-12-04T08:00:00Z"), null));
         entityManager.flush();
 
         List<GroupEnrollment> found = repository.findByGroupAndPeriod(groupId, periodId);
@@ -166,6 +168,61 @@ class JpaGroupEnrollmentRepositoryTest
         repository.save(GroupEnrollment.create(999_999_999L, studentGroup(), periodId));
 
         assertThrows(PersistenceException.class, () -> entityManager.flush());
+    }
+
+    @Test
+    void listByGroupAndPeriodExcludesLeftEnrollments()
+    {
+        UUID groupId = studentGroup();
+        long currentStudent = student();
+        long leftStudent = student();
+
+        repository.save(GroupEnrollment.create(currentStudent, groupId, periodId));
+        repository.save(new GroupEnrollment(UUID.randomUUID(), leftStudent, groupId,
+                periodId, Instant.parse("2026-12-04T09:00:00Z"),
+                Instant.parse("2026-12-05T10:00:00Z")));
+        entityManager.flush();
+
+        assertEquals(1, repository.findByGroupAndPeriod(groupId, periodId).size());
+        assertEquals(currentStudent,
+                repository.findByGroupAndPeriod(groupId, periodId).get(0).studentId());
+    }
+
+    @Test
+    void listAllByGroupAndPeriodIncludesLeftEnrollments()
+    {
+        UUID groupId = studentGroup();
+        long currentStudent = student();
+        long leftStudent = student();
+
+        repository.save(GroupEnrollment.create(currentStudent, groupId, periodId));
+        repository.save(new GroupEnrollment(UUID.randomUUID(), leftStudent, groupId,
+                periodId, Instant.parse("2026-12-04T09:00:00Z"),
+                Instant.parse("2026-12-05T10:00:00Z")));
+        entityManager.flush();
+
+        assertEquals(2, repository.findAllByGroupAndPeriod(groupId, periodId).size());
+    }
+
+    @Test
+    void leftEnrollmentRemainsReadable()
+    {
+        UUID groupId = studentGroup();
+        Instant entered = Instant.parse("2026-12-04T09:00:00Z");
+        GroupEnrollment created = repository.save(new GroupEnrollment(UUID.randomUUID(),
+                student(), groupId, periodId, entered, null));
+        entityManager.flush();
+        entityManager.clear();
+
+        repository.save(new GroupEnrollment(created.id(), created.studentId(), created.groupId(),
+                created.academicPeriodId(), created.enrolledAt(),
+                entered.plusSeconds(3600)));
+        entityManager.flush();
+        entityManager.clear();
+
+        GroupEnrollment found = repository.findById(created.id()).orElseThrow();
+        assertNotNull(found.leftAt());
+        assertFalse(found.isCurrent());
     }
 
     private long student()

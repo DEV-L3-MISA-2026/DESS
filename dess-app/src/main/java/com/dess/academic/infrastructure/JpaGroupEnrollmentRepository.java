@@ -64,6 +64,20 @@ public class JpaGroupEnrollmentRepository implements GroupEnrollmentRepository
         var query = entityManager.createQuery(
                 "select e from GroupEnrollmentEntity e "
                         + "where e.groupId = :groupId and e.academicPeriodId = :periodId "
+                        + "and e.leftAt is null "
+                        + "order by e.enrolledAt",
+                GroupEnrollmentEntity.class);
+        query.setParameter("groupId", groupId);
+        query.setParameter("periodId", periodId);
+        return query.getResultStream().map(this::toDomain).toList();
+    }
+
+    @Override
+    public List<GroupEnrollment> findAllByGroupAndPeriod(UUID groupId, long periodId)
+    {
+        var query = entityManager.createQuery(
+                "select e from GroupEnrollmentEntity e "
+                        + "where e.groupId = :groupId and e.academicPeriodId = :periodId "
                         + "order by e.enrolledAt",
                 GroupEnrollmentEntity.class);
         query.setParameter("groupId", groupId);
@@ -91,12 +105,13 @@ public class JpaGroupEnrollmentRepository implements GroupEnrollmentRepository
     private GroupEnrollmentEntity toEntity(GroupEnrollment enrollment)
     {
         return new GroupEnrollmentEntity(enrollment.id(), enrollment.studentId(),
-                enrollment.groupId(), enrollment.academicPeriodId(), enrollment.enrolledAt());
+                enrollment.groupId(), enrollment.academicPeriodId(),
+                enrollment.enrolledAt(), enrollment.leftAt());
     }
 
     private GroupEnrollment toDomain(GroupEnrollmentEntity entity)
     {
         return new GroupEnrollment(entity.getId(), entity.getStudentId(), entity.getGroupId(),
-                entity.getAcademicPeriodId(), entity.getEnrolledAt());
+                entity.getAcademicPeriodId(), entity.getEnrolledAt(), entity.getLeftAt());
     }
 }
