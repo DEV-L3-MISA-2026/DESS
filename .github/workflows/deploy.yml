@@ -1,0 +1,64 @@
+name: Deploy
+
+# Deploys one commit to one environment on the DESS server, through the tailnet.
+# CI calls this workflow after a green build; it can also run by hand to promote or redeploy.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [dev, test, prod]
+        required: true
+
+permissions:
+  contents: read
+
+# One deployment per environment at a time; a new one waits instead of cancelling.
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # GitHub Environments hold the secrets; prod also requires a reviewer's approval.
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runner joins the tailnet as an ephemeral node tagged tag:ci. It disappears
+      # when the job ends. The server exposes nothing to the Internet.
+      - uses: tailscale/github-action@v4
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/id_ed25519
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          chmod 600 ~/.ssh/id_ed25519 ~/.ssh/known_hosts
+
+      # The server builds once per commit; test and prod reuse the images built for dev.
+      - name: Build on the server
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+        run: git archive --format=tar "$GITHUB_SHA" | ssh "deploy@$DEPLOY_HOST" dess-deploy build "$GITHUB_SHA"
+
+      - name: Deploy and smoke test
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          TARGET: ${{ inputs.environment }}
+        run: ssh "deploy@$DEPLOY_HOST" dess-deploy up "$TARGET" "$GITHUB_SHA"

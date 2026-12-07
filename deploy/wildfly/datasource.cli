@@ -1,0 +1,18 @@
+# Runs at image build time against an embedded server. The values stay as ${env.*}
+# expressions in standalone.xml, so WildFly reads them from the container at start.
+embed-server --std-out=echo --server-config=standalone.xml
+
+/subsystem=datasources/jdbc-driver=postgresql:add(driver-name=postgresql, driver-module-name=org.postgresql, driver-class-name=org.postgresql.Driver)
+
+/subsystem=datasources/data-source=DessDS:add( \
+    jndi-name=java:/jdbc/DessDS, \
+    driver-name=postgresql, \
+    connection-url="jdbc:postgresql://${env.DESS_DB_HOST:postgres}:${env.DESS_DB_PORT:5432}/${env.DESS_DB_NAME:dess}", \
+    user-name="${env.DESS_DB_USER:dess}", \
+    password="${env.DESS_DB_PASSWORD}", \
+    enabled=true, \
+    min-pool-size=2, \
+    max-pool-size=20, \
+    check-valid-connection-sql="SELECT 1")
+
+stop-embedded-server

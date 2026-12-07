@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main, dev]
+    # vX.Y.Z-rc.N deploys to test; vX.Y.Z deploys to prod after approval.
+    tags: ['v*']
   pull_request:
 
 # The workflow only reads the repository; it never needs to write to it.
@@ -30,3 +32,31 @@ jobs:
         run: mvn -B -ntp -Punit-tests test
       - name: Container tests
         run: mvn -B -ntp -Pcontainer-tests verify
+
+  # Maps a green push to its environment: dev branch -> dev, rc tag -> test, release tag -> prod.
+  # Pull requests and pushes to main deploy nothing.
+  target:
+    needs: build
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    outputs:
+      environment: ${{ steps.map.outputs.environment }}
+    steps:
+      - id: map
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          case "$REF" in
+            refs/heads/dev)          echo "environment=dev"  >> "$GITHUB_OUTPUT" ;;
+            refs/tags/v*-rc.*)       echo "environment=test" >> "$GITHUB_OUTPUT" ;;
+            refs/tags/v[0-9]*.[0-9]*.[0-9]*) echo "environment=prod" >> "$GITHUB_OUTPUT" ;;
+            *)                       echo "environment="     >> "$GITHUB_OUTPUT" ;;
+          esac
+
+  deploy:
+    needs: target
+    if: needs.target.outputs.environment != ''
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: ${{ needs.target.outputs.environment }}
+    secrets: inherit
