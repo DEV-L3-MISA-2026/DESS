@@ -53,6 +53,11 @@ After each deployment, a smoke test checks `/api/health`, `/login` (HTTP 200) an
   [deploy/env.example](../deploy/env.example).
 - `/srv/dess/releases/<commit>/` keeps the Compose file of each built commit.
 - `/srv/dess/deploy.log` records every deployment.
+- `dess-boot.service` runs `dess-deploy boot` after every reboot
+  ([deploy/systemd/dess-boot.service](../deploy/systemd/dess-boot.service)). Docker restarts the
+  containers without their order, so WildFly could start before PostgreSQL. The service starts
+  each deployed environment in order, restarts an unhealthy application and runs the smoke test.
+  Until HTTPS is enabled on the tailnet, it also restores plain HTTP on port 80.
 
 ## Commands on the server
 

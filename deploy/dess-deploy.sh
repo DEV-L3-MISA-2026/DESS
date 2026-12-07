@@ -24,6 +24,7 @@ Commands:
   up <env> <sha>     Deploy <sha> to dev, test or prod. Rolls back when the smoke test fails.
   status [env]       Show the deployed commit and container state.
   rollback <env>     Deploy the previous commit of <env> again.
+  boot               Start every deployed environment in order and check it (run by systemd).
 
 Exit codes: 0 success, 1 failure, 64 usage error.
 EOF
@@ -155,6 +156,7 @@ cmd_up()
             echo "$current" > "$DESS_ROOT/$env/previous"
         fi
         echo "$sha" > "$DESS_ROOT/$env/deployed"
+        ensure_http_serve "$env" "$sha" || true
         echo "$(date -u +%FT%TZ) $env $sha ok" >> "$DESS_ROOT/deploy.log"
         echo "$env now runs $sha."
         return 0
@@ -168,6 +170,49 @@ cmd_up()
         compose "$env" "$current" up -d --remove-orphans --wait --wait-timeout 300 || true
     fi
     die "deployment of $sha to $env failed"
+}
+
+# Until HTTPS is enabled on the tailnet, the Tailscale container drops its serve config
+# at every start. This restores plain HTTP on port 80, which stays inside the tailnet.
+ensure_http_serve()
+{
+    local env="$1" sha="$2"
+    if compose "$env" "$sha" exec -T tailscale tailscale serve status 2>&1 | grep -q "No serve config"
+    then
+        compose "$env" "$sha" exec -T tailscale tailscale serve --bg --tcp 80 tcp://app:8080 >/dev/null
+        echo "$env: restored HTTP on port 80 (enable HTTPS on the tailnet to make this unnecessary)."
+    fi
+}
+
+# After a reboot Docker restarts containers without the Compose order, so WildFly can start
+# before PostgreSQL and fail its deployment. Compose restores the order: database, migration,
+# then the application, which is restarted when it is not healthy.
+cmd_boot()
+{
+    local env sha failed=0
+    for env in dev test prod
+    do
+        [[ -f "$DESS_ROOT/$env/deployed" ]] || continue
+        sha="$(cat "$DESS_ROOT/$env/deployed")"
+        echo "== $env ($sha)"
+
+        if ! compose "$env" "$sha" up -d --wait --wait-timeout 300
+        then
+            echo "$env: not healthy; restarting the application."
+            compose "$env" "$sha" restart app
+            compose "$env" "$sha" up -d --wait --wait-timeout 300 || true
+        fi
+
+        if smoke_test "$env" "$sha"
+        then
+            ensure_http_serve "$env" "$sha" || true
+            echo "$(date -u +%FT%TZ) $env $sha boot-ok" >> "$DESS_ROOT/deploy.log"
+        else
+            echo "$(date -u +%FT%TZ) $env $sha boot-FAILED" >> "$DESS_ROOT/deploy.log"
+            failed=1
+        fi
+    done
+    return "$failed"
 }
 
 cmd_status()
@@ -201,6 +246,7 @@ case "${1:-}" in
     up)       [[ $# -eq 3 ]] || { usage >&2; exit 64; }; cmd_up "$2" "$3" ;;
     status)   cmd_status "${2:-}" ;;
     rollback) [[ $# -eq 2 ]] || { usage >&2; exit 64; }; cmd_rollback "$2" ;;
+    boot)     cmd_boot ;;
     -h|--help) usage ;;
     *)        usage >&2; exit 64 ;;
 esac
