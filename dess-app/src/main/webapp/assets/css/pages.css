@@ -697,3 +697,53 @@
 .setup-start {
     border-left: 4px solid var(--dess-accent);
 }
+
+.menu-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--dess-space-3, 16px);
+    margin-top: var(--dess-space-3, 16px);
+}
+
+@media (max-width: 640px) {
+    .menu-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.menu-card {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 28px 24px;
+    border: 2px solid var(--dess-border-strong);
+    border-radius: var(--dess-radius-md, 12px);
+    background: var(--dess-surface);
+    color: var(--dess-text);
+    text-decoration: none;
+    transition: background 0.15s ease, color 0.15s ease, transform 0.15s ease;
+}
+
+.menu-card:hover,
+.menu-card:focus-visible {
+    background: var(--dess-primary);
+    border-color: var(--dess-primary);
+    color: var(--dess-on-dark);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 20px rgb(23 44 67 / 18%);
+}
+
+.menu-card-title {
+    font-size: 1.375rem;
+    font-weight: 700;
+}
+
+.menu-card-note {
+    color: var(--dess-text-muted);
+    font-size: 0.95rem;
+}
+
+.menu-card:hover .menu-card-note,
+.menu-card:focus-visible .menu-card-note {
+    color: var(--dess-on-dark-muted);
+}

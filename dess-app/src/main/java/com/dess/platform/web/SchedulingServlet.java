@@ -18,8 +18,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -34,6 +39,9 @@ import java.util.stream.Collectors;
 public class SchedulingServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/scheduling";
+    private static final Set<String> SECTIONS =
+            Set.of("menu", "rooms", "add", "availability", "timetable");
+
     @Inject
     private RoomService roomService;
 
@@ -54,7 +62,12 @@ public class SchedulingServlet extends HttpServlet
         }
 
         Web.exposeFlash(request);
-        render(request, response, Web.form(), Map.of());
+        String section = Web.param(request, "section");
+        if (!SECTIONS.contains(section))
+        {
+            section = "menu";
+        }
+        render(request, response, Web.form(), Map.of(), section);
     }
 
     @Override
@@ -63,13 +76,96 @@ public class SchedulingServlet extends HttpServlet
     {
         request.setCharacterEncoding("UTF-8");
 
-        if (!Web.requirePermission(request, response, authorizationService,
+        String action = Web.param(request, "action");
+
+        if ("checkAvailability".equals(action))
+        {
+            if (!Web.requirePermission(request, response, authorizationService,
+                    RoleCatalog.SCHEDULING_READ))
+            {
+                return;
+            }
+        }
+        else if (!Web.requirePermission(request, response, authorizationService,
                 RoleCatalog.SCHEDULING_WRITE))
         {
             return;
         }
 
-        String action = Web.param(request, "action");
+        if ("updateRoom".equals(action))
+        {
+            try
+            {
+                int newCapacity = Integer.parseInt(Web.param(request, "capacity"));
+                Room room = roomService.update(
+                        UUID.fromString(Web.param(request, "roomId")),
+                        Web.param(request, "name"), newCapacity);
+                Web.flash(request, "success", "Room " + room.code() + " was updated.");
+            }
+            catch (IllegalArgumentException exception)
+            {
+                Web.flash(request, "error", exception.getMessage());
+            }
+            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            return;
+        }
+
+        if ("deactivateRoom".equals(action))
+        {
+            try
+            {
+                Room room = roomService.deactivate(
+                        UUID.fromString(Web.param(request, "roomId")));
+                Web.flash(request, "success", "Room " + room.code() + " was deactivated.");
+            }
+            catch (IllegalArgumentException exception)
+            {
+                Web.flash(request, "error", exception.getMessage());
+            }
+            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            return;
+        }
+
+        if ("cancelBooking".equals(action))
+        {
+            try
+            {
+                bookingService.cancel(UUID.fromString(Web.param(request, "bookingId")),
+                        Web.currentUser(request).getUsername());
+                Web.flash(request, "success", "Booking was cancelled.");
+            }
+            catch (IllegalArgumentException exception)
+            {
+                Web.flash(request, "error", exception.getMessage());
+            }
+            Web.redirect(request, response, LIST_PATH + "?section=timetable");
+            return;
+        }
+
+        if ("checkAvailability".equals(action))
+        {
+            try
+            {
+                UUID roomId = UUID.fromString(Web.param(request, "roomId"));
+                OffsetDateTime startsAt = LocalDateTime.parse(Web.param(request, "startsAt"))
+                        .atOffset(ZoneOffset.UTC);
+                OffsetDateTime endsAt = LocalDateTime.parse(Web.param(request, "endsAt"))
+                        .atOffset(ZoneOffset.UTC);
+                boolean available = bookingService.isAvailable("ROOM", roomId, startsAt, endsAt);
+                Room room = roomService.findById(roomId).orElseThrow(
+                        () -> new IllegalArgumentException("room not found: " + roomId));
+                Web.flash(request, available ? "success" : "error",
+                        available
+                                ? "Room " + room.code() + " is available for that range."
+                                : "Room " + room.code() + " is NOT available for that range.");
+            }
+            catch (IllegalArgumentException | DateTimeParseException exception)
+            {
+                Web.flash(request, "error", "Invalid availability request: " + exception.getMessage());
+            }
+            Web.redirect(request, response, LIST_PATH + "?section=availability");
+            return;
+        }
 
         if (!"createRoom".equals(action))
         {
@@ -114,7 +210,7 @@ public class SchedulingServlet extends HttpServlet
         {
             Room room = roomService.create(form.get("code"), form.get("name"), capacity);
             Web.flash(request, "success", "Room " + room.code() + " was created.");
-            Web.redirect(request, response, LIST_PATH);
+            Web.redirect(request, response, LIST_PATH + "?section=rooms");
         }
         catch (IllegalArgumentException exception)
         {
@@ -124,13 +220,15 @@ public class SchedulingServlet extends HttpServlet
     }
 
     private void render(HttpServletRequest request, HttpServletResponse response,
-                        Map<String, String> roomForm, Map<String, String> roomErrors)
+                        Map<String, String> roomForm, Map<String, String> roomErrors,
+                        String section)
             throws ServletException, IOException
     {
         var allRooms = roomService.findAll();
 
         List<RoomRow> rooms = allRooms.stream()
-                .map(room -> new RoomRow(room.code(), room.name(), room.capacity()))
+                .map(room -> new RoomRow(room.id().toString(), room.code(), room.name(),
+                        room.capacity(), room.active()))
                 .toList();
 
         Map<UUID, String> roomCodes = allRooms.stream()
@@ -140,6 +238,7 @@ public class SchedulingServlet extends HttpServlet
         // lookup per booking keeps the resource labels accurate for now.
         List<BookingRow> bookings = bookingService.findAll().stream()
                 .map(booking -> new BookingRow(
+                        booking.id().toString(),
                         BookingPresentation.ownerLabel(booking.ownerType()),
                         BookingPresentation.resources(
                                 bookingService.findSlotsByBookingId(booking.id()), roomCodes),
@@ -150,7 +249,7 @@ public class SchedulingServlet extends HttpServlet
 
         SchedulingView view = new SchedulingView(rooms, bookings,
                 Web.canWrite(request, authorizationService, RoleCatalog.SCHEDULING_WRITE),
-                roomForm, roomErrors);
+                roomForm, roomErrors, section);
 
         Views.render(request, response, view);
     }
@@ -160,6 +259,6 @@ public class SchedulingServlet extends HttpServlet
             throws ServletException, IOException
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        render(request, response, form, errors);
+        render(request, response, form, errors, "add");
     }
 }
