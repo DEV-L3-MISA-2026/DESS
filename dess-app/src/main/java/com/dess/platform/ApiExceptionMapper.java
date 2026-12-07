@@ -1,14 +1,15 @@
 package com.dess.platform;
 
+import java.util.logging.Level;
+import java.util.logging.Logger;
+
 import com.dess.shared.ApiError;
+
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 import jakarta.ws.rs.ext.ExceptionMapper;
 import jakarta.ws.rs.ext.Provider;
-
-import java.util.logging.Level;
-import java.util.logging.Logger;
 
 /**
  * Intercepteur global d'erreurs pour l'API REST.

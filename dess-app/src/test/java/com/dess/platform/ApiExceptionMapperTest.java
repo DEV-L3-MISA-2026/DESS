@@ -1,6 +1,7 @@
 package com.dess.platform;
 
 import com.dess.shared.ApiError;
+import jakarta.persistence.PersistenceException;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.GenericType;
@@ -124,6 +125,34 @@ class ApiExceptionMapperTest {
         assertNotNull(error);
         assertEquals("INTERNAL_ERROR", error.code());
         assertEquals(500, status);
+    }
+
+    @Test
+    void mapsPersistenceExceptionToInternalError() {
+        PersistenceException exception = new PersistenceException("Erreur de persistance");
+
+        ApiError error = mapper.toApiError(exception);
+        int status = mapper.toStatusCode(exception);
+
+        assertNotNull(error);
+        assertEquals("INTERNAL_ERROR", error.code());
+        assertEquals("Une erreur inattendue est survenue", error.message());
+        assertEquals(500, status);
+    }
+
+    @Test
+    void doesNotLeakPersistenceExceptionDetails()
+    {
+        PersistenceException exception = new PersistenceException(
+                "SQLState: 08001 jdbc:postgresql://localhost/dess security_account");
+
+        ApiError error = mapper.toApiError(exception);
+
+        assertEquals("INTERNAL_ERROR", error.code());
+        assertEquals("Une erreur inattendue est survenue", error.message());
+        assertFalse(error.message().contains("08001"));
+        assertFalse(error.message().contains("security_account"));
+        assertFalse(error.message().contains("postgresql"));
     }
 
     /**

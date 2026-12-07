@@ -2,8 +2,9 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <c:set var="status" value="${requestScope['jakarta.servlet.error.status_code']}"/>
-<c:set var="message" value="${requestScope['jakarta.servlet.error.message']}"/>
-<c:choose>
+<c:set var="title" value="Something went wrong"/>
+<c:set var="description" value="The request could not be completed. Try again later."/>
+    <c:choose>
     <c:when test="${status == 400}">
         <c:set var="title" value="Invalid request"/>
         <c:set var="description" value="The link is missing or malformed. Check the address and try again."/>
@@ -49,10 +50,6 @@
         <p class="error-code">Status <c:out value="${status}"/></p>
         <h1 class="auth-title" id="error-title"><c:out value="${title}"/></h1>
         <p class="auth-description"><c:out value="${description}"/></p>
-
-        <c:if test="${not empty message and status != 500}">
-            <p class="auth-note"><c:out value="${message}"/></p>
-        </c:if>
 
         <div class="form-actions">
             <c:choose>
