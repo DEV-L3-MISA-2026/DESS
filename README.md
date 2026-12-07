@@ -21,7 +21,7 @@ baseline is in [docs/design/](docs/design/).
 | --- | --- |
 | Institution module | Working: XML config, validation, graph editor and export. |
 | Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks, request filtering and email invitations. Accounts and invitations are stored in PostgreSQL. |
-| People, academic, scheduling | Working through JSP pages and JPA: people directory with edit and deactivation, periods, programs, groups, courses, offerings, teaching sessions, rooms and bookings. |
+| People, academic, scheduling | Working through JSP pages and JPA: people directory with edit and deactivation, periods, programs, groups, courses, course prerequisites (application layer), offerings, teaching sessions, rooms and bookings. |
 | Assessment | Working through the application layer, JSP pages and JPA: assessment definitions, eligibility, bulk result entry and correction, and exam sessions with seating and invigilation. |
 | JPA entities | Implemented for people, academic, scheduling, assessment and security. Flyway owns the schema. |
 | Web interface | JSP pages under `WEB-INF/views/` served by Java servlets, plus the institution editor. |
@@ -40,7 +40,7 @@ baseline is in [docs/design/](docs/design/).
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Delivery lifecycle, MVP schedule and milestone horizons. |
 | [docs/PMP.md](docs/PMP.md) | Two-week MVP plan. |
 | [docs/architecture_farany.md](docs/architecture_farany.md) | Architecture summary. |
-| [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments and teaching sessions. |
+| [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments, course prerequisites and teaching sessions. |
 | [docs/operations.md](docs/operations.md) | Local bootstrap, health, logs, backup and release rehearsal. |
 | [docs/design/](docs/design/) | UI/UX design system, tokens, components, page specifications and UX rules. |
 
@@ -416,23 +416,23 @@ Run the suite from the repository root:
 mvn -B -ntp test
 ```
 
-The suite contains 864 tests: 791 unit tests and 73 PostgreSQL integration tests that use
+The suite contains 895 tests: 814 unit tests and 81 PostgreSQL integration tests that use
 Testcontainers. The default command runs both. Docker must be running and reachable;
 `docker info` should succeed before you start.
 
 The two Maven profiles split the suite when you need one half:
 
 ```bash
-mvn -B -ntp -Punit-tests test       # 791 tests, no Docker needed
-mvn -B -ntp -Pcontainer-tests test  # 73 tests, starts postgres:17-alpine
+mvn -B -ntp -Punit-tests test       # 814 tests, no Docker needed
+mvn -B -ntp -Pcontainer-tests test  # 81 tests, starts postgres:17-alpine
 ```
 
 Every container test uses the same fixed image, `postgres:17-alpine`, defined in
 `dess-app/src/test/java/com/dess/PostgresTestImage.java`. Change the tag there only.
 
 The MVP journey regression walks institution, people, program enrollment, period, group,
-offering, teaching session, assessment, exam session and result on PostgreSQL. Run it alone
-with:
+offering, teaching session, course prerequisite, assessment, exam session and result on
+PostgreSQL. Run it alone with:
 
 ```bash
 mvn -B -ntp -Pcontainer-tests -Dtest=MvpJourneyIntegrationTest test
@@ -440,7 +440,7 @@ mvn -B -ntp -Pcontainer-tests -Dtest=MvpJourneyIntegrationTest test
 
 A failure names the step that broke, for example `MVP journey failed at step "exam session"`.
 
-Without Docker, Testcontainers skips the 19 container classes and the default run reports 73
+Without Docker, Testcontainers skips the 20 container classes and the default run reports 81
 skipped. A skipped test means the database tests did not run; do not treat that run as
 complete.
 

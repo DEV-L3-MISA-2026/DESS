@@ -17,6 +17,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.dess.academic.application.AddCoursePrerequisiteCommand;
+import com.dess.academic.application.CoursePrerequisiteService;
+import com.dess.academic.application.CoursePrerequisiteView;
 import com.dess.academic.application.EnrollStudentCommand;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.domain.EnrollmentStatus;
@@ -50,7 +53,8 @@ class EligibilityServiceImplTest
                 AssessmentType.EXAM, new BigDecimal("20"), 90);
         assessments.save(assessment);
         service = new EligibilityServiceImpl(assessments,
-                new StubPeopleService(), new StubEnrollmentService());
+                new StubPeopleService(), new StubEnrollmentService(),
+                new StubCoursePrerequisiteService());
     }
 
     @Test
@@ -89,7 +93,8 @@ class EligibilityServiceImplTest
         InMemoryAssessmentRepository assessments = new InMemoryAssessmentRepository();
         assessments.save(inactive);
         EligibilityServiceImpl inactiveService = new EligibilityServiceImpl(assessments,
-                new StubPeopleService(), new StubEnrollmentService());
+                new StubPeopleService(), new StubEnrollmentService(),
+                new StubCoursePrerequisiteService());
 
         EligibilityService.Eligibility eligibility =
                 inactiveService.check(inactive.id(), ELIGIBLE_STUDENT);
@@ -112,6 +117,30 @@ class EligibilityServiceImplTest
                 List.of(ELIGIBLE_STUDENT, UNKNOWN_STUDENT, NOT_ENROLLED_STUDENT));
 
         assertEquals(List.of(ELIGIBLE_STUDENT), eligible);
+    }
+
+    @Test
+    void queriesThePrerequisitesOfTheAssessmentCourse()
+    {
+        CoursePrerequisiteView prerequisite = new CoursePrerequisiteView(
+                assessment.courseId(), UUID.randomUUID(), "INF101", "Algorithmique",
+                new BigDecimal("10.00"));
+        InMemoryAssessmentRepository assessments = new InMemoryAssessmentRepository();
+        assessments.save(assessment);
+        EligibilityServiceImpl withPrerequisites = new EligibilityServiceImpl(assessments,
+                new StubPeopleService(), new StubEnrollmentService(),
+                new StubCoursePrerequisiteService(List.of(prerequisite)));
+
+        assertEquals(List.of(prerequisite),
+                withPrerequisites.prerequisitesOf(assessment.id()));
+    }
+
+    @Test
+    void queryingPrerequisitesOfAnUnknownAssessmentThrows()
+    {
+        assertThrows(AssessmentNotFoundException.class,
+                () -> service.prerequisitesOf(UUID.randomUUID()));
+        assertThrows(IllegalArgumentException.class, () -> service.prerequisitesOf(null));
     }
 
     private static class InMemoryAssessmentRepository implements AssessmentRepository
@@ -188,6 +217,39 @@ class EligibilityServiceImplTest
         public boolean teacherExists(long id)
         {
             return false;
+        }
+    }
+
+    private static class StubCoursePrerequisiteService implements CoursePrerequisiteService
+    {
+        private final List<CoursePrerequisiteView> values;
+
+        StubCoursePrerequisiteService()
+        {
+            this(List.of());
+        }
+
+        StubCoursePrerequisiteService(List<CoursePrerequisiteView> values)
+        {
+            this.values = values;
+        }
+
+        @Override
+        public CoursePrerequisiteView add(AddCoursePrerequisiteCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public void remove(UUID courseId, UUID requiredCourseId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public List<CoursePrerequisiteView> listForCourse(UUID courseId)
+        {
+            return values;
         }
     }
 

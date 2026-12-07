@@ -20,13 +20,19 @@ Period ──┤                         │                     │
 | --- | --- |
 | `CourseOffering` | A delivery of one course to one or more student groups in one academic period. |
 | `TeachingAssignment` | One professor assigned to an offering. |
+| `CoursePrerequisite` | A course that another course requires, with a minimum grade. |
 | `TeachingSession` | One dated class meeting of an offering, in a room, with a status and an audit trail. |
 
-Rules enforced in the domain and in the database:
+Rules enforced in the domain, the service and the database:
 
 - An offering has at least one group, never lists the same group twice, and every
   group belongs to the offering's period.
 - A professor is assigned at most once to the same offering.
+- A prerequisite points from a course to a different course. A course never
+  requires itself, and the minimum grade is a non-negative decimal with at most
+  two decimal places.
+- The prerequisite graph is acyclic. The service walks the existing graph before
+  an insert and refuses an edge that would close a direct or indirect cycle.
 - A session range is half open, `[startsAt, endsAt)`, and stored in UTC.
 - A session is `ACTIVE` or `CANCELLED`. A cancelled session always names who
   cancelled it and when; an active one never does.
@@ -35,13 +41,16 @@ Rules enforced in the domain and in the database:
 ## Tables
 
 Flyway creates the schema in
-`db-migration/src/main/resources/db/migration/V20261203_2100__academic_teaching_path.sql`:
+`db-migration/src/main/resources/db/migration/V20261203_2100__academic_teaching_path.sql`.
+The prerequisite table is added by
+`V20261207_1300__academic_course_prerequisite.sql`.
 
 | Table | Purpose |
 | --- | --- |
 | `course_offering` | Course and period of an offering. |
 | `course_offering_group` | Ordered groups of an offering; the primary key stops a repeated group. |
 | `course_offering_teacher` | Professors assigned to an offering. The legacy V1 `teaching_assignment` table is untouched. |
+| `course_prerequisite` | A course, the course it requires and the minimum grade. The pair is the primary key; the database refuses a self-reference and a negative grade. |
 | `teaching_session` | Dated session, room, status and cancellation audit. |
 
 Teacher ids are the numeric Person ids of the people module. Room ids carry no
@@ -59,6 +68,17 @@ service validates the reservation.
   the room, every teacher and every group through `BookingService` with owner
   type `SESSION`. The class is transactional, so a failed booking leaves no
   session behind.
+- `CoursePrerequisiteService` stores a directed link between two courses after
+  checking both courses exist, the link is new, and it does not close a cycle.
+  It removes a link and lists the prerequisites of a course with the code and
+  title of each required course. `listForCourse` returns
+  `CoursePrerequisiteView`, an application type, so the assessment module can
+  read prerequisites without importing the academic domain.
+
+The academic module stores the minimum grade as declared. It does not compare
+it with a student's result: the project has no normalized grading model yet.
+`EligibilityService.prerequisitesOf(assessmentId)` exposes the read to the
+assessment module; enforcing the threshold is a later change.
 
 A conflict message names the clashing resource and the owner that holds it, for
 example:
@@ -102,15 +122,19 @@ those enrollment rows yet; see issue #21.
 
 ## Tests
 
-- `CourseOfferingTest`, `TeachingAssignmentTest` and `TeachingSessionTest` cover
-  the domain rules.
-- `CourseOfferingServiceImplTest`, `TeachingAssignmentServiceImplTest` and
-  `TeachingSessionServiceImplTest` cover the success path, every failure case,
-  the room, teacher and group conflicts, moving a session, and a conflicting move
-  that keeps the original booking.
-- `TeachingPathPersistenceTest` runs against PostgreSQL with Testcontainers and
-  proves the stored offering, assignment, cancellation audit, moved session and
-  the timetable query. It also proves the database refuses a repeated group, a
+- `CourseOfferingTest`, `TeachingAssignmentTest`, `CoursePrerequisiteTest` and
+  `TeachingSessionTest` cover the domain rules.
+- `CourseOfferingServiceImplTest`, `TeachingAssignmentServiceImplTest`,
+  `CoursePrerequisiteServiceImplTest` and `TeachingSessionServiceImplTest` cover
+  the success path, every failure case, the room, teacher and group conflicts,
+  moving a session, a conflicting move that keeps the original booking, direct
+  and indirect prerequisite cycles, and duplicate or unknown prerequisite links.
+- `CoursePrerequisiteRepositoryTest` and `TeachingPathPersistenceTest` run against
+  PostgreSQL with Testcontainers. They prove the stored prerequisite graph, the
+  deletion of a link, and that the database refuses a self-reference, a negative
+  grade, a missing course and a duplicate pair. `TeachingPathPersistenceTest`
+  also proves the stored offering, assignment, cancellation audit, moved session
+  and the timetable query, and that the database refuses a repeated group, a
   duplicate assignment and an empty session range.
 - `TeachingPathIntegrationTest` runs the whole chain on PostgreSQL through the
   real people, academic and booking services. It creates the period, group,
@@ -118,3 +142,5 @@ those enrollment rows yet; see issue #21.
   booking slots and rejects an overlapping session.
 
 The JSP timetable page is not part of this change; see issue #21 for the UI.
+The prerequisite graph has no page yet either: it is an application-layer
+feature with a read exposed to the assessment module.
