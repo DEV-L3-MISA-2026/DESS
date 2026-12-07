@@ -210,6 +210,17 @@ class ProgramServiceImplTest {
             }
 
             @Override
+            public ProgramVersion updateCreditRange(long id, int minCredits, Integer maxCredits) {
+                ProgramVersion current = values.get(id);
+                if (current == null) throw new ProgramVersionNotFoundException("Version introuvable : " + id);
+                ProgramVersion updated = new ProgramVersion(id, current.programId(), current.code(),
+                        current.effectiveFrom(), current.effectiveTo(), current.status(),
+                        minCredits, maxCredits);
+                values.put(id, updated);
+                return updated;
+            }
+
+            @Override
             public List<ProgramVersion> findByProgramId(long programId) {
                 return values.values().stream().filter(value -> value.programId() == programId).toList();
             }

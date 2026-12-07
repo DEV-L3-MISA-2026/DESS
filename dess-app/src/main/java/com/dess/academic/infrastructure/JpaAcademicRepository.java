@@ -157,7 +157,8 @@ public class JpaAcademicRepository implements AcademicRepository {
 
     private ProgramVersion toVersion(ProgramVersionEntity entity) {
         return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(), entity.getEffectiveFrom(),
-                entity.getEffectiveTo(), ProgramVersionStatus.valueOf(entity.getStatus()));
+                entity.getEffectiveTo(), ProgramVersionStatus.valueOf(entity.getStatus()),
+                entity.getMinCredits(), entity.getMaxCredits());
     }
 
     private ProgramEnrollment toEnrollment(ProgramEnrollmentEntity entity) {
