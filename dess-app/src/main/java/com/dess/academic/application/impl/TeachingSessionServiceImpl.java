@@ -106,7 +106,8 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
                         "room not found: " + command.roomId()));
 
         TeachingSession session = TeachingSession.create(offering.id(), room.id(),
-                command.startsAt(), command.endsAt(), command.createdBy());
+                command.startsAt(), command.endsAt(), command.createdBy(),
+                command.patternId());
 
         requireAvailable("room " + room.code(), ResourceRef.room(room.id()),
                 session.startsAt(), session.endsAt());
@@ -121,6 +122,21 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
                 resources(room, teachers, groups)));
 
         return repository.save(session);
+    }
+
+    @Override
+    public Optional<TeachingSession> createIfAvailable(CreateTeachingSessionCommand command)
+    {
+        try
+        {
+            return Optional.of(create(command));
+        }
+        catch (TeachingSessionConflictException conflict)
+        {
+            // The conflict is raised before any write, so skipping the
+            // occurrence leaves the surrounding transaction healthy.
+            return Optional.empty();
+        }
     }
 
     @Override
@@ -222,6 +238,12 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
     public List<TeachingSession> findByDay(LocalDate day)
     {
         return repository.findByDay(day);
+    }
+
+    @Override
+    public List<TeachingSession> findByPattern(UUID patternId)
+    {
+        return repository.findByPattern(patternId);
     }
 
     private List<TeachingAssignment> assignedTeachers(CourseOffering offering)

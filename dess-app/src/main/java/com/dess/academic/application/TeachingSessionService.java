@@ -31,6 +31,20 @@ public interface TeachingSessionService
     TeachingSession create(CreateTeachingSessionCommand command);
 
     /**
+     * @brief Creates a session, or returns empty when a resource is already booked.
+     *
+     * <p>This is the non-throwing form of {@link #create(CreateTeachingSessionCommand)}
+     * used by pattern generation: an occurrence that clashes with an existing
+     * reservation is skipped instead of aborting the whole term. Invalid input
+     * (unknown offering or room) still raises, because it is not a conflict.</p>
+     *
+     * @param command offering, room, time range and creating account
+     * @return the persisted session, or empty when a resource is already booked
+     */
+    java.util.Optional<TeachingSession> createIfAvailable(
+            CreateTeachingSessionCommand command);
+
+    /**
      * @brief Moves a session to a new room and range and rebooks its resources.
      *
      * <p>The target room, the assigned teachers and the groups are checked before
@@ -77,4 +91,10 @@ public interface TeachingSessionService
      * @return the sessions starting on that day, earliest first
      */
     List<TeachingSession> findByDay(LocalDate day);
+
+    /**
+     * @param patternId weekly pattern id
+     * @return the sessions generated from that pattern, earliest first
+     */
+    List<TeachingSession> findByPattern(UUID patternId);
 }

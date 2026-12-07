@@ -71,6 +71,7 @@
         <class>com.dess.academic.infrastructure.StudentGroupEntity</class>
         <class>com.dess.academic.infrastructure.CourseOfferingEntity</class>
         <class>com.dess.academic.infrastructure.TeachingAssignmentEntity</class>
+        <class>com.dess.academic.infrastructure.TeachingPatternEntity</class>
         <class>com.dess.academic.infrastructure.TeachingSessionEntity</class>
         <exclude-unlisted-classes>true</exclude-unlisted-classes>
         <properties>
@@ -89,6 +90,7 @@
         <class>com.dess.academic.infrastructure.GroupEnrollmentEntity</class>
         <class>com.dess.academic.infrastructure.CourseOfferingEntity</class>
         <class>com.dess.academic.infrastructure.TeachingAssignmentEntity</class>
+        <class>com.dess.academic.infrastructure.TeachingPatternEntity</class>
         <class>com.dess.academic.infrastructure.TeachingSessionEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.RoomEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.BookingEntity</class>
@@ -114,6 +116,7 @@
         <class>com.dess.academic.infrastructure.ProgramEnrollmentEntity</class>
         <class>com.dess.academic.infrastructure.CourseOfferingEntity</class>
         <class>com.dess.academic.infrastructure.TeachingAssignmentEntity</class>
+        <class>com.dess.academic.infrastructure.TeachingPatternEntity</class>
         <class>com.dess.academic.infrastructure.TeachingSessionEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.RoomEntity</class>
         <class>com.dess.scheduling.infrastructure.persistence.entity.BookingEntity</class>
