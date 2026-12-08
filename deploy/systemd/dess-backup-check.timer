@@ -1,0 +1,12 @@
+# Runs the backup check every night. Persistent=true runs a missed check at the next boot,
+# because the server may be off at night.
+[Unit]
+Description=Nightly DESS backup and restore check
+
+[Timer]
+OnCalendar=*-*-* 02:30
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target
