@@ -1,22 +1,12 @@
 package com.dess.platform.web.view;
 
-import com.dess.security.domain.InvitationStatus;
-
 import java.util.Objects;
 
-/** One invitation row on the security page. */
-public final class InvitationRow
-{
-    private final String id;
-    private final String email;
-    private final String roleLabel;
-    private final String invitedBy;
-    private final String createdAt;
-    private final String expiresAt;
-    private final InvitationStatus status;
-    private final Badge badge;
-    private final String joinUrl;
+import com.dess.security.domain.InvitationStatus;
 
+/** One invitation row on the security page. */
+public record InvitationRow(String id, String email, String roleLabel, String invitedBy, String createdAt, String expiresAt, InvitationStatus status, Badge badge, String joinUrl)
+{
     /**
      * @param id invitation identifier
      * @param email invited address
@@ -27,25 +17,29 @@ public final class InvitationRow
      * @param status invitation state
      * @param joinUrl absolute link the invited person opens
      */
-    public InvitationRow(String id, String email, String roleLabel, String invitedBy,
-                         String createdAt, String expiresAt, InvitationStatus status,
-                         String joinUrl)
+    public InvitationRow(String id, String email, String roleLabel, String invitedBy, String createdAt, String expiresAt, InvitationStatus status, String joinUrl)
     {
-        this.id = Objects.requireNonNull(id, "id is required");
-        this.email = Objects.requireNonNull(email, "email is required");
-        this.roleLabel = Objects.requireNonNull(roleLabel, "roleLabel is required");
-        this.invitedBy = Objects.requireNonNull(invitedBy, "invitedBy is required");
-        this.createdAt = Objects.requireNonNull(createdAt, "createdAt is required");
-        this.expiresAt = Objects.requireNonNull(expiresAt, "expiresAt is required");
-        this.status = Objects.requireNonNull(status, "status is required");
-        this.joinUrl = Objects.requireNonNull(joinUrl, "joinUrl is required");
-        this.badge = switch (status)
-        {
-            case PENDING -> Badge.of("info", "Pending");
-            case ACCEPTED -> Badge.of("ok", "Accepted");
-            case REVOKED -> Badge.of("off", "Revoked");
-            case EXPIRED -> Badge.of("warn", "Expired");
-        };
+        this(id, email, roleLabel, invitedBy, createdAt, expiresAt, status,
+                switch (status)
+                {
+                    case PENDING -> Badge.of("info", "Pending");
+                    case ACCEPTED -> Badge.of("ok", "Accepted");
+                    case REVOKED -> Badge.of("off", "Revoked");
+                    case EXPIRED -> Badge.of("warn", "Expired");
+                }, joinUrl);
+    }
+
+    public InvitationRow
+    {
+        Objects.requireNonNull(id, "id is required");
+        Objects.requireNonNull(email, "email is required");
+        Objects.requireNonNull(roleLabel, "roleLabel is required");
+        Objects.requireNonNull(invitedBy, "invitedBy is required");
+        Objects.requireNonNull(createdAt, "createdAt is required");
+        Objects.requireNonNull(expiresAt, "expiresAt is required");
+        Objects.requireNonNull(status, "status is required");
+        Objects.requireNonNull(badge, "badge is required");
+        Objects.requireNonNull(joinUrl, "joinUrl is required");
     }
 
     public String getId()
@@ -93,9 +87,7 @@ public final class InvitationRow
         return joinUrl;
     }
 
-    /**
-     * @return true when the link still works
-     */
+    /** @return true when the link still works */
     public boolean isPending()
     {
         return status == InvitationStatus.PENDING;

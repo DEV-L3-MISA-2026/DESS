@@ -6,12 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Accounts, invitations and the two account-creation forms on the security page.
- *
- * <p>The invitation form is the primary workflow: an administrator enters an
- * email address and a role, then sends the generated link. Creating an account
- * with a password directly stays available as a secondary form for people who
- * cannot open the link.</p>
+ * Do not touch it
  */
 public final class SecurityView implements PageView
 {
@@ -42,20 +37,12 @@ public final class SecurityView implements PageView
      * @param accountErrors direct-creation field errors
      * @param newInvite invitation created by the last request, or {@code null}
      */
-    public SecurityView(List<AccountRow> accounts, List<InvitationRow> invitations,
-                        Map<String, String> inviteForm,
-                        Map<String, String> inviteErrors,
-                        Map<String, String> accountForm,
-                        Map<String, String> accountErrors,
-                        InvitationRow newInvite)
+    public SecurityView(List<AccountRow> accounts, List<InvitationRow> invitations, Map<String, String> inviteForm, Map<String, String> inviteErrors, Map<String, String> accountForm, Map<String, String> accountErrors, InvitationRow newInvite)
     {
-        this.chrome = PageChrome.builder("Security", "Accounts and invitations", "security",
-                        "/WEB-INF/views/security/index.jsp")
-                .description("Invite people by email, and see who can sign in. Accounts are "
-                        + "separate from people records, and passwords are never displayed.")
+        this.chrome = PageChrome.builder("Security", "Accounts and invitations", "security", "/WEB-INF/views/security/index.jsp")
                 .breadcrumb("Overview", "/app")
-                .headerAction("Invite someone", "#invite")
                 .build();
+
         this.accounts = List.copyOf(accounts);
         this.invitations = List.copyOf(invitations);
         this.inviteForm = Map.copyOf(inviteForm);
@@ -63,25 +50,20 @@ public final class SecurityView implements PageView
         this.accountForm = Map.copyOf(accountForm);
         this.accountErrors = Map.copyOf(accountErrors);
         this.newInvite = newInvite;
-        this.inviteRoles = roleOptions(this.inviteForm.getOrDefault("role",
-                RoleCatalog.STUDENT));
+        this.inviteRoles = roleOptions(this.inviteForm.getOrDefault("role",RoleCatalog.STUDENT));
         this.accountRoles = roleOptions(this.accountForm.getOrDefault("role", ""));
         String accountsCount = Views.count(accounts.size(), "account", "accounts");
         this.accountCountLabel = accountsCount + ".";
         long pending = invitations.stream().filter(InvitationRow::isPending).count();
-        this.pendingCountLabel = pending == 0
-                ? "No pending invitation."
-                : Views.count((int) pending, "pending invitation", "pending invitations") + ".";
+        this.pendingCountLabel = Views.count((int) pending,
+                "pending invitation", "pending invitations") + ".";
         this.summaryLabel = accountsCount + " · "
                 + (pending == 0
                         ? "no pending invitation"
                         : Views.count((int) pending, "pending invitation",
                                 "pending invitations")) + ".";
-        this.accountsEmpty = EmptyState.of("No account exists.",
-                "Set DESS_ADMIN_PASSWORD before starting the application to seed the "
-                        + "administrator account, or create one below.");
-        this.invitationsEmpty = EmptyState.of("No invitation yet.",
-                "Invite a person by email, then send them the generated link.");
+        this.accountsEmpty = EmptyState.of("No account exists.","Set DESS_ADMIN_PASSWORD before starting the application to seed the " + "administrator account, or create one below.");
+        this.invitationsEmpty = EmptyState.of("No invitation yet.","Invite a person by email, then send them the generated link.");
     }
 
     /**
@@ -91,29 +73,22 @@ public final class SecurityView implements PageView
      * @param form submitted direct-creation values
      * @param errors field errors
      */
-    public SecurityView(List<AccountRow> accounts, Map<String, String> form,
-                        Map<String, String> errors)
+    public SecurityView(List<AccountRow> accounts, Map<String, String> form, Map<String, String> errors)
     {
         this(accounts, List.of(), Map.of(), Map.of(), form, errors, null);
     }
 
     private static List<Option> roleOptions(String selectedCode)
     {
-        return List.of(
-                Option.of("", "Choose a role", selectedCode.isBlank()),
-                Option.of(RoleCatalog.STUDENT, "Student",
-                        RoleCatalog.STUDENT.equals(selectedCode)),
-                Option.of(RoleCatalog.PROFESSOR, "Professor",
-                        RoleCatalog.PROFESSOR.equals(selectedCode)),
-                Option.of(RoleCatalog.ADMIN, "Administrator",
-                        RoleCatalog.ADMIN.equals(selectedCode)));
+        return List.of
+        (
+            Option.of("", "Choose a role", selectedCode.isBlank()),
+            Option.of(RoleCatalog.STUDENT, "Student", RoleCatalog.STUDENT.equals(selectedCode)),
+            Option.of(RoleCatalog.PROFESSOR, "Professor", RoleCatalog.PROFESSOR.equals(selectedCode)),
+            Option.of(RoleCatalog.ADMIN, "Administrator", RoleCatalog.ADMIN.equals(selectedCode))
+        );
     }
 
-    @Override
-    public PageChrome getChrome()
-    {
-        return chrome;
-    }
 
     public List<AccountRow> getAccounts()
     {
@@ -207,5 +182,11 @@ public final class SecurityView implements PageView
     public EmptyState getInvitationsEmpty()
     {
         return invitationsEmpty;
+    }
+
+    @Override
+    public PageChrome getChrome()
+    {
+        return chrome;
     }
 }
