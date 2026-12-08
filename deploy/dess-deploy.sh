@@ -12,6 +12,10 @@ set -euo pipefail
 
 DESS_ROOT="${DESS_ROOT:-/srv/dess}"
 RELEASES="$DESS_ROOT/releases"
+
+# Callers such as the CI runner start this tool from a folder the deploy user cannot read,
+# and Docker Compose fails there. Work from the deployment root instead.
+cd "$DESS_ROOT"
 KEEP_RELEASES=10
 
 usage()
