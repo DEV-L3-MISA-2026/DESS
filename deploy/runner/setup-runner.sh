@@ -103,10 +103,13 @@ then
 fi
 # The runner reads .env at start: jobs use the rootless daemon, never the system one.
 # Testcontainers mounts the socket into its cleanup container, so it needs the real path.
+# The server runs in French; the tests compare JDK messages with their English text.
 cat > "$dir/.env" <<EOF
 DOCKER_HOST=unix:///run/user/$uid/docker.sock
 XDG_RUNTIME_DIR=/run/user/$uid
 TESTCONTAINERS_DOCKER_SOCKET_OVERRIDE=/run/user/$uid/docker.sock
+LANG=C.UTF-8
+LC_ALL=C.UTF-8
 EOF
 chown "$RUNNER_USER:$RUNNER_USER" "$dir/.env"
 

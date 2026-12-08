@@ -29,6 +29,23 @@ sudo bash setup-runner.sh ./dockerd-rootless.sh
 
 Use the `dockerd-rootless.sh` of the installed Docker version (`docker --version`).
 
+Then give the runner its tools. The site link is slow: a job that downloads the JDK (about
+200 MB) or every Maven dependency goes past its 30-minute timeout. `seed-runner.sh` copies the
+JDK 21 and Maven out of the `maven:3.9-eclipse-temurin-21` image that the deployments already
+use. It puts the JDK where `actions/setup-java` looks first, and pulls the Testcontainers image
+into the runner's Docker. You can pass a packed Maven repository from a team member's machine,
+copied over the local network:
+
+```bash
+tar -czf m2.tar.gz -C ~/.m2 repository     # on a machine that has built the project
+sudo bash seed-runner.sh m2.tar.gz          # on the server
+```
+
+Run `seed-runner.sh` again after a JDK update of the image.
+
+The runner works in English (`LANG=C.UTF-8` in its `.env`). The server itself is in French,
+and some tests compare JDK messages, such as XML parser errors, with their English text.
+
 ## Register (repository admin)
 
 1. On GitHub: **Settings → Actions → Runners → New self-hosted runner**, Linux x64.
