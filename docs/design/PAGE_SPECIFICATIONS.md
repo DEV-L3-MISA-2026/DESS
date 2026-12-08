@@ -156,13 +156,41 @@ definitions and the list resolves each stored id to its title, marking an id
 with no definition as unknown. `/app/examinations` is a read-only session list
 with UTC times.
 
-The assessment list and creation form are at `/app/assessments`. It lists each
-definition with its course, type, maximum score, duration and status. A failed
-creation returns HTTP 400 with the entered values and a field-error summary.
-Accounts with only the read permission see the list without the form, and the
-server refuses their POST. The assessment detail page, the candidate/eligibility
-view and a session calendar remain roadmap items; eligibility exists in the
-application layer but has no page yet.
+The assessment list is at `/app/assessments`. It lists each definition with
+its course, class group, type, maximum score, duration and status, and
+filters by type, course and class group through the URL
+(`?type=EXAM&course=<id>&group=<id>`), so reloading the URL
+restores the filters; an unknown filter value matches nothing, and a filtered
+empty list offers to clear the filters. There is no period filter: an
+assessment has no period link. Creation happens in a dialog opened by the
+Create assessment button, not in an inline form. The dialog offers an
+optional class group selection ("No class group" is the explicit empty
+choice, so creation works before any group exists); the edit dialog offers
+the same selection prefilled. An unknown group is a field error and the
+dialog reopens with the entered values. Each row offers Edit, in a
+prefilled dialog, plus Deactivate or Reactivate behind a confirmation
+dialog; an assessment is never deleted, deactivation keeps existing results
+and stops new ones, and the maximum score cannot be lowered below the
+highest existing result. A failed creation or edit returns HTTP 400 and
+reopens the dialog with the entered values and a field-error summary.
+Successful actions redirect back to the list, keeping the filters. Accounts
+with only the read permission see the list and the filters without the
+write buttons or the dialogs, and the server refuses their POST. Each row
+also links to the candidate/eligibility view,
+`/app/eligibility?assessment=<id>`, readable with `assessment:read`. It
+shows the assessment context, including its class group when one is named
+and whether each student is a current member of that group, and checks
+every student through the eligibility service. Group membership is shown
+as information only; it does not change the eligibility outcome. — the candidate source is all students, not a session
+candidate list, because sessions usually have no linked candidates yet.
+Eligible and ineligible students appear in separate tables with counts; an
+ineligible student carries the reason sentence from the single presenter,
+and no student is shown eligible unless the service declares it. An
+inactive assessment makes every student ineligible, with that reason shown.
+Prerequisites of the course are listed as information only; eligibility
+does not reject on them yet. With no students, the page explains to add
+students in People first. The assessment detail page and a session calendar
+remain roadmap items.
 
 ## 7. Results
 

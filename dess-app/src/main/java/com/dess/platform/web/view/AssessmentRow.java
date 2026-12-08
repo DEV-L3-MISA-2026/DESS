@@ -5,34 +5,82 @@ import java.util.Objects;
 /** One assessment definition row on the assessments page. */
 public final class AssessmentRow
 {
+    private final String id;
     private final String title;
+    private final String courseId;
     private final String course;
+    private final String studentGroupId;
+    private final String studentGroup;
+    private final String typeValue;
     private final String type;
     private final String maximumScore;
+    private final String durationMinutes;
     private final String duration;
+    private final boolean active;
     private final Badge status;
     private final String createdAt;
+    private final String eligibilityHref;
 
     /**
+     * @param id assessment id, used by the row actions
      * @param title assessment title
+     * @param courseId course id, used to prefill the edit dialog
      * @param course course label, or an explicit unknown label
+     * @param studentGroupId class group id, empty when none, used to prefill
+     *                       the edit dialog
+     * @param studentGroup class group label, or an explicit no-group label
+     * @param typeValue assessment type code, used to prefill the edit dialog
      * @param type assessment type label
      * @param maximumScore highest score, as plain text
+     * @param durationMinutes duration in whole minutes, as plain text
      * @param duration duration label, for example {@code 90 min}
      * @param active whether the assessment still accepts new results
      * @param createdAt creation time, formatted for display
+     * @param eligibilityHref application-relative eligibility page link,
+     *                        keeping the list filters
      */
-    public AssessmentRow(String title, String course, String type, String maximumScore,
-                         String duration, boolean active, String createdAt)
+    public AssessmentRow(String id, String title, String courseId, String course,
+                         String studentGroupId, String studentGroup,
+                         String typeValue, String type, String maximumScore,
+                         String durationMinutes, String duration, boolean active,
+                         String createdAt, String eligibilityHref)
     {
+        this.id = Objects.requireNonNull(id, "id is required");
         this.title = Objects.requireNonNull(title, "title is required");
+        this.courseId = Objects.requireNonNull(courseId, "courseId is required");
         this.course = Objects.requireNonNull(course, "course is required");
+        this.studentGroupId = Objects.requireNonNull(studentGroupId,
+                "studentGroupId is required");
+        this.studentGroup = Objects.requireNonNull(studentGroup,
+                "studentGroup is required");
+        this.typeValue = Objects.requireNonNull(typeValue, "typeValue is required");
         this.type = Objects.requireNonNull(type, "type is required");
         this.maximumScore = Objects.requireNonNull(maximumScore,
                 "maximumScore is required");
+        this.durationMinutes = Objects.requireNonNull(durationMinutes,
+                "durationMinutes is required");
         this.duration = Objects.requireNonNull(duration, "duration is required");
+        this.active = active;
         this.status = Badge.active(active);
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt is required");
+        this.eligibilityHref = Objects.requireNonNull(eligibilityHref,
+                "eligibilityHref is required");
+    }
+
+    /** Row without a class group. */
+    public AssessmentRow(String id, String title, String courseId, String course,
+                         String typeValue, String type, String maximumScore,
+                         String durationMinutes, String duration, boolean active,
+                         String createdAt, String eligibilityHref)
+    {
+        this(id, title, courseId, course, "", "No group", typeValue, type,
+                maximumScore, durationMinutes, duration, active, createdAt,
+                eligibilityHref);
+    }
+
+    public String getId()
+    {
+        return id;
     }
 
     public String getTitle()
@@ -40,9 +88,29 @@ public final class AssessmentRow
         return title;
     }
 
+    public String getCourseId()
+    {
+        return courseId;
+    }
+
     public String getCourse()
     {
         return course;
+    }
+
+    public String getStudentGroupId()
+    {
+        return studentGroupId;
+    }
+
+    public String getStudentGroup()
+    {
+        return studentGroup;
+    }
+
+    public String getTypeValue()
+    {
+        return typeValue;
     }
 
     public String getType()
@@ -55,9 +123,19 @@ public final class AssessmentRow
         return maximumScore;
     }
 
+    public String getDurationMinutes()
+    {
+        return durationMinutes;
+    }
+
     public String getDuration()
     {
         return duration;
+    }
+
+    public boolean isActive()
+    {
+        return active;
     }
 
     public Badge getStatus()
@@ -68,5 +146,10 @@ public final class AssessmentRow
     public String getCreatedAt()
     {
         return createdAt;
+    }
+
+    public String getEligibilityHref()
+    {
+        return eligibilityHref;
     }
 }

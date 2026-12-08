@@ -37,6 +37,14 @@ public class StudentGroupRepository implements StudentGroupLookup
         return Optional.ofNullable(entityManager.find(StudentGroupEntity.class, id)).map(this::toGroup);
     }
 
+    public List<StudentGroup> findAll()
+    {
+        return entityManager.createQuery(
+                        "select g from StudentGroupEntity g order by g.code, g.name",
+                        StudentGroupEntity.class)
+                .getResultStream().map(this::toGroup).toList();
+    }
+
     public boolean existsByCodeAndPeriod(String code, long periodId)
     {
         return entityManager.createQuery(

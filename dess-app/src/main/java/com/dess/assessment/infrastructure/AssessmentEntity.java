@@ -20,6 +20,9 @@ public class AssessmentEntity
     @Column(name = "course_id", nullable = false)
     private UUID courseId;
 
+    @Column(name = "student_group_id")
+    private UUID studentGroupId;
+
     @Column(nullable = false, length = 200)
     private String title;
 
@@ -46,8 +49,17 @@ public class AssessmentEntity
                             BigDecimal maximumScore, int durationMinutes, boolean active,
                             OffsetDateTime createdAt)
     {
+        this(id, courseId, null, title, type, maximumScore, durationMinutes, active,
+                createdAt);
+    }
+
+    public AssessmentEntity(UUID id, UUID courseId, UUID studentGroupId, String title,
+                            String type, BigDecimal maximumScore, int durationMinutes,
+                            boolean active, OffsetDateTime createdAt)
+    {
         this.id = id;
         this.courseId = courseId;
+        this.studentGroupId = studentGroupId;
         this.title = title;
         this.type = type;
         this.maximumScore = maximumScore;
@@ -64,6 +76,11 @@ public class AssessmentEntity
     public UUID getCourseId()
     {
         return courseId;
+    }
+
+    public UUID getStudentGroupId()
+    {
+        return studentGroupId;
     }
 
     public String getTitle()
