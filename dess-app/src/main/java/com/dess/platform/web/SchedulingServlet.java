@@ -7,6 +7,8 @@ import com.dess.institution.application.HierarchyService;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.exception.NotInitializedException;
 import com.dess.platform.web.view.BookingRow;
+import com.dess.platform.web.view.RoomCalendarBlock;
+import com.dess.platform.web.view.RoomCalendarDay;
 import com.dess.platform.web.view.RoomRow;
 import com.dess.platform.web.view.SchedulingView;
 import com.dess.platform.web.view.TimetableBlock;
@@ -155,22 +157,23 @@ public class SchedulingServlet extends HttpServlet {
 
         if ("checkAvailability".equals(action)) {
             try {
-                UUID roomId = UUID.fromString(Web.param(request, "roomId"));
                 OffsetDateTime startsAt = LocalDateTime.parse(Web.param(request, "startsAt"))
                         .atOffset(ZoneOffset.UTC);
                 OffsetDateTime endsAt = LocalDateTime.parse(Web.param(request, "endsAt"))
                         .atOffset(ZoneOffset.UTC);
-                boolean available = bookingService.isAvailable("ROOM", roomId, startsAt, endsAt);
-                Room room = roomService.findById(roomId).orElseThrow(
-                        () -> new IllegalArgumentException("room not found: " + roomId));
-                Web.flash(request, available ? "success" : "error",
-                        available
-                                ? "Room " + room.code() + " is available for that range."
-                                : "Room " + room.code() + " is NOT available for that range.");
+                long available = roomService.findAll().stream()
+                        .filter(Room::active)
+                        .filter(room -> bookingService.isAvailable("ROOM", room.id(), startsAt, endsAt))
+                        .count();
+                Web.flash(request, available > 0 ? "success" : "error",
+                        available + (available == 1 ? " room is" : " rooms are")
+                                + " available for that range.");
+                Web.redirect(request, response, LIST_PATH + "?section=availability&from="
+                        + Web.param(request, "startsAt") + "&to=" + Web.param(request, "endsAt"));
             } catch (IllegalArgumentException | DateTimeParseException exception) {
                 Web.flash(request, "error", "Invalid availability request: " + exception.getMessage());
+                Web.redirect(request, response, LIST_PATH + "?section=availability");
             }
-            Web.redirect(request, response, LIST_PATH + "?section=availability");
             return;
         }
 
@@ -316,6 +319,96 @@ public class SchedulingServlet extends HttpServlet {
             }
         }
 
+        String availabilityRange = "";
+        boolean noRoomAvailable = false;
+        List<RoomCalendarDay> roomCalendar = new ArrayList<>();
+        if ("availability".equals(section)) {
+            LocalDate monday = LocalDate.now(ZoneOffset.UTC).with(DayOfWeek.MONDAY);
+            DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Locale.ENGLISH);
+            DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm");
+
+            OffsetDateTime rangeStart = null;
+            OffsetDateTime rangeEnd = null;
+            String fromParam = Web.param(request, "from");
+            String toParam = Web.param(request, "to");
+            if (fromParam != null && !fromParam.isBlank()
+                    && toParam != null && !toParam.isBlank()) {
+                try {
+                    rangeStart = LocalDateTime.parse(fromParam).atOffset(ZoneOffset.UTC);
+                    rangeEnd = LocalDateTime.parse(toParam).atOffset(ZoneOffset.UTC);
+                    availabilityRange = rangeStart.format(dayFormat) + ", "
+                            + rangeStart.format(timeFormat) + " - " + rangeEnd.format(timeFormat);
+                } catch (DateTimeParseException exception) {
+                    rangeStart = null;
+                    rangeEnd = null;
+                    availabilityRange = "";
+                }
+            }
+
+            Set<UUID> visibleRooms = new HashSet<>();
+            for (Room room : allRooms) {
+                if (room.active()) {
+                    if (rangeStart != null
+                            && !bookingService.isAvailable("ROOM", room.id(), rangeStart, rangeEnd)) {
+                        continue;
+                    }
+                    visibleRooms.add(room.id());
+                }
+            }
+            noRoomAvailable = rangeStart != null && visibleRooms.isEmpty();
+
+            Map<LocalDate, List<RoomCalendarBlock>> byDay = new HashMap<>();
+            var sortedBookings = bookingService.findAll().stream()
+                    .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                    .sorted(java.util.Comparator.comparing(booking -> booking.startsAt()))
+                    .toList();
+            for (var booking : sortedBookings) {
+                LocalDate day = booking.startsAt().toLocalDate();
+                if (day.isBefore(monday) || day.isAfter(monday.plusDays(5))) {
+                    continue;
+                }
+                var slots = bookingService.findSlotsByBookingId(booking.id());
+                UUID roomId = null;
+                String occupant = null;
+                for (var slot : slots) {
+                    if ("ROOM".equals(slot.resourceType())) {
+                        roomId = slot.resourceId();
+                    }
+                    if ("STUDENT_GROUP".equals(slot.resourceType())) {
+                        occupant = studentGroupRepository.findById(slot.resourceId())
+                                .map(group -> group.code() + " - " + group.name())
+                                .orElse(null);
+                    }
+                }
+                if (roomId == null || !visibleRooms.contains(roomId)) {
+                    continue;
+                }
+                if (occupant == null) {
+                    occupant = BookingPresentation.ownerLabel(booking.ownerType());
+                }
+                int startMinutes = booking.startsAt().getHour() * 60 + booking.startsAt().getMinute();
+                int endMinutes = booking.endsAt().getHour() * 60 + booking.endsAt().getMinute();
+                if (endMinutes <= 7 * 60 || startMinutes >= 19 * 60) {
+                    continue;
+                }
+                startMinutes = Math.max(startMinutes, 7 * 60);
+                endMinutes = Math.min(endMinutes, 19 * 60);
+                String top = String.format(Locale.US, "%.1f", (startMinutes - 7 * 60) * 100.0 / 720);
+                String height = String.format(Locale.US, "%.1f", (endMinutes - startMinutes) * 100.0 / 720);
+                byDay.computeIfAbsent(day, key -> new ArrayList<>())
+                        .add(new RoomCalendarBlock(roomCodes.get(roomId), occupant,
+                                booking.startsAt().format(timeFormat) + " - "
+                                        + booking.endsAt().format(timeFormat),
+                                top, height));
+            }
+
+            for (int i = 0; i < 6; i++) {
+                LocalDate day = monday.plusDays(i);
+                roomCalendar.add(new RoomCalendarDay(day.format(dayFormat),
+                        byDay.getOrDefault(day, List.of())));
+            }
+        }
+
         String selectionTitle = "";
         List<TreeNode> selection = new ArrayList<>();
         if ("timetable".equals(section) && selectId != null && !selectId.isBlank()) {
@@ -345,7 +438,8 @@ public class SchedulingServlet extends HttpServlet {
         SchedulingView view = new SchedulingView(rooms, bookings,
                 Web.canWrite(request, authorizationService, RoleCatalog.SCHEDULING_WRITE),
                 roomForm, roomErrors, section, tree, selectedGroup, timetableDays,
-                treeHtml, selectionTitle, selection);
+                treeHtml, selectionTitle, selection, roomCalendar, availabilityRange,
+                noRoomAvailable);
 
         Views.render(request, response, view);
 

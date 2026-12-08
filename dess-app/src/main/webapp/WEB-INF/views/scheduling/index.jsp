@@ -199,25 +199,63 @@
     <section class="panel" aria-labelledby="availability-title">
         <div class="panel-head">
             <div>
-                <h2 class="section-title" id="availability-title">Check room availability</h2>
+                <h2 class="section-title" id="availability-title">Room availability</h2>
+                <p class="panel-note">
+                    <c:choose>
+                        <c:when test="${not empty page.availabilityRange}">
+                            Rooms available for
+                            <c:out value="${page.availabilityRange}" /> (UTC).
+                            <a href="${ctx}/app/scheduling?section=availability">Show all rooms</a>
+                        </c:when>
+                        <c:otherwise>
+                            Current week, Monday to Saturday. Times are in UTC.
+                        </c:otherwise>
+                    </c:choose>
+                </p>
             </div>
         </div>
+
+        <c:if test="${page.noRoomAvailable}">
+            <p class="empty">No room is available for that range.</p>
+        </c:if>
+
+        <div class="cal-scroll">
+            <div class="room-calendar">
+                <div class="cal-hours" aria-hidden="true">
+                    <span class="cal-hour-spacer"></span>
+                    <c:forEach var="h" begin="7" end="18">
+                        <span class="cal-hour">${h}:00</span>
+                    </c:forEach>
+                </div>
+                <c:forEach var="day" items="${page.roomCalendar}">
+                    <div class="cal-day">
+                        <h3 class="cal-day-title">
+                            <c:out value="${day.label}" />
+                        </h3>
+                        <div class="cal-day-body">
+                            <c:forEach var="block" items="${day.blocks}">
+                                <div class="cal-block"
+                                    style="top:${block.topPercent}%;height:${block.heightPercent}%">
+                                    <span class="cal-room">
+                                        <c:out value="${block.roomLabel}" />
+                                    </span>
+                                    <span class="cal-time">
+                                        <c:out value="${block.timeLabel}" />
+                                    </span>
+                                    <span class="cal-class">
+                                        <c:out value="${block.occupantLabel}" />
+                                    </span>
+                                </div>
+                            </c:forEach>
+                        </div>
+                    </div>
+                </c:forEach>
+            </div>
+        </div>
+
         <form method="post" action="${ctx}/app/scheduling" class="form-row">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="checkAvailability">
-            <div class="field">
-                <label for="availabilityRoom">Room</label>
-                <select id="availabilityRoom" name="roomId" required>
-                    <c:forEach var="room" items="${page.rooms}">
-                        <c:if test="${room.active}">
-                            <option value="${room.id}">
-                                <c:out value="${room.code}" /> -
-                                <c:out value="${room.name}" />
-                            </option>
-                        </c:if>
-                    </c:forEach>
-                </select>
-            </div>
             <div class="field">
                 <label for="availabilityStarts">Starts at (UTC)</label>
                 <input id="availabilityStarts" name="startsAt" type="datetime-local" required>

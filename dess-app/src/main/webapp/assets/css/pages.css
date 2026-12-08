@@ -999,3 +999,159 @@ a.org-link:focus-visible {
         display: none;
     }
 }
+
+.room-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+}
+
+.room-card {
+    background: var(--dess-surface);
+    border: 1px solid var(--dess-border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    box-shadow: 0 1px 3px rgba(23, 44, 67, 0.08);
+    text-align: left;
+}
+
+.room-card-code {
+    margin: 0;
+    color: var(--dess-primary);
+    font-size: 1.15rem;
+}
+
+.room-card-name {
+    margin: 2px 0 10px;
+    color: var(--dess-text-muted);
+}
+
+.room-free {
+    margin: 0;
+    color: var(--dess-accent-strong);
+    font-weight: 600;
+}
+
+.room-occupations {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 10px;
+}
+
+.room-occupations li {
+    display: grid;
+    gap: 1px;
+    border-left: 3px solid var(--dess-accent);
+    padding-left: 10px;
+}
+
+.occ-day {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--dess-text-muted);
+}
+
+.occ-time {
+    font-weight: 700;
+    color: var(--dess-primary);
+}
+
+.occ-class {
+    color: var(--dess-text);
+}
+.room-card.room-busy {
+    background: var(--dess-primary);
+    border-color: var(--dess-primary);
+}
+
+.room-busy .room-card-code {
+    color: var(--dess-on-dark);
+}
+
+.room-busy .room-card-name,
+.room-busy .occ-day {
+    color: var(--dess-on-dark-muted);
+}
+
+.room-busy .occ-time {
+    color: var(--dess-on-dark);
+}
+
+.room-busy .occ-class {
+    color: var(--dess-on-dark);
+}
+
+.cal-scroll {
+    overflow-x: auto;
+    margin-bottom: 24px;
+}
+
+.room-calendar {
+    display: grid;
+    grid-template-columns: 44px repeat(6, minmax(110px, 1fr));
+    gap: 8px;
+    min-width: 780px;
+}
+
+.cal-hours {
+    display: grid;
+    grid-template-rows: 30px repeat(12, 40px);
+}
+
+.cal-hour {
+    font-size: 0.72rem;
+    color: var(--dess-text-muted);
+    text-align: right;
+    padding-right: 4px;
+}
+
+.cal-day-title {
+    height: 30px;
+    margin: 0;
+    font-size: 0.85rem;
+    color: var(--dess-primary);
+    white-space: nowrap;
+}
+
+.cal-day-body {
+    position: relative;
+    height: 480px;
+    border: 1px solid var(--dess-border);
+    border-radius: 8px;
+    background-color: var(--dess-surface);
+    background-image: repeating-linear-gradient(to bottom,
+            var(--dess-border) 0, var(--dess-border) 1px,
+            transparent 1px, transparent 40px);
+}
+
+.cal-block {
+    position: absolute;
+    left: 3px;
+    right: 3px;
+    display: grid;
+    align-content: start;
+    gap: 0;
+    overflow: hidden;
+    padding: 4px 6px;
+    border-radius: 6px;
+    background: var(--dess-primary);
+    color: var(--dess-on-dark);
+}
+
+.cal-room {
+    font-weight: 700;
+    font-size: 0.8rem;
+}
+
+.cal-time {
+    font-size: 0.72rem;
+    color: var(--dess-on-dark-muted);
+}
+
+.cal-class {
+    font-size: 0.75rem;
+}

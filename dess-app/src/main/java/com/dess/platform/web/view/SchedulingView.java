@@ -20,6 +20,9 @@ public final class SchedulingView implements PageView {
     private final String treeHtml;
     private final String selectionTitle;
     private final List<TreeNode> selection;
+    private final List<RoomCalendarDay> roomCalendar;
+    private final String availabilityRange;
+    private final boolean noRoomAvailable;
 
     /**
      * @param rooms      rooms
@@ -31,7 +34,8 @@ public final class SchedulingView implements PageView {
     public SchedulingView(List<RoomRow> rooms, List<BookingRow> bookings, boolean canWrite,
             Map<String, String> roomForm, Map<String, String> roomErrors,
             String section, List<TreeNode> classes, String selectedGroup, List<TimetableDay> timetableDays,
-            String treeHtml, String selectionTitle, List<TreeNode> selection) {
+            String treeHtml, String selectionTitle, List<TreeNode> selection,
+            List<RoomCalendarDay> roomCalendar, String availabilityRange, boolean noRoomAvailable) {
         this.chrome = PageChrome.builder("Scheduling", "Rooms and bookings", "scheduling",
                 "/WEB-INF/views/scheduling/index.jsp")
                 .description("Rooms and the bookings that reserve them. A booking appears "
@@ -56,6 +60,9 @@ public final class SchedulingView implements PageView {
         this.treeHtml = treeHtml;
         this.selectionTitle = selectionTitle;
         this.selection = List.copyOf(selection);
+        this.roomCalendar = List.copyOf(roomCalendar);
+        this.availabilityRange = availabilityRange;
+        this.noRoomAvailable = noRoomAvailable;
     }
 
     @Override
@@ -121,5 +128,17 @@ public final class SchedulingView implements PageView {
 
     public List<TreeNode> getSelection() {
         return selection;
+    }
+
+    public List<RoomCalendarDay> getRoomCalendar() {
+        return roomCalendar;
+    }
+
+    public String getAvailabilityRange() {
+        return availabilityRange;
+    }
+
+    public boolean isNoRoomAvailable() {
+        return noRoomAvailable;
     }
 }
