@@ -163,6 +163,17 @@ public class SchedulingServlet extends HttpServlet {
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
             return;
         }
+        if ("reactivateRoom".equals(action)) {
+            try {
+                Room room = roomService.activate(
+                        UUID.fromString(Web.param(request, "roomId")));
+                Web.flash(request, "success", "Room " + room.code() + " was reactivated.");
+            } catch (IllegalArgumentException exception) {
+                Web.flash(request, "error", exception.getMessage());
+            }
+            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            return;
+        }
 
         if ("cancelBooking".equals(action)) {
             try {

@@ -115,6 +115,17 @@
                                                     <button type="submit">Deactivate</button>
                                                 </form>
                                             </c:if>
+                                            <c:if test="${not room.active}">
+                                                <form method="post" action="${ctx}/app/scheduling"
+                                                    class="inline-form">
+                                                    <input type="hidden" name="csrfToken"
+                                                        value="${csrfToken}">
+                                                    <input type="hidden" name="action"
+                                                        value="reactivateRoom">
+                                                    <input type="hidden" name="roomId" value="${room.id}">
+                                                    <button type="submit">Reactivate</button>
+                                                </form>
+                                            </c:if>
                                         </td>
                                     </c:if>
                                 </tr>
