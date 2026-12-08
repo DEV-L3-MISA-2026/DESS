@@ -200,7 +200,7 @@ public class AcademicServlet extends HttpServlet
                 .toList();
 
         List<CourseRow> courses = courseService.list().stream()
-                .map(course -> new CourseRow(course.code(), course.title(), course.active()))
+                .map(course -> new CourseRow(course.id(), course.code(), course.title(), course.active()))
                 .toList();
 
         AcademicView view = new AcademicView(periods, programs, courses,

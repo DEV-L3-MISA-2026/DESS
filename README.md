@@ -514,3 +514,7 @@ full workflow.
 - One institution per database. No tenant routing, cloud deployment or microservices in the MVP.
 - For production, do not store datasource passwords as plain text in scripts. Use a WildFly
   credential store or deployment secret management.
+
+
+if there is a language problem during the build
+JAVA_TOOL_OPTIONS="-Duser.language=en -Duser.country=US" ./ops/wildfly/run.sh --with-db

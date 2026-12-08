@@ -1,7 +1,9 @@
 package com.dess.platform.web;
 
 import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.DuplicateStudentGroupException;
@@ -41,6 +43,9 @@ public class StudentGroupsServlet extends HttpServlet
 
     @Inject
     private GroupEnrollmentService enrollmentService;
+
+    @Inject
+    private PeriodService periodService;
 
     @Inject
     private AuthorizationService authorizationService;
@@ -95,7 +100,7 @@ public class StudentGroupsServlet extends HttpServlet
     private void renderGroups(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        List<GroupRow> groups = new ArrayList<>();
+        List<GroupRow> groups = loadGroups();
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
 
@@ -289,7 +294,7 @@ public class StudentGroupsServlet extends HttpServlet
         Map<String, String> leaveForm = "leave".equals(formName) ? form : empty;
         Map<String, String> leaveErrors = "leave".equals(formName) ? errors : empty;
 
-        List<GroupRow> groups = new ArrayList<>();
+        List<GroupRow> groups = loadGroups();
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
 
@@ -301,5 +306,25 @@ public class StudentGroupsServlet extends HttpServlet
         );
 
         Views.render(request, response, view);
+    }
+
+    private List<GroupRow> loadGroups()
+    {
+        List<GroupRow> rows = new ArrayList<>();
+        for (AcademicPeriod period : periodService.listAll())
+        {
+            for (StudentGroup group : groupService.listByPeriod(period.id()))
+            {
+                rows.add(new GroupRow(
+                        group.id(),
+                        group.code(),
+                        group.name(),
+                        group.owningUnitId(),
+                        group.academicPeriodId(),
+                        group.active()
+                ));
+            }
+        }
+        return rows;
     }
 }

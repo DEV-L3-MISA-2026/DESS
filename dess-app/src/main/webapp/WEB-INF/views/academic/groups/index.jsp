@@ -1,6 +1,5 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
-
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
 <section class="panel" aria-labelledby="groups-title">
@@ -21,6 +20,7 @@
                 <table>
                     <thead>
                     <tr>
+                        <th scope="col">Id</th>
                         <th scope="col">Code</th>
                         <th scope="col">Name</th>
                         <th scope="col">Owning unit</th>
@@ -32,6 +32,7 @@
                     <tbody>
                     <c:forEach var="group" items="${page.groups}">
                         <tr>
+                            <td class="mono"><c:out value="${group.id}"/></td>
                             <td class="mono"><c:out value="${group.code}"/></td>
                             <td><c:out value="${group.name}"/></td>
                             <td><c:out value="${group.owningUnitId}"/></td>
@@ -62,40 +63,20 @@
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createGroup">
             <div class="field">
-                <label for="groupCode">Code <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="groupCode" name="code" type="text" required
-                       value="<c:out value='${page.groupForm.code}'/>"
-                       <c:if test="${not empty page.groupErrors.groupCode}">aria-invalid="true" aria-describedby="groupCode-error"</c:if>>
-                <c:if test="${not empty page.groupErrors.groupCode}">
-                    <p class="field-error" id="groupCode-error"><c:out value="${page.groupErrors.groupCode}"/></p>
-                </c:if>
+                <label for="groupCode">Code *</label>
+                <input id="groupCode" name="code" type="text" required value="<c:out value='${page.groupForm.code}'/>">
             </div>
             <div class="field grow">
-                <label for="groupName">Name <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="groupName" name="name" type="text" required
-                       value="<c:out value='${page.groupForm.name}'/>"
-                       <c:if test="${not empty page.groupErrors.groupName}">aria-invalid="true" aria-describedby="groupName-error"</c:if>>
-                <c:if test="${not empty page.groupErrors.groupName}">
-                    <p class="field-error" id="groupName-error"><c:out value="${page.groupErrors.groupName}"/></p>
-                </c:if>
+                <label for="groupName">Name *</label>
+                <input id="groupName" name="name" type="text" required value="<c:out value='${page.groupForm.name}'/>">
             </div>
             <div class="field">
-                <label for="owningUnitId">Owning unit id <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="owningUnitId" name="owningUnitId" type="text" required
-                       value="<c:out value='${page.groupForm.owningUnitId}'/>"
-                       <c:if test="${not empty page.groupErrors.owningUnitId}">aria-invalid="true" aria-describedby="owningUnitId-error"</c:if>>
-                <c:if test="${not empty page.groupErrors.owningUnitId}">
-                    <p class="field-error" id="owningUnitId-error"><c:out value="${page.groupErrors.owningUnitId}"/></p>
-                </c:if>
+                <label for="owningUnitId">Owning unit id *</label>
+                <input id="owningUnitId" name="owningUnitId" type="text" required value="<c:out value='${page.groupForm.owningUnitId}'/>">
             </div>
             <div class="field">
-                <label for="periodId">Period id <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="periodId" name="periodId" type="number" required
-                       value="<c:out value='${page.groupForm.periodId}'/>"
-                       <c:if test="${not empty page.groupErrors.periodId}">aria-invalid="true" aria-describedby="periodId-error"</c:if>>
-                <c:if test="${not empty page.groupErrors.periodId}">
-                    <p class="field-error" id="periodId-error"><c:out value="${page.groupErrors.periodId}"/></p>
-                </c:if>
+                <label for="periodId">Period id *</label>
+                <input id="periodId" name="periodId" type="number" required value="<c:out value='${page.groupForm.periodId}'/>">
             </div>
             <div class="form-actions compact">
                 <button class="btn" type="submit">Add group</button>
