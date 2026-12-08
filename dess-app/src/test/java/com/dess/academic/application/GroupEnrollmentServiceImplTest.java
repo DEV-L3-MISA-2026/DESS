@@ -1,6 +1,8 @@
 package com.dess.academic.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -14,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import com.dess.academic.application.impl.GroupEnrollmentServiceImpl;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.exception.AlreadyLeftEnrollmentException;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.EnrollmentNotFoundException;
 import com.dess.academic.exception.InvalidEnrollmentException;
@@ -138,20 +141,35 @@ class GroupEnrollmentServiceImplTest
     }
 
     @Test
-    void removesAnEnrollment()
+    void leavingAGroupRecordsTheExitDateAndKeepsTheRow()
     {
         GroupEnrollment created = service.enroll(STUDENT_ID, group.id(), PERIOD_ID);
 
-        service.remove(created.id());
+        service.leave(created.id());
 
-        assertThrows(EnrollmentNotFoundException.class, () -> service.get(created.id()));
+        GroupEnrollment after = service.get(created.id());
+        assertNotNull(after.leftAt());
+        assertFalse(after.isCurrent());
+        // La ligne reste lisible dans l'historique complet.
+        assertEquals(1, service.listAllByGroupAndPeriod(group.id(), PERIOD_ID).size());
+        // Le membre sortant est exclu de la liste courante.
+        assertTrue(service.listByGroupAndPeriod(group.id(), PERIOD_ID).isEmpty());
     }
 
     @Test
-    void removingAMissingEnrollmentFailsClearly()
+    void leavingAnAlreadyLeftGroupFails()
+    {
+        GroupEnrollment created = service.enroll(STUDENT_ID, group.id(), PERIOD_ID);
+        service.leave(created.id());
+
+        assertThrows(AlreadyLeftEnrollmentException.class, () -> service.leave(created.id()));
+    }
+
+    @Test
+    void leavingAMissingEnrollmentFailsClearly()
     {
         assertThrows(EnrollmentNotFoundException.class,
-                () -> service.remove(UUID.randomUUID()));
+                () -> service.leave(UUID.randomUUID()));
     }
 
     @Test

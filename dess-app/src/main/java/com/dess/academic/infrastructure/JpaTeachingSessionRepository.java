@@ -40,13 +40,14 @@ public class JpaTeachingSessionRepository implements TeachingSessionRepository
             entity = new TeachingSessionEntity(session.id(), session.courseOfferingId(),
                     session.roomId(), session.startsAt(), session.endsAt(),
                     session.createdAt(), session.createdBy(), session.status(),
-                    session.cancelledBy(), session.cancelledAt());
+                    session.cancelledBy(), session.cancelledAt(), session.patternId());
             entityManager.persist(entity);
         }
         else
         {
             entity.update(session.roomId(), session.startsAt(), session.endsAt(),
-                    session.status(), session.cancelledBy(), session.cancelledAt());
+                    session.status(), session.cancelledBy(), session.cancelledAt(),
+                    session.patternId());
         }
 
         return toDomain(entity);
@@ -87,6 +88,18 @@ public class JpaTeachingSessionRepository implements TeachingSessionRepository
     }
 
     @Override
+    public List<TeachingSession> findByPattern(UUID patternId)
+    {
+        return entityManager.createQuery(
+                        "select s from TeachingSessionEntity s "
+                                + "where s.patternId = :patternId "
+                                + "order by s.startsAt asc",
+                        TeachingSessionEntity.class)
+                .setParameter("patternId", patternId)
+                .getResultStream().map(this::toDomain).toList();
+    }
+
+    @Override
     public List<TeachingSession> findAll()
     {
         return entityManager.createQuery(
@@ -100,6 +113,6 @@ public class JpaTeachingSessionRepository implements TeachingSessionRepository
         return new TeachingSession(entity.getId(), entity.getCourseOfferingId(),
                 entity.getRoomId(), entity.getStartsAt(), entity.getEndsAt(),
                 entity.getCreatedAt(), entity.getCreatedBy(), entity.getStatus(),
-                entity.getCancelledBy(), entity.getCancelledAt());
+                entity.getCancelledBy(), entity.getCancelledAt(), entity.getPatternId());
     }
 }

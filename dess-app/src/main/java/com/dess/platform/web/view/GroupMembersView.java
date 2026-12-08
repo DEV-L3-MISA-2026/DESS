@@ -1,0 +1,105 @@
+package com.dess.platform.web.view;
+
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * View model for the group members page: current members and enrollment form.
+ */
+public final class GroupMembersView implements PageView
+{
+    private final PageChrome chrome;
+    private final UUID groupId;
+    private final long periodId;
+    private final List<GroupMemberRow> members;
+    private final boolean canWrite;
+    private final Map<String, String> enrollForm;
+    private final Map<String, String> enrollErrors;
+    private final Map<String, String> leaveForm;
+    private final Map<String, String> leaveErrors;
+    private final String memberCountLabel;
+    private final EmptyState membersEmpty;
+
+    public GroupMembersView(UUID groupId, long periodId, List<GroupMemberRow> members,
+                            boolean canWrite,
+                            Map<String, String> enrollForm, Map<String, String> enrollErrors,
+                            Map<String, String> leaveForm, Map<String, String> leaveErrors)
+    {
+        this.chrome = PageChrome.builder("Group members", "Academic", "academic",
+                        "/WEB-INF/views/academic/groups/members.jsp")
+                .description("Students currently enrolled in the group, with their "
+                        + "entry and exit dates.")
+                .breadcrumb("Groups", "/app/academic/groups")
+                .section("Members", "/app/academic/groups?action=members")
+                .writable(canWrite)
+                .build();
+        this.groupId = groupId;
+        this.periodId = periodId;
+        this.members = List.copyOf(members);
+        this.canWrite = canWrite;
+        this.enrollForm = Map.copyOf(enrollForm);
+        this.enrollErrors = Map.copyOf(enrollErrors);
+        this.leaveForm = Map.copyOf(leaveForm);
+        this.leaveErrors = Map.copyOf(leaveErrors);
+        this.memberCountLabel = Views.count(members.size(), "member", "members") + ".";
+        this.membersEmpty = EmptyState.of("No member yet.",
+                "Enroll the first student in this group.");
+    }
+
+    @Override
+    public PageChrome getChrome()
+    {
+        return chrome;
+    }
+
+    public UUID getGroupId()
+    {
+        return groupId;
+    }
+
+    public long getPeriodId()
+    {
+        return periodId;
+    }
+
+    public List<GroupMemberRow> getMembers()
+    {
+        return members;
+    }
+
+    public boolean isCanWrite()
+    {
+        return canWrite;
+    }
+
+    public Map<String, String> getEnrollForm()
+    {
+        return enrollForm;
+    }
+
+    public Map<String, String> getEnrollErrors()
+    {
+        return enrollErrors;
+    }
+
+    public Map<String, String> getLeaveForm()
+    {
+        return leaveForm;
+    }
+
+    public Map<String, String> getLeaveErrors()
+    {
+        return leaveErrors;
+    }
+
+    public String getMemberCountLabel()
+    {
+        return memberCountLabel;
+    }
+
+    public EmptyState getMembersEmpty()
+    {
+        return membersEmpty;
+    }
+}

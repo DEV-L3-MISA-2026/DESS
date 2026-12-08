@@ -21,10 +21,10 @@ baseline is in [docs/design/](docs/design/).
 | --- | --- |
 | Institution module | Working: XML config, validation, graph editor and export. |
 | Security module | Working for local use: PBKDF2 passwords, login, roles, CSRF checks, request filtering and email invitations. Accounts and invitations are stored in PostgreSQL. |
-| People, academic, scheduling | Working through JSP pages and JPA: people directory with edit and deactivation, periods, programs, groups, courses, offerings, teaching sessions, rooms and bookings. |
+| People, academic, scheduling | Working through JSP pages and JPA: people directory with edit and deactivation, periods, programs, groups, courses, offerings, teaching sessions and weekly teaching patterns, rooms and bookings. |
 | Assessment | Working through the application layer, JSP pages and JPA: assessment definitions, eligibility, bulk result entry and correction, and exam sessions with seating and invigilation. |
 | JPA entities | Implemented for people, academic, scheduling, assessment and security. Flyway owns the schema. |
-| Web interface | JSP pages under `WEB-INF/views/` served by Java servlets, plus the institution editor. |
+| Web interface | JSP pages under `WEB-INF/views/` served by Java servlets, plus the institution editor. Academic pages: groups, group members, course offerings and offering detail. |
 | HTTP endpoints | `/api/health` and the JSON auth endpoints remain as small technical endpoints. There is no domain REST API. |
 | Design system | Baseline in `docs/design/`; implemented on the application pages and the institution page. |
 
@@ -40,7 +40,7 @@ baseline is in [docs/design/](docs/design/).
 | [docs/ROADMAP.md](docs/ROADMAP.md) | Delivery lifecycle, MVP schedule and milestone horizons. |
 | [docs/PMP.md](docs/PMP.md) | Two-week MVP plan. |
 | [docs/architecture_farany.md](docs/architecture_farany.md) | Architecture summary. |
-| [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments and teaching sessions. |
+| [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments, weekly teaching patterns and teaching sessions. |
 | [docs/operations.md](docs/operations.md) | Local bootstrap, health, logs, backup and release rehearsal. |
 | [docs/design/](docs/design/) | UI/UX design system, tokens, components, page specifications and UX rules. |
 
@@ -416,15 +416,15 @@ Run the suite from the repository root:
 mvn -B -ntp test
 ```
 
-The suite contains 864 tests: 791 unit tests and 73 PostgreSQL integration tests that use
+The suite contains 948 tests: 856 unit tests and 92 PostgreSQL integration tests that use
 Testcontainers. The default command runs both. Docker must be running and reachable;
 `docker info` should succeed before you start.
 
 The two Maven profiles split the suite when you need one half:
 
 ```bash
-mvn -B -ntp -Punit-tests test       # 791 tests, no Docker needed
-mvn -B -ntp -Pcontainer-tests test  # 73 tests, starts postgres:17-alpine
+mvn -B -ntp -Punit-tests test       # 856 tests, no Docker needed
+mvn -B -ntp -Pcontainer-tests test  # 92 tests, starts postgres:17-alpine
 ```
 
 Every container test uses the same fixed image, `postgres:17-alpine`, defined in

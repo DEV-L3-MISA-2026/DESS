@@ -1,6 +1,7 @@
 package com.dess.journey;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
@@ -28,6 +29,7 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.dess.PostgresTestImage;
+import com.dess.academic.application.AddCoursePrerequisiteCommand;
 import com.dess.academic.application.CreateCourseCommand;
 import com.dess.academic.application.CreateCourseOfferingCommand;
 import com.dess.academic.application.CreatePeriodCommand;
@@ -35,6 +37,8 @@ import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.CreateProgramVersionCommand;
 import com.dess.academic.application.CreateTeachingSessionCommand;
 import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CoursePrerequisiteService;
+import com.dess.academic.application.CoursePrerequisiteView;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.EnrollStudentCommand;
 import com.dess.academic.application.GroupEnrollmentService;
@@ -44,6 +48,7 @@ import com.dess.academic.application.ProgramService;
 import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.application.impl.CourseOfferingServiceImpl;
+import com.dess.academic.application.impl.CoursePrerequisiteServiceImpl;
 import com.dess.academic.application.impl.CourseServiceImpl;
 import com.dess.academic.application.impl.GroupEnrollmentServiceImpl;
 import com.dess.academic.application.impl.PeriodServiceImpl;
@@ -60,7 +65,9 @@ import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingSession;
+import com.dess.academic.exception.CoursePrerequisiteCycleException;
 import com.dess.academic.infrastructure.JpaCourseOfferingRepository;
+import com.dess.academic.infrastructure.JpaCoursePrerequisiteRepository;
 import com.dess.academic.infrastructure.JpaCourseRepository;
 import com.dess.academic.infrastructure.JpaGroupEnrollmentRepository;
 import com.dess.academic.infrastructure.JpaPeriodRepository;
@@ -72,6 +79,7 @@ import com.dess.academic.infrastructure.JpaTeachingSessionRepository;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
+import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.RecordResultCommand;
 import com.dess.assessment.application.ResultService;
@@ -195,6 +203,7 @@ class MvpJourneyIntegrationTest
         step("program enrollment", journey::programEnrollment);
         step("period, course and group", journey::periodAndGroup);
         step("course offering and teaching session", journey::offeringAndTeachingSession);
+        step("course prerequisite", journey::coursePrerequisite);
         step("assessment definition", journey::assessment);
         step("exam session", journey::examSession);
         step("result", journey::result);
@@ -232,11 +241,13 @@ class MvpJourneyIntegrationTest
         private final ProgramService programs;
         private final ProgramEnrollmentService programEnrollments;
         private final CourseOfferingService offerings;
+        private final CoursePrerequisiteService coursePrerequisites;
         private final TeachingAssignmentService assignments;
         private final TeachingSessionService sessions;
         private final RoomService rooms;
         private final BookingService bookings;
         private final AssessmentService assessments;
+        private final EligibilityService eligibility;
         private final ExamSessionService examSessions;
         private final ResultService results;
 
@@ -244,6 +255,7 @@ class MvpJourneyIntegrationTest
         private StudentProfile student;
         private AcademicPeriod period;
         private Course course;
+        private Course prerequisiteCourse;
         private StudentGroup group;
         private CourseOffering offering;
         private TeachingSession teachingSession;
@@ -280,6 +292,8 @@ class MvpJourneyIntegrationTest
             rooms = new RoomServiceImpl(roomRepository);
             bookings = new BookingServiceImpl(new JpaBookingRepository(entityManager),
                     new JpaBookingSlotRepository(entityManager), roomRepository);
+            coursePrerequisites = new CoursePrerequisiteServiceImpl(
+                    new JpaCoursePrerequisiteRepository(entityManager), courseRepository);
             offerings = new CourseOfferingServiceImpl(offeringRepository, courseRepository,
                     periodRepository, studentGroups);
             assignments = new TeachingAssignmentServiceImpl(assignmentRepository,
@@ -289,8 +303,8 @@ class MvpJourneyIntegrationTest
                     assignmentRepository, studentGroups, bookings, rooms);
 
             assessments = new AssessmentServiceImpl(assessmentRepository, courses);
-            EligibilityServiceImpl eligibility = new EligibilityServiceImpl(
-                    assessmentRepository, people, programEnrollments);
+            eligibility = new EligibilityServiceImpl(
+                    assessmentRepository, people, programEnrollments, coursePrerequisites);
             results = new ResultServiceImpl(new JpaResultRepository(entityManager),
                     assessmentRepository, eligibility,
                     new JpaResultCorrectionRepository(entityManager),
@@ -367,12 +381,30 @@ class MvpJourneyIntegrationTest
             entityManager.flush();
         }
 
+        void coursePrerequisite()
+        {
+            prerequisiteCourse = courses.create(new CreateCourseCommand("MATH101",
+                    "Mathematics"));
+            CoursePrerequisiteView view = coursePrerequisites.add(
+                    new AddCoursePrerequisiteCommand(course.id(), prerequisiteCourse.id(),
+                            new BigDecimal("10.00")));
+
+            assertEquals("MATH101", view.requiredCourseCode());
+            assertEquals(1, coursePrerequisites.listForCourse(course.id()).size());
+            assertThrows(CoursePrerequisiteCycleException.class,
+                    () -> coursePrerequisites.add(new AddCoursePrerequisiteCommand(
+                            prerequisiteCourse.id(), course.id(), BigDecimal.TEN)));
+            entityManager.flush();
+        }
+
         void assessment()
         {
             assessment = assessments.create(new CreateAssessmentCommand(course.id(),
                     "Final exam", AssessmentType.EXAM, new BigDecimal("20"), 90));
 
             assertEquals("Final exam", assessments.get(assessment.id()).title());
+            assertEquals(List.of("MATH101"), eligibility.prerequisitesOf(assessment.id())
+                    .stream().map(CoursePrerequisiteView::requiredCourseCode).toList());
             entityManager.flush();
         }
 

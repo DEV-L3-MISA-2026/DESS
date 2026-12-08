@@ -1,5 +1,6 @@
 package com.dess.academic.application;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -16,6 +17,7 @@ import com.dess.academic.application.spi.GroupEnrollmentRepository;
 import com.dess.academic.application.spi.PeriodRepository;
 import com.dess.academic.application.spi.StudentGroupLookup;
 import com.dess.academic.application.spi.TeachingAssignmentRepository;
+import com.dess.academic.application.spi.TeachingPatternRepository;
 import com.dess.academic.application.spi.TeachingSessionRepository;
 import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
@@ -23,6 +25,7 @@ import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingAssignment;
+import com.dess.academic.domain.TeachingPattern;
 import com.dess.academic.domain.TeachingSession;
 import com.dess.academic.infrastructure.CourseRepository;
 import com.dess.people.application.PeopleService;
@@ -155,6 +158,35 @@ final class TeachingPathFakes
         }
     }
 
+    static final class InMemoryTeachingPatternRepository
+            implements TeachingPatternRepository
+    {
+        private final Map<UUID, TeachingPattern> values = new LinkedHashMap<>();
+
+        @Override
+        public TeachingPattern save(TeachingPattern pattern)
+        {
+            values.put(pattern.id(), pattern);
+            return pattern;
+        }
+
+        @Override
+        public Optional<TeachingPattern> findById(UUID id)
+        {
+            return Optional.ofNullable(values.get(id));
+        }
+
+        @Override
+        public List<TeachingPattern> findByOffering(UUID courseOfferingId)
+        {
+            return values.values().stream()
+                    .filter(pattern -> pattern.courseOfferingId().equals(courseOfferingId))
+                    .sorted(Comparator.comparing(TeachingPattern::createdAt)
+                            .thenComparing(TeachingPattern::id))
+                    .toList();
+        }
+    }
+
     static final class InMemoryTeachingAssignmentRepository
             implements TeachingAssignmentRepository
     {
@@ -232,6 +264,15 @@ final class TeachingPathFakes
         }
 
         @Override
+        public List<TeachingSession> findByPattern(UUID patternId)
+        {
+            return values.values().stream()
+                    .filter(session -> patternId.equals(session.patternId()))
+                    .sorted(Comparator.comparing(TeachingSession::startsAt))
+                    .toList();
+        }
+
+        @Override
         public List<TeachingSession> findAll()
         {
             return values.values().stream()
@@ -285,6 +326,17 @@ final class TeachingPathFakes
 
         @Override
         public List<GroupEnrollment> findByGroupAndPeriod(UUID groupId, long periodId)
+        {
+            return values.values().stream()
+                    .filter(enrollment -> enrollment.groupId().equals(groupId))
+                    .filter(enrollment -> enrollment.academicPeriodId() == periodId)
+                    .filter(GroupEnrollment::isCurrent)
+                    .sorted(Comparator.comparing(GroupEnrollment::enrolledAt))
+                    .toList();
+        }
+
+        @Override
+        public List<GroupEnrollment> findAllByGroupAndPeriod(UUID groupId, long periodId)
         {
             return values.values().stream()
                     .filter(enrollment -> enrollment.groupId().equals(groupId))

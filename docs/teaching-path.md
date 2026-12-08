@@ -20,13 +20,16 @@ Period ──┤                         │                     │
 | --- | --- |
 | `CourseOffering` | A delivery of one course to one or more student groups in one academic period. |
 | `TeachingAssignment` | One professor assigned to an offering. |
-| `TeachingSession` | One dated class meeting of an offering, in a room, with a status and an audit trail. |
+| `TeachingPattern` | A recurring weekly class of an offering: weekday, room and daily time range. |
+| `TeachingSession` | One dated class meeting of an offering, in a room, with a status and an audit trail. It may point to the pattern that generated it. |
 
 Rules enforced in the domain and in the database:
 
 - An offering has at least one group, never lists the same group twice, and every
   group belongs to the offering's period.
 - A professor is assigned at most once to the same offering.
+- A pattern has a weekday and a daily range whose start is before its end. It
+  carries no date: the application unfolds it into sessions.
 - A session range is half open, `[startsAt, endsAt)`, and stored in UTC.
 - A session is `ACTIVE` or `CANCELLED`. A cancelled session always names who
   cancelled it and when; an active one never does.
@@ -34,15 +37,18 @@ Rules enforced in the domain and in the database:
 
 ## Tables
 
-Flyway creates the schema in
-`db-migration/src/main/resources/db/migration/V20261203_2100__academic_teaching_path.sql`:
+Flyway creates the teaching-path schema in
+`db-migration/src/main/resources/db/migration/V20261203_2100__academic_teaching_path.sql`.
+The weekly pattern table is added by
+`V20261207_1200__academic_teaching_pattern.sql`.
 
 | Table | Purpose |
 | --- | --- |
 | `course_offering` | Course and period of an offering. |
 | `course_offering_group` | Ordered groups of an offering; the primary key stops a repeated group. |
 | `course_offering_teacher` | Professors assigned to an offering. The legacy V1 `teaching_assignment` table is untouched. |
-| `teaching_session` | Dated session, room, status and cancellation audit. |
+| `teaching_pattern` | Weekly pattern of an offering: weekday, room and daily range. |
+| `teaching_session` | Dated session, room, status and cancellation audit. `pattern_id` links a generated session to its pattern and stays null for a standalone session. |
 
 Teacher ids are the numeric Person ids of the people module. Room ids carry no
 foreign key, like exam sessions: scheduling owns the room table and the booking
@@ -59,6 +65,13 @@ service validates the reservation.
   the room, every teacher and every group through `BookingService` with owner
   type `SESSION`. The class is transactional, so a failed booking leaves no
   session behind.
+- `TeachingPatternService` stores a weekly pattern after checking the offering
+  and the room. `generate` unfolds the pattern into sessions for an inclusive
+  date range, one session per matching weekday. It skips a date that already has
+  a session for the pattern, so running it twice creates no duplicate. It also
+  skips a date whose room, teacher or group is already booked and returns that
+  date in `conflicts`, so the rest of the term is still generated.
+  `cancelOccurrence` cancels the matching session only; the pattern stays stored.
 
 A conflict message names the clashing resource and the owner that holds it, for
 example:
@@ -102,19 +115,22 @@ those enrollment rows yet; see issue #21.
 
 ## Tests
 
-- `CourseOfferingTest`, `TeachingAssignmentTest` and `TeachingSessionTest` cover
-  the domain rules.
-- `CourseOfferingServiceImplTest`, `TeachingAssignmentServiceImplTest` and
-  `TeachingSessionServiceImplTest` cover the success path, every failure case,
-  the room, teacher and group conflicts, moving a session, and a conflicting move
-  that keeps the original booking.
+- `CourseOfferingTest`, `TeachingAssignmentTest`, `TeachingPatternTest` and
+  `TeachingSessionTest` cover the domain rules.
+- `CourseOfferingServiceImplTest`, `TeachingAssignmentServiceImplTest`,
+  `TeachingPatternServiceImplTest` and `TeachingSessionServiceImplTest` cover the
+  success path, every failure case, the room, teacher and group conflicts, moving
+  a session, a conflicting move that keeps the original booking, pattern
+  generation, skipped conflicts, idempotence and occurrence cancellation.
 - `TeachingPathPersistenceTest` runs against PostgreSQL with Testcontainers and
-  proves the stored offering, assignment, cancellation audit, moved session and
-  the timetable query. It also proves the database refuses a repeated group, a
-  duplicate assignment and an empty session range.
+  proves the stored offering, assignment, pattern, cancellation audit, moved
+  session and the timetable query. It also proves the database refuses a repeated
+  group, a duplicate assignment and an empty session range.
 - `TeachingPathIntegrationTest` runs the whole chain on PostgreSQL through the
   real people, academic and booking services. It creates the period, group,
   students, enrollment, course, offering, teacher and session, checks the three
   booking slots and rejects an overlapping session.
 
 The JSP timetable page is not part of this change; see issue #21 for the UI.
+The weekly pattern is an application-layer feature without a page yet. The
+offering detail page that will expose its sessions and patterns is issue #43.

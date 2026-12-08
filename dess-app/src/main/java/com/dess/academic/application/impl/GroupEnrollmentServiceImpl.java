@@ -5,6 +5,7 @@ import com.dess.academic.application.spi.GroupEnrollmentRepository;
 import com.dess.academic.application.spi.StudentGroupLookup;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.exception.AlreadyLeftEnrollmentException;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.EnrollmentNotFoundException;
 import com.dess.academic.exception.InvalidEnrollmentException;
@@ -14,6 +15,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
@@ -24,6 +26,9 @@ import java.util.UUID;
  * <p>L'inscription vérifie l'étudiant par l'interface applicative du module people et la
  * cohorte par le port de lecture des groupes. La cohorte doit appartenir à la période
  * demandée, sinon la ligne stockée contredirait la règle des offres de cours.</p>
+ *
+ * <p>Quitter un groupe renseigne la date de sortie au lieu de supprimer la ligne, de
+ * sorte qu'une appartenance passée reste lisible.</p>
  */
 @ApplicationScoped
 @Transactional
@@ -91,14 +96,16 @@ public class GroupEnrollmentServiceImpl implements GroupEnrollmentService
     }
 
     @Override
-    public void remove(UUID enrollmentId)
+    public void leave(UUID enrollmentId)
     {
         Objects.requireNonNull(enrollmentId, "enrollmentId");
-        if (repository.findById(enrollmentId).isEmpty())
+        GroupEnrollment enrollment = repository.findById(enrollmentId)
+                .orElseThrow(() -> new EnrollmentNotFoundException(enrollmentId));
+        if (enrollment.leftAt() != null)
         {
-            throw new EnrollmentNotFoundException(enrollmentId);
+            throw new AlreadyLeftEnrollmentException(enrollmentId);
         }
-        repository.delete(enrollmentId);
+        repository.save(enrollment.left(Instant.now()));
     }
 
     @Override
@@ -118,6 +125,17 @@ public class GroupEnrollmentServiceImpl implements GroupEnrollmentService
             throw new IllegalArgumentException("academicPeriodId must be positive");
         }
         return repository.findByGroupAndPeriod(groupId, periodId);
+    }
+
+    @Override
+    public List<GroupEnrollment> listAllByGroupAndPeriod(UUID groupId, long periodId)
+    {
+        Objects.requireNonNull(groupId, "groupId");
+        if (periodId <= 0)
+        {
+            throw new IllegalArgumentException("academicPeriodId must be positive");
+        }
+        return repository.findAllByGroupAndPeriod(groupId, periodId);
     }
 
     private DuplicateEnrollmentException duplicate(long studentId, UUID groupId, long periodId)

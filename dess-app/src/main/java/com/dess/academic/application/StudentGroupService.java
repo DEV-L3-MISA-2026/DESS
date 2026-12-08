@@ -21,6 +21,12 @@ public class StudentGroupService
     private final PeriodRepository periodRepository;
     private final Predicate<String> unitExists;
 
+    /** No-arg constructor required by CDI for client proxies. */
+    protected StudentGroupService()
+    {
+        this(null, null, null, null);
+    }
+
     @Inject
     public StudentGroupService(StudentGroupRepository repository,
                                HierarchyService hierarchyService,

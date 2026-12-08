@@ -54,6 +54,9 @@ public class TeachingSessionEntity
     @Column(name = "cancelled_at")
     private OffsetDateTime cancelledAt;
 
+    @Column(name = "pattern_id")
+    private UUID patternId;
+
     protected TeachingSessionEntity()
     {
     }
@@ -62,7 +65,7 @@ public class TeachingSessionEntity
                                  OffsetDateTime startsAt, OffsetDateTime endsAt,
                                  OffsetDateTime createdAt, String createdBy,
                                  TeachingSessionStatus status, String cancelledBy,
-                                 OffsetDateTime cancelledAt)
+                                 OffsetDateTime cancelledAt, UUID patternId)
     {
         this.id = id;
         this.courseOfferingId = courseOfferingId;
@@ -74,11 +77,12 @@ public class TeachingSessionEntity
         this.status = status;
         this.cancelledBy = cancelledBy;
         this.cancelledAt = cancelledAt;
+        this.patternId = patternId;
     }
 
     public void update(UUID roomId, OffsetDateTime startsAt, OffsetDateTime endsAt,
                        TeachingSessionStatus status, String cancelledBy,
-                       OffsetDateTime cancelledAt)
+                       OffsetDateTime cancelledAt, UUID patternId)
     {
         this.roomId = roomId;
         this.startsAt = startsAt;
@@ -86,6 +90,7 @@ public class TeachingSessionEntity
         this.status = status;
         this.cancelledBy = cancelledBy;
         this.cancelledAt = cancelledAt;
+        this.patternId = patternId;
     }
 
     public UUID getId() { return id; }
@@ -98,4 +103,5 @@ public class TeachingSessionEntity
     public TeachingSessionStatus getStatus() { return status; }
     public String getCancelledBy() { return cancelledBy; }
     public OffsetDateTime getCancelledAt() { return cancelledAt; }
+    public UUID getPatternId() { return patternId; }
 }

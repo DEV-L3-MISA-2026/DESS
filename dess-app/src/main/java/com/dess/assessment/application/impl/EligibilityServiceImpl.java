@@ -8,6 +8,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import com.dess.academic.application.CoursePrerequisiteService;
+import com.dess.academic.application.CoursePrerequisiteView;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.domain.EnrollmentStatus;
 import com.dess.assessment.application.EligibilityReason;
@@ -35,14 +37,17 @@ public class EligibilityServiceImpl implements EligibilityService
     private final AssessmentRepository assessments;
     private final PeopleService peopleService;
     private final ProgramEnrollmentService enrollmentService;
+    private final CoursePrerequisiteService prerequisites;
 
     @Inject
     public EligibilityServiceImpl(AssessmentRepository assessments, PeopleService peopleService,
-                                  ProgramEnrollmentService enrollmentService)
+                                  ProgramEnrollmentService enrollmentService,
+                                  CoursePrerequisiteService prerequisites)
     {
         this.assessments = assessments;
         this.peopleService = peopleService;
         this.enrollmentService = enrollmentService;
+        this.prerequisites = prerequisites;
     }
 
     @Override
@@ -82,5 +87,18 @@ public class EligibilityServiceImpl implements EligibilityService
         return studentPersonIds.stream()
                 .filter(studentPersonId -> check(assessmentId, studentPersonId).eligible())
                 .toList();
+    }
+
+    @Override
+    public List<CoursePrerequisiteView> prerequisitesOf(UUID assessmentId)
+    {
+        if (assessmentId == null)
+        {
+            throw new IllegalArgumentException("assessmentId is required");
+        }
+        Assessment assessment = assessments.findById(assessmentId)
+                .orElseThrow(() -> new AssessmentNotFoundException(
+                        "assessment not found: " + assessmentId));
+        return prerequisites.listForCourse(assessment.courseId());
     }
 }

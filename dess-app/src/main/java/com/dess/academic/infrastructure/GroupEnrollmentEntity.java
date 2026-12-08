@@ -28,16 +28,26 @@ public class GroupEnrollmentEntity
     @Column(name = "enrolled_at", nullable = false, updatable = false)
     private Instant enrolledAt;
 
+    @Column(name = "left_at")
+    private Instant leftAt;
+
     protected GroupEnrollmentEntity() {}
 
     public GroupEnrollmentEntity(UUID id, long studentId, UUID groupId,
                                  long academicPeriodId, Instant enrolledAt)
+    {
+        this(id, studentId, groupId, academicPeriodId, enrolledAt, null);
+    }
+
+    public GroupEnrollmentEntity(UUID id, long studentId, UUID groupId,
+                                 long academicPeriodId, Instant enrolledAt, Instant leftAt)
     {
         this.id = id;
         this.studentId = studentId;
         this.groupId = groupId;
         this.academicPeriodId = academicPeriodId;
         this.enrolledAt = enrolledAt;
+        this.leftAt = leftAt;
     }
 
     public UUID getId() { return id; }
@@ -45,4 +55,6 @@ public class GroupEnrollmentEntity
     public UUID getGroupId() { return groupId; }
     public long getAcademicPeriodId() { return academicPeriodId; }
     public Instant getEnrolledAt() { return enrolledAt; }
+    public Instant getLeftAt() { return leftAt; }
+    public void setLeftAt(Instant leftAt) { this.leftAt = leftAt; }
 }

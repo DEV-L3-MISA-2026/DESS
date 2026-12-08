@@ -26,7 +26,8 @@ public record TeachingSession(
         String createdBy,
         TeachingSessionStatus status,
         String cancelledBy,
-        OffsetDateTime cancelledAt)
+        OffsetDateTime cancelledAt,
+        UUID patternId)
 {
     public TeachingSession
     {
@@ -94,9 +95,25 @@ public record TeachingSession(
                                          OffsetDateTime startsAt, OffsetDateTime endsAt,
                                          String createdBy)
     {
+        return create(courseOfferingId, roomId, startsAt, endsAt, createdBy, null);
+    }
+
+    /**
+     * @param courseOfferingId offering taught by this session
+     * @param roomId room that the session reserves
+     * @param startsAt inclusive start of the range
+     * @param endsAt exclusive end of the range
+     * @param createdBy account that creates the session
+     * @param patternId weekly pattern that generated the session, or null
+     * @return a new active session stamped now in UTC
+     */
+    public static TeachingSession create(UUID courseOfferingId, UUID roomId,
+                                         OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                         String createdBy, UUID patternId)
+    {
         return new TeachingSession(UUID.randomUUID(), courseOfferingId, roomId,
                 startsAt, endsAt, OffsetDateTime.now(ZoneOffset.UTC), createdBy,
-                TeachingSessionStatus.ACTIVE, null, null);
+                TeachingSessionStatus.ACTIVE, null, null, patternId);
     }
 
     /**
@@ -108,7 +125,7 @@ public record TeachingSession(
     {
         return new TeachingSession(id, courseOfferingId, roomId, startsAt, endsAt,
                 createdAt, createdBy, TeachingSessionStatus.CANCELLED,
-                cancelledBy, cancelledAt);
+                cancelledBy, cancelledAt, patternId);
     }
 
     /**
@@ -121,7 +138,7 @@ public record TeachingSession(
                                    OffsetDateTime endsAt)
     {
         return new TeachingSession(id, courseOfferingId, roomId, startsAt, endsAt,
-                createdAt, createdBy, status, cancelledBy, cancelledAt);
+                createdAt, createdBy, status, cancelledBy, cancelledAt, patternId);
     }
 
     /** @return true when the session was cancelled */

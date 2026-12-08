@@ -17,6 +17,9 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.dess.academic.application.AddCoursePrerequisiteCommand;
+import com.dess.academic.application.CoursePrerequisiteService;
+import com.dess.academic.application.CoursePrerequisiteView;
 import com.dess.academic.application.EnrollStudentCommand;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.domain.EnrollmentStatus;
@@ -67,7 +70,8 @@ class ResultServiceImplTest
         assessments.save(assessment);
         InMemoryResultRepository results = new InMemoryResultRepository();
         EligibilityService eligibilityService = new EligibilityServiceImpl(assessments,
-                new StubPeopleService(), new StubEnrollmentService());
+                new StubPeopleService(), new StubEnrollmentService(),
+                new StubCoursePrerequisiteService());
         service = new ResultServiceImpl(results, assessments, eligibilityService,
                 new InMemoryResultCorrectionRepository(),
                 new InMemoryResultPublicationRepository(),
@@ -570,6 +574,27 @@ class ResultServiceImplTest
         public boolean teacherExists(long id)
         {
             return false;
+        }
+    }
+
+    private static class StubCoursePrerequisiteService implements CoursePrerequisiteService
+    {
+        @Override
+        public CoursePrerequisiteView add(AddCoursePrerequisiteCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public void remove(UUID courseId, UUID requiredCourseId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public List<CoursePrerequisiteView> listForCourse(UUID courseId)
+        {
+            return List.of();
         }
     }
 

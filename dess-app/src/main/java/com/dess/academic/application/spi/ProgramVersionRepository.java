@@ -11,5 +11,6 @@ public interface ProgramVersionRepository {
     ProgramVersion create(CreateProgramVersionCommand command);
     Optional<ProgramVersion> findById(long id);
     ProgramVersion updateStatus(long id, ProgramVersionStatus status);
+    ProgramVersion updateCreditRange(long id, int minCredits, Integer maxCredits);
     List<ProgramVersion> findByProgramId(long programId);
 }

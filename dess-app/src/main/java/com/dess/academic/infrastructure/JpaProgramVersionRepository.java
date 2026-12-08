@@ -59,6 +59,16 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
     }
 
     @Override
+    public ProgramVersion updateCreditRange(long id, int minCredits, Integer maxCredits) {
+        ProgramVersionEntity entity = entityManager.find(ProgramVersionEntity.class, id);
+        if (entity == null) throw new ProgramVersionNotFoundException("Version introuvable : " + id);
+        entity.setMinCredits(minCredits);
+        entity.setMaxCredits(maxCredits);
+        entityManager.flush();
+        return toDomain(entity);
+    }
+
+    @Override
     public List<ProgramVersion> findByProgramId(long programId) {
         return entityManager.createQuery(
                         "select v from ProgramVersionEntity v where v.programId = :programId", ProgramVersionEntity.class)
@@ -69,6 +79,7 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
     private ProgramVersion toDomain(ProgramVersionEntity entity) {
         return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(),
                 entity.getEffectiveFrom(), entity.getEffectiveTo(),
-                ProgramVersionStatus.valueOf(entity.getStatus()));
+                ProgramVersionStatus.valueOf(entity.getStatus()),
+                entity.getMinCredits(), entity.getMaxCredits());
     }
 }

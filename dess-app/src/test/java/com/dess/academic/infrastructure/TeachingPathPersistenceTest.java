@@ -5,7 +5,9 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.sql.Timestamp;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashMap;
@@ -28,6 +30,7 @@ import com.dess.PostgresTestImage;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingAssignment;
+import com.dess.academic.domain.TeachingPattern;
 import com.dess.academic.domain.TeachingSession;
 import com.dess.academic.domain.TeachingSessionStatus;
 
@@ -52,6 +55,7 @@ class TeachingPathPersistenceTest
     private EntityManager entityManager;
     private JpaCourseOfferingRepository offerings;
     private JpaTeachingAssignmentRepository assignments;
+    private JpaTeachingPatternRepository patterns;
     private JpaTeachingSessionRepository sessions;
     private long periodId;
     private UUID courseId;
@@ -92,6 +96,7 @@ class TeachingPathPersistenceTest
         entityManager.getTransaction().begin();
         offerings = new JpaCourseOfferingRepository(entityManager);
         assignments = new JpaTeachingAssignmentRepository(entityManager);
+        patterns = new JpaTeachingPatternRepository(entityManager);
         sessions = new JpaTeachingSessionRepository(entityManager);
 
         periodId = ((Number) entityManager.createNativeQuery(
@@ -199,6 +204,46 @@ class TeachingPathPersistenceTest
         List<TeachingSession> byDay = sessions.findByDay(LocalDate.of(2026, 11, 23));
         assertEquals(1, byDay.size());
         assertEquals(session.id(), byDay.get(0).id());
+    }
+
+    @Test
+    void storesAPatternAndLinksItsGeneratedSessions()
+    {
+        CourseOffering offering = insertOffering();
+        TeachingPattern pattern = TeachingPattern.create(offering.id(), UUID.randomUUID(),
+                DayOfWeek.MONDAY, LocalTime.of(9, 0), LocalTime.of(10, 0),
+                "admin@example.com");
+
+        patterns.save(pattern);
+        entityManager.flush();
+        entityManager.clear();
+
+        TeachingPattern found = patterns.findById(pattern.id()).orElseThrow();
+        assertEquals(offering.id(), found.courseOfferingId());
+        assertEquals(DayOfWeek.MONDAY, found.dayOfWeek());
+        assertEquals(LocalTime.of(9, 0), found.startTime());
+        assertEquals(LocalTime.of(10, 0), found.endTime());
+        assertEquals(pattern.createdBy(), found.createdBy());
+        // The creation instant is a system clock value rounded by PostgreSQL to
+        // the microsecond; the other fields carry the persisted meaning.
+        assertTrue(found.createdAt() != null);
+        assertEquals(List.of(pattern.id()),
+                patterns.findByOffering(offering.id()).stream()
+                        .map(TeachingPattern::id).toList());
+
+        TeachingSession session = TeachingSession.create(offering.id(), pattern.roomId(),
+                OffsetDateTime.parse("2026-11-02T09:00:00Z"),
+                OffsetDateTime.parse("2026-11-02T10:00:00Z"),
+                "admin@example.com", pattern.id());
+        sessions.save(session);
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(pattern.id(),
+                sessions.findById(session.id()).orElseThrow().patternId());
+        List<TeachingSession> byPattern = sessions.findByPattern(pattern.id());
+        assertEquals(1, byPattern.size());
+        assertEquals(session.id(), byPattern.get(0).id());
     }
 
     @Test

@@ -87,6 +87,14 @@ The program enrollment is the enrollment rule that exists on this
 branch. It is a proxy for the offering enrollment until course
 offerings exist.
 
+The eligibility API also exposes `prerequisitesOf(assessmentId)`. It
+returns the prerequisite courses that the academic module declares for
+the assessment's course, with the code, title and minimum grade of each
+required course. The check does not reject a student on a prerequisite
+yet: the project has no normalized grading model, so comparing a result
+with the declared threshold belongs to a later change. The read is the
+single source the later rule and the pages will use.
+
 Each failure is reported as a stable code, never as a sentence:
 `EligibilityReason` (`ASSESSMENT_INACTIVE`, `STUDENT_NOT_FOUND`,
 `NO_ACTIVE_PROGRAM_ENROLLMENT`, `NO_OFFERING_ENROLLMENT`). Tests

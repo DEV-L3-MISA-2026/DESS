@@ -43,9 +43,18 @@ public interface GroupEnrollmentRepository
     /**
      * @param groupId group id
      * @param periodId academic period id
-     * @return the enrollments of the group for the period, oldest first
+     * @return the current enrollments of the group for the period (no exit date),
+     *         oldest first
      */
     List<GroupEnrollment> findByGroupAndPeriod(UUID groupId, long periodId);
+
+    /**
+     * @param groupId group id
+     * @param periodId academic period id
+     * @return every enrollment of the group for the period, including past ones
+     *         (with an exit date), oldest first
+     */
+    List<GroupEnrollment> findAllByGroupAndPeriod(UUID groupId, long periodId);
 
     /**
      * @param exception exception raised while storing an enrollment
