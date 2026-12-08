@@ -1,6 +1,9 @@
 package com.dess.platform.web;
 
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseService;
 import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.institution.application.HierarchyService;
@@ -18,6 +21,7 @@ import com.dess.platform.web.view.TreeNode;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.Room;
 import com.dess.security.application.AuthorizationService;
@@ -80,6 +84,15 @@ public class SchedulingServlet extends HttpServlet {
     @Inject
     private PeriodService periodService;
 
+    @Inject
+    private TeachingSessionService teachingSessionService;
+
+    @Inject
+    private CourseOfferingService courseOfferingService;
+
+    @Inject
+    private CourseService courseService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -96,7 +109,8 @@ public class SchedulingServlet extends HttpServlet {
         String group = Web.param(request, "group");
         String unit = Web.param(request, "unit");
         String select = Web.param(request, "select");
-        render(request, response, Web.form(), Map.of(), section, group, unit, select);
+        String room = Web.param(request, "room");
+        render(request, response, Web.form(), Map.of(), section, group, unit, select, room);
 
     }
 
@@ -220,7 +234,7 @@ public class SchedulingServlet extends HttpServlet {
 
     private void render(HttpServletRequest request, HttpServletResponse response,
             Map<String, String> roomForm, Map<String, String> roomErrors,
-            String section, String groupId, String unitId, String selectId)
+            String section, String groupId, String unitId, String selectId, String roomId)
             throws ServletException, IOException {
         var allRooms = roomService.findAll();
 
@@ -321,6 +335,8 @@ public class SchedulingServlet extends HttpServlet {
 
         String availabilityRange = "";
         boolean noRoomAvailable = false;
+        String selectedRoomId = "";
+        String selectedRoomLabel = "";
         List<RoomCalendarDay> roomCalendar = new ArrayList<>();
         if ("availability".equals(section)) {
             LocalDate monday = LocalDate.now(ZoneOffset.UTC).with(DayOfWeek.MONDAY);
@@ -345,9 +361,34 @@ public class SchedulingServlet extends HttpServlet {
                 }
             }
 
+            UUID selectedRoomUuid = null;
+            if (roomId != null && !roomId.isBlank()) {
+                try {
+                    selectedRoomUuid = UUID.fromString(roomId);
+                } catch (IllegalArgumentException exception) {
+                    selectedRoomUuid = null;
+                }
+            }
+            if (selectedRoomUuid != null) {
+                UUID wanted = selectedRoomUuid;
+                selectedRoomLabel = allRooms.stream()
+                        .filter(room -> room.id().equals(wanted))
+                        .map(room -> room.code() + " - " + room.name())
+                        .findFirst()
+                        .orElse("");
+                if (selectedRoomLabel.isEmpty()) {
+                    selectedRoomUuid = null;
+                } else {
+                    selectedRoomId = wanted.toString();
+                }
+            }
+
             Set<UUID> visibleRooms = new HashSet<>();
             for (Room room : allRooms) {
                 if (room.active()) {
+                    if (selectedRoomUuid != null && !room.id().equals(selectedRoomUuid)) {
+                        continue;
+                    }
                     if (rangeStart != null
                             && !bookingService.isAvailable("ROOM", room.id(), rangeStart, rangeEnd)) {
                         continue;
@@ -358,6 +399,7 @@ public class SchedulingServlet extends HttpServlet {
             noRoomAvailable = rangeStart != null && visibleRooms.isEmpty();
 
             Map<LocalDate, List<RoomCalendarBlock>> byDay = new HashMap<>();
+            Map<UUID, String> courseCache = new HashMap<>();
             var sortedBookings = bookingService.findAll().stream()
                     .filter(booking -> booking.status() == BookingStatus.ACTIVE)
                     .sorted(java.util.Comparator.comparing(booking -> booking.startsAt()))
@@ -368,11 +410,11 @@ public class SchedulingServlet extends HttpServlet {
                     continue;
                 }
                 var slots = bookingService.findSlotsByBookingId(booking.id());
-                UUID roomId = null;
+                UUID roomIdSlot = null;
                 String occupant = null;
                 for (var slot : slots) {
                     if ("ROOM".equals(slot.resourceType())) {
-                        roomId = slot.resourceId();
+                        roomIdSlot = slot.resourceId();
                     }
                     if ("STUDENT_GROUP".equals(slot.resourceType())) {
                         occupant = studentGroupRepository.findById(slot.resourceId())
@@ -380,7 +422,7 @@ public class SchedulingServlet extends HttpServlet {
                                 .orElse(null);
                     }
                 }
-                if (roomId == null || !visibleRooms.contains(roomId)) {
+                if (roomIdSlot == null || !visibleRooms.contains(roomIdSlot)) {
                     continue;
                 }
                 if (occupant == null) {
@@ -396,10 +438,10 @@ public class SchedulingServlet extends HttpServlet {
                 String top = String.format(Locale.US, "%.1f", (startMinutes - 7 * 60) * 100.0 / 720);
                 String height = String.format(Locale.US, "%.1f", (endMinutes - startMinutes) * 100.0 / 720);
                 byDay.computeIfAbsent(day, key -> new ArrayList<>())
-                        .add(new RoomCalendarBlock(roomCodes.get(roomId), occupant,
+                        .add(new RoomCalendarBlock(roomCodes.get(roomIdSlot), occupant,
                                 booking.startsAt().format(timeFormat) + " - "
                                         + booking.endsAt().format(timeFormat),
-                                top, height));
+                                top, height, courseLabel(booking, courseCache)));
             }
 
             for (int i = 0; i < 6; i++) {
@@ -439,10 +481,22 @@ public class SchedulingServlet extends HttpServlet {
                 Web.canWrite(request, authorizationService, RoleCatalog.SCHEDULING_WRITE),
                 roomForm, roomErrors, section, tree, selectedGroup, timetableDays,
                 treeHtml, selectionTitle, selection, roomCalendar, availabilityRange,
-                noRoomAvailable);
+                noRoomAvailable, selectedRoomId, selectedRoomLabel);
 
         Views.render(request, response, view);
 
+    }
+
+    private String courseLabel(Booking booking, Map<UUID, String> cache) {
+        if (!"SESSION".equals(booking.ownerType())) {
+            return "";
+        }
+        return cache.computeIfAbsent(booking.ownerId(), sessionId ->
+                teachingSessionService.findById(sessionId)
+                        .flatMap(session -> courseOfferingService.findById(session.courseOfferingId()))
+                        .map(offering -> courseService.get(offering.courseId()))
+                        .map(course -> course.code())
+                        .orElse(""));
     }
 
     private Map<String, List<StudentGroup>> groupsByUnit() {
@@ -501,6 +555,6 @@ public class SchedulingServlet extends HttpServlet {
             Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        render(request, response, form, errors, "add", "", "", "");
+        render(request, response, form, errors, "add", "", "", "", "");
     }
 }

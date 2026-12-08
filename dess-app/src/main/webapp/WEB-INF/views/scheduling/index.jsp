@@ -203,17 +203,38 @@
                 <p class="panel-note">
                     <c:choose>
                         <c:when test="${not empty page.availabilityRange}">
+                            <c:if test="${not empty page.selectedRoomLabel}">
+                                Room
+                                <c:out value="${page.selectedRoomLabel}" /> —
+                            </c:if>
                             Rooms available for
                             <c:out value="${page.availabilityRange}" /> (UTC).
                             <a href="${ctx}/app/scheduling?section=availability">Show all rooms</a>
                         </c:when>
                         <c:otherwise>
+                            <c:if test="${not empty page.selectedRoomLabel}">
+                                Room
+                                <c:out value="${page.selectedRoomLabel}" /> —
+                            </c:if>
                             Current week, Monday to Saturday. Times are in UTC.
                         </c:otherwise>
                     </c:choose>
                 </p>
             </div>
         </div>
+
+        <nav class="room-picker" aria-label="Choose a room">
+            <a class="room-chip${empty page.selectedRoomId ? ' room-chip-active' : ''}"
+                href="${ctx}/app/scheduling?section=availability">All rooms</a>
+            <c:forEach var="room" items="${page.rooms}">
+                <c:if test="${room.active}">
+                    <a class="room-chip${page.selectedRoomId == room.id ? ' room-chip-active' : ''}"
+                        href="${ctx}/app/scheduling?section=availability&amp;room=${room.id}">
+                        <c:out value="${room.code}" />
+                    </a>
+                </c:if>
+            </c:forEach>
+        </nav>
 
         <c:if test="${page.noRoomAvailable}">
             <p class="empty">No room is available for that range.</p>
@@ -245,6 +266,11 @@
                                     <span class="cal-class">
                                         <c:out value="${block.occupantLabel}" />
                                     </span>
+                                    <c:if test="${not empty block.courseLabel}">
+                                        <span class="cal-class">
+                                            <c:out value="${block.courseLabel}" />
+                                        </span>
+                                    </c:if>
                                 </div>
                             </c:forEach>
                         </div>
