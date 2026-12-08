@@ -21,4 +21,18 @@ public interface AuthenticationService
      * @return the account when the login is valid, or an empty result when it is not
      */
     Optional<UserAccount> authenticate(String username, String rawPassword);
+
+    /**
+     * Checks credentials and applies the shared login throttle.
+     *
+     * <p>Browser and API callers must use this method so a lockout applies to
+     * both entry points. The password is checked with {@link #authenticate};
+     * failures are counted under the username and the client address.</p>
+     *
+     * @param username login name
+     * @param rawPassword plain password from the user
+     * @param clientAddress address of the caller, may be {@code null} in tests
+     * @return the outcome of the attempt
+     */
+    LoginResult login(String username, String rawPassword, String clientAddress);
 }

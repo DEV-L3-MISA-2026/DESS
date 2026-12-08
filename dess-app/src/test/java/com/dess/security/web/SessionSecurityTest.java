@@ -1,6 +1,7 @@
 package com.dess.security.web;
 
 import com.dess.security.application.AuthenticationService;
+import com.dess.security.application.LoginResult;
 import com.dess.security.domain.Role;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.web.controller.AuthResource;
@@ -80,7 +81,20 @@ class SessionSecurityTest {
     void login_rotates_session_id_against_fixation() {
         // Service d'authentification fictif qui accepte "admin" / "admin123"
         UserAccount user = new UserAccount("u-1", "admin", "Admin", "hash", true, Set.of(new Role("ADMIN", "Admin", Set.of())));
-        AuthenticationService authService = (username, password) -> Optional.of(user);
+        AuthenticationService authService = new AuthenticationService()
+        {
+            @Override
+            public Optional<UserAccount> authenticate(String username, String password)
+            {
+                return Optional.of(user);
+            }
+
+            @Override
+            public LoginResult login(String username, String password, String clientAddress)
+            {
+                return LoginResult.success(user);
+            }
+        };
 
         AuthResource resource = new AuthResource(authService, fakeRequest);
         try {
@@ -97,7 +111,20 @@ class SessionSecurityTest {
 
     @Test
     void logout_invalidates_session() {
-        AuthenticationService authService = (username, password) -> Optional.empty();
+        AuthenticationService authService = new AuthenticationService()
+        {
+            @Override
+            public Optional<UserAccount> authenticate(String username, String password)
+            {
+                return Optional.empty();
+            }
+
+            @Override
+            public LoginResult login(String username, String password, String clientAddress)
+            {
+                return LoginResult.invalid();
+            }
+        };
 
         AuthResource resource = new AuthResource(authService, fakeRequest);
         try {

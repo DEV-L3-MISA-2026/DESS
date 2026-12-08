@@ -30,6 +30,7 @@ public class SecurityFilter implements Filter
     private static final String JOIN_PATH = "/join";
     private static final String LOGOUT_PATH = "/logout";
     private static final String HEALTH_PATH = "/api/health";
+    private static final String LANGUAGE_PATH = "/language";
     private static final String SECURITY_AREA = "/app/security";
     private static final String JSON_401 =
             "{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\"}";
@@ -197,6 +198,7 @@ public class SecurityFilter implements Filter
         return path.equals(LOGIN_PATH)
                 || path.equals(LOGIN_API_PATH)
                 || path.equals(JOIN_PATH)
+                || path.equals(LANGUAGE_PATH)
                 || path.equals(HEALTH_PATH)
                 || path.startsWith("/assets/")
                 || path.equals("/favicon.ico");

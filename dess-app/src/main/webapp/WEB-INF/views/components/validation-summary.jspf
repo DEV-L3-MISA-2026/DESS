@@ -10,7 +10,7 @@
 </c:if>
 <c:if test="${summaryCount > 0}">
     <div class="flash error" role="alert" tabindex="-1" id="validation-summary">
-        <strong>Check the highlighted fields.</strong>
+        <strong><fmt:message key="common.validationSummary"/></strong>
         <ul>
             <c:forEach var="entry" items="${validationErrors}">
                 <c:if test="${entry.key != 'form'}">

@@ -2,6 +2,7 @@ package com.dess.platform.web;
 
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
+import com.dess.shared.i18n.Messages;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -18,7 +19,12 @@ import java.util.UUID;
  */
 public final class AssessmentPresentation
 {
-    /** Label shown when the stored assessment id has no matching definition. */
+    /**
+     * English label shown when the stored assessment id has no matching definition.
+     *
+     * <p>Kept as a constant for callers that need a stable value. The page uses the
+     * translated {@link Messages#get(String, Object...)} lookup instead.</p>
+     */
     public static final String UNKNOWN_LABEL = "Unknown assessment";
 
     private AssessmentPresentation()
@@ -58,7 +64,7 @@ public final class AssessmentPresentation
         Objects.requireNonNull(assessmentId, "assessmentId is required");
         Objects.requireNonNull(labels, "labels is required");
 
-        return labels.getOrDefault(assessmentId, UNKNOWN_LABEL);
+        return labels.getOrDefault(assessmentId, Messages.get("assessments.unknown"));
     }
 
     /**
@@ -72,9 +78,9 @@ public final class AssessmentPresentation
 
         return switch (type)
         {
-            case EXAM -> "Exam";
-            case TEST -> "Test";
-            case PRACTICAL -> "Practical";
+            case EXAM -> Messages.get("assessment.type.exam");
+            case TEST -> Messages.get("assessment.type.test");
+            case PRACTICAL -> Messages.get("assessment.type.practical");
         };
     }
 }

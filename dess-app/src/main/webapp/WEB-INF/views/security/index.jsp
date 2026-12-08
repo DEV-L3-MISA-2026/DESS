@@ -56,7 +56,7 @@
 </style>
 
 <div class="security-simple">
-    <h2>Invite by email</h2>
+    <h2><fmt:message key="security.inviteTitle"/></h2>
 
     <c:if test="${not empty page.inviteErrors.form}">
         <p class="error"><c:out value="${page.inviteErrors.form}"/></p>
@@ -66,40 +66,40 @@
         <input type="hidden" name="csrfToken" value="${csrfToken}">
         <input type="hidden" name="action" value="invite">
 
-        <label for="invite-email">Email address</label>
+        <label for="invite-email"><fmt:message key="security.email"/></label>
         <input id="invite-email" name="email" type="email" required
                value="<c:out value='${page.inviteForm.email}'/>">
 
-        <label for="invite-role">Role</label>
+        <label for="invite-role"><fmt:message key="security.role"/></label>
         <select id="invite-role" name="role" required>
             <c:forEach var="role" items="${page.inviteRoles}">
                 <option value="${role.value}" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
             </c:forEach>
         </select>
 
-        <button type="submit">Create invite link</button>
+        <button type="submit"><fmt:message key="security.createInvite"/></button>
     </form>
 
     <c:if test="${not empty page.newInvite}">
-        <h2>Invitation link</h2>
-        <p>Email: <c:out value="${page.newInvite.email}"/></p>
-        <label for="invitation-link">Invitation link</label>
+        <h2><fmt:message key="security.invitationLink"/></h2>
+        <p><fmt:message key="security.emailLabel"/> <c:out value="${page.newInvite.email}"/></p>
+        <label for="invitation-link"><fmt:message key="security.invitationLink"/></label>
         <input id="invitation-link" type="text" readonly
                value="<c:out value='${page.newInvite.joinUrl}'/>" size="70">
     </c:if>
 
-    <h2>People with access</h2>
+    <h2><fmt:message key="security.accountsTitle"/></h2>
     <c:choose>
         <c:when test="${empty page.accounts}">
-            <p>No account exists.</p>
+            <p><fmt:message key="empty.accounts.title"/></p>
         </c:when>
         <c:otherwise>
             <table>
                 <thead>
                 <tr>
-                    <th>Account</th>
-                    <th>Roles</th>
-                    <th>Status</th>
+                    <th><fmt:message key="security.account"/></th>
+                    <th><fmt:message key="security.roles"/></th>
+                    <th><fmt:message key="security.status"/></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -118,21 +118,21 @@
         </c:otherwise>
     </c:choose>
 
-    <h2>Invitations</h2>
+    <h2><fmt:message key="security.invitationsTitle"/></h2>
     <c:choose>
         <c:when test="${empty page.invitations}">
-            <p>No invitation yet.</p>
+            <p><fmt:message key="empty.invitations.title"/></p>
         </c:when>
         <c:otherwise>
             <table>
                 <thead>
                 <tr>
-                    <th>Email</th>
-                    <th>Role</th>
-                    <th>Created</th>
-                    <th>Expires</th>
-                    <th>Status</th>
-                    <th>Action</th>
+                    <th><fmt:message key="security.email"/></th>
+                    <th><fmt:message key="security.role"/></th>
+                    <th><fmt:message key="security.created"/></th>
+                    <th><fmt:message key="security.expires"/></th>
+                    <th><fmt:message key="security.status"/></th>
+                    <th><fmt:message key="security.action"/></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -150,7 +150,7 @@
                                     <input type="hidden" name="action" value="revoke">
                                     <input type="hidden" name="invitationId"
                                            value="<c:out value='${invitation.id}'/>">
-                                    <button type="submit">Revoke</button>
+                                    <button type="submit"><fmt:message key="security.revoke"/></button>
                                 </form>
                             </c:if>
                         </td>
@@ -161,7 +161,7 @@
         </c:otherwise>
     </c:choose>
 
-    <h2>Create an account</h2>
+    <h2><fmt:message key="security.createAccountTitle"/></h2>
 
     <c:if test="${not empty page.accountErrors.form}">
         <p class="error"><c:out value="${page.accountErrors.form}"/></p>
@@ -171,25 +171,25 @@
         <input type="hidden" name="csrfToken" value="${csrfToken}">
         <input type="hidden" name="action" value="createAccount">
 
-        <label for="account-username">Username</label>
+        <label for="account-username"><fmt:message key="security.username"/></label>
         <input id="account-username" name="username" type="text" required
                value="<c:out value='${page.accountForm.username}'/>">
 
-        <label for="account-displayName">Display name</label>
+        <label for="account-displayName"><fmt:message key="security.displayName"/></label>
         <input id="account-displayName" name="displayName" type="text" required
                value="<c:out value='${page.accountForm.displayName}'/>">
 
-        <label for="account-role">Role</label>
+        <label for="account-role"><fmt:message key="security.role"/></label>
         <select id="account-role" name="role" required>
             <c:forEach var="role" items="${page.accountRoles}">
                 <option value="${role.value}" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
             </c:forEach>
         </select>
 
-        <label for="account-password">Initial password</label>
+        <label for="account-password"><fmt:message key="security.initialPassword"/></label>
         <input id="account-password" name="password" type="password" required minlength="6">
 
-        <button type="submit">Create account</button>
+        <button type="submit"><fmt:message key="security.createAccount"/></button>
     </form>
 </div>
 

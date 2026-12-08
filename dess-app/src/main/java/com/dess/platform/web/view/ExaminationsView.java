@@ -1,15 +1,15 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.Locale;
 
 /** Read-only exam timetable for one day, grouped by room. */
 public final class ExaminationsView implements PageView
 {
-    private static final DateTimeFormatter DAY_LABEL =
-            DateTimeFormatter.ofPattern("EEEE, d MMMM yyyy", Locale.ENGLISH);
+    private static final String DAY_PATTERN = "EEEE, d MMMM yyyy";
 
     private final PageChrome chrome;
     private final LocalDate day;
@@ -27,26 +27,31 @@ public final class ExaminationsView implements PageView
      */
     public ExaminationsView(LocalDate day, List<TimetableRoomGroup> groups)
     {
-        this.chrome = PageChrome.builder("Examinations", "Exam sessions", "examinations",
+        this.chrome = PageChrome.builder(Messages.get("examinations.title"),
+                        Messages.get("examinations.context"), "examinations",
                         "/WEB-INF/views/examinations/index.jsp")
-                .description("Exam timetable for one day, grouped by room. Times are "
-                        + "in UTC. Sessions are created on the management page.")
-                .breadcrumb("Overview", "/app")
-                .headerAction("Manage sessions", "/app/exam-sessions")
+                .description(Messages.get("examinations.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .headerAction(Messages.get("examinations.manageSessions"), "/app/exam-sessions")
                 .build();
         this.day = day;
-        this.dayLabel = day.format(DAY_LABEL);
+        this.dayLabel = day.format(DateTimeFormatter.ofPattern(DAY_PATTERN,
+                Messages.current()));
         this.dayValue = day.toString();
         this.previousDayValue = day.minusDays(1).toString();
         this.nextDayValue = day.plusDays(1).toString();
         this.groups = List.copyOf(groups);
         int sessions = groups.stream().mapToInt(group -> group.getSessions().size()).sum();
-        this.countLabel = Views.count(sessions, "session", "sessions")
-                + " in " + Views.count(groups.size(), "room", "rooms")
-                + " on " + dayLabel + ". Times are in UTC.";
-        this.sessionsEmpty = EmptyState.withAction("No exam session on " + dayLabel + ".",
-                "No session starts on this day. Pick another day or schedule a session.",
-                "Manage sessions", "/app/exam-sessions");
+        String sessionCount = Messages.count(sessions,
+                "examinations.sessionCount.one", "examinations.sessionCount.many");
+        String roomCount = Messages.count(groups.size(),
+                "examinations.roomCount.one", "examinations.roomCount.many");
+        this.countLabel = Messages.get("examinations.count", sessionCount, roomCount,
+                dayLabel);
+        this.sessionsEmpty = EmptyState.withAction(
+                Messages.get("empty.examinations.title", dayLabel),
+                Messages.get("empty.examinations.message"),
+                Messages.get("examinations.manageSessions"), "/app/exam-sessions");
     }
 
     @Override

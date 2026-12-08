@@ -1,4 +1,4 @@
-package com.dess.people.application.infrastructure;
+package com.dess.people.infrastructure.persistence;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

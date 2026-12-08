@@ -30,6 +30,7 @@ import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 /**
  * @brief Management page for exam sessions.
@@ -90,7 +91,8 @@ public class ExamSessionsServlet extends HttpServlet
             case "createSession" -> createSession(request, response);
             case "assignInvigilators" -> assignInvigilators(request, response);
             case "cancelSession" -> cancelSession(request, response);
-            default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
+            default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("error.unknownAction"));
         }
     }
 
@@ -113,7 +115,7 @@ public class ExamSessionsServlet extends HttpServlet
 
             if (startsAt != null && endsAt != null && !startsAt.isBefore(endsAt))
             {
-                errors.put("endsAt", "The end must be after the start.");
+                errors.put("endsAt", Messages.get("examSessions.endAfterStart"));
             }
 
             if (!errors.isEmpty())
@@ -126,18 +128,19 @@ public class ExamSessionsServlet extends HttpServlet
             ExamSession session = examSessionService.create(assessmentId, roomId,
                     startsAt, endsAt, invigilators,
                     Web.currentUser(request).getUsername());
-            Web.flash(request, "success", "Exam session " + session.id() + " was scheduled.");
+            Web.flash(request, "success",
+                    Messages.get("examSessions.scheduled", session.id()));
             Web.redirect(request, response, LIST_PATH);
         }
         catch (ExamSessionConflictException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors, Web.form(), Map.of(),
                     Map.of());
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors, Web.form(), Map.of(),
                     Map.of());
         }
@@ -163,18 +166,18 @@ public class ExamSessionsServlet extends HttpServlet
             }
 
             examSessionService.withInvigilators(sessionId, invigilators);
-            Web.flash(request, "success", "Invigilators were updated.");
+            Web.flash(request, "success", Messages.get("examSessions.invigilatorsUpdated"));
             Web.redirect(request, response, LIST_PATH);
         }
         catch (ExamSessionConflictException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, Web.form(), Map.of(), form, errors,
                     Map.of());
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, Web.form(), Map.of(), form, errors,
                     Map.of());
         }
@@ -198,11 +201,12 @@ public class ExamSessionsServlet extends HttpServlet
         try
         {
             examSessionService.cancel(sessionId, Web.currentUser(request).getUsername());
-            Web.flash(request, "success", "Exam session " + sessionId + " was cancelled.");
+            Web.flash(request, "success",
+                    Messages.get("examSessions.cancelledMessage", sessionId));
         }
         catch (IllegalArgumentException exception)
         {
-            Web.flash(request, "error", exception.getMessage());
+            Web.flash(request, "error", ErrorMessages.of(exception));
         }
 
         Web.redirect(request, response, LIST_PATH);
@@ -218,7 +222,7 @@ public class ExamSessionsServlet extends HttpServlet
     {
         if (value == null || value.isBlank())
         {
-            errors.put(field, "Enter the " + label + " date and time.");
+            errors.put(field, Messages.get("examSessions." + label + "Required"));
             return null;
         }
         try
@@ -227,7 +231,7 @@ public class ExamSessionsServlet extends HttpServlet
         }
         catch (DateTimeParseException exception)
         {
-            errors.put(field, "Use the format yyyy-MM-ddTHH:mm.");
+            errors.put(field, Messages.get("examSessions.dateFormat"));
             return null;
         }
     }
@@ -257,19 +261,19 @@ public class ExamSessionsServlet extends HttpServlet
                 }
                 if (peopleService.findById(personId).isEmpty())
                 {
-                    errors.put(field, "No person exists with id " + personId + ".");
+                    errors.put(field, Messages.get("examSessions.personMissing", personId));
                     continue;
                 }
                 if (ids.contains(personId))
                 {
-                    errors.put(field, "A person cannot be twice in the same session.");
+                    errors.put(field, Messages.get("examSessions.personTwice"));
                     continue;
                 }
                 ids.add(personId);
             }
             catch (NumberFormatException exception)
             {
-                errors.put(field, "Enter person ids as whole numbers separated by commas.");
+                errors.put(field, Messages.get("examSessions.personIds"));
             }
         }
 
@@ -307,14 +311,16 @@ public class ExamSessionsServlet extends HttpServlet
                                 assessmentLabels),
                         Web.moment(session.startsAt()),
                         Web.moment(session.endsAt()),
-                        roomLabels.getOrDefault(session.roomId(), "Unknown room"),
+                        roomLabels.getOrDefault(session.roomId(),
+                                Messages.get("examSessions.unknownRoom")),
                         session.candidatePersonIds().size(),
                         String.join(", ", session.invigilatorPersonIds()
                                 .stream().map(String::valueOf).toList()),
                         session.createdBy(),
                         session.isCancelled()
-                                ? "Cancelled by " + session.cancelledBy() + " on "
-                                        + Web.moment(session.cancelledAt()) + " UTC"
+                                ? Messages.get("examSessions.cancelledBy",
+                                        session.cancelledBy(),
+                                        Web.moment(session.cancelledAt()))
                                 : "",
                         session.isCancelled()))
                 .toList();

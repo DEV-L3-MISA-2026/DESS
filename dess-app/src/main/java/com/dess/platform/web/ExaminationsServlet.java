@@ -25,6 +25,7 @@ import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 /**
  * Exam timetable for one day, grouped by room.
@@ -72,7 +73,8 @@ public class ExaminationsServlet extends HttpServlet
                 .map(session -> new SessionRow(
                         Web.moment(session.startsAt()),
                         Web.moment(session.endsAt()),
-                        roomLabels.getOrDefault(session.roomId(), "Unknown room"),
+                        roomLabels.getOrDefault(session.roomId(),
+                                Messages.get("examinations.unknownRoom")),
                         session.candidatePersonIds().size(),
                         session.invigilatorPersonIds().size()))
                 .collect(Collectors.groupingBy(SessionRow::getRoom,

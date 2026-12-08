@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 
@@ -42,7 +44,8 @@ public final class GroupsView implements PageView
         this.enrollErrors = Map.copyOf(enrollErrors);
         this.leaveForm = Map.copyOf(leaveForm);
         this.leaveErrors = Map.copyOf(leaveErrors);
-        this.groupCountLabel = Views.count(groups.size(), "group", "groups") + ".";
+        this.groupCountLabel = Messages.count(groups.size(),
+                "academic.groupCount.one", "academic.groupCount.many");
         this.groupsEmpty = EmptyState.of("No group yet.",
                 "Create the first group for an academic period.");
     }

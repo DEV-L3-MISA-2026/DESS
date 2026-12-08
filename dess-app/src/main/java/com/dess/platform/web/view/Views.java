@@ -74,24 +74,4 @@ public final class Views
 
         return contextPath + href;
     }
-
-    /**
-     * Pluralises a row count.
-     *
-     * @param count number of rows
-     * @param singular noun for one row
-     * @param plural noun for zero or many rows
-     * @return the count and the matching noun, for example {@code 1 record} or
-     *         {@code 3 records}
-     * @throws IllegalArgumentException when the count is negative
-     */
-    public static String count(int count, String singular, String plural)
-    {
-        if (count < 0)
-        {
-            throw new IllegalArgumentException("count must not be negative");
-        }
-
-        return count + " " + (count == 1 ? singular : plural);
-    }
 }

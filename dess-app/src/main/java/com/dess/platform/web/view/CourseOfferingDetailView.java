@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -46,7 +48,8 @@ public final class CourseOfferingDetailView implements PageView
         this.canWrite = canWrite;
         this.sessionForm = Map.copyOf(sessionForm);
         this.sessionErrors = Map.copyOf(sessionErrors);
-        this.sessionCountLabel = Views.count(sessions.size(), "session", "sessions") + ".";
+        this.sessionCountLabel = Messages.count(sessions.size(),
+                "academic.sessionCount.one", "academic.sessionCount.many");
         this.sessionsEmpty = EmptyState.of("No session yet.",
                 "Schedule the first teaching session for this offering.");
     }

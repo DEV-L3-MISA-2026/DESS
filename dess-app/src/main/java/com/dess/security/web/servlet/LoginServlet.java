@@ -1,10 +1,10 @@
 package com.dess.security.web.servlet;
 
 import com.dess.security.application.AuthenticationService;
+import com.dess.security.application.LoginResult;
 import com.dess.security.application.UserManagementService;
-import com.dess.security.application.impl.LoginThrottle;
-import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
+import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -14,7 +14,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
-import java.util.Optional;
 
 /**
  * Sign-in page and form handler.
@@ -30,9 +29,6 @@ public class LoginServlet extends HttpServlet
 
     @Inject
     private AuthenticationService authenticationService;
-
-    @Inject
-    private LoginThrottle loginThrottle;
 
     @Inject
     private UserManagementService userManagementService;
@@ -64,44 +60,27 @@ public class LoginServlet extends HttpServlet
         String username = trim(request.getParameter("username"));
         String password = request.getParameter("password");
         String next = safeNext(request, request.getParameter("next"));
-        String key = throttleKey(request, username);
 
         request.setAttribute("username", username);
         request.setAttribute("next", next);
 
-        if (loginThrottle.isBlocked(key))
+        LoginResult result = authenticationService.login(username, password,
+                request.getRemoteAddr());
+
+        switch (result.status())
         {
-            showError(request, response, 429,
-                    "Too many failed attempts. Wait five minutes and try again.");
-            return;
+            case BLOCKED -> showError(request, response, 429,
+                    Messages.get("login.tooMany"));
+            case MISSING -> showError(request, response,
+                    HttpServletResponse.SC_BAD_REQUEST, Messages.get("login.required"));
+            case INVALID -> showError(request, response,
+                    HttpServletResponse.SC_UNAUTHORIZED, Messages.get("login.invalid"));
+            case SUCCESS ->
+            {
+                SessionUser.establish(request, result.account());
+                response.sendRedirect(next);
+            }
         }
-
-        if (username == null || username.isEmpty() || password == null || password.isEmpty())
-        {
-            showError(request, response, HttpServletResponse.SC_BAD_REQUEST,
-                    "Enter your username and password.");
-            return;
-        }
-
-        Optional<UserAccount> account = authenticationService.authenticate(username, password);
-
-        if (account.isEmpty())
-        {
-            loginThrottle.recordFailure(key);
-            showError(request, response, HttpServletResponse.SC_UNAUTHORIZED,
-                    "The username or password is incorrect.");
-            return;
-        }
-
-        loginThrottle.recordSuccess(key);
-
-        HttpSession session = request.getSession(true);
-
-        // Prevent session fixation: the identifier issued before login must not stay.
-        request.changeSessionId();
-        session.setAttribute(SessionUser.SESSION_ATTRIBUTE, SessionUser.from(account.get()));
-
-        response.sendRedirect(next);
     }
 
     private void showError(HttpServletRequest request, HttpServletResponse response,
@@ -119,13 +98,6 @@ public class LoginServlet extends HttpServlet
         return session == null
                 ? null
                 : (SessionUser) session.getAttribute(SessionUser.SESSION_ATTRIBUTE);
-    }
-
-    private static String throttleKey(HttpServletRequest request, String username)
-    {
-        String name = username == null ? "" : username.trim().toLowerCase();
-
-        return name + "|" + request.getRemoteAddr();
     }
 
     /**

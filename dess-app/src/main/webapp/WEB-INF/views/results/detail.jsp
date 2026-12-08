@@ -6,46 +6,46 @@
 <section class="panel" aria-labelledby="result-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="result-title">Stored result</h2>
-            <p class="panel-note">This is the value the server saved. A correction never
-            rewrites the earlier value; it adds an entry to the trail below.</p>
+            <h2 class="section-title" id="result-title"><fmt:message key="results.detail.stored"/></h2>
+            <p class="panel-note"><fmt:message key="results.detail.storedNote"/></p>
         </div>
     </div>
 
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Stored result">
+    <fmt:message key="results.detail.stored" var="storedLabel"/>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="${storedLabel}">
         <table>
             <tbody>
             <tr>
-                <th scope="row">Assessment</th>
+                <th scope="row"><fmt:message key="assessments.listTitle"/></th>
                 <td><c:out value="${page.assessmentTitle}"/></td>
             </tr>
             <tr>
-                <th scope="row">Candidate</th>
+                <th scope="row"><fmt:message key="results.candidate"/></th>
                 <td>
                     <span class="identity">
                         <strong><c:out value="${page.studentName}"/></strong>
-                        <span>Person <c:out value="${page.studentPersonId}"/></span>
+                        <span><fmt:message key="results.entry.personLabel"/> <c:out value="${page.studentPersonId}"/></span>
                     </span>
                 </td>
             </tr>
             <tr>
-                <th scope="row">Status</th>
+                <th scope="row"><fmt:message key="results.status"/></th>
                 <td>
                     <c:set var="badge" value="${page.status}"/>
                     <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                 </td>
             </tr>
             <tr>
-                <th scope="row">Score</th>
+                <th scope="row"><fmt:message key="results.detail.score"/></th>
                 <td><c:out value="${page.scoreLabel}"/></td>
             </tr>
             <tr>
-                <th scope="row">Entered</th>
-                <td><span class="mono"><c:out value="${page.enteredAt}"/></span> UTC by
+                <th scope="row"><fmt:message key="results.detail.entered"/></th>
+                <td><span class="mono"><c:out value="${page.enteredAt}"/></span> <fmt:message key="results.detail.utcBy"/>
                     <c:out value="${page.enteredBy}"/></td>
             </tr>
             <tr>
-                <th scope="row">Last updated</th>
+                <th scope="row"><fmt:message key="results.detail.lastUpdated"/></th>
                 <td><span class="mono"><c:out value="${page.updatedAt}"/></span> UTC</td>
             </tr>
             </tbody>
@@ -56,25 +56,25 @@
 <section class="panel" aria-labelledby="trail-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="trail-title">Correction trail</h2>
-            <p class="panel-note">Oldest first. The first previous value is the mark
-            that was entered before any correction.</p>
+            <h2 class="section-title" id="trail-title"><fmt:message key="results.detail.trail"/></h2>
+            <p class="panel-note"><fmt:message key="results.detail.trailNote"/></p>
         </div>
     </div>
 
     <c:choose>
         <c:when test="${empty page.corrections}">
-            <p class="empty">No correction has been recorded for this result.</p>
+            <p class="empty"><fmt:message key="results.detail.noCorrection"/></p>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Correction trail">
+            <fmt:message key="results.detail.trail" var="trailLabel"/>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="${trailLabel}">
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col">Corrected (UTC)</th>
-                        <th scope="col">Corrected by</th>
-                        <th scope="col">Previous result</th>
-                        <th scope="col">New result</th>
+                        <th scope="col"><fmt:message key="results.detail.correctedAt"/></th>
+                        <th scope="col"><fmt:message key="results.detail.correctedBy"/></th>
+                        <th scope="col"><fmt:message key="results.detail.previous"/></th>
+                        <th scope="col"><fmt:message key="results.detail.new"/></th>
                     </tr>
                     </thead>
                     <tbody>

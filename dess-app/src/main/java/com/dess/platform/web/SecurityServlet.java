@@ -23,6 +23,7 @@ import com.dess.security.domain.PasswordPolicy;
 import com.dess.security.domain.Role;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -80,7 +81,7 @@ public class SecurityServlet extends HttpServlet
             case "invite" -> invite(request, response);
             case "revoke" -> revoke(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "Unknown security action.");
+                    Messages.get("security.unknownAction"));
         }
     }
 
@@ -93,20 +94,20 @@ public class SecurityServlet extends HttpServlet
 
         if (email.isEmpty())
         {
-            errors.put("invite-email", "Enter an email address.");
+            errors.put("invite-email", Messages.get("security.emailRequired"));
         }
         else if (email.length() > UserAccount.MAX_USERNAME_LENGTH)
         {
-            errors.put("invite-email", "Use 100 characters or fewer.");
+            errors.put("invite-email", Messages.get("security.max100"));
         }
         else if (!EmailAddress.isValid(email))
         {
-            errors.put("invite-email", "Enter a valid email address.");
+            errors.put("invite-email", Messages.get("security.emailInvalid"));
         }
 
         if (form.get("role").isBlank())
         {
-            errors.put("invite-role", "Choose a role.");
+            errors.put("invite-role", Messages.get("security.chooseRoleError"));
         }
 
         if (!errors.isEmpty())
@@ -121,12 +122,12 @@ public class SecurityServlet extends HttpServlet
                     form.get("email"), form.get("role"),
                     Web.currentUser(request).getUsername());
             Web.flash(request, "success",
-                    "Invitation created for " + invitation.email() + ".");
+                    Messages.get("security.inviteCreated", invitation.email()));
             Web.redirect(request, response, LIST_PATH + "?invite=" + invitation.id());
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors, Web.form(), Map.of());
         }
     }
@@ -139,19 +140,19 @@ public class SecurityServlet extends HttpServlet
         if (id.isBlank())
         {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "The invitation identifier is missing.");
+                    Messages.get("security.missingInvitationId"));
             return;
         }
 
         try
         {
             invitationService.revoke(id);
-            Web.flash(request, "success", "The invitation was revoked.");
+            Web.flash(request, "success", Messages.get("security.invitationRevoked"));
             Web.redirect(request, response, LIST_PATH);
         }
         catch (IllegalArgumentException exception)
         {
-            Web.flash(request, "warning", exception.getMessage());
+            Web.flash(request, "warning", Messages.get("security.revokeFailed"));
             Web.redirect(request, response, LIST_PATH);
         }
     }
@@ -172,44 +173,44 @@ public class SecurityServlet extends HttpServlet
             userManagementService.create(form.get("username"), password,
                     form.get("displayName"), Set.of(role));
             Web.flash(request, "success",
-                    "Account " + form.get("username") + " was created.");
+                    Messages.get("security.accountCreated", form.get("username")));
             Web.redirect(request, response, LIST_PATH);
         }
         catch (IllegalArgumentException exception)
         {
             if (form.get("username").isBlank())
             {
-                errors.put("account-username", "Enter a username.");
+                errors.put("account-username", Messages.get("security.usernameRequired"));
             }
             else if (form.get("username").trim().length() > UserAccount.MAX_USERNAME_LENGTH)
             {
-                errors.put("account-username", "Use 100 characters or fewer.");
+                errors.put("account-username", Messages.get("security.max100"));
             }
             if (form.get("displayName").isBlank())
             {
-                errors.put("account-displayName", "Enter a display name.");
+                errors.put("account-displayName", Messages.get("security.displayNameRequired"));
             }
             else if (form.get("displayName").trim().length()
                     > UserAccount.MAX_DISPLAY_NAME_LENGTH)
             {
-                errors.put("account-displayName", "Use 255 characters or fewer.");
+                errors.put("account-displayName", Messages.get("security.max255"));
             }
             if (password == null || password.isBlank())
             {
-                errors.put("account-password", "Enter an initial password.");
+                errors.put("account-password", Messages.get("security.passwordRequired"));
             }
             else if (password.length() < PasswordPolicy.MINIMUM_LENGTH)
             {
                 errors.put("account-password",
-                        "Use at least " + PasswordPolicy.MINIMUM_LENGTH + " characters.");
+                        Messages.get("security.passwordMin", PasswordPolicy.MINIMUM_LENGTH));
             }
             if (role.isBlank())
             {
-                errors.put("account-role", "Choose a role.");
+                errors.put("account-role", Messages.get("security.chooseRoleError"));
             }
             if (errors.isEmpty())
             {
-                errors.put("form", exception.getMessage());
+                errors.put("form", ErrorMessages.of(exception));
             }
             renderError(request, response, Web.form(), Map.of(), form, errors);
         }
@@ -227,7 +228,7 @@ public class SecurityServlet extends HttpServlet
                         account.displayName(),
                         account.roles().stream()
                                 .sorted(Comparator.comparing(Role::code))
-                                .map(Role::name)
+                                .map(role -> roleLabel(role.code()))
                                 .collect(Collectors.joining(", ")),
                         account.active()))
                 .toList();
@@ -274,7 +275,13 @@ public class SecurityServlet extends HttpServlet
 
     private static String roleLabel(String roleCode)
     {
-        return RoleCatalog.byCode(roleCode).map(Role::name).orElse(roleCode);
+        return switch (roleCode)
+        {
+            case RoleCatalog.ADMIN -> Messages.get("role.admin");
+            case RoleCatalog.PROFESSOR -> Messages.get("role.professor");
+            case RoleCatalog.STUDENT -> Messages.get("role.student");
+            default -> RoleCatalog.byCode(roleCode).map(Role::name).orElse(roleCode);
+        };
     }
 
     private static String joinUrl(HttpServletRequest request, String token)

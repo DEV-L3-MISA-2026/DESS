@@ -1,8 +1,9 @@
 <%-- Shared document head and application shell. --%>
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="${empty uiLocale ? 'fr' : uiLocale.language}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -18,7 +19,7 @@
     <script src="${ctx}/assets/js/shell.js" defer></script>
 </head>
 <body>
-<a class="dess-skip-link" href="#main-content">Skip to main content</a>
+<a class="dess-skip-link" href="#main-content"><fmt:message key="shell.skipToContent"/></a>
 <div class="dess-shell">
     <%@ include file="/WEB-INF/views/components/sidebar.jsp" %>
     <div class="dess-main">

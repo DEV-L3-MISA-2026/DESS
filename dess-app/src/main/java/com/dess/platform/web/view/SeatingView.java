@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -31,12 +33,13 @@ public final class SeatingView implements PageView
                        Map<String, String> seatForm,
                        Map<String, String> seatErrors)
     {
-        this.chrome = PageChrome.builder("Seating", "Exam sessions", "examinations",
+        this.chrome = PageChrome.builder(Messages.get("seating.title"),
+                        Messages.get("seating.context"), "examinations",
                         "/WEB-INF/views/seating/index.jsp")
-                .description("Seating list of one exam session. Print it for the room.")
-                .breadcrumb("Overview", "/app")
-                .section("Manage exam sessions", "/app/exam-sessions")
-                .headerAction("Manage sessions", "/app/exam-sessions")
+                .description(Messages.get("seating.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("examSessions.title"), "/app/exam-sessions")
+                .headerAction(Messages.get("examinations.manageSessions"), "/app/exam-sessions")
                 .writable(canWrite)
                 .build();
         this.sessionId = Objects.requireNonNull(sessionId, "sessionId is required");
@@ -45,10 +48,11 @@ public final class SeatingView implements PageView
         this.seats = List.copyOf(seats);
         this.seatForm = Map.copyOf(seatForm);
         this.seatErrors = Map.copyOf(seatErrors);
-        this.countLabel = Views.count(seats.size(), "seat", "seats")
-                + " assigned. Times are in UTC.";
-        this.seatsEmpty = EmptyState.of("No seat assigned yet.",
-                "Assign a seat to a candidate below.");
+        this.countLabel = Messages.get("seating.count",
+                Messages.count(seats.size(), "seating.seatCount.one",
+                        "seating.seatCount.many"));
+        this.seatsEmpty = EmptyState.of(Messages.get("empty.seating.title"),
+                Messages.get("empty.seating.message"));
     }
 
     @Override

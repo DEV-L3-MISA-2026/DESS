@@ -3,6 +3,9 @@ package com.dess.security.web;
 import com.dess.security.domain.Role;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
+import com.dess.shared.i18n.Messages;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
 
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -94,18 +97,18 @@ public final class SessionUser
     {
         if (hasRole(RoleCatalog.ADMIN))
         {
-            return "Administrator";
+            return Messages.get("role.admin");
         }
         if (hasRole(RoleCatalog.PROFESSOR))
         {
-            return "Professor";
+            return Messages.get("role.professor");
         }
         if (hasRole(RoleCatalog.STUDENT))
         {
-            return "Student";
+            return Messages.get("role.student");
         }
 
-        return "Member";
+        return Messages.get("role.member");
     }
 
     /**
@@ -122,6 +125,24 @@ public final class SessionUser
 
         return (parts[0].substring(0, 1) + parts[parts.length - 1].substring(0, 1))
                 .toUpperCase();
+    }
+
+    /**
+     * Stores the signed-in account in a fresh session identifier.
+     *
+     * <p>Rotating the identifier after login prevents session fixation. Both the
+     * sign-in page and the login endpoint call this method, so they cannot drift.</p>
+     *
+     * @param request current request
+     * @param account authenticated account
+     */
+    public static void establish(HttpServletRequest request, UserAccount account)
+    {
+        HttpSession session = request.getSession(true);
+
+        // Prevent session fixation: the identifier issued before login must not stay.
+        request.changeSessionId();
+        session.setAttribute(SESSION_ATTRIBUTE, from(account));
     }
 
     /**

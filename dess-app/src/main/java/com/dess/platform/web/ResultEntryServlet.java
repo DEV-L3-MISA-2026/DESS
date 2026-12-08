@@ -34,6 +34,7 @@ import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 /**
  * Bulk result entry for the candidate list of one exam session.
@@ -146,7 +147,8 @@ public class ResultEntryServlet extends HttpServlet
 
         if (rawSessionId.isEmpty())
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing session id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("results.entry.missingSession"));
             return null;
         }
 
@@ -157,20 +159,22 @@ public class ResultEntryServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid session id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("results.entry.invalidSession"));
             return null;
         }
 
         ExamSession session = examSessionService.findById(sessionId).orElse(null);
         if (session == null)
         {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Unknown session.");
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    Messages.get("results.entry.unknownSession"));
             return null;
         }
         if (session.isCancelled())
         {
             response.sendError(HttpServletResponse.SC_CONFLICT,
-                    "A cancelled session cannot receive results.");
+                    Messages.get("results.entry.cancelledSession"));
             return null;
         }
 
@@ -181,13 +185,14 @@ public class ResultEntryServlet extends HttpServlet
         }
         catch (AssessmentNotFoundException exception)
         {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Unknown assessment.");
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    Messages.get("results.entry.unknownAssessment"));
             return null;
         }
 
         String roomLabel = roomService.findById(session.roomId())
                 .map(room -> room.code() + " - " + room.name())
-                .orElse("Unknown room");
+                .orElse(Messages.get("results.unknownRoom"));
 
         return new EntryContext(session, assessment, roomLabel);
     }
@@ -227,16 +232,17 @@ public class ResultEntryServlet extends HttpServlet
             ResultEntryBatch.RowError error = outcome == null
                     ? null : outcome.errors().get(studentPersonId);
 
-            String note = existingResult == null ? "" : "Existing result.";
+            String note = existingResult == null
+                    ? "" : Messages.get("results.entry.existingResult");
             if (outcome != null)
             {
                 if (outcome.saved().contains(studentPersonId))
                 {
-                    note = "Saved.";
+                    note = Messages.get("results.entry.savedNote");
                 }
                 else if (outcome.unchanged().contains(studentPersonId))
                 {
-                    note = "No change.";
+                    note = Messages.get("results.entry.unchangedNote");
                 }
             }
 
@@ -269,7 +275,7 @@ public class ResultEntryServlet extends HttpServlet
         return peopleService.findById(studentPersonId)
                 .map(person -> (person.firstName() + " " + person.lastName()).trim())
                 .filter(name -> !name.isEmpty())
-                .orElse("Person " + studentPersonId);
+                .orElse(Messages.get("results.entry.person", studentPersonId));
     }
 
     private static String eligibilityReason(EligibilityService.Eligibility eligibility,
@@ -277,8 +283,8 @@ public class ResultEntryServlet extends HttpServlet
     {
         String reasons = EligibilityPresentation.reasonMessages(eligibility, studentPersonId);
         return reasons.isEmpty()
-                ? "This candidate is not eligible."
-                : "Not eligible: " + reasons + ".";
+                ? Messages.get("results.entry.ineligible")
+                : Messages.get("results.entry.notEligible", reasons);
     }
 
     private static List<Option> statusOptions(ResultStatus selected, boolean allowBlank)
@@ -286,7 +292,8 @@ public class ResultEntryServlet extends HttpServlet
         List<Option> options = new ArrayList<>();
         if (allowBlank)
         {
-            options.add(Option.of("", "Not entered", selected == null));
+            options.add(Option.of("", Messages.get("results.progress.notEntered"),
+                    selected == null));
         }
         options.add(Option.of(ResultStatus.SCORED.name(),
                 ResultPresentation.statusLabel(ResultStatus.SCORED),
@@ -318,17 +325,20 @@ public class ResultEntryServlet extends HttpServlet
 
     private static String sessionLabel(EntryContext context)
     {
-        return context.assessment().title() + " - " + context.roomLabel() + " - "
-                + Web.moment(context.session().startsAt()) + " to "
-                + Web.moment(context.session().endsAt()) + " UTC";
+        return Messages.get("results.entry.sessionLabel",
+                context.assessment().title(), context.roomLabel(),
+                Web.moment(context.session().startsAt()),
+                Web.moment(context.session().endsAt()));
     }
 
     private static String savedMessage(ResultEntryBatch.Outcome outcome)
     {
         int saved = outcome.saved().size();
         return saved == 0
-                ? "No result was entered or changed."
-                : "Saved " + Views.count(saved, "result", "results") + ".";
+                ? Messages.get("results.entry.nothingSaved")
+                : Messages.get("results.entry.savedMessage",
+                        Messages.count(saved, "results.entry.result.one",
+                                "results.entry.result.many"));
     }
 
     private record EntryContext(ExamSession session, Assessment assessment, String roomLabel)

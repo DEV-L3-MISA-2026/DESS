@@ -7,9 +7,31 @@
     <display-name>DESS</display-name>
 
     <!--
-        Filters are declared here rather than with annotations so their order is
-        explicit: CSRF validation runs before the authentication check.
+        Default message bundle for fmt:message. The locale itself is supplied per
+        request by LocaleFilter through the JSTL locale attribute.
     -->
+    <context-param>
+        <param-name>jakarta.servlet.jsp.jstl.fmt.localizationContext</param-name>
+        <param-value>com.dess.shared.i18n.messages</param-value>
+    </context-param>
+
+    <!--
+        Filters are declared here rather than with annotations so their order is
+        explicit: the locale is resolved first, then CSRF validation runs before
+        the authentication check.
+    -->
+    <filter>
+        <filter-name>localeFilter</filter-name>
+        <filter-class>com.dess.platform.web.filter.LocaleFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>localeFilter</filter-name>
+        <url-pattern>/*</url-pattern>
+        <dispatcher>REQUEST</dispatcher>
+        <dispatcher>FORWARD</dispatcher>
+        <dispatcher>ERROR</dispatcher>
+    </filter-mapping>
+
     <filter>
         <filter-name>csrfFilter</filter-name>
         <filter-class>com.dess.security.web.filter.CsrfFilter</filter-class>

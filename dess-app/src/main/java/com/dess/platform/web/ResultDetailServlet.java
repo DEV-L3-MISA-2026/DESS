@@ -23,6 +23,7 @@ import com.dess.platform.web.view.ResultDetailView;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 /**
  * One stored result and its correction trail.
@@ -59,7 +60,8 @@ public class ResultDetailServlet extends HttpServlet
         String rawId = Web.param(request, "id");
         if (rawId.isEmpty())
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing result id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("results.detail.missingId"));
             return;
         }
 
@@ -70,7 +72,8 @@ public class ResultDetailServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid result id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("results.detail.invalidId"));
             return;
         }
 
@@ -81,7 +84,8 @@ public class ResultDetailServlet extends HttpServlet
         }
         catch (ResultNotFoundException exception)
         {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Unknown result.");
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    Messages.get("results.detail.unknownResult"));
             return;
         }
 
@@ -94,7 +98,8 @@ public class ResultDetailServlet extends HttpServlet
         }
         catch (AssessmentNotFoundException exception)
         {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Unknown assessment.");
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    Messages.get("results.entry.unknownAssessment"));
             return;
         }
 
@@ -128,6 +133,6 @@ public class ResultDetailServlet extends HttpServlet
         return peopleService.findById(studentPersonId)
                 .map(person -> (person.firstName() + " " + person.lastName()).trim())
                 .filter(name -> !name.isEmpty())
-                .orElse("Person " + studentPersonId);
+                .orElse(Messages.get("results.entry.person", studentPersonId));
     }
 }

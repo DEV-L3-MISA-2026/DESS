@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 
@@ -31,7 +33,8 @@ public final class OfferingsView implements PageView
         this.canWrite = canWrite;
         this.offeringForm = Map.copyOf(offeringForm);
         this.offeringErrors = Map.copyOf(offeringErrors);
-        this.offeringCountLabel = Views.count(offerings.size(), "offering", "offerings") + ".";
+        this.offeringCountLabel = Messages.count(offerings.size(),
+                "academic.offeringCount.one", "academic.offeringCount.many");
         this.offeringsEmpty = EmptyState.of("No course offering yet.",
                 "Create the first offering to schedule teaching sessions.");
     }
