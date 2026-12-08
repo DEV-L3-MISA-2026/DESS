@@ -2,6 +2,8 @@ package com.dess.platform.web;
 
 import java.io.IOException;
 import java.math.BigDecimal;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -16,11 +18,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.Course;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
+import com.dess.assessment.application.UpdateAssessmentCommand;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
+import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.platform.web.view.AssessmentRow;
 import com.dess.platform.web.view.AssessmentsView;
@@ -30,24 +36,29 @@ import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
 
 /**
- * @brief Assessment definitions: list and create.
+ * @brief Assessment definitions: list, create, edit, deactivate, reactivate.
  *
- * <p>The page lists every definition with its course, type, maximum score,
- * duration and status. Creating one validates the form on the server, stores
- * the definition through the application service and then shows it on the
- * list. A failed submission returns HTTP 400 with the entered values and a
- * summary of the field errors.</p>
+ * <p>The page lists definitions with their course, type, maximum score,
+ * duration and status, filtered by the {@code type} and {@code course} URL
+ * parameters. Creation and editing happen in dialogs opened from the list;
+ * deactivation and reactivation ask for confirmation in a dialog. An
+ * assessment is never deleted: deactivation keeps existing results and
+ * stops new ones. A failed creation or edit returns HTTP 400 and reopens
+ * the dialog with the entered values and a summary of the field errors.
+ * Successful actions redirect back to the list, keeping the filters.</p>
  *
- * <p>Reading needs {@code assessment:read}; creating needs
+ * <p>Reading needs {@code assessment:read}; writing needs
  * {@code assessment:write}. Professors and students hold only the read
- * permission, so the write control is hidden and the POST is refused on the
- * server.</p>
+ * permission, so the write controls are hidden and the POST is refused on
+ * the server.</p>
  */
 @WebServlet("/app/assessments")
 public class AssessmentsServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/assessments";
     private static final String UNKNOWN_COURSE = "Unknown course";
+    private static final String UNKNOWN_GROUP = "Unknown group";
+    private static final String NO_GROUP = "No group";
     private static final BigDecimal MAXIMUM_SCORE = new BigDecimal("9999.99");
 
     @Inject
@@ -55,6 +66,9 @@ public class AssessmentsServlet extends HttpServlet
 
     @Inject
     private CourseService courseService;
+
+    @Inject
+    private StudentGroupService studentGroupService;
 
     @Inject
     private AuthorizationService authorizationService;
@@ -70,7 +84,9 @@ public class AssessmentsServlet extends HttpServlet
         }
 
         Web.exposeFlash(request);
-        showPage(request, response, Web.form(), Map.of());
+        showPage(request, response, Web.form(), Map.of(), Web.form(), Map.of(),
+                Web.param(request, "type"), Web.param(request, "course"),
+                Web.param(request, "group"));
     }
 
     @Override
@@ -87,69 +103,204 @@ public class AssessmentsServlet extends HttpServlet
 
         String action = Web.param(request, "action");
 
-        if (!"createAssessment".equals(action))
+        switch (action)
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
-            return;
+            case "createAssessment" -> createAssessment(request, response);
+            case "updateAssessment" -> updateAssessment(request, response);
+            case "deactivateAssessment" -> changeActive(request, response, false);
+            case "reactivateAssessment" -> changeActive(request, response, true);
+            default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "Unknown action.");
         }
-
-        createAssessment(request, response);
     }
 
     private void createAssessment(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "courseId", "title", "type",
-                "maximumScore", "durationMinutes");
+        Map<String, String> form = Web.form(request, "courseId", "studentGroupId",
+                "title", "type", "maximumScore", "durationMinutes");
         Map<String, String> errors = Web.errors();
-
-        UUID courseId = parseCourseId(form.get("courseId"), errors);
-        String title = form.get("title");
-        if (title.isBlank())
-        {
-            errors.put("title", "Enter a title.");
-        }
-        else if (title.length() > 200)
-        {
-            errors.put("title", "Use at most 200 characters.");
-        }
-        AssessmentType type = parseType(form.get("type"), errors);
-        BigDecimal maximumScore = parseMaximumScore(form.get("maximumScore"), errors);
-        Integer durationMinutes = parseDuration(form.get("durationMinutes"), errors);
+        ParsedDefinition parsed = parseDefinition(form, errors, "");
 
         if (!errors.isEmpty())
         {
-            renderError(request, response, form, errors);
+            renderCreateError(request, response, form, errors);
             return;
         }
 
         try
         {
             Assessment assessment = assessmentService.create(new CreateAssessmentCommand(
-                    courseId, title, type, maximumScore, durationMinutes));
+                    parsed.courseId(), parsed.studentGroupId(), form.get("title"),
+                    parsed.type(), parsed.maximumScore(), parsed.durationMinutes()));
             Web.flash(request, "success", "Assessment \"" + assessment.title()
                     + "\" was created.");
-            Web.redirect(request, response, LIST_PATH);
+            redirectToList(request, response);
         }
         catch (InvalidAssessmentException exception)
         {
-            errors.put("form", "The selected course no longer exists. Choose another course.");
-            renderError(request, response, form, errors);
+            String message = exception.getMessage() == null ? "" : exception.getMessage();
+            if (message.startsWith("student group not found"))
+            {
+                errors.put("studentGroupId",
+                        "The selected class group no longer exists. Choose another group.");
+            }
+            else
+            {
+                errors.put("form",
+                        "The selected course no longer exists. Choose another course.");
+            }
+            renderCreateError(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
         {
             errors.putIfAbsent("form", exception.getMessage() == null
                     ? "The assessment could not be created."
                     : exception.getMessage());
-            renderError(request, response, form, errors);
+            renderCreateError(request, response, form, errors);
         }
     }
 
-    private static UUID parseCourseId(String value, Map<String, String> errors)
+    private void updateAssessment(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "assessmentId", "courseId",
+                "studentGroupId", "title", "type", "maximumScore", "durationMinutes");
+        Map<String, String> errors = Web.errors();
+
+        UUID assessmentId = parseAssessmentId(form.get("assessmentId"));
+        if (assessmentId == null)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "Unknown assessment.");
+            return;
+        }
+
+        ParsedDefinition parsed = parseDefinition(form, errors, "edit");
+
+        if (!errors.isEmpty())
+        {
+            renderEditError(request, response, form, errors);
+            return;
+        }
+
+        try
+        {
+            Assessment assessment = assessmentService.update(new UpdateAssessmentCommand(
+                    assessmentId, parsed.courseId(), parsed.studentGroupId(),
+                    form.get("title"), parsed.type(), parsed.maximumScore(),
+                    parsed.durationMinutes()));
+            Web.flash(request, "success", "Assessment \"" + assessment.title()
+                    + "\" was updated.");
+            redirectToList(request, response);
+        }
+        catch (AssessmentNotFoundException exception)
+        {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    "Assessment not found.");
+        }
+        catch (InvalidAssessmentException exception)
+        {
+            String message = exception.getMessage() == null ? "" : exception.getMessage();
+            if (message.startsWith("course not found"))
+            {
+                errors.put("editCourseId",
+                        "The selected course no longer exists. Choose another course.");
+            }
+            else if (message.startsWith("student group not found"))
+            {
+                errors.put("editStudentGroupId",
+                        "The selected class group no longer exists. "
+                                + "Choose another group.");
+            }
+            else
+            {
+                errors.put("editMaximumScore", message);
+            }
+            renderEditError(request, response, form, errors);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.putIfAbsent("form", exception.getMessage() == null
+                    ? "The assessment could not be updated."
+                    : exception.getMessage());
+            renderEditError(request, response, form, errors);
+        }
+    }
+
+    private void changeActive(HttpServletRequest request, HttpServletResponse response,
+                              boolean reactivate)
+            throws ServletException, IOException
+    {
+        UUID assessmentId = parseAssessmentId(Web.param(request, "assessmentId"));
+        if (assessmentId == null)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "Unknown assessment.");
+            return;
+        }
+
+        try
+        {
+            Assessment assessment = reactivate
+                    ? assessmentService.reactivate(assessmentId)
+                    : assessmentService.deactivate(assessmentId);
+            Web.flash(request, "success", "Assessment \"" + assessment.title()
+                    + (reactivate
+                            ? "\" was reactivated and accepts new results again."
+                            : "\" was deactivated. Existing results are kept."));
+            redirectToList(request, response);
+        }
+        catch (AssessmentNotFoundException exception)
+        {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    "Assessment not found.");
+        }
+    }
+
+    private record ParsedDefinition(UUID courseId, UUID studentGroupId,
+                                    AssessmentType type, BigDecimal maximumScore,
+                                    Integer durationMinutes)
+    {
+    }
+
+    /**
+     * Validates the shared definition fields. The prefix names the dialog
+     * fields: empty for creation, {@code edit} for the edit dialog, so each
+     * error key is the DOM id of its field.
+     */
+    private static ParsedDefinition parseDefinition(Map<String, String> form,
+                                                    Map<String, String> errors,
+                                                    String prefix)
+    {
+        UUID courseId = parseCourseId(form.get("courseId"), errors,
+                prefix.isEmpty() ? "courseId" : "editCourseId");
+        UUID studentGroupId = parseStudentGroupId(form.get("studentGroupId"), errors,
+                prefix.isEmpty() ? "studentGroupId" : "editStudentGroupId");
+        String title = form.get("title");
+        String titleField = prefix.isEmpty() ? "title" : "editTitle";
+        if (title.isBlank())
+        {
+            errors.put(titleField, "Enter a title.");
+        }
+        else if (title.length() > 200)
+        {
+            errors.put(titleField, "Use at most 200 characters.");
+        }
+        AssessmentType type = parseType(form.get("type"), errors,
+                prefix.isEmpty() ? "type" : "editType");
+        BigDecimal maximumScore = parseMaximumScore(form.get("maximumScore"), errors,
+                prefix.isEmpty() ? "maximumScore" : "editMaximumScore");
+        Integer durationMinutes = parseDuration(form.get("durationMinutes"), errors,
+                prefix.isEmpty() ? "durationMinutes" : "editDurationMinutes");
+        return new ParsedDefinition(courseId, studentGroupId, type, maximumScore,
+                durationMinutes);
+    }
+
+    private static UUID parseAssessmentId(String value)
     {
         if (value == null || value.isBlank())
         {
-            errors.put("courseId", "Choose a course.");
             return null;
         }
 
@@ -159,16 +310,83 @@ public class AssessmentsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("courseId", "Choose a course from the list.");
             return null;
         }
     }
 
-    private static AssessmentType parseType(String value, Map<String, String> errors)
+    private void redirectToList(HttpServletRequest request,
+                                HttpServletResponse response) throws IOException
+    {
+        String filterType = Web.param(request, "returnType");
+        String filterCourse = Web.param(request, "returnCourse");
+        String filterGroup = Web.param(request, "returnGroup");
+        StringBuilder path = new StringBuilder(LIST_PATH);
+        String separator = "?";
+        if (!filterType.isBlank())
+        {
+            path.append(separator).append("type=")
+                    .append(URLEncoder.encode(filterType, StandardCharsets.UTF_8));
+            separator = "&";
+        }
+        if (!filterCourse.isBlank())
+        {
+            path.append(separator).append("course=")
+                    .append(URLEncoder.encode(filterCourse, StandardCharsets.UTF_8));
+            separator = "&";
+        }
+        if (!filterGroup.isBlank())
+        {
+            path.append(separator).append("group=")
+                    .append(URLEncoder.encode(filterGroup, StandardCharsets.UTF_8));
+        }
+        Web.redirect(request, response, path.toString());
+    }
+
+    private static UUID parseCourseId(String value, Map<String, String> errors,
+                                      String field)
     {
         if (value == null || value.isBlank())
         {
-            errors.put("type", "Choose an assessment type.");
+            errors.put(field, "Choose a course.");
+            return null;
+        }
+
+        try
+        {
+            return UUID.fromString(value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put(field, "Choose a course from the list.");
+            return null;
+        }
+    }
+
+    /** Empty means no class group; the link is optional. */
+    private static UUID parseStudentGroupId(String value, Map<String, String> errors,
+                                            String field)
+    {
+        if (value == null || value.isBlank())
+        {
+            return null;
+        }
+        try
+        {
+            return UUID.fromString(value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put(field, "Choose a class group from the list.");
+            return null;
+        }
+    }
+
+    private static AssessmentType parseType(String value, Map<String, String> errors,
+                                            String field)
+    {
+        if (value == null || value.isBlank())
+        {
+            errors.put(field, "Choose an assessment type.");
             return null;
         }
 
@@ -178,16 +396,18 @@ public class AssessmentsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("type", "Choose an assessment type.");
+            errors.put(field, "Choose an assessment type.");
             return null;
         }
     }
 
-    private static BigDecimal parseMaximumScore(String value, Map<String, String> errors)
+    private static BigDecimal parseMaximumScore(String value,
+                                                Map<String, String> errors,
+                                                String field)
     {
         if (value == null || value.isBlank())
         {
-            errors.put("maximumScore", "Enter a maximum score.");
+            errors.put(field, "Enter a maximum score.");
             return null;
         }
 
@@ -198,34 +418,35 @@ public class AssessmentsServlet extends HttpServlet
         }
         catch (NumberFormatException exception)
         {
-            errors.put("maximumScore", "Enter a number such as 20 or 20.5.");
+            errors.put(field, "Enter a number such as 20 or 20.5.");
             return null;
         }
 
         if (score.compareTo(BigDecimal.ZERO) <= 0)
         {
-            errors.put("maximumScore", "The maximum score must be greater than zero.");
+            errors.put(field, "The maximum score must be greater than zero.");
             return null;
         }
         if (score.scale() > 2)
         {
-            errors.put("maximumScore", "Use at most two decimal places.");
+            errors.put(field, "Use at most two decimal places.");
             return null;
         }
         if (score.compareTo(MAXIMUM_SCORE) > 0)
         {
-            errors.put("maximumScore", "Use a score of at most 9999.99.");
+            errors.put(field, "Use a score of at most 9999.99.");
             return null;
         }
 
         return score;
     }
 
-    private static Integer parseDuration(String value, Map<String, String> errors)
+    private static Integer parseDuration(String value, Map<String, String> errors,
+                                         String field)
     {
         if (value == null || value.isBlank())
         {
-            errors.put("durationMinutes", "Enter a duration in minutes.");
+            errors.put(field, "Enter a duration in minutes.");
             return null;
         }
 
@@ -234,25 +455,29 @@ public class AssessmentsServlet extends HttpServlet
             int minutes = Integer.parseInt(value);
             if (minutes <= 0)
             {
-                errors.put("durationMinutes", "The duration must be greater than zero.");
+                errors.put(field, "The duration must be greater than zero.");
                 return null;
             }
             return minutes;
         }
         catch (NumberFormatException exception)
         {
-            errors.put("durationMinutes", "Enter whole minutes, for example 90.");
+            errors.put(field, "Enter whole minutes, for example 90.");
             return null;
         }
     }
 
     private void showPage(HttpServletRequest request, HttpServletResponse response,
-                          Map<String, String> form, Map<String, String> errors)
+                          Map<String, String> form, Map<String, String> errors,
+                          Map<String, String> editForm,
+                          Map<String, String> editErrors,
+                          String filterType, String filterCourse, String filterGroup)
             throws ServletException, IOException
     {
         List<Course> courses = courseService.list();
         Map<UUID, String> courseLabels = new LinkedHashMap<>();
         List<Option> courseOptions = new ArrayList<>();
+        List<Option> courseFilterOptions = new ArrayList<>();
 
         for (Course course : courses)
         {
@@ -260,23 +485,133 @@ public class AssessmentsServlet extends HttpServlet
             courseLabels.put(course.id(), label);
             courseOptions.add(Option.of(course.id().toString(), label,
                     course.id().toString().equals(form.get("courseId"))));
+            courseFilterOptions.add(Option.of(course.id().toString(), label,
+                    course.id().toString().equals(filterCourse)));
         }
 
+        List<StudentGroup> groups = studentGroupService == null
+                ? List.of() : studentGroupService.listAll();
+        Map<UUID, String> groupLabels = new LinkedHashMap<>();
+        List<Option> groupOptions = new ArrayList<>();
+        List<Option> groupFilterOptions = new ArrayList<>();
+        for (StudentGroup group : groups)
+        {
+            String label = groupLabel(group);
+            groupLabels.put(group.id(), label);
+            groupOptions.add(Option.of(group.id().toString(), label,
+                    group.id().toString().equals(form.get("studentGroupId"))));
+            groupFilterOptions.add(Option.of(group.id().toString(), label,
+                    group.id().toString().equals(filterGroup)));
+        }
+
+        AssessmentType typeFilter = parseFilterType(filterType);
+        UUID courseFilter = parseFilterCourse(filterCourse);
+        UUID groupFilter = parseFilterCourse(filterGroup);
+        boolean filtersActive = !filterType.isBlank() || !filterCourse.isBlank()
+                || !filterGroup.isBlank();
+        boolean unknownFilter = (filtersActive && !filterType.isBlank() && typeFilter == null)
+                || (filtersActive && !filterCourse.isBlank() && courseFilter == null)
+                || (filtersActive && !filterGroup.isBlank()
+                        && (groupFilter == null || !groupLabels.containsKey(groupFilter)));
+
         List<AssessmentRow> assessments = assessmentService.list().stream()
+                .filter(assessment -> !unknownFilter)
+                .filter(assessment -> typeFilter == null || assessment.type() == typeFilter)
+                .filter(assessment -> courseFilter == null
+                        || assessment.courseId().equals(courseFilter))
+                .filter(assessment -> groupFilter == null
+                        || groupFilter.equals(assessment.studentGroupId()))
                 .map(assessment -> new AssessmentRow(
+                        assessment.id().toString(),
                         assessment.title(),
+                        assessment.courseId().toString(),
                         courseLabels.getOrDefault(assessment.courseId(), UNKNOWN_COURSE),
+                        assessment.studentGroupId() == null
+                                ? "" : assessment.studentGroupId().toString(),
+                        assessment.studentGroupId() == null ? NO_GROUP
+                                : groupLabels.getOrDefault(
+                                        assessment.studentGroupId(), UNKNOWN_GROUP),
+                        assessment.type().name(),
                         AssessmentPresentation.typeLabel(assessment.type()),
                         assessment.maximumScore().toPlainString(),
+                        Integer.toString(assessment.durationMinutes()),
                         assessment.durationMinutes() + " min",
                         assessment.active(),
-                        Web.moment(assessment.createdAt())))
+                        Web.moment(assessment.createdAt()),
+                        eligibilityHref(assessment.id(), filterType, filterCourse, filterGroup)))
                 .toList();
 
-        AssessmentsView view = new AssessmentsView(assessments, courseOptions, form, errors,
-                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE));
+        AssessmentsView view = new AssessmentsView(assessments, courseOptions,
+                courseFilterOptions, groupOptions, groupFilterOptions, filterType,
+                filterCourse, filterGroup, form, errors,
+                editForm, editErrors,
+                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
+                filtersActive);
 
         Views.render(request, response, view);
+    }
+
+    private static String eligibilityHref(UUID assessmentId, String filterType,
+                                          String filterCourse, String filterGroup)
+    {
+        StringBuilder path = new StringBuilder("/app/eligibility?assessment=")
+                .append(assessmentId);
+        if (!filterType.isBlank())
+        {
+            path.append("&returnType=")
+                    .append(URLEncoder.encode(filterType, StandardCharsets.UTF_8));
+        }
+        if (!filterCourse.isBlank())
+        {
+            path.append("&returnCourse=")
+                    .append(URLEncoder.encode(filterCourse, StandardCharsets.UTF_8));
+        }
+        if (!filterGroup.isBlank())
+        {
+            path.append("&returnGroup=")
+                    .append(URLEncoder.encode(filterGroup, StandardCharsets.UTF_8));
+        }
+        return path.toString();
+    }
+
+    private static AssessmentType parseFilterType(String value)
+    {
+        if (value.isBlank())
+        {
+            return null;
+        }
+
+        try
+        {
+            return AssessmentType.valueOf(value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+    }
+
+    private static UUID parseFilterCourse(String value)
+    {
+        if (value.isBlank())
+        {
+            return null;
+        }
+
+        try
+        {
+            return UUID.fromString(value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+    }
+
+    private static String groupLabel(StudentGroup group)
+    {
+        String label = group.code() + " - " + group.name();
+        return group.active() ? label : label + " (inactive)";
     }
 
     private static String courseLabel(Course course)
@@ -286,11 +621,27 @@ public class AssessmentsServlet extends HttpServlet
         return course.active() ? label : label + " (inactive)";
     }
 
-    private void renderError(HttpServletRequest request, HttpServletResponse response,
-                             Map<String, String> form, Map<String, String> errors)
+    private void renderCreateError(HttpServletRequest request,
+                                   HttpServletResponse response,
+                                   Map<String, String> form,
+                                   Map<String, String> errors)
             throws ServletException, IOException
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        showPage(request, response, form, errors);
+        showPage(request, response, form, errors, Web.form(), Map.of(),
+                Web.param(request, "returnType"), Web.param(request, "returnCourse"),
+                Web.param(request, "returnGroup"));
+    }
+
+    private void renderEditError(HttpServletRequest request,
+                                 HttpServletResponse response,
+                                 Map<String, String> editForm,
+                                 Map<String, String> editErrors)
+            throws ServletException, IOException
+    {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        showPage(request, response, Web.form(), Map.of(), editForm, editErrors,
+                Web.param(request, "returnType"), Web.param(request, "returnCourse"),
+                Web.param(request, "returnGroup"));
     }
 }

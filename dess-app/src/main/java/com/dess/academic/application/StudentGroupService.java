@@ -10,6 +10,8 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
 import java.util.function.Predicate;
 
 /** Application service for student cohorts. */
@@ -73,6 +75,18 @@ public class StudentGroupService
         }
         return repository.save(new StudentGroup(normalizedCode, normalizedName,
                 owningUnitId, periodId));
+    }
+
+    /** Every class group, ordered by code, for selection lists. */
+    public List<StudentGroup> listAll()
+    {
+        return repository.findAll();
+    }
+
+    /** One class group by id, for labels and validation. */
+    public Optional<StudentGroup> findById(UUID id)
+    {
+        return id == null ? Optional.empty() : repository.findById(id);
     }
 
     public List<StudentGroup> listByPeriod(long periodId)

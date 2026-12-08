@@ -20,7 +20,8 @@ scope (PMP §11), so the module has no weight and no average.
 
 ## Model
 
-- `Assessment`: id (UUID), course id (UUID), title, type
+- `Assessment`: id (UUID), course id (UUID), student group id
+  (UUID, optional), title, type
   (`EXAM`, `TEST`, `PRACTICAL`), maximum score (decimal, greater
   than zero, at most two decimal places), duration in minutes
   (positive integer, see below), active flag, creation time
@@ -66,6 +67,16 @@ supply its duration.
   module, but the assessment link has not moved to an offering yet.
   Until it does, eligibility keeps using the program-enrollment
   rule, and the offering-enrollment check of #111 stays blocked.
+- The assessment may also name a class (student group), chosen in
+  the Create/Edit assessment dialog and checked through
+  `StudentGroupLookup`. The link is optional and nullable
+  (migration `V20261208_1200`): assessments created before it
+  existed carry no group, and creation is not blocked when no group
+  exists yet. Naming a group does not by itself change eligibility,
+  and it does not add session candidates; the eligibility page shows
+  the group and which students are current members of it, as
+  information. This schema/API addition was requested by Fabien and
+  is for Sergio to review in the pull request.
 - The student is a numeric person id, as in the exam session model.
   Eligibility uses `PeopleService` and `ProgramEnrollmentService`
   only. The module never reads the academic or people tables or
@@ -149,13 +160,34 @@ the replacement list. `withCandidates` only updates the session;
 candidate eligibility is checked by the assessment definitions work, not
 here.
 
-The `/app/assessments` page lists every definition with its course, type,
-maximum score, duration and status, and creates a new definition. Reading
-needs `assessment:read`; creating needs `assessment:write`, so professors
-and students see a read-only list and the server refuses their POST. A failed
-creation returns HTTP 400 with the entered values and a field-error summary.
-A created definition is stored through the application service before the
-page redirects, so it is visible after a reload.
+The `/app/assessments` page lists definitions with their course, type,
+maximum score, duration and status, filtered by type and course through the
+URL (`?type=EXAM&course=<id>`); an unknown filter value matches nothing and
+there is no period filter, because an assessment has no period link. Creation
+happens in a dialog opened by the Create assessment button, and each row
+offers Edit plus Deactivate or Reactivate. Editing opens the same kind of
+dialog, prefilled; it preserves the id, the active flag and the creation
+time, validates the course through the academic interface, and refuses a
+maximum score lower than the highest existing result, so no stored result
+ends up above the maximum. Deactivation asks for confirmation, keeps
+existing results and stops new ones; reactivation accepts new results
+again. An assessment is never deleted. Reading needs `assessment:read`;
+writing needs `assessment:write`, so professors and students see the list
+and the filters without the write buttons or the dialogs, and the server
+refuses their POST. Each row links to `/app/eligibility?assessment=<id>`
+(issue #33), a read-only page that checks every student through
+`EligibilityService.check` and shows eligible and ineligible students in
+separate tables with counts. The candidate source is all students from
+`PeopleService`, not an exam session candidate list, because sessions
+usually have no linked candidates yet; a student is shown eligible only
+when the service declares it, and ineligible rows carry the
+`EligibilityPresentation` reason sentence (issue #112 wording, reused, not
+duplicated). Prerequisites are listed as information only. The
+offering-enrollment check stays blocked on #111, so eligibility still uses
+the program-enrollment rule. A failed creation or edit returns HTTP 400 and reopens the
+dialog with the entered values and a field-error summary. A created or
+updated definition is stored through the application service before the
+page redirects, keeping the filters, so it is visible after a reload.
 
 The `/app/examinations` page stays a read-only list with a link to the
 management page. The `/app/results` page lists each session with the number
