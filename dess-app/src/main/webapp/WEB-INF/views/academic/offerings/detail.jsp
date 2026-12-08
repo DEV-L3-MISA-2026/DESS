@@ -9,17 +9,85 @@
             <p class="panel-note">
                 <strong><c:out value="${page.courseCode}"/></strong> - <c:out value="${page.courseTitle}"/>
                 · Period <c:out value="${page.academicPeriodId}"/>
-                · <c:out value="${page.sessionCountLabel}"/>
+                · <c:out value="${page.groupCountLabel}"/>
                 · <c:out value="${page.teacherCountLabel}"/>
-            </p>
-            <p class="hint">
-                Groups:
-                <c:forEach var="groupId" items="${page.groupIds}" varStatus="status">
-                    <span class="mono"><c:out value="${groupId}"/></span><c:if test="${not status.last}">, </c:if>
-                </c:forEach>
+                · <c:out value="${page.sessionCountLabel}"/>
             </p>
         </div>
     </div>
+
+    <c:if test="${page.canWrite}">
+        <h3 class="form-section-title">Assign a group</h3>
+        <c:if test="${not empty page.groupErrors.form}">
+            <div class="flash error" role="alert"><c:out value="${page.groupErrors.form}"/></div>
+        </c:if>
+        <c:set var="validationErrors" value="${page.groupErrors}"/>
+        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
+        <form method="post" action="${ctx}/app/academic/offerings" class="form-row">
+            <input type="hidden" name="csrfToken" value="${csrfToken}">
+            <input type="hidden" name="action" value="assignGroup">
+            <input type="hidden" name="offeringId" value="<c:out value='${page.offeringId}'/>">
+            <div class="field">
+                <label for="groupId">Group id <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                <input id="groupId" name="groupId" type="text" required
+                       value="<c:out value='${page.groupForm.groupId}'/>"
+                       <c:if test="${not empty page.groupErrors.groupId}">aria-invalid="true" aria-describedby="groupId-error"</c:if>>
+                <c:if test="${not empty page.groupErrors.groupId}">
+                    <p class="field-error" id="groupId-error"><c:out value="${page.groupErrors.groupId}"/></p>
+                </c:if>
+                <p class="hint">UUID of a student group from the same period.</p>
+            </div>
+            <div class="form-actions compact">
+                <button class="btn" type="submit">Assign group</button>
+            </div>
+        </form>
+    </c:if>
+
+    <c:choose>
+        <c:when test="${empty page.groups}">
+            <c:set var="emptyState" value="${page.groupsEmpty}"/>
+            <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
+        </c:when>
+        <c:otherwise>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Groups">
+                <table>
+                    <thead>
+                    <tr>
+                        <th scope="col">Group id</th>
+                        <th scope="col">Code</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Owning unit</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <c:forEach var="group" items="${page.groups}">
+                        <tr>
+                            <td class="mono"><c:out value="${group.groupId}"/></td>
+                            <td><c:out value="${group.code}"/></td>
+                            <td><c:out value="${group.name}"/></td>
+                            <td><c:out value="${group.owningUnitId}"/></td>
+                            <td>
+                                <c:if test="${page.canWrite}">
+                                    <form method="post" action="${ctx}/app/academic/offerings" class="inline">
+                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                        <input type="hidden" name="action" value="removeGroup">
+                                        <input type="hidden" name="offeringId" value="<c:out value='${page.offeringId}'/>">
+                                        <input type="hidden" name="groupId" value="<c:out value='${group.groupId}'/>">
+                                        <button class="btn btn-sm btn-danger" type="submit"
+                                                onclick="return confirm('Remove this group from the offering?')">
+                                            Remove
+                                        </button>
+                                    </form>
+                                </c:if>
+                            </td>
+                        </tr>
+                    </c:forEach>
+                    </tbody>
+                </table>
+            </div>
+        </c:otherwise>
+    </c:choose>
 
     <c:if test="${page.canWrite}">
         <h3 class="form-section-title">Assign a teacher</h3>

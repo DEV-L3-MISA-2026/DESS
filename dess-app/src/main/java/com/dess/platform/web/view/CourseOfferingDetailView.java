@@ -16,7 +16,7 @@ public final class CourseOfferingDetailView implements PageView
     private final String courseCode;
     private final String courseTitle;
     private final long academicPeriodId;
-    private final List<String> groupIds;
+    private final List<GroupAssignmentRow> groups;
     private final List<TeacherAssignmentRow> teachers;
     private final List<TeachingSessionRow> sessions;
     private final boolean canWrite;
@@ -24,19 +24,26 @@ public final class CourseOfferingDetailView implements PageView
     private final Map<String, String> sessionErrors;
     private final Map<String, String> teacherForm;
     private final Map<String, String> teacherErrors;
+    private final Map<String, String> groupForm;
+    private final Map<String, String> groupErrors;
     private final String sessionCountLabel;
     private final EmptyState sessionsEmpty;
     private final String teacherCountLabel;
     private final EmptyState teachersEmpty;
+    private final String groupCountLabel;
+    private final EmptyState groupsEmpty;
 
     public CourseOfferingDetailView(UUID offeringId, String courseCode, String courseTitle,
-                                    long academicPeriodId, List<String> groupIds,
+                                    long academicPeriodId,
+                                    List<GroupAssignmentRow> groups,
                                     List<TeacherAssignmentRow> teachers,
                                     List<TeachingSessionRow> sessions, boolean canWrite,
                                     Map<String, String> sessionForm,
                                     Map<String, String> sessionErrors,
                                     Map<String, String> teacherForm,
-                                    Map<String, String> teacherErrors)
+                                    Map<String, String> teacherErrors,
+                                    Map<String, String> groupForm,
+                                    Map<String, String> groupErrors)
     {
         this.chrome = PageChrome.builder("Offering detail", "Academic", "academic",
                         "/WEB-INF/views/academic/offerings/detail.jsp")
@@ -50,7 +57,7 @@ public final class CourseOfferingDetailView implements PageView
         this.courseCode = courseCode;
         this.courseTitle = courseTitle;
         this.academicPeriodId = academicPeriodId;
-        this.groupIds = List.copyOf(groupIds);
+        this.groups = List.copyOf(groups);
         this.teachers = List.copyOf(teachers);
         this.sessions = List.copyOf(sessions);
         this.canWrite = canWrite;
@@ -58,12 +65,17 @@ public final class CourseOfferingDetailView implements PageView
         this.sessionErrors = Map.copyOf(sessionErrors);
         this.teacherForm = Map.copyOf(teacherForm);
         this.teacherErrors = Map.copyOf(teacherErrors);
+        this.groupForm = Map.copyOf(groupForm);
+        this.groupErrors = Map.copyOf(groupErrors);
         this.sessionCountLabel = Views.count(sessions.size(), "session", "sessions") + ".";
         this.sessionsEmpty = EmptyState.of("No session yet.",
                 "Schedule the first teaching session for this offering.");
         this.teacherCountLabel = Views.count(teachers.size(), "teacher", "teachers") + ".";
         this.teachersEmpty = EmptyState.of("No teacher assigned yet.",
                 "Assign a professor to teach this offering.");
+        this.groupCountLabel = Views.count(groups.size(), "group", "groups") + ".";
+        this.groupsEmpty = EmptyState.of("No group assigned yet.",
+                "Assign a student group to this offering.");
     }
 
     @Override
@@ -92,9 +104,9 @@ public final class CourseOfferingDetailView implements PageView
         return academicPeriodId;
     }
 
-    public List<String> getGroupIds()
+    public List<GroupAssignmentRow> getGroups()
     {
-        return groupIds;
+        return groups;
     }
 
     public List<TeacherAssignmentRow> getTeachers()
@@ -150,5 +162,25 @@ public final class CourseOfferingDetailView implements PageView
     public EmptyState getTeachersEmpty()
     {
         return teachersEmpty;
+    }
+
+    public Map<String, String> getGroupForm()
+    {
+        return groupForm;
+    }
+
+    public Map<String, String> getGroupErrors()
+    {
+        return groupErrors;
+    }
+
+    public String getGroupCountLabel()
+    {
+        return groupCountLabel;
+    }
+
+    public EmptyState getGroupsEmpty()
+    {
+        return groupsEmpty;
     }
 }

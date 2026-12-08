@@ -3,11 +3,13 @@ package com.dess.platform.web;
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.spi.StudentGroupLookup;
 import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingSession;
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.DuplicateTeachingAssignmentException;
@@ -16,6 +18,7 @@ import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Room;
 import com.dess.platform.web.view.CourseOfferingDetailView;
 import com.dess.platform.web.view.CourseOfferingRow;
+import com.dess.platform.web.view.GroupAssignmentRow;
 import com.dess.platform.web.view.OfferingsView;
 import com.dess.platform.web.view.PageView;
 import com.dess.platform.web.view.TeacherAssignmentRow;
@@ -68,6 +71,9 @@ public class CourseOfferingsServlet extends HttpServlet
     private TeachingAssignmentService teachingAssignmentService;
 
     @Inject
+    private StudentGroupLookup groupLookup;
+
+    @Inject
     private PeopleService peopleService;
 
     @Inject
@@ -115,6 +121,8 @@ public class CourseOfferingsServlet extends HttpServlet
             case "createOffering" -> createOffering(request, response);
             case "assignTeacher" -> assignTeacher(request, response);
             case "removeTeacher" -> removeTeacher(request, response);
+            case "assignGroup" -> assignGroup(request, response);
+            case "removeGroup" -> removeGroup(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     "Unknown action.");
         }
@@ -165,8 +173,14 @@ public class CourseOfferingsServlet extends HttpServlet
         }
 
         Course course = courseService.get(offering.courseId());
-        List<String> groupIds = offering.groupIds().stream()
-                .map(UUID::toString)
+
+        List<GroupAssignmentRow> groups = offering.groupIds().stream()
+                .map(groupId -> groupLookup.findById(groupId)
+                        .map(group -> new GroupAssignmentRow(
+                                group.id(), group.code(), group.name(),
+                                group.owningUnitId()))
+                        .orElseGet(() -> new GroupAssignmentRow(
+                                groupId, groupId.toString(), "Unknown group", "")))
                 .toList();
 
         Map<UUID, String> roomLabels = new HashMap<>();
@@ -206,7 +220,8 @@ public class CourseOfferingsServlet extends HttpServlet
 
         CourseOfferingDetailView view = new CourseOfferingDetailView(
                 offering.id(), course.code(), course.title(), offering.academicPeriodId(),
-                groupIds, teachers, sessions, canWrite,
+                groups, teachers, sessions, canWrite,
+                Web.form(), Web.errors(),
                 Web.form(), Web.errors(),
                 Web.form(), Web.errors()
         );
@@ -434,8 +449,14 @@ public class CourseOfferingsServlet extends HttpServlet
             CourseOffering offering = offeringService.findById(offeringId)
                     .orElseThrow(() -> new ServletException("Offering not found: " + offeringId));
             Course course = courseService.get(offering.courseId());
-            List<String> groupIds = offering.groupIds().stream()
-                    .map(UUID::toString)
+
+            List<GroupAssignmentRow> groups = offering.groupIds().stream()
+                    .map(groupId -> groupLookup.findById(groupId)
+                            .map(group -> new GroupAssignmentRow(
+                                    group.id(), group.code(), group.name(),
+                                    group.owningUnitId()))
+                            .orElseGet(() -> new GroupAssignmentRow(
+                                    groupId, groupId.toString(), "Unknown group", "")))
                     .toList();
 
             Map<UUID, String> roomLabels = new HashMap<>();
@@ -475,7 +496,174 @@ public class CourseOfferingsServlet extends HttpServlet
 
             CourseOfferingDetailView view = new CourseOfferingDetailView(
                     offering.id(), course.code(), course.title(), offering.academicPeriodId(),
-                    groupIds, teachers, sessions, canWrite,
+                    groups, teachers, sessions, canWrite,
+                    Web.form(), Web.errors(),
+                    form, errors,
+                    Web.form(), Web.errors()
+            );
+
+            Views.render(request, response, view);
+        }
+        catch (ServletException exception)
+        {
+            throw exception;
+        }
+        catch (Exception exception)
+        {
+            throw new ServletException(exception);
+        }
+    }
+
+    private void assignGroup(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        UUID offeringId = Web.parseUuid(Web.param(request, "offeringId"), "offering",
+                Web.errors(), "offeringId");
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("offeringId", offeringId == null ? "" : offeringId.toString());
+        form.put("groupId", Web.param(request, "groupId"));
+        Map<String, String> errors = new LinkedHashMap<>();
+
+        if (offeringId == null)
+        {
+            errors.put("offeringId", "Enter the offering id.");
+            renderGroupError(request, response, offeringId, form, errors);
+            return;
+        }
+
+        UUID groupId;
+        try
+        {
+            groupId = UUID.fromString(Web.param(request, "groupId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("groupId", "Enter a valid group id.");
+            renderGroupError(request, response, offeringId, form, errors);
+            return;
+        }
+
+        try
+        {
+            StudentGroup group = groupLookup.findById(groupId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "group not found: " + groupId));
+            offeringService.addGroup(offeringId, group);
+            Web.flash(request, "success", "Group " + group.code() + " assigned to the offering.");
+            Web.redirect(request, response, "/app/academic/offerings?action=detail&offeringId="
+                    + offeringId);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("groupId", exception.getMessage());
+            renderGroupError(request, response, offeringId, form, errors);
+        }
+    }
+
+    private void removeGroup(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        UUID offeringId = Web.parseUuid(Web.param(request, "offeringId"), "offering",
+                Web.errors(), "offeringId");
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("offeringId", offeringId == null ? "" : offeringId.toString());
+        form.put("groupId", Web.param(request, "groupId"));
+        Map<String, String> errors = new LinkedHashMap<>();
+
+        if (offeringId == null)
+        {
+            errors.put("offeringId", "Enter the offering id.");
+            renderGroupError(request, response, offeringId, form, errors);
+            return;
+        }
+
+        UUID groupId;
+        try
+        {
+            groupId = UUID.fromString(Web.param(request, "groupId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("groupId", "Enter a valid group id.");
+            renderGroupError(request, response, offeringId, form, errors);
+            return;
+        }
+
+        try
+        {
+            offeringService.removeGroup(offeringId, groupId);
+            Web.flash(request, "success", "Group removed from the offering.");
+            Web.redirect(request, response, "/app/academic/offerings?action=detail&offeringId="
+                    + offeringId);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("groupId", exception.getMessage());
+            renderGroupError(request, response, offeringId, form, errors);
+        }
+    }
+
+    private void renderGroupError(HttpServletRequest request, HttpServletResponse response,
+                                  UUID offeringId, Map<String, String> form,
+                                  Map<String, String> errors)
+            throws ServletException, IOException
+    {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+
+        try
+        {
+            CourseOffering offering = offeringService.findById(offeringId)
+                    .orElseThrow(() -> new ServletException("Offering not found: " + offeringId));
+            Course course = courseService.get(offering.courseId());
+
+            List<GroupAssignmentRow> groups = offering.groupIds().stream()
+                    .map(groupId -> groupLookup.findById(groupId)
+                            .map(group -> new GroupAssignmentRow(
+                                    group.id(), group.code(), group.name(),
+                                    group.owningUnitId()))
+                            .orElseGet(() -> new GroupAssignmentRow(
+                                    groupId, groupId.toString(), "Unknown group", "")))
+                    .toList();
+
+            Map<UUID, String> roomLabels = new HashMap<>();
+            List<TeachingSessionRow> sessions = sessionService.findByOffering(offeringId)
+                    .stream()
+                    .map(session -> {
+                        String roomLabel = roomLabels.computeIfAbsent(session.roomId(),
+                                this::resolveRoomLabel);
+                        return new TeachingSessionRow(
+                                session.id(), session.startsAt(), session.endsAt(),
+                                session.roomId(), roomLabel,
+                                session.isCancelled(), session.cancelledBy());
+                    })
+                    .toList();
+
+            List<TeacherAssignmentRow> teachers = teachingAssignmentService.findByOffering(offeringId)
+                    .stream()
+                    .sorted((a, b) -> Long.compare(a.teacherPersonId(), b.teacherPersonId()))
+                    .map(assignment -> {
+                        Person person = peopleService.findById(assignment.teacherPersonId())
+                                .orElseThrow();
+                        TeacherProfile profile = peopleService.listTeachersIncludingInactive().stream()
+                                .filter(p -> p.personId() == assignment.teacherPersonId())
+                                .findFirst()
+                                .orElseThrow();
+                        return new TeacherAssignmentRow(
+                                assignment.teacherPersonId(),
+                                person.firstName() + " " + person.lastName(),
+                                person.email(),
+                                profile.academicRank(),
+                                assignment.assignedAt().toString());
+                    })
+                    .toList();
+
+            boolean canWrite = Web.canWrite(request, authorizationService,
+                    RoleCatalog.ACADEMIC_WRITE);
+
+            CourseOfferingDetailView view = new CourseOfferingDetailView(
+                    offering.id(), course.code(), course.title(), offering.academicPeriodId(),
+                    groups, teachers, sessions, canWrite,
+                    Web.form(), Web.errors(),
                     Web.form(), Web.errors(),
                     form, errors
             );

@@ -1,5 +1,6 @@
 package com.dess.academic.application.impl;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -101,6 +102,70 @@ public class CourseOfferingServiceImpl implements CourseOfferingService
         return repository.findByPeriod(academicPeriodId);
     }
 
+    @Override
+    public CourseOffering addGroup(UUID offeringId, StudentGroup group)
+    {
+        if (offeringId == null)
+        {
+            throw new IllegalArgumentException("offeringId is required");
+        }
+        if (group == null)
+        {
+            throw new IllegalArgumentException("group is required");
+        }
+
+        CourseOffering offering = requireOffering(offeringId);
+        requireGroupBelongsToPeriod(group, offering.academicPeriodId());
+
+        List<UUID> updated = new ArrayList<>(offering.groupIds());
+        if (updated.contains(group.id()))
+        {
+            throw new IllegalArgumentException(
+                    "group " + group.code() + " is already assigned to this offering");
+        }
+        updated.add(group.id());
+
+        return repository.save(new CourseOffering(offering.id(), offering.courseId(),
+                offering.academicPeriodId(), updated, offering.createdAt()));
+    }
+
+    @Override
+    public CourseOffering removeGroup(UUID offeringId, UUID groupId)
+    {
+        if (offeringId == null)
+        {
+            throw new IllegalArgumentException("offeringId is required");
+        }
+        if (groupId == null)
+        {
+            throw new IllegalArgumentException("groupId is required");
+        }
+
+        CourseOffering offering = requireOffering(offeringId);
+
+        List<UUID> updated = new ArrayList<>(offering.groupIds());
+        if (!updated.remove(groupId))
+        {
+            throw new IllegalArgumentException(
+                    "group " + groupId + " is not assigned to this offering");
+        }
+        if (updated.isEmpty())
+        {
+            throw new IllegalArgumentException(
+                    "a course offering needs at least one student group");
+        }
+
+        return repository.save(new CourseOffering(offering.id(), offering.courseId(),
+                offering.academicPeriodId(), updated, offering.createdAt()));
+    }
+
+    private CourseOffering requireOffering(UUID id)
+    {
+        return repository.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "course offering not found: " + id));
+    }
+
     private StudentGroup requireGroup(UUID groupId)
     {
         if (groupId == null)
@@ -110,5 +175,15 @@ public class CourseOfferingServiceImpl implements CourseOfferingService
         return groupLookup.findById(groupId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "student group not found: " + groupId));
+    }
+
+    private void requireGroupBelongsToPeriod(StudentGroup group, long periodId)
+    {
+        if (group.academicPeriodId() != periodId)
+        {
+            throw new IllegalArgumentException("student group " + group.code()
+                    + " belongs to period " + group.academicPeriodId()
+                    + ", not " + periodId);
+        }
     }
 }

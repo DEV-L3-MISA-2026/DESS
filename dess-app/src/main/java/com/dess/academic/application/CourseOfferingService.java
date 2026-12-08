@@ -5,6 +5,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.StudentGroup;
 
 /**
  * @brief Course offerings of the academic module.
@@ -36,4 +37,24 @@ public interface CourseOfferingService
      * @return the offerings of that period, oldest first
      */
     List<CourseOffering> findByPeriod(long academicPeriodId);
+
+    /**
+     * @brief Adds one student group to an existing offering.
+     * @param offeringId offering id
+     * @param group student group to add
+     * @return the updated offering
+     * @throws IllegalArgumentException when the offering or the group is unknown,
+     *         or the group belongs to another period
+     */
+    CourseOffering addGroup(UUID offeringId, StudentGroup group);
+
+    /**
+     * @brief Removes one student group from an existing offering.
+     * @param offeringId offering id
+     * @param groupId group id to remove
+     * @return the updated offering
+     * @throws IllegalArgumentException when the offering or the group is unknown,
+     *         or the group is not assigned to the offering
+     */
+    CourseOffering removeGroup(UUID offeringId, UUID groupId);
 }
