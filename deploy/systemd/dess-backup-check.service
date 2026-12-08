@@ -1,0 +1,12 @@
+# Dumps each deployed environment, restores the dump into a throwaway database and checks it.
+# Started by dess-backup-check.timer. A failure leaves the unit in the "failed" state.
+[Unit]
+Description=Back up the DESS databases and check that the dumps restore
+Requires=docker.service
+After=docker.service dess-boot.service
+
+[Service]
+Type=oneshot
+User=deploy
+ExecStart=/usr/local/bin/dess-backup-check
+TimeoutStartSec=3600
