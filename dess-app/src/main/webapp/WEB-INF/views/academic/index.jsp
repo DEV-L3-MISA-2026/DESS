@@ -170,6 +170,7 @@
                 <table>
                     <thead>
                     <tr>
+                        <th scope="col">Id</th>
                         <th scope="col">Code</th>
                         <th scope="col">Title</th>
                         <th scope="col">Status</th>
@@ -178,6 +179,7 @@
                     <tbody>
                     <c:forEach var="course" items="${page.courses}">
                         <tr>
+                            <td class="mono"><c:out value="${course.id}"/></td>
                             <td class="mono"><c:out value="${course.code}"/></td>
                             <td><c:out value="${course.title}"/></td>
                             <td>

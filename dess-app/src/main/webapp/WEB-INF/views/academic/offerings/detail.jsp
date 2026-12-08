@@ -1,36 +1,20 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
-
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
 <section class="panel" aria-labelledby="detail-title">
     <div class="panel-head">
         <div>
             <h2 class="section-title" id="detail-title">Offering detail</h2>
-            <p class="panel-note"><c:out value="${page.sessionCountLabel}"/></p>
-        </div>
-    </div>
-
-    <div class="panel-head">
-        <div>
-            <h3 class="section-title">Course</h3>
-            <p class="panel-note"><strong><c:out value="${page.courseCode}"/></strong> - <c:out value="${page.courseTitle}"/></p>
-        </div>
-    </div>
-
-    <div class="panel-head">
-        <div>
-            <h3 class="section-title">Period</h3>
-            <p class="panel-note"><c:out value="${page.academicPeriodId}"/></p>
-        </div>
-    </div>
-
-    <div class="panel-head">
-        <div>
-            <h3 class="section-title">Groups</h3>
             <p class="panel-note">
+                <strong><c:out value="${page.courseCode}"/></strong> - <c:out value="${page.courseTitle}"/>
+                · Period <c:out value="${page.academicPeriodId}"/>
+                · <c:out value="${page.sessionCountLabel}"/>
+            </p>
+            <p class="hint">
+                Groups:
                 <c:forEach var="groupId" items="${page.groupIds}" varStatus="status">
-                    <c:out value="${groupId}"/><c:if test="${not status.last}">, </c:if>
+                    <span class="mono"><c:out value="${groupId}"/></span><c:if test="${not status.last}">, </c:if>
                 </c:forEach>
             </p>
         </div>
@@ -72,9 +56,7 @@
         </c:otherwise>
     </c:choose>
 
-    <p class="hint">
-        <a href="${ctx}/app/academic/offerings">Back to offerings</a>
-    </p>
+    <p class="hint"><a href="${ctx}/app/academic/offerings">Back to offerings</a></p>
 </section>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

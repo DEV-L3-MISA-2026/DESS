@@ -2,9 +2,14 @@ package com.dess.platform.web;
 
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.TeachingSessionService;
+import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.TeachingSession;
+import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.Room;
 import com.dess.platform.web.view.CourseOfferingDetailView;
 import com.dess.platform.web.view.CourseOfferingRow;
 import com.dess.platform.web.view.OfferingsView;
@@ -21,8 +26,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,7 +47,13 @@ public class CourseOfferingsServlet extends HttpServlet
     private CourseService courseService;
 
     @Inject
+    private PeriodService periodService;
+
+    @Inject
     private TeachingSessionService sessionService;
+
+    @Inject
+    private RoomService roomService;
 
     @Inject
     private AuthorizationService authorizationService;
@@ -95,7 +106,7 @@ public class CourseOfferingsServlet extends HttpServlet
     private void renderList(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        List<CourseOfferingRow> offerings = new ArrayList<>();
+        List<CourseOfferingRow> offerings = loadOfferings();
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
 
@@ -136,20 +147,30 @@ public class CourseOfferingsServlet extends HttpServlet
             return;
         }
 
+        Course course = courseService.get(offering.courseId());
+        List<String> groupIds = offering.groupIds().stream()
+                .map(UUID::toString)
+                .toList();
+
+        Map<UUID, String> roomLabels = new HashMap<>();
         List<TeachingSessionRow> sessions = sessionService.findByOffering(offeringId)
                 .stream()
-                .map(session -> new TeachingSessionRow(
-                        session.id(), session.startsAt(), session.endsAt(),
-                        session.roomId(), session.roomId().toString(),
-                        session.isCancelled(), session.cancelledBy()))
+                .map(session -> {
+                    String roomLabel = roomLabels.computeIfAbsent(session.roomId(),
+                            this::resolveRoomLabel);
+                    return new TeachingSessionRow(
+                            session.id(), session.startsAt(), session.endsAt(),
+                            session.roomId(), roomLabel,
+                            session.isCancelled(), session.cancelledBy());
+                })
                 .toList();
 
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
 
         CourseOfferingDetailView view = new CourseOfferingDetailView(
-                offering.id(), "COURSE", "Course", offering.academicPeriodId(),
-                List.of(), sessions, canWrite,
+                offering.id(), course.code(), course.title(), offering.academicPeriodId(),
+                groupIds, sessions, canWrite,
                 Web.form(), Web.errors()
         );
 
@@ -226,7 +247,7 @@ public class CourseOfferingsServlet extends HttpServlet
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 
-        List<CourseOfferingRow> offerings = new ArrayList<>();
+        List<CourseOfferingRow> offerings = loadOfferings();
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
 
@@ -235,5 +256,36 @@ public class CourseOfferingsServlet extends HttpServlet
         );
 
         Views.render(request, response, view);
+    }
+
+    private List<CourseOfferingRow> loadOfferings()
+    {
+        List<CourseOfferingRow> rows = new ArrayList<>();
+        Map<UUID, Course> courseCache = new HashMap<>();
+        for (AcademicPeriod period : periodService.listAll())
+        {
+            for (CourseOffering offering : offeringService.findByPeriod(period.id()))
+            {
+                Course course = courseCache.computeIfAbsent(offering.courseId(),
+                        courseService::get);
+                int sessionCount = sessionService.findByOffering(offering.id()).size();
+                rows.add(new CourseOfferingRow(
+                        offering.id(),
+                        course.code(),
+                        course.title(),
+                        offering.academicPeriodId(),
+                        offering.groupIds().size(),
+                        sessionCount
+                ));
+            }
+        }
+        return rows;
+    }
+
+    private String resolveRoomLabel(UUID roomId)
+    {
+        return roomService.findById(roomId)
+                .map(room -> room.code() + " - " + room.name())
+                .orElseGet(roomId::toString);
     }
 }
