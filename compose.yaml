@@ -1,0 +1,70 @@
+# Optional fully containerized local stack: PostgreSQL, Flyway and WildFly with the WAR mounted.
+# The native path (ops/wildfly/run.sh) stays the default and does not use this file.
+#
+#   ./mvnw -B -ntp -pl dess-app -am package -DskipTests   # build dess-app/target/dess-app.war
+#   docker compose up -d                                  # then open http://localhost:8080/dess-app/
+#
+# Settings come from .env (see .env.example); DESS_DB_PASSWORD is required. The database is
+# separate from the native one: its own container and volume, and no published port.
+# The shared environments use deploy/compose.yaml instead; see docs/deployment.md.
+
+name: dess-local
+
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: ${DESS_DB_NAME:-dess}
+      POSTGRES_USER: ${DESS_DB_USER:-dess}
+      POSTGRES_PASSWORD: ${DESS_DB_PASSWORD:?Set DESS_DB_PASSWORD in .env}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DESS_DB_USER:-dess} -d ${DESS_DB_NAME:-dess}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # Reads the migrations from the working tree, so a new migration needs no image rebuild.
+  migrate:
+    image: flyway/flyway:11.8.1-alpine
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/${DESS_DB_NAME:-dess}
+      FLYWAY_USER: ${DESS_DB_USER:-dess}
+      FLYWAY_PASSWORD: ${DESS_DB_PASSWORD}
+      FLYWAY_CONNECT_RETRIES: "10"
+    volumes:
+      - ./db-migration/src/main/resources/db/migration:/flyway/sql:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile
+      target: runtime
+    image: dess-local-runtime
+    ports:
+      - "${DESS_HTTP_PORT:-8080}:8080"
+    environment:
+      DESS_DB_HOST: postgres
+      DESS_DB_PORT: "5432"
+      DESS_DB_NAME: ${DESS_DB_NAME:-dess}
+      DESS_DB_USER: ${DESS_DB_USER:-dess}
+      DESS_DB_PASSWORD: ${DESS_DB_PASSWORD}
+      DESS_ADMIN_PASSWORD: ${DESS_ADMIN_PASSWORD:-}
+      DESS_PROFESSOR_PASSWORD: ${DESS_PROFESSOR_PASSWORD:-}
+    volumes:
+      # A file mount keeps the file it started with: after a new build, run
+      # "docker compose restart app" to load the new WAR.
+      - ./dess-app/target/dess-app.war:/opt/jboss/wildfly/standalone/deployments/dess-app.war:ro
+      - app-data:/var/lib/dess
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+volumes:
+  db-data:
+  app-data:
