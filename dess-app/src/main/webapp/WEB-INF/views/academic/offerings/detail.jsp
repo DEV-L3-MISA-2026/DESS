@@ -10,6 +10,7 @@
                 <strong><c:out value="${page.courseCode}"/></strong> - <c:out value="${page.courseTitle}"/>
                 · Period <c:out value="${page.academicPeriodId}"/>
                 · <c:out value="${page.sessionCountLabel}"/>
+                · <c:out value="${page.teacherCountLabel}"/>
             </p>
             <p class="hint">
                 Groups:
@@ -19,6 +20,81 @@
             </p>
         </div>
     </div>
+
+    <c:if test="${page.canWrite}">
+        <h3 class="form-section-title">Assign a teacher</h3>
+        <c:if test="${not empty page.teacherErrors.form}">
+            <div class="flash error" role="alert"><c:out value="${page.teacherErrors.form}"/></div>
+        </c:if>
+        <c:set var="validationErrors" value="${page.teacherErrors}"/>
+        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
+        <form method="post" action="${ctx}/app/academic/offerings" class="form-row">
+            <input type="hidden" name="csrfToken" value="${csrfToken}">
+            <input type="hidden" name="action" value="assignTeacher">
+            <input type="hidden" name="offeringId" value="<c:out value='${page.offeringId}'/>">
+            <div class="field">
+                <label for="teacherPersonId">Teacher id <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                <input id="teacherPersonId" name="teacherPersonId" type="number" required
+                       value="<c:out value='${page.teacherForm.teacherPersonId}'/>"
+                       <c:if test="${not empty page.teacherErrors.teacherPersonId}">aria-invalid="true" aria-describedby="teacherPersonId-error"</c:if>>
+                <c:if test="${not empty page.teacherErrors.teacherPersonId}">
+                    <p class="field-error" id="teacherPersonId-error"><c:out value="${page.teacherErrors.teacherPersonId}"/></p>
+                </c:if>
+                <p class="hint">Numeric Person id of a professor.</p>
+            </div>
+            <div class="form-actions compact">
+                <button class="btn" type="submit">Assign teacher</button>
+            </div>
+        </form>
+    </c:if>
+
+    <c:choose>
+        <c:when test="${empty page.teachers}">
+            <c:set var="emptyState" value="${page.teachersEmpty}"/>
+            <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
+        </c:when>
+        <c:otherwise>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="Teachers">
+                <table>
+                    <thead>
+                    <tr>
+                        <th scope="col">Teacher id</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
+                        <th scope="col">Rank</th>
+                        <th scope="col">Assigned at</th>
+                        <th scope="col">Actions</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <c:forEach var="teacher" items="${page.teachers}">
+                        <tr>
+                            <td class="mono"><c:out value="${teacher.teacherPersonId}"/></td>
+                            <td><c:out value="${teacher.name}"/></td>
+                            <td><c:out value="${teacher.email}"/></td>
+                            <td><c:out value="${teacher.academicRank}"/></td>
+                            <td class="mono"><c:out value="${teacher.assignedAt}"/></td>
+                            <td>
+                                <c:if test="${page.canWrite}">
+                                    <form method="post" action="${ctx}/app/academic/offerings" class="inline">
+                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                        <input type="hidden" name="action" value="removeTeacher">
+                                        <input type="hidden" name="offeringId" value="<c:out value='${page.offeringId}'/>">
+                                        <input type="hidden" name="teacherPersonId" value="<c:out value='${teacher.teacherPersonId}'/>">
+                                        <button class="btn btn-sm btn-danger" type="submit"
+                                                onclick="return confirm('Remove this teacher from the offering?')">
+                                            Remove
+                                        </button>
+                                    </form>
+                                </c:if>
+                            </td>
+                        </tr>
+                    </c:forEach>
+                    </tbody>
+                </table>
+            </div>
+        </c:otherwise>
+    </c:choose>
 
     <c:choose>
         <c:when test="${empty page.sessions}">

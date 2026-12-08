@@ -3,19 +3,27 @@ package com.dess.platform.web;
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.TeachingSession;
+import com.dess.academic.exception.AcademicException;
+import com.dess.academic.exception.DuplicateTeachingAssignmentException;
+import com.dess.academic.exception.TeachingAssignmentNotFoundException;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Room;
 import com.dess.platform.web.view.CourseOfferingDetailView;
 import com.dess.platform.web.view.CourseOfferingRow;
 import com.dess.platform.web.view.OfferingsView;
 import com.dess.platform.web.view.PageView;
+import com.dess.platform.web.view.TeacherAssignmentRow;
 import com.dess.platform.web.view.TeachingSessionRow;
 import com.dess.platform.web.view.Views;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.people.domain.TeacherProfile;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
 import jakarta.inject.Inject;
@@ -28,6 +36,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -54,6 +63,12 @@ public class CourseOfferingsServlet extends HttpServlet
 
     @Inject
     private RoomService roomService;
+
+    @Inject
+    private TeachingAssignmentService teachingAssignmentService;
+
+    @Inject
+    private PeopleService peopleService;
 
     @Inject
     private AuthorizationService authorizationService;
@@ -98,6 +113,8 @@ public class CourseOfferingsServlet extends HttpServlet
         switch (action)
         {
             case "createOffering" -> createOffering(request, response);
+            case "assignTeacher" -> assignTeacher(request, response);
+            case "removeTeacher" -> removeTeacher(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     "Unknown action.");
         }
@@ -165,12 +182,32 @@ public class CourseOfferingsServlet extends HttpServlet
                 })
                 .toList();
 
+        List<TeacherAssignmentRow> teachers = teachingAssignmentService.findByOffering(offeringId)
+                .stream()
+                .sorted((a, b) -> Long.compare(a.teacherPersonId(), b.teacherPersonId()))
+                .map(assignment -> {
+                    Person person = peopleService.findById(assignment.teacherPersonId())
+                            .orElseThrow();
+                    TeacherProfile profile = peopleService.listTeachersIncludingInactive().stream()
+                            .filter(p -> p.personId() == assignment.teacherPersonId())
+                            .findFirst()
+                            .orElseThrow();
+                    return new TeacherAssignmentRow(
+                            assignment.teacherPersonId(),
+                            person.firstName() + " " + person.lastName(),
+                            person.email(),
+                            profile.academicRank(),
+                            assignment.assignedAt().toString());
+                })
+                .toList();
+
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
 
         CourseOfferingDetailView view = new CourseOfferingDetailView(
                 offering.id(), course.code(), course.title(), offering.academicPeriodId(),
-                groupIds, sessions, canWrite,
+                groupIds, teachers, sessions, canWrite,
+                Web.form(), Web.errors(),
                 Web.form(), Web.errors()
         );
 
@@ -287,5 +324,171 @@ public class CourseOfferingsServlet extends HttpServlet
         return roomService.findById(roomId)
                 .map(room -> room.code() + " - " + room.name())
                 .orElseGet(roomId::toString);
+    }
+
+    private void assignTeacher(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        UUID offeringId = Web.parseUuid(Web.param(request, "offeringId"), "offering",
+                Web.errors(), "offeringId");
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("offeringId", offeringId == null ? "" : offeringId.toString());
+        form.put("teacherPersonId", Web.param(request, "teacherPersonId"));
+        Map<String, String> errors = new LinkedHashMap<>();
+
+        if (offeringId == null)
+        {
+            errors.put("offeringId", "Enter the offering id.");
+            renderTeacherError(request, response, offeringId, form, errors);
+            return;
+        }
+
+        long teacherPersonId;
+        try
+        {
+            teacherPersonId = Long.parseLong(Web.param(request, "teacherPersonId"));
+        }
+        catch (NumberFormatException exception)
+        {
+            errors.put("teacherPersonId", "Enter a valid teacher id.");
+            renderTeacherError(request, response, offeringId, form, errors);
+            return;
+        }
+
+        try
+        {
+            teachingAssignmentService.assign(offeringId, teacherPersonId);
+            Web.flash(request, "success", "Teacher assigned to the offering.");
+            Web.redirect(request, response, "/app/academic/offerings?action=detail&offeringId="
+                    + offeringId);
+        }
+        catch (DuplicateTeachingAssignmentException exception)
+        {
+            errors.put("teacherPersonId", exception.getMessage());
+            renderTeacherError(request, response, offeringId, form, errors);
+        }
+        catch (AcademicException exception)
+        {
+            errors.put("form", exception.getMessage());
+            renderTeacherError(request, response, offeringId, form, errors);
+        }
+    }
+
+    private void removeTeacher(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        UUID offeringId = Web.parseUuid(Web.param(request, "offeringId"), "offering",
+                Web.errors(), "offeringId");
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("offeringId", offeringId == null ? "" : offeringId.toString());
+        form.put("teacherPersonId", Web.param(request, "teacherPersonId"));
+        Map<String, String> errors = new LinkedHashMap<>();
+
+        if (offeringId == null)
+        {
+            errors.put("offeringId", "Enter the offering id.");
+            renderTeacherError(request, response, offeringId, form, errors);
+            return;
+        }
+
+        long teacherPersonId;
+        try
+        {
+            teacherPersonId = Long.parseLong(Web.param(request, "teacherPersonId"));
+        }
+        catch (NumberFormatException exception)
+        {
+            errors.put("teacherPersonId", "Enter a valid teacher id.");
+            renderTeacherError(request, response, offeringId, form, errors);
+            return;
+        }
+
+        try
+        {
+            teachingAssignmentService.remove(offeringId, teacherPersonId);
+            Web.flash(request, "success", "Teacher removed from the offering.");
+            Web.redirect(request, response, "/app/academic/offerings?action=detail&offeringId="
+                    + offeringId);
+        }
+        catch (TeachingAssignmentNotFoundException exception)
+        {
+            errors.put("teacherPersonId", exception.getMessage());
+            renderTeacherError(request, response, offeringId, form, errors);
+        }
+        catch (AcademicException exception)
+        {
+            errors.put("form", exception.getMessage());
+            renderTeacherError(request, response, offeringId, form, errors);
+        }
+    }
+
+    private void renderTeacherError(HttpServletRequest request, HttpServletResponse response,
+                                    UUID offeringId, Map<String, String> form,
+                                    Map<String, String> errors)
+            throws ServletException, IOException
+    {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+
+        try
+        {
+            CourseOffering offering = offeringService.findById(offeringId)
+                    .orElseThrow(() -> new ServletException("Offering not found: " + offeringId));
+            Course course = courseService.get(offering.courseId());
+            List<String> groupIds = offering.groupIds().stream()
+                    .map(UUID::toString)
+                    .toList();
+
+            Map<UUID, String> roomLabels = new HashMap<>();
+            List<TeachingSessionRow> sessions = sessionService.findByOffering(offeringId)
+                    .stream()
+                    .map(session -> {
+                        String roomLabel = roomLabels.computeIfAbsent(session.roomId(),
+                                this::resolveRoomLabel);
+                        return new TeachingSessionRow(
+                                session.id(), session.startsAt(), session.endsAt(),
+                                session.roomId(), roomLabel,
+                                session.isCancelled(), session.cancelledBy());
+                    })
+                    .toList();
+
+            List<TeacherAssignmentRow> teachers = teachingAssignmentService.findByOffering(offeringId)
+                    .stream()
+                    .sorted((a, b) -> Long.compare(a.teacherPersonId(), b.teacherPersonId()))
+                    .map(assignment -> {
+                        Person person = peopleService.findById(assignment.teacherPersonId())
+                                .orElseThrow();
+                        TeacherProfile profile = peopleService.listTeachersIncludingInactive().stream()
+                                .filter(p -> p.personId() == assignment.teacherPersonId())
+                                .findFirst()
+                                .orElseThrow();
+                        return new TeacherAssignmentRow(
+                                assignment.teacherPersonId(),
+                                person.firstName() + " " + person.lastName(),
+                                person.email(),
+                                profile.academicRank(),
+                                assignment.assignedAt().toString());
+                    })
+                    .toList();
+
+            boolean canWrite = Web.canWrite(request, authorizationService,
+                    RoleCatalog.ACADEMIC_WRITE);
+
+            CourseOfferingDetailView view = new CourseOfferingDetailView(
+                    offering.id(), course.code(), course.title(), offering.academicPeriodId(),
+                    groupIds, teachers, sessions, canWrite,
+                    Web.form(), Web.errors(),
+                    form, errors
+            );
+
+            Views.render(request, response, view);
+        }
+        catch (ServletException exception)
+        {
+            throw exception;
+        }
+        catch (Exception exception)
+        {
+            throw new ServletException(exception);
+        }
     }
 }
