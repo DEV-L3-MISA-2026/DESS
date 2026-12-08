@@ -70,6 +70,7 @@
                                 </c:if>
                             </td>
                             <td>
+                                <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions/candidates?sessionId=<c:out value='${session.id}'/>">Candidates</a>
                                 <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions/seating?sessionId=<c:out value='${session.id}'/>">Seating</a>
                                 <c:if test="${canWrite and not session.cancelled}">
                                     <button type="button" class="btn btn-danger btn-sm"
@@ -88,77 +89,12 @@
 
     <c:if test="${canWrite}">
         <h3 class="form-section-title">Schedule an exam session</h3>
-        <c:if test="${not empty page.sessionErrors.form}">
-            <div class="flash error" role="alert"><c:out value="${page.sessionErrors.form}"/></div>
-        </c:if>
-        <c:set var="validationErrors" value="${page.sessionErrors}"/>
-        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
-        <form method="post" action="${ctx}/app/exam-sessions" class="grid">
-            <input type="hidden" name="csrfToken" value="${csrfToken}">
-            <input type="hidden" name="action" value="createSession">
-            <div class="field">
-                <label for="assessmentId">Assessment <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="assessmentId" name="assessmentId" type="text" required
-                       list="assessment-options"
-                       value="<c:out value='${page.sessionForm.assessmentId}'/>"
-                       <c:if test="${not empty page.sessionErrors.assessmentId}">aria-invalid="true" aria-describedby="assessmentId-error"</c:if>>
-                <datalist id="assessment-options">
-                    <c:forEach var="assessment" items="${page.assessments}">
-                        <option value="<c:out value='${assessment.value}'/>"><c:out value="${assessment.label}"/></option>
-                    </c:forEach>
-                </datalist>
-                <p class="hint">Pick a known assessment or paste its id. The title is shown
-                in the session list; an id with no definition is marked as unknown.</p>
-                <c:if test="${not empty page.sessionErrors.assessmentId}">
-                    <p class="field-error" id="assessmentId-error"><c:out value="${page.sessionErrors.assessmentId}"/></p>
-                </c:if>
-            </div>
-            <div class="field">
-                <label for="roomId">Room <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <select id="roomId" name="roomId" required
-                        <c:if test="${not empty page.sessionErrors.roomId}">aria-invalid="true" aria-describedby="roomId-error"</c:if>>
-                    <option value="">Choose a room</option>
-                    <c:forEach var="room" items="${page.rooms}">
-                        <option value="${room.value}" ${room.selectedAttribute}><c:out value="${room.label}"/></option>
-                    </c:forEach>
-                </select>
-                <c:if test="${not empty page.sessionErrors.roomId}">
-                    <p class="field-error" id="roomId-error"><c:out value="${page.sessionErrors.roomId}"/></p>
-                </c:if>
-            </div>
-            <div class="field">
-                <label for="startsAt">Starts (UTC) <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="startsAt" name="startsAt" type="datetime-local" required
-                       value="<c:out value='${page.sessionForm.startsAt}'/>"
-                       <c:if test="${not empty page.sessionErrors.startsAt}">aria-invalid="true" aria-describedby="startsAt-error"</c:if>>
-                <c:if test="${not empty page.sessionErrors.startsAt}">
-                    <p class="field-error" id="startsAt-error"><c:out value="${page.sessionErrors.startsAt}"/></p>
-                </c:if>
-            </div>
-            <div class="field">
-                <label for="endsAt">Ends (UTC) <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="endsAt" name="endsAt" type="datetime-local" required
-                       value="<c:out value='${page.sessionForm.endsAt}'/>"
-                       <c:if test="${not empty page.sessionErrors.endsAt}">aria-invalid="true" aria-describedby="endsAt-error"</c:if>>
-                <c:if test="${not empty page.sessionErrors.endsAt}">
-                    <p class="field-error" id="endsAt-error"><c:out value="${page.sessionErrors.endsAt}"/></p>
-                </c:if>
-            </div>
-            <div class="field">
-                <label for="invigilators">Invigilators</label>
-                <input id="invigilators" name="invigilators" type="text"
-                       value="<c:out value='${page.sessionForm.invigilators}'/>"
-                       <c:if test="${not empty page.sessionErrors.invigilators}">aria-invalid="true" aria-describedby="invigilators-error"</c:if>>
-                <p class="hint">Comma-separated person ids. Each invigilator is also booked,
-                so a person booked at the same time is reported as a conflict.</p>
-                <c:if test="${not empty page.sessionErrors.invigilators}">
-                    <p class="field-error" id="invigilators-error"><c:out value="${page.sessionErrors.invigilators}"/></p>
-                </c:if>
-            </div>
-            <div class="form-actions span-2">
-                <button class="btn" type="submit">Schedule session</button>
-            </div>
-        </form>
+        <p class="hint">The step-by-step assistant picks the assessment, room and time,
+        candidates and invigilators by name, then reviews everything before creating
+        the session.</p>
+        <div class="form-actions">
+            <a class="btn" href="${ctx}/app/exam-sessions/schedule">Schedule step by step</a>
+        </div>
     </c:if>
 </section>
 
@@ -199,12 +135,20 @@
                         </c:if>
                     </div>
                     <div class="field">
-                        <label for="assignInvigilators">Invigilator person ids</label>
-                        <input id="assignInvigilators" name="invigilators" type="text"
-                               value="<c:out value='${page.invigilatorForm.invigilators}'/>"
-                               <c:if test="${not empty page.invigilatorErrors.invigilators}">aria-invalid="true" aria-describedby="assignInvigilators-error"</c:if>>
-                        <p class="hint">Comma-separated person ids. Leave empty to keep only
-                        the room booked.</p>
+                        <span id="assignInvigilatorsLabel">Teachers</span>
+                        <ul class="checkbox-list">
+                            <c:forEach var="teacher" items="${page.teacherOptions}">
+                                <li>
+                                    <label>
+                                        <input type="checkbox" name="invigilatorId"
+                                               value="${teacher.value}" ${teacher.selected ? 'checked' : ''}>
+                                        <c:out value="${teacher.label}"/>
+                                    </label>
+                                </li>
+                            </c:forEach>
+                        </ul>
+                        <p class="hint">Ticked teachers replace the invigilators. Only
+                        teachers are accepted.</p>
                         <c:if test="${not empty page.invigilatorErrors.invigilators}">
                             <p class="field-error" id="assignInvigilators-error"><c:out value="${page.invigilatorErrors.invigilators}"/></p>
                         </c:if>
@@ -216,6 +160,76 @@
             </c:otherwise>
         </c:choose>
     </section>
+
+<c:if test="${canWrite}">
+    <section class="panel" aria-labelledby="candidates-title">
+        <div class="panel-head">
+            <div>
+                <h2 class="section-title" id="candidates-title">Link candidates</h2>
+                <p class="panel-note">Replaces the linked candidates. Only eligible
+                students are accepted; the reason is shown for each rejected name.</p>
+            </div>
+        </div>
+        <c:if test="${not empty page.candidatesErrors.form}">
+            <div class="flash error" role="alert"><c:out value="${page.candidatesErrors.form}"/></div>
+        </c:if>
+        <c:set var="validationErrors" value="${page.candidatesErrors}"/>
+        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
+        <c:choose>
+            <c:when test="${empty page.selectableSessions}">
+                <p class="hint">No active session to update. Schedule a session first.</p>
+            </c:when>
+            <c:otherwise>
+                <form method="post" action="${ctx}/app/exam-sessions" class="grid">
+                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                    <input type="hidden" name="action" value="linkCandidates">
+                    <div class="field">
+                        <label for="candidateSessionId">Session <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <select id="candidateSessionId" name="sessionId" required data-narrow="candidateSession"
+                                <c:if test="${not empty page.candidatesErrors.sessionId}">aria-invalid="true" aria-describedby="candidateSessionId-error"</c:if>>
+                            <option value="">Choose a session</option>
+                            <c:forEach var="session" items="${page.selectableSessions}">
+                                <option value="${session.value}" ${session.value == page.candidatesForm.sessionId ? 'selected' : ''}><c:out value="${session.label}"/></option>
+                            </c:forEach>
+                        </select>
+                        <c:if test="${not empty page.candidatesErrors.sessionId}">
+                            <p class="field-error" id="candidateSessionId-error"><c:out value="${page.candidatesErrors.sessionId}"/></p>
+                        </c:if>
+                    </div>
+                    <div class="field">
+                        <span id="linkCandidatesLabel">Students</span>
+                        <input id="candidateFilter" type="text" data-filters-list="candidateList"
+                               autocomplete="off" placeholder="Type to narrow the list"
+                               aria-labelledby="linkCandidatesLabel">
+                        <p class="hint" data-filter-count-for-list="candidateList"></p>
+                        <ul class="checkbox-list" id="candidateList" data-page-size="20">
+                            <c:forEach var="candidate" items="${page.studentOptions}">
+                                <li>
+                                    <label>
+                                        <input type="checkbox" name="candidateId"
+                                               value="${candidate.value}" ${candidate.selected ? 'checked' : ''}>
+                                        <c:out value="${candidate.label}"/>
+                                    </label>
+                                </li>
+                            </c:forEach>
+                        </ul>
+                        <p class="hint">Pick a session first to narrow the list to its
+                        eligible students. Ticked students replace the linked candidates.
+                        Leave empty to unlink everyone; an ineligible tick is rejected
+                        with its reason.</p>
+                        <c:if test="${not empty page.candidatesErrors.candidates}">
+                            <p class="field-error" id="linkCandidates-error"><c:out value="${page.candidatesErrors.candidates}"/></p>
+                        </c:if>
+                    </div>
+                    <div class="form-actions span-2">
+                        <button class="btn" type="submit">Link candidates</button>
+                    </div>
+                </form>
+
+            </c:otherwise>
+        </c:choose>
+    </section>
+</c:if>
 
     <c:if test="${not empty page.cancelErrors}">
         <div class="flash error" role="alert">
@@ -278,4 +292,5 @@
 })();
 </script>
 
+<%@ include file="/WEB-INF/views/components/filter-select.jspf" %>
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

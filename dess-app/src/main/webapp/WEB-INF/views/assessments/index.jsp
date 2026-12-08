@@ -70,6 +70,11 @@
                     <input type="hidden" name="action" value="createAssessment">
 
                     <div class="field">
+                        <label for="courseId-filter">Filter courses</label>
+                        <input id="courseId-filter" name="courseFilter" type="text"
+                               data-filters="courseId" autocomplete="off"
+                               placeholder="Type to narrow the list">
+                        <p class="hint" data-filter-count-for="courseId"></p>
                         <label for="courseId">Course <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
                         <select id="courseId" name="courseId" required
                                 <c:if test="${not empty page.errors.courseId}">aria-invalid="true" aria-describedby="courseId-error"</c:if>>
@@ -140,4 +145,5 @@
     </c:if>
 </section>
 
+<%@ include file="/WEB-INF/views/components/filter-select.jspf" %>
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

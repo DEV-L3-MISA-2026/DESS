@@ -1,13 +1,11 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -19,10 +17,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
+import com.dess.assessment.presentation.EligibilityPresentation;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
+import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.ExamSessionsView;
 import com.dess.platform.web.view.ManagedSessionRow;
 import com.dess.platform.web.view.Option;
@@ -55,6 +57,9 @@ public class ExamSessionsServlet extends HttpServlet
     private PeopleService peopleService;
 
     @Inject
+    private EligibilityService eligibilityService;
+
+    @Inject
     private AuthorizationService authorizationService;
 
     @Override
@@ -68,7 +73,8 @@ public class ExamSessionsServlet extends HttpServlet
         }
 
         Web.exposeFlash(request);
-        showPage(request, response, Web.form(), Map.of(), Web.form(), Map.of(), Map.of());
+        showPage(request, response, Web.form(), Map.of(), Map.of(),
+                Web.form(), Map.of());
     }
 
     @Override
@@ -87,78 +93,30 @@ public class ExamSessionsServlet extends HttpServlet
 
         switch (action)
         {
-            case "createSession" -> createSession(request, response);
             case "assignInvigilators" -> assignInvigilators(request, response);
+            case "linkCandidates" -> linkCandidates(request, response);
             case "cancelSession" -> cancelSession(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
-        }
-    }
-
-    private void createSession(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException
-    {
-        Map<String, String> form = readSessionForm(request);
-        Map<String, String> errors = Web.errors();
-
-        try
-        {
-            UUID assessmentId = Web.parseUuid(form.get("assessmentId"), "assessment", errors,
-                    "assessmentId");
-            UUID roomId = Web.parseUuid(form.get("roomId"), "room", errors, "roomId");
-            OffsetDateTime startsAt = parseDateTime(form.get("startsAt"), "start", errors,
-                    "startsAt");
-            OffsetDateTime endsAt = parseDateTime(form.get("endsAt"), "end", errors, "endsAt");
-            List<Long> invigilators = parseInvigilators(form.get("invigilators"), errors,
-                    "invigilators");
-
-            if (startsAt != null && endsAt != null && !startsAt.isBefore(endsAt))
-            {
-                errors.put("endsAt", "The end must be after the start.");
-            }
-
-            if (!errors.isEmpty())
-            {
-                renderError(request, response, form, errors, Web.form(), Map.of(),
-                        Map.of());
-                return;
-            }
-
-            ExamSession session = examSessionService.create(assessmentId, roomId,
-                    startsAt, endsAt, invigilators,
-                    Web.currentUser(request).getUsername());
-            Web.flash(request, "success", "Exam session " + session.id() + " was scheduled.");
-            Web.redirect(request, response, LIST_PATH);
-        }
-        catch (ExamSessionConflictException exception)
-        {
-            errors.put("form", exception.getMessage());
-            renderError(request, response, form, errors, Web.form(), Map.of(),
-                    Map.of());
-        }
-        catch (IllegalArgumentException exception)
-        {
-            errors.putIfAbsent("form", exception.getMessage());
-            renderError(request, response, form, errors, Web.form(), Map.of(),
-                    Map.of());
         }
     }
 
     private void assignInvigilators(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "sessionId", "invigilators");
+        Map<String, String> form = Web.form(request, "sessionId");
         Map<String, String> errors = Web.errors();
 
         try
         {
             UUID sessionId = Web.parseUuid(form.get("sessionId"), "session", errors, "sessionId");
-            List<Long> invigilators = parseInvigilators(form.get("invigilators"), errors,
-                    "invigilators");
+            List<Long> invigilators = parsePeople(checked(request, "invigilatorId"),
+                    teacherIds(), "invigilators", "is not a teacher", errors);
+            form.put("invigilators", String.join(",", checked(request, "invigilatorId")));
 
             if (!errors.isEmpty())
             {
-                renderError(request, response, Web.form(), Map.of(), form, errors,
-                        Map.of());
+                renderError(request, response, form, errors,
+                        Map.of(), Web.form(), Map.of());
                 return;
             }
 
@@ -169,14 +127,85 @@ public class ExamSessionsServlet extends HttpServlet
         catch (ExamSessionConflictException exception)
         {
             errors.put("form", exception.getMessage());
-            renderError(request, response, Web.form(), Map.of(), form, errors,
-                    Map.of());
+            renderError(request, response, form, errors,
+                    Map.of(), Web.form(), Map.of());
         }
         catch (IllegalArgumentException exception)
         {
             errors.putIfAbsent("form", exception.getMessage());
-            renderError(request, response, Web.form(), Map.of(), form, errors,
-                    Map.of());
+            renderError(request, response, form, errors,
+                    Map.of(), Web.form(), Map.of());
+        }
+    }
+
+    private void linkCandidates(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "sessionId");
+        Map<String, String> errors = Web.errors();
+
+        UUID sessionId = Web.parseUuid(form.get("sessionId"), "session", errors, "sessionId");
+        ExamSession session = null;
+
+        if (sessionId != null)
+        {
+            session = examSessionService.findById(sessionId).orElse(null);
+
+            if (session == null)
+            {
+                errors.put("sessionId", "Unknown session.");
+            }
+            else if (session.isCancelled())
+            {
+                errors.put("sessionId", "The session is cancelled.");
+            }
+        }
+
+        List<Long> candidates = parsePeople(checked(request, "candidateId"), null,
+                "candidates", "is not eligible", errors);
+        form.put("candidates", String.join(",", checked(request, "candidateId")));
+
+        if (session != null && errors.isEmpty())
+        {
+            for (long personId : candidates)
+            {
+                EligibilityService.Eligibility eligibility =
+                        eligibilityService.check(session.assessmentId(), personId);
+
+                if (!eligibility.eligible())
+                {
+                    errors.put("candidates", "Person " + personId + " is not eligible: "
+                            + EligibilityPresentation.reasonMessages(eligibility, personId)
+                            + ".");
+                }
+            }
+        }
+
+        if (!errors.isEmpty())
+        {
+            renderError(request, response, Web.form(), Map.of(),
+                    Map.of(), form, errors);
+            return;
+        }
+
+        try
+        {
+            examSessionService.withCandidates(sessionId, candidates);
+            Web.flash(request, "success",
+                    "Candidates were linked to exam session " + sessionId + ".");
+            Web.redirect(request, response, LIST_PATH);
+        }
+        catch (ExamSessionConflictException exception)
+        {
+            errors.put("form", exception.getMessage());
+            renderError(request, response, Web.form(), Map.of(),
+                    Map.of(), form, errors);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.putIfAbsent("form", exception.getMessage());
+            renderError(request, response, Web.form(), Map.of(),
+                    Map.of(), form, errors);
         }
     }
 
@@ -190,8 +219,8 @@ public class ExamSessionsServlet extends HttpServlet
 
         if (!errors.isEmpty())
         {
-            renderError(request, response, Web.form(), Map.of(), Web.form(), Map.of(),
-                    errors);
+            renderError(request, response, Web.form(), Map.of(),
+                    errors, Web.form(), Map.of());
             return;
         }
 
@@ -208,79 +237,78 @@ public class ExamSessionsServlet extends HttpServlet
         Web.redirect(request, response, LIST_PATH);
     }
 
-    private Map<String, String> readSessionForm(HttpServletRequest request)
-    {
-        return Web.form(request, "assessmentId", "roomId", "startsAt", "endsAt", "invigilators");
-    }
-
-    private OffsetDateTime parseDateTime(String value, String label,
-                                         Map<String, String> errors, String field)
-    {
-        if (value == null || value.isBlank())
-        {
-            errors.put(field, "Enter the " + label + " date and time.");
-            return null;
-        }
-        try
-        {
-            return LocalDateTime.parse(value).atOffset(ZoneOffset.UTC);
-        }
-        catch (DateTimeParseException exception)
-        {
-            errors.put(field, "Use the format yyyy-MM-ddTHH:mm.");
-            return null;
-        }
-    }
-
-    private List<Long> parseInvigilators(String value, Map<String, String> errors, String field)
+    private List<Long> parsePeople(List<String> rawIds, Set<Long> allowedIds,
+                               String field, String notAllowedMessage,
+                               Map<String, String> errors)
     {
         List<Long> ids = new ArrayList<>();
 
-        if (value == null || value.isBlank())
+        if (rawIds == null)
         {
             return ids;
         }
 
-        for (String part : value.split(","))
+        for (String raw : rawIds)
         {
-            String text = part.trim();
-            if (text.isEmpty())
+            if (raw == null || raw.isBlank())
             {
                 continue;
             }
+
+            long personId;
+
             try
             {
-                long personId = Long.parseLong(text);
+                personId = Long.parseLong(raw.trim());
+
                 if (personId <= 0)
                 {
                     throw new NumberFormatException("person id must be positive");
                 }
-                if (peopleService.findById(personId).isEmpty())
-                {
-                    errors.put(field, "No person exists with id " + personId + ".");
-                    continue;
-                }
-                if (ids.contains(personId))
-                {
-                    errors.put(field, "A person cannot be twice in the same session.");
-                    continue;
-                }
-                ids.add(personId);
             }
             catch (NumberFormatException exception)
             {
-                errors.put(field, "Enter person ids as whole numbers separated by commas.");
+                errors.put(field, "Choose people from the list.");
+                return null;
             }
+
+            if (ids.contains(personId))
+            {
+                errors.put(field, "A person cannot appear twice.");
+                return null;
+            }
+
+            if (allowedIds != null && !allowedIds.contains(personId))
+            {
+                errors.put(field, "Person " + personId + " " + notAllowedMessage + ".");
+                return null;
+            }
+
+            ids.add(personId);
         }
 
         return ids;
     }
 
+    private Set<Long> teacherIds()
+    {
+        return peopleService.listTeachers().stream()
+                .map(TeacherProfile::personId)
+                .collect(Collectors.toSet());
+    }
+
+    private static List<String> checked(HttpServletRequest request, String name)
+    {
+        String[] values = request.getParameterValues(name);
+        return values == null ? List.of() : Arrays.asList(values);
+    }
+
     private void showPage(HttpServletRequest request, HttpServletResponse response,
-                          Map<String, String> sessionForm, Map<String, String> sessionErrors,
                           Map<String, String> invigilatorForm,
                           Map<String, String> invigilatorErrors,
-                          Map<String, String> cancelErrors)
+                          Map<String, String> cancelErrors,
+                          Map<String, String> candidatesForm,
+                          Map<String, String> candidatesErrors)
             throws ServletException, IOException
     {
         var allRooms = roomService.findAll();
@@ -288,17 +316,8 @@ public class ExamSessionsServlet extends HttpServlet
                 .collect(Collectors.toMap(room -> room.id(),
                         room -> room.code() + " - " + room.name()));
 
-        List<Option> rooms = allRooms.stream()
-                .map(room -> Option.of(room.id().toString(),
-                        room.code() + " - " + room.name(),
-                        room.id().toString().equals(sessionForm.get("roomId"))))
-                .toList();
-
         Map<UUID, String> assessmentLabels =
                 AssessmentPresentation.labels(assessmentService.list());
-        List<Option> assessments = assessmentLabels.entrySet().stream()
-                .map(entry -> Option.of(entry.getKey().toString(), entry.getValue()))
-                .toList();
 
         List<ManagedSessionRow> allSessions = examSessionService.findAll().stream()
                 .map(session -> new ManagedSessionRow(
@@ -332,24 +351,109 @@ public class ExamSessionsServlet extends HttpServlet
                         session.getId().equals(invigilatorForm.get("sessionId"))))
                 .toList();
 
+        Set<String> checkedInvigilators = csvSet(invigilatorForm.get("invigilators"));
+        Set<String> checkedCandidates = csvSet(candidatesForm.get("candidates"));
+
+        ExamSession eligibleFor = filterSession(request);
+        Map<String, String> effectiveCandidatesForm = eligibleFor == null
+                ? candidatesForm
+                : mergeSession(candidatesForm, eligibleFor.id().toString());
+
+        List<Long> allStudentIds = peopleService.listStudents().stream()
+                .map(StudentProfile::personId)
+                .toList();
+        Set<Long> eligibleIds = eligibleFor == null
+                ? Set.copyOf(allStudentIds)
+                : Set.copyOf(eligibilityService.eligibleStudents(
+                        eligibleFor.assessmentId(), allStudentIds));
+
+        List<Option> studentOptions = allStudentIds.stream()
+                .filter(eligibleIds::contains)
+                .map(personId -> Option.of(String.valueOf(personId),
+                        personName(personId),
+                        checkedCandidates.contains(String.valueOf(personId))))
+                .toList();
+
+        List<Option> teacherOptions = teacherIds().stream()
+                .sorted()
+                .map(personId -> Option.of(String.valueOf(personId),
+                        personName(personId) + " - teacher",
+                        checkedInvigilators.contains(String.valueOf(personId))))
+                .toList();
+
         ExamSessionsView view = new ExamSessionsView(sessions, selectableSessions,
-                assessments, rooms, query,
+                query,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
-                sessionForm, sessionErrors,
-                invigilatorForm, invigilatorErrors, cancelErrors);
+                invigilatorForm, invigilatorErrors, cancelErrors,
+                effectiveCandidatesForm, candidatesErrors,
+                teacherOptions, studentOptions);
 
         Views.render(request, response, view);
     }
 
+    private String personName(long personId)
+    {
+        return peopleService.findById(personId)
+                .map(person -> person.firstName() + " " + person.lastName()
+                        + " (" + personId + ")")
+                .orElse("Person " + personId);
+    }
+
+    private ExamSession filterSession(HttpServletRequest request)
+    {
+        String raw = Web.param(request, "candidateSession");
+
+        if (raw == null || raw.isBlank())
+        {
+            return null;
+        }
+
+        UUID sessionId;
+
+        try
+        {
+            sessionId = UUID.fromString(raw.trim());
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+
+        ExamSession session = examSessionService.findById(sessionId).orElse(null);
+        return session != null && !session.isCancelled() ? session : null;
+    }
+
+    private static Map<String, String> mergeSession(Map<String, String> form, String sessionId)
+    {
+        Map<String, String> merged = new java.util.LinkedHashMap<>(form);
+        merged.put("sessionId", sessionId);
+        return merged;
+    }
+
+    private static Set<String> csvSet(String value)
+    {
+        if (value == null || value.isBlank())
+        {
+            return Set.of();
+        }
+
+        return Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(text -> !text.isEmpty())
+                .collect(Collectors.toSet());
+    }
+
     private void renderError(HttpServletRequest request, HttpServletResponse response,
-                             Map<String, String> sessionForm, Map<String, String> sessionErrors,
                              Map<String, String> invigilatorForm,
                              Map<String, String> invigilatorErrors,
-                             Map<String, String> cancelErrors)
+                             Map<String, String> cancelErrors,
+                             Map<String, String> candidatesForm,
+                             Map<String, String> candidatesErrors)
             throws ServletException, IOException
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        showPage(request, response, sessionForm, sessionErrors,
-                invigilatorForm, invigilatorErrors, cancelErrors);
+        showPage(request, response,
+                invigilatorForm, invigilatorErrors, cancelErrors,
+                candidatesForm, candidatesErrors);
     }
 }
