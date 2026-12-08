@@ -142,6 +142,28 @@ before release.
 Attach the evidence block to the release task or pull request. A release is not rehearsed until
 the block shows a green health check and the redirect.
 
+## Clean merged branches
+
+Branches that are already merged stay on GitHub and hide the active ones. List them first:
+
+```bash
+./ops/dev/prune-branches.sh
+```
+
+This is a simulation: it changes nothing. A branch is listed for deletion when every commit is
+already in `dev` or `main`, as the same commit or as an equivalent patch. `main`, `dev` and the
+bases are never deleted. Check the list, then delete those branches on GitHub:
+
+```bash
+./ops/dev/prune-branches.sh --apply
+```
+
+A branch merged with "squash and merge" still has its own commits for Git, so the script keeps it
+in the active list. Delete it by hand after checking it. `--base BRANCH` changes the bases and
+`--remote NAME` the remote.
+
+Exit codes: `0` success, `1` a deletion or a Git command failed, `64` usage error.
+
 ## Troubleshooting
 
 ### The database port is unreachable
