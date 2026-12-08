@@ -76,6 +76,14 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
                 .getResultStream().map(this::toDomain).toList();
     }
 
+    @Override
+    public void delete(long id) {
+        ProgramVersionEntity entity = entityManager.find(ProgramVersionEntity.class, id);
+        if (entity == null) throw new ProgramVersionNotFoundException("Version introuvable : " + id);
+        entityManager.remove(entity);
+        entityManager.flush();
+    }
+
     private ProgramVersion toDomain(ProgramVersionEntity entity) {
         return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(),
                 entity.getEffectiveFrom(), entity.getEffectiveTo(),

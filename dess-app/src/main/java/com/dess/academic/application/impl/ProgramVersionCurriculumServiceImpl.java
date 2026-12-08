@@ -22,6 +22,7 @@ import com.dess.academic.exception.CourseNotFoundException;
 import com.dess.academic.exception.DuplicateProgramVersionModuleException;
 import com.dess.academic.exception.InvalidProgramVersionCreditsException;
 import com.dess.academic.exception.ProgramVersionModuleNotFoundException;
+import com.dess.academic.exception.ProgramVersionNotEditableException;
 import com.dess.academic.exception.ProgramVersionNotFoundException;
 import com.dess.academic.infrastructure.CourseRepository;
 
@@ -59,7 +60,7 @@ public class ProgramVersionCurriculumServiceImpl implements ProgramVersionCurric
         {
             throw new IllegalArgumentException("command is required");
         }
-        ProgramVersion version = requireVersion(command.programVersionId());
+        ProgramVersion version = requireEditableDraft(command.programVersionId());
         long total = totalCredits(version.id());
         if (total < command.minCredits()
                 || (command.maxCredits() != null && total > command.maxCredits()))
@@ -77,7 +78,7 @@ public class ProgramVersionCurriculumServiceImpl implements ProgramVersionCurric
         {
             throw new IllegalArgumentException("command is required");
         }
-        ProgramVersion version = requireVersion(command.programVersionId());
+        ProgramVersion version = requireEditableDraft(command.programVersionId());
         Course course = requireCourse(command.courseId());
 
         if (modules.find(version.id(), command.courseId()).isPresent())
@@ -101,14 +102,11 @@ public class ProgramVersionCurriculumServiceImpl implements ProgramVersionCurric
     @Override
     public void removeModule(long programVersionId, UUID courseId)
     {
-        requireVersion(programVersionId);
+        ProgramVersion version = requireEditableDraft(programVersionId);
         ProgramVersionModule module = modules.find(programVersionId, courseId)
                 .orElseThrow(() -> new ProgramVersionModuleNotFoundException(programVersionId, courseId));
 
         long newTotal = totalCredits(programVersionId) - module.credits();
-        ProgramVersion version = versions.findById(programVersionId)
-                .orElseThrow(() -> new ProgramVersionNotFoundException(
-                        "Version introuvable : " + programVersionId));
         if (newTotal < version.minCredits())
         {
             throw new InvalidProgramVersionCreditsException(programVersionId, newTotal,
@@ -164,5 +162,15 @@ public class ProgramVersionCurriculumServiceImpl implements ProgramVersionCurric
     private Optional<Course> findCourse(UUID id)
     {
         return courses.findById(id);
+    }
+
+    private ProgramVersion requireEditableDraft(long id)
+    {
+        ProgramVersion version = requireVersion(id);
+        if (version.status() != com.dess.academic.domain.ProgramVersionStatus.DRAFT)
+        {
+            throw new ProgramVersionNotEditableException(id, version.status().name());
+        }
+        return version;
     }
 }

@@ -12,5 +12,6 @@ public interface ProgramVersionRepository {
     Optional<ProgramVersion> findById(long id);
     ProgramVersion updateStatus(long id, ProgramVersionStatus status);
     ProgramVersion updateCreditRange(long id, int minCredits, Integer maxCredits);
+    void delete(long id);
     List<ProgramVersion> findByProgramId(long programId);
 }

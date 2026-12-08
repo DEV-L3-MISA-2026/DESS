@@ -142,6 +142,34 @@ class ProgramServiceImplTest {
         assertThrows(ProgramVersionNotFoundException.class, () -> service.activateVersion(999L));
     }
 
+    @Test
+    void createsProgramWithFirstVersionAtomically() {
+        InMemoryRepositories repositories = new InMemoryRepositories();
+        ProgramService service = repositories.service();
+
+        ProgramWithFirstVersion created = service.createWithFirstVersion(
+                new CreateProgramWithFirstVersionCommand("L3-INFO", "Licence Informatique",
+                        "INFO-2026", LocalDate.of(2026, 9, 1), null, 60, 120));
+
+        assertEquals("L3-INFO", created.program().code());
+        assertEquals("INFO-2026", created.version().code());
+        assertEquals(60, created.version().minCredits());
+        assertEquals(Integer.valueOf(120), created.version().maxCredits());
+        assertEquals(1, service.listVersions(created.program().id()).size());
+    }
+
+    @Test
+    void rejectsCreationWithoutFirstVersionData() {
+        InMemoryRepositories repositories = new InMemoryRepositories();
+        ProgramService service = repositories.service();
+
+        assertThrows(IllegalArgumentException.class, () -> service.createWithFirstVersion(
+                new CreateProgramWithFirstVersionCommand("L3-INFO", "Licence Informatique",
+                        "", LocalDate.of(2026, 9, 1), null, 0, null)));
+
+        assertTrue(service.listAll().isEmpty());
+    }
+
     private static class InMemoryRepositories {
         private final InMemoryProgramRepository programs = new InMemoryProgramRepository();
         private final InMemoryVersionRepository versions = new InMemoryVersionRepository();
@@ -218,6 +246,11 @@ class ProgramServiceImplTest {
                         minCredits, maxCredits);
                 values.put(id, updated);
                 return updated;
+            }
+
+            @Override
+            public void delete(long id) {
+                values.remove(id);
             }
 
             @Override

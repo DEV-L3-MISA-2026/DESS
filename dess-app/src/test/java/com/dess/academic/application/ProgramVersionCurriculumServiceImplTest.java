@@ -24,6 +24,7 @@ import com.dess.academic.exception.CourseNotFoundException;
 import com.dess.academic.exception.DuplicateProgramVersionModuleException;
 import com.dess.academic.exception.InvalidProgramVersionCreditsException;
 import com.dess.academic.exception.ProgramVersionModuleNotFoundException;
+import com.dess.academic.exception.ProgramVersionNotEditableException;
 import com.dess.academic.exception.ProgramVersionNotFoundException;
 import com.dess.academic.infrastructure.CourseRepository;
 
@@ -198,6 +199,18 @@ class ProgramVersionCurriculumServiceImplTest
         assertThrows(IllegalArgumentException.class, () -> service.setCreditRange(null));
     }
 
+    @Test
+    void rejectsModuleChangesOutsideDraft()
+    {
+        ProgramVersion active = versions.add(new ProgramVersion(null, PROGRAM_ID, "ACTIVE", FROM, TO,
+                ProgramVersionStatus.ACTIVE, 0, null));
+
+        assertThrows(ProgramVersionNotEditableException.class,
+                () -> service.addModule(new AddProgramVersionModuleCommand(active.id(), math.id(), 30)));
+        assertThrows(ProgramVersionNotEditableException.class,
+                () -> service.setCreditRange(new SetProgramVersionCreditRangeCommand(active.id(), 30, 100)));
+    }
+
     private static final class InMemoryProgramVersionRepository implements ProgramVersionRepository
     {
         private final Map<Long, ProgramVersion> values = new LinkedHashMap<>();
@@ -246,6 +259,12 @@ class ProgramVersionCurriculumServiceImplTest
                     minCredits, maxCredits);
             values.put(id, updated);
             return updated;
+        }
+
+        @Override
+        public void delete(long id)
+        {
+            values.remove(id);
         }
 
         @Override

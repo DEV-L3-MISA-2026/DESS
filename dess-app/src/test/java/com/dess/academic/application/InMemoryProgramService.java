@@ -32,8 +32,10 @@ public class InMemoryProgramService implements ProgramService {
     @Override public ProgramVersion createVersion(CreateProgramVersionCommand command) { throw new UnsupportedOperationException(); }
     @Override public ProgramVersion activateVersion(long programVersionId) { throw new UnsupportedOperationException(); }
     @Override public ProgramVersion archiveVersion(long programVersionId) { throw new UnsupportedOperationException(); }
+    @Override public void deleteDraftVersion(long programVersionId) { throw new UnsupportedOperationException(); }
     @Override public List<ProgramVersion> listVersions(long programId) { return List.of(version); }
     @Override public Optional<ProgramVersion> findVersion(long programVersionId) {
         return programVersionId == version.id() ? Optional.of(version) : Optional.empty();
     }
+    @Override public ProgramWithFirstVersion createWithFirstVersion(CreateProgramWithFirstVersionCommand command) { throw new UnsupportedOperationException(); }
 }
