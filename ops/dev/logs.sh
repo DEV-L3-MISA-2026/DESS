@@ -14,7 +14,7 @@ usage()
 Usage: $(basename "$0") [--app|--db] [--lines N] [--follow] [-h|--help]
 
 Prints the last 50 lines of the WildFly server log and the local PostgreSQL
-container log. Use --app or --db to show only one source, --lines N to change
+container log. The WildFly part first lists server.log and its rotated files. Use --app or --db to show only one source, --lines N to change
 the tail length, and --follow to keep reading.
 
 Exit codes: 0 success, 1 missing log or runtime error, 64 usage error.
@@ -73,6 +73,9 @@ print_app()
         echo "error: log file not found: $app_log" >&2
         return 1
     fi
+    # Rotated files: server.log.1 is the newest; ops/wildfly/logging.cli sets the policy.
+    echo "Files:"
+    ls -lh "$app_log"* | awk '{print "  " $5 "\t" $6 " " $7 " " $8 "\t" $NF}'
     tail -n "$lines" "$app_log"
 }
 

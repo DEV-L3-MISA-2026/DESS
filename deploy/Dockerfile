@@ -38,12 +38,16 @@ RUN mkdir -p /opt/jboss/wildfly/modules/org/postgresql/main /var/lib/dess \
     && chown -R jboss:jboss /opt/jboss/wildfly/modules/org/postgresql /var/lib/dess
 COPY --chown=jboss:jboss deploy/wildfly/postgresql-module.xml /opt/jboss/wildfly/modules/org/postgresql/main/module.xml
 COPY --chown=jboss:jboss deploy/wildfly/datasource.cli /tmp/datasource.cli
+COPY --chown=jboss:jboss ops/wildfly/logging.cli /tmp/logging.cli
 USER jboss
 
 # The datasource stores ${env.*} expressions, so one image serves dev, test and prod.
+# The log rotation policy is the one of the native server (ops/wildfly/logging.cli).
 RUN /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/datasource.cli \
+    && { echo "embed-server --server-config=standalone.xml"; cat /tmp/logging.cli; echo "stop-embedded-server"; } > /tmp/logging-embed.cli \
+    && /opt/jboss/wildfly/bin/jboss-cli.sh --file=/tmp/logging-embed.cli \
     && rm -rf /opt/jboss/wildfly/standalone/configuration/standalone_xml_history \
-              /opt/jboss/wildfly/standalone/data /opt/jboss/wildfly/standalone/log /tmp/datasource.cli
+              /opt/jboss/wildfly/standalone/data /opt/jboss/wildfly/standalone/log /tmp/datasource.cli /tmp/logging.cli /tmp/logging-embed.cli
 
 ENV DESS_INSTITUTION_CONFIG=/var/lib/dess/institution.xml
 VOLUME /var/lib/dess
