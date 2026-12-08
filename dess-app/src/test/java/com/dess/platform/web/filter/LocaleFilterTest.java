@@ -48,6 +48,28 @@ class LocaleFilterTest
     }
 
     @Test
+    void forwardToAViewKeepsThePublicUrlInTheLanguageSwitch() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> uri = new AtomicReference<>("/dess-app/app/people");
+        AtomicReference<String> query = new AtomicReference<>("q=ada");
+        HttpServletRequest request = forwardableRequest(attributes, uri, query);
+        HttpServletResponse response = response(new AtomicReference<>());
+        FilterChain chain = (req, res) ->
+        {
+        };
+
+        new LocaleFilter().doFilter(request, response, chain);
+
+        uri.set("/dess-app/WEB-INF/views/people/index.jsp");
+        query.set(null);
+        new LocaleFilter().doFilter(request, response, chain);
+
+        assertEquals("/dess-app/app/people?q=ada",
+                attributes.get(LocaleFilter.CURRENT_URL_ATTRIBUTE));
+    }
+
+    @Test
     void sessionChoiceWins()
     {
         assertEquals(Locale.ENGLISH,
@@ -125,6 +147,28 @@ class LocaleFilterTest
                         yield null;
                     }
                     case "getRequestURI" -> "/dess-app/app";
+                    default -> null;
+                });
+    }
+
+    private static HttpServletRequest forwardableRequest(Map<String, Object> attributes,
+                                                         AtomicReference<String> uri,
+                                                         AtomicReference<String> query)
+    {
+        return (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(),
+                new Class<?>[]{HttpServletRequest.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getSession" -> null;
+                    case "getCookies" -> null;
+                    case "getAttribute" -> attributes.get(args[0]);
+                    case "setAttribute" -> {
+                        attributes.put((String) args[0], args[1]);
+                        yield null;
+                    }
+                    case "getRequestURI" -> uri.get();
+                    case "getQueryString" -> query.get();
                     default -> null;
                 });
     }

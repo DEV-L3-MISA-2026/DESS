@@ -59,7 +59,13 @@ public class LocaleFilter implements Filter
         // JSTL keeps its configuration in scoped keys ("<name>.request"); setting the
         // bare name is ignored by fmt:message.
         request.setAttribute(Config.FMT_LOCALE + ".request", locale);
-        request.setAttribute(CURRENT_URL_ATTRIBUTE, currentUrl(request));
+
+        // A forward to a JSP under /WEB-INF changes getRequestURI(). Keep the public
+        // URL from the first dispatch so the language switch returns to it.
+        if (request.getAttribute(CURRENT_URL_ATTRIBUTE) == null)
+        {
+            request.setAttribute(CURRENT_URL_ATTRIBUTE, currentUrl(request));
+        }
         response.setHeader("Content-Language", locale.toLanguageTag());
         Messages.use(locale);
 
