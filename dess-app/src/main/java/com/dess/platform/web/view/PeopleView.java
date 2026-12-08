@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -39,15 +41,19 @@ public final class PeopleView implements PageView
                       String section, boolean includeInactive, boolean canWrite,
                       Map<String, String> form, Map<String, String> errors)
     {
-        PageChrome.Builder chrome = PageChrome.builder("People", "Directory", "people",
+        PageChrome.Builder chrome = PageChrome.builder(Messages.get("people.title"),
+                        Messages.get("people.context"), "people",
                         "/WEB-INF/views/people/index.jsp")
-                .description("Students and teachers. A person record is not a sign-in account.")
-                .breadcrumb("Overview", "/app")
+                .description(Messages.get("people.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
                 .writable(canWrite);
 
         if (canWrite)
         {
-            chrome.headerAction("teachers".equals(section) ? "Add teacher" : "Add student",
+            chrome.headerAction(
+                    "teachers".equals(section)
+                            ? Messages.get("people.addTeacher")
+                            : Messages.get("people.addStudent"),
                     "teachers".equals(section) ? "#create-teacher" : "#create-student");
         }
 
@@ -59,31 +65,33 @@ public final class PeopleView implements PageView
         this.includeInactive = includeInactive;
         this.form = Map.copyOf(form);
         this.errors = Map.copyOf(errors);
-        this.countLabel = Views.count("teachers".equals(section) ? teachers.size() : students.size(),
-                "record", "records") + " shown.";
+        this.countLabel = Messages.count(
+                "teachers".equals(section) ? teachers.size() : students.size(),
+                "people.count.one", "people.count.many");
 
         if (!query.isBlank())
         {
-            this.studentsEmpty = EmptyState.of("No student matches this view.",
-                    "Try a shorter search or clear the filter.");
-            this.teachersEmpty = EmptyState.of("No teacher matches this view.",
-                    "Try a shorter search or clear the filter.");
+            this.studentsEmpty = EmptyState.of(Messages.get("empty.people.title"),
+                    Messages.get("empty.people.searchMessage"));
+            this.teachersEmpty = EmptyState.of(Messages.get("empty.teachers.title"),
+                    Messages.get("empty.people.searchMessage"));
         }
         else if (canWrite)
         {
-            this.studentsEmpty = EmptyState.withAction("No student matches this view.",
-                    "Create the first student to start the directory.",
-                    "Add student", "/app/people#create-student");
-            this.teachersEmpty = EmptyState.withAction("No teacher matches this view.",
-                    "Create the first teacher to start the directory.",
-                    "Add teacher", "/app/people?section=teachers#create-teacher");
+            this.studentsEmpty = EmptyState.withAction(Messages.get("empty.people.title"),
+                    Messages.get("empty.people.firstMessage"),
+                    Messages.get("people.addStudent"), "/app/people#create-student");
+            this.teachersEmpty = EmptyState.withAction(Messages.get("empty.teachers.title"),
+                    Messages.get("empty.teachers.firstMessage"),
+                    Messages.get("people.addTeacher"),
+                    "/app/people?section=teachers#create-teacher");
         }
         else
         {
-            this.studentsEmpty = EmptyState.of("No student matches this view.",
-                    "Create the first student to start the directory.");
-            this.teachersEmpty = EmptyState.of("No teacher matches this view.",
-                    "Create the first teacher to start the directory.");
+            this.studentsEmpty = EmptyState.of(Messages.get("empty.people.title"),
+                    Messages.get("empty.people.firstMessage"));
+            this.teachersEmpty = EmptyState.of(Messages.get("empty.teachers.title"),
+                    Messages.get("empty.teachers.firstMessage"));
         }
     }
 

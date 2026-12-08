@@ -3,30 +3,30 @@
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
-<nav class="toolbar" aria-label="People type">
+<nav class="toolbar" aria-label="<fmt:message key='people.typeLabel'/>">
     <a class="btn ${page.section == 'students' ? '' : 'btn-ghost'} btn-sm"
        href="${ctx}/app/people?section=students"
-       <c:if test="${page.section == 'students'}">aria-current="page"</c:if>>Students</a>
+       <c:if test="${page.section == 'students'}">aria-current="page"</c:if>><fmt:message key="people.students"/></a>
     <a class="btn ${page.section == 'teachers' ? '' : 'btn-ghost'} btn-sm"
        href="${ctx}/app/people?section=teachers"
-       <c:if test="${page.section == 'teachers'}">aria-current="page"</c:if>>Teachers</a>
+       <c:if test="${page.section == 'teachers'}">aria-current="page"</c:if>><fmt:message key="people.teachers"/></a>
 </nav>
 
 <c:if test="${page.section == 'students'}">
     <section class="panel" aria-labelledby="student-list-title">
         <div class="panel-head">
             <div>
-                <h2 class="section-title" id="student-list-title">Students</h2>
+                <h2 class="section-title" id="student-list-title"><fmt:message key="people.students"/></h2>
                 <p class="panel-note"><c:out value="${page.countLabel}"/></p>
             </div>
             <form class="toolbar" method="get" action="${ctx}/app/people" role="search">
                 <input type="hidden" name="section" value="students">
-                <label class="visually-hidden" for="people-q">Search people</label>
+                <label class="visually-hidden" for="people-q"><fmt:message key="people.searchLabel"/></label>
                 <input id="people-q" name="q" type="search" value="<c:out value='${page.query}'/>"
-                       placeholder="Name, email or registration number">
-                <button class="btn btn-sm" type="submit">Search</button>
+                       placeholder="<fmt:message key='people.searchPlaceholder'/>">
+                <button class="btn btn-sm" type="submit"><fmt:message key="people.search"/></button>
                 <c:if test="${not empty page.query}">
-                    <a class="btn btn-ghost btn-sm" href="${ctx}/app/people?section=students">Clear</a>
+                    <a class="btn btn-ghost btn-sm" href="${ctx}/app/people?section=students"><fmt:message key="people.clear"/></a>
                 </c:if>
                 <c:if test="${page.includeInactive}">
                     <input type="hidden" name="includeInactive" value="true">
@@ -34,11 +34,11 @@
                 <c:choose>
                     <c:when test="${page.includeInactive}">
                         <a class="btn btn-ghost btn-sm"
-                           href="${ctx}/app/people?section=students">Hide inactive</a>
+                           href="${ctx}/app/people?section=students"><fmt:message key="people.hideInactive"/></a>
                     </c:when>
                     <c:otherwise>
                         <a class="btn btn-ghost btn-sm"
-                           href="${ctx}/app/people?section=students&amp;includeInactive=true">Include inactive</a>
+                           href="${ctx}/app/people?section=students&amp;includeInactive=true"><fmt:message key="people.includeInactive"/></a>
                     </c:otherwise>
                 </c:choose>
             </form>
@@ -50,15 +50,15 @@
                 <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
             </c:when>
             <c:otherwise>
-                <div class="table-wrap" tabindex="0" role="region" aria-label="Student list">
+                <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='people.listLabel'/>">
                     <table>
                         <thead>
                         <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Registration number</th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Actions</th>
+                            <th scope="col"><fmt:message key="people.name"/></th>
+                            <th scope="col"><fmt:message key="people.email"/></th>
+                            <th scope="col"><fmt:message key="people.registrationNumber"/></th>
+                            <th scope="col"><fmt:message key="people.status"/></th>
+                            <th scope="col"><fmt:message key="people.actions"/></th>
                         </tr>
                         </thead>
                         <tbody>
@@ -74,32 +74,32 @@
                                 <td>
                                     <c:if test="${canWrite}">
                                         <details>
-                                            <summary class="btn btn-ghost btn-sm">Edit</summary>
+                                            <summary class="btn btn-ghost btn-sm"><fmt:message key="people.edit"/></summary>
                                             <form method="post" action="${ctx}/app/people" class="stack">
                                                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                 <input type="hidden" name="section" value="students">
                                                 <input type="hidden" name="action" value="update">
                                                 <input type="hidden" name="id" value="${student.id}">
-                                                <label>First name
+                                                <label><fmt:message key="people.firstName"/>
                                                     <input name="firstName" value="<c:out value='${student.firstName}'/>" required>
                                                 </label>
-                                                <label>Last name
+                                                <label><fmt:message key="people.lastName"/>
                                                     <input name="lastName" value="<c:out value='${student.lastName}'/>" required>
                                                 </label>
-                                                <label>Email
+                                                <label><fmt:message key="people.email"/>
                                                     <input name="email" type="email" value="<c:out value='${student.email}'/>" required>
                                                 </label>
-                                                <button class="btn btn-sm" type="submit">Save</button>
+                                                <button class="btn btn-sm" type="submit"><fmt:message key="people.save"/></button>
                                             </form>
                                         </details>
-                                        <c:if test="${student.status.label == 'Active'}">
+                                        <c:if test="${student.status.tone == 'ok'}">
                                             <form method="post" action="${ctx}/app/people" class="inline"
-                                                  onsubmit="return confirm('Deactivate this student?')">
+                                                  onsubmit="return confirm('<fmt:message key='people.confirmDeactivateStudent'/>')">
                                                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                 <input type="hidden" name="section" value="students">
                                                 <input type="hidden" name="action" value="deactivate">
                                                 <input type="hidden" name="id" value="${student.id}">
-                                                <button class="btn btn-danger btn-sm" type="submit">Deactivate</button>
+                                                <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
                                             </form>
                                         </c:if>
                                     </c:if>
@@ -117,8 +117,8 @@
         <section class="panel" id="create-student" aria-labelledby="create-student-title">
             <div class="panel-head">
                 <div>
-                    <h2 class="section-title" id="create-student-title">Add a student</h2>
-                    <p class="panel-note">The email address and registration number must be unique.</p>
+                    <h2 class="section-title" id="create-student-title"><fmt:message key="people.addStudentTitle"/></h2>
+                    <p class="panel-note"><fmt:message key="people.uniqueNote"/></p>
                 </div>
             </div>
 
@@ -135,7 +135,7 @@
 
                 <div class="field-grid">
                     <div class="field">
-                        <label for="firstName">First name <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="firstName"><fmt:message key="people.firstName"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="firstName" name="firstName" type="text" required
                                value="<c:out value='${page.form.firstName}'/>"
                                <c:if test="${not empty page.errors.firstName}">aria-invalid="true" aria-describedby="firstName-error"</c:if>>
@@ -145,7 +145,7 @@
                     </div>
 
                     <div class="field">
-                        <label for="lastName">Last name <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="lastName"><fmt:message key="people.lastName"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="lastName" name="lastName" type="text" required
                                value="<c:out value='${page.form.lastName}'/>"
                                <c:if test="${not empty page.errors.lastName}">aria-invalid="true" aria-describedby="lastName-error"</c:if>>
@@ -155,7 +155,7 @@
                     </div>
 
                     <div class="field">
-                        <label for="email">Email address <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="email"><fmt:message key="people.email"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="email" name="email" type="email" required
                                value="<c:out value='${page.form.email}'/>"
                                <c:if test="${not empty page.errors.email}">aria-invalid="true" aria-describedby="email-error"</c:if>>
@@ -165,7 +165,7 @@
                     </div>
 
                     <div class="field">
-                        <label for="registrationNumber">Registration number <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="registrationNumber"><fmt:message key="people.registrationNumber"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="registrationNumber" name="registrationNumber" type="text" required
                                value="<c:out value='${page.form.registrationNumber}'/>"
                                <c:if test="${not empty page.errors.registrationNumber}">aria-invalid="true" aria-describedby="registrationNumber-error"</c:if>>
@@ -175,11 +175,11 @@
                     </div>
                 </div>
 
-                <p class="hint">All fields are required.</p>
+                <p class="hint"><fmt:message key="people.allRequired"/></p>
 
                 <div class="form-actions">
-                    <button class="btn" type="submit">Create student</button>
-                    <a class="btn btn-ghost" href="${ctx}/app/people">Cancel</a>
+                    <button class="btn" type="submit"><fmt:message key="people.createStudent"/></button>
+                    <a class="btn btn-ghost" href="${ctx}/app/people"><fmt:message key="people.cancel"/></a>
                 </div>
             </form>
         </section>
@@ -190,32 +190,32 @@
     <section class="panel" aria-labelledby="teacher-list-title">
         <div class="panel-head">
             <div>
-                <h2 class="section-title" id="teacher-list-title">Teachers</h2>
+                <h2 class="section-title" id="teacher-list-title"><fmt:message key="people.teachers"/></h2>
                 <p class="panel-note"><c:out value="${page.countLabel}"/></p>
             </div>
             <form class="toolbar" method="get" action="${ctx}/app/people" role="search">
                 <input type="hidden" name="section" value="teachers">
-                <label class="visually-hidden" for="teacher-q">Search teachers</label>
+                <label class="visually-hidden" for="teacher-q"><fmt:message key="people.searchTeachers"/></label>
                 <input id="teacher-q" name="q" type="search"
                        value="<c:out value='${page.query}'/>"
-                       placeholder="Name, email or academic rank">
-                <button class="btn btn-sm" type="submit">Search</button>
+                       placeholder="<fmt:message key='people.teacherSearchPlaceholder'/>">
+                <button class="btn btn-sm" type="submit"><fmt:message key="people.search"/></button>
                 <c:if test="${page.includeInactive}">
                     <input type="hidden" name="includeInactive" value="true">
                 </c:if>
                 <c:choose>
                     <c:when test="${page.includeInactive}">
                         <a class="btn btn-ghost btn-sm"
-                           href="${ctx}/app/people?section=teachers">Hide inactive</a>
+                           href="${ctx}/app/people?section=teachers"><fmt:message key="people.hideInactive"/></a>
                     </c:when>
                     <c:otherwise>
                         <a class="btn btn-ghost btn-sm"
-                           href="${ctx}/app/people?section=teachers&amp;includeInactive=true">Include inactive</a>
+                           href="${ctx}/app/people?section=teachers&amp;includeInactive=true"><fmt:message key="people.includeInactive"/></a>
                     </c:otherwise>
                 </c:choose>
                 <c:if test="${not empty page.query}">
                     <a class="btn btn-ghost btn-sm"
-                       href="${ctx}/app/people?section=teachers">Clear</a>
+                       href="${ctx}/app/people?section=teachers"><fmt:message key="people.clear"/></a>
                 </c:if>
             </form>
         </div>
@@ -226,15 +226,15 @@
                 <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
             </c:when>
             <c:otherwise>
-                <div class="table-wrap" tabindex="0" role="region" aria-label="Teacher list">
+                <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='people.teacherListLabel'/>">
                     <table>
                         <thead>
                         <tr>
-                            <th scope="col">Name</th>
-                            <th scope="col">Email</th>
-                            <th scope="col">Academic rank</th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Actions</th>
+                            <th scope="col"><fmt:message key="people.name"/></th>
+                            <th scope="col"><fmt:message key="people.email"/></th>
+                            <th scope="col"><fmt:message key="people.academicRank"/></th>
+                            <th scope="col"><fmt:message key="people.status"/></th>
+                            <th scope="col"><fmt:message key="people.actions"/></th>
                         </tr>
                         </thead>
                         <tbody>
@@ -250,35 +250,35 @@
                                 <td>
                                     <c:if test="${canWrite}">
                                         <details>
-                                            <summary class="btn btn-ghost btn-sm">Edit</summary>
+                                            <summary class="btn btn-ghost btn-sm"><fmt:message key="people.edit"/></summary>
                                             <form method="post" action="${ctx}/app/people" class="stack">
                                                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                 <input type="hidden" name="section" value="teachers">
                                                 <input type="hidden" name="action" value="update">
                                                 <input type="hidden" name="id" value="${teacher.id}">
-                                                <label>First name
+                                                <label><fmt:message key="people.firstName"/>
                                                     <input name="firstName" value="<c:out value='${teacher.firstName}'/>" required>
                                                 </label>
-                                                <label>Last name
+                                                <label><fmt:message key="people.lastName"/>
                                                     <input name="lastName" value="<c:out value='${teacher.lastName}'/>" required>
                                                 </label>
-                                                <label>Email
+                                                <label><fmt:message key="people.email"/>
                                                     <input name="email" type="email" value="<c:out value='${teacher.email}'/>" required>
                                                 </label>
-                                                <label>Academic rank
+                                                <label><fmt:message key="people.academicRank"/>
                                                     <input name="academicRank" value="<c:out value='${teacher.academicRank}'/>" required>
                                                 </label>
-                                                <button class="btn btn-sm" type="submit">Save</button>
+                                                <button class="btn btn-sm" type="submit"><fmt:message key="people.save"/></button>
                                             </form>
                                         </details>
-                                        <c:if test="${teacher.status.label == 'Active'}">
+                                        <c:if test="${teacher.status.tone == 'ok'}">
                                             <form method="post" action="${ctx}/app/people" class="inline"
-                                                  onsubmit="return confirm('Deactivate this teacher?')">
+                                                  onsubmit="return confirm('<fmt:message key='people.confirmDeactivateTeacher'/>')">
                                                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                 <input type="hidden" name="section" value="teachers">
                                                 <input type="hidden" name="action" value="deactivate">
                                                 <input type="hidden" name="id" value="${teacher.id}">
-                                                <button class="btn btn-danger btn-sm" type="submit">Deactivate</button>
+                                                <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
                                             </form>
                                         </c:if>
                                     </c:if>
@@ -296,8 +296,8 @@
         <section class="panel" id="create-teacher" aria-labelledby="create-teacher-title">
             <div class="panel-head">
                 <div>
-                    <h2 class="section-title" id="create-teacher-title">Add a teacher</h2>
-                    <p class="panel-note">The email address must be unique.</p>
+                    <h2 class="section-title" id="create-teacher-title"><fmt:message key="people.addTeacherTitle"/></h2>
+                    <p class="panel-note"><fmt:message key="people.teacherUniqueNote"/></p>
                 </div>
             </div>
 
@@ -314,7 +314,7 @@
 
                 <div class="field-grid">
                     <div class="field">
-                        <label for="teacherFirstName">First name <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="teacherFirstName"><fmt:message key="people.firstName"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="teacherFirstName" name="firstName" type="text" required
                                value="<c:out value='${page.form.firstName}'/>"
                                <c:if test="${not empty page.errors.firstName}">aria-invalid="true" aria-describedby="teacherFirstName-error"</c:if>>
@@ -323,7 +323,7 @@
                         </c:if>
                     </div>
                     <div class="field">
-                        <label for="teacherLastName">Last name <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="teacherLastName"><fmt:message key="people.lastName"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="teacherLastName" name="lastName" type="text" required
                                value="<c:out value='${page.form.lastName}'/>"
                                <c:if test="${not empty page.errors.lastName}">aria-invalid="true" aria-describedby="teacherLastName-error"</c:if>>
@@ -332,7 +332,7 @@
                         </c:if>
                     </div>
                     <div class="field">
-                        <label for="teacherEmail">Email address <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="teacherEmail"><fmt:message key="people.email"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="teacherEmail" name="email" type="email" required
                                value="<c:out value='${page.form.email}'/>"
                                <c:if test="${not empty page.errors.email}">aria-invalid="true" aria-describedby="teacherEmail-error"</c:if>>
@@ -341,7 +341,7 @@
                         </c:if>
                     </div>
                     <div class="field">
-                        <label for="teacherAcademicRank">Academic rank <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="teacherAcademicRank"><fmt:message key="people.academicRank"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="teacherAcademicRank" name="academicRank" type="text" required
                                value="<c:out value='${page.form.academicRank}'/>"
                                <c:if test="${not empty page.errors.academicRank}">aria-invalid="true" aria-describedby="teacherAcademicRank-error"</c:if>>
@@ -351,10 +351,10 @@
                     </div>
                 </div>
 
-                <p class="hint">All fields are required.</p>
+                <p class="hint"><fmt:message key="people.allRequired"/></p>
                 <div class="form-actions">
-                    <button class="btn" type="submit">Create teacher</button>
-                    <a class="btn btn-ghost" href="${ctx}/app/people?section=teachers">Cancel</a>
+                    <button class="btn" type="submit"><fmt:message key="people.createTeacher"/></button>
+                    <a class="btn btn-ghost" href="${ctx}/app/people?section=teachers"><fmt:message key="people.cancel"/></a>
                 </div>
             </form>
         </section>

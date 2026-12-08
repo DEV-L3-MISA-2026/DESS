@@ -3,10 +3,14 @@
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
+<fmt:message key="academic.periodsLabel" var="periodsLabel"/>
+<fmt:message key="academic.programsLabel" var="programsLabel"/>
+<fmt:message key="academic.coursesLabel" var="coursesLabel"/>
+
 <section class="panel" aria-labelledby="periods-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="periods-title">Academic periods</h2>
+            <h2 class="section-title" id="periods-title"><fmt:message key="academic.periods"/></h2>
             <p class="panel-note"><c:out value="${page.periodCountLabel}"/></p>
         </div>
     </div>
@@ -17,12 +21,12 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Academic periods">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="${periodsLabel}">
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col">Academic year</th>
-                        <th scope="col">Term</th>
+                        <th scope="col"><fmt:message key="academic.year"/></th>
+                        <th scope="col"><fmt:message key="academic.term"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -39,7 +43,7 @@
     </c:choose>
 
     <c:if test="${canWrite}">
-        <h3 class="form-section-title">Add a period</h3>
+        <h3 class="form-section-title"><fmt:message key="academic.addPeriod"/></h3>
         <c:if test="${not empty page.periodErrors.form}">
             <div class="flash error" role="alert"><c:out value="${page.periodErrors.form}"/></div>
         </c:if>
@@ -49,7 +53,7 @@
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createPeriod">
             <div class="field">
-                <label for="academicYear">Academic year <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                <label for="academicYear"><fmt:message key="academic.year"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                 <input id="academicYear" name="academicYear" type="text" required
                        placeholder="2026-2027"
                        value="<c:out value='${page.periodForm.academicYear}'/>"
@@ -59,7 +63,7 @@
                 </c:if>
             </div>
             <div class="field">
-                <label for="term">Term <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                <label for="term"><fmt:message key="academic.term"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                 <select id="term" name="term" required
                         <c:if test="${not empty page.periodErrors.term}">aria-invalid="true" aria-describedby="term-error"</c:if>>
                     <c:forEach var="option" items="${page.termOptions}">
@@ -71,7 +75,7 @@
                 </c:if>
             </div>
             <div class="form-actions compact">
-                <button class="btn" type="submit">Add period</button>
+                <button class="btn" type="submit"><fmt:message key="academic.addPeriodAction"/></button>
             </div>
         </form>
     </c:if>
@@ -80,7 +84,7 @@
 <section class="panel" aria-labelledby="programs-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="programs-title">Programs</h2>
+            <h2 class="section-title" id="programs-title"><fmt:message key="academic.programs"/></h2>
             <p class="panel-note"><c:out value="${page.programCountLabel}"/></p>
         </div>
     </div>
@@ -91,13 +95,13 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Academic programs">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="${programsLabel}">
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col">Code</th>
-                        <th scope="col">Name</th>
-                        <th scope="col">Status</th>
+                        <th scope="col"><fmt:message key="academic.code"/></th>
+                        <th scope="col"><fmt:message key="academic.name"/></th>
+                        <th scope="col"><fmt:message key="academic.status"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -118,7 +122,7 @@
     </c:choose>
 
     <c:if test="${canWrite}">
-        <h3 class="form-section-title">Add a program</h3>
+        <h3 class="form-section-title"><fmt:message key="academic.addProgram"/></h3>
         <c:if test="${not empty page.programErrors.form}">
             <div class="flash error" role="alert"><c:out value="${page.programErrors.form}"/></div>
         </c:if>
@@ -128,7 +132,7 @@
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createProgram">
             <div class="field">
-                <label for="programCode">Code <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                <label for="programCode"><fmt:message key="academic.code"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                 <input id="programCode" name="code" type="text" required
                        value="<c:out value='${page.programForm.code}'/>"
                        <c:if test="${not empty page.programErrors.programCode}">aria-invalid="true" aria-describedby="programCode-error"</c:if>>
@@ -137,7 +141,7 @@
                 </c:if>
             </div>
             <div class="field grow">
-                <label for="programName">Name <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                <label for="programName"><fmt:message key="academic.name"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                 <input id="programName" name="name" type="text" required
                        value="<c:out value='${page.programForm.name}'/>"
                        <c:if test="${not empty page.programErrors.programName}">aria-invalid="true" aria-describedby="programName-error"</c:if>>
@@ -146,7 +150,7 @@
                 </c:if>
             </div>
             <div class="form-actions compact">
-                <button class="btn" type="submit">Add program</button>
+                <button class="btn" type="submit"><fmt:message key="academic.addProgramAction"/></button>
             </div>
         </form>
     </c:if>
@@ -155,7 +159,7 @@
 <section class="panel" aria-labelledby="courses-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="courses-title">Courses</h2>
+            <h2 class="section-title" id="courses-title"><fmt:message key="academic.courses"/></h2>
             <p class="panel-note"><c:out value="${page.courseCountLabel}"/></p>
         </div>
     </div>
@@ -166,14 +170,14 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Course catalogue">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="${coursesLabel}">
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col">Id</th>
-                        <th scope="col">Code</th>
-                        <th scope="col">Title</th>
-                        <th scope="col">Status</th>
+                        <th scope="col"><fmt:message key="academic.id"/></th>
+                        <th scope="col"><fmt:message key="academic.code"/></th>
+                        <th scope="col"><fmt:message key="academic.titleColumn"/></th>
+                        <th scope="col"><fmt:message key="academic.status"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -195,7 +199,7 @@
     </c:choose>
 
     <c:if test="${canWrite}">
-        <h3 class="form-section-title">Add a course</h3>
+        <h3 class="form-section-title"><fmt:message key="academic.addCourse"/></h3>
         <c:if test="${not empty page.courseErrors.form}">
             <div class="flash error" role="alert"><c:out value="${page.courseErrors.form}"/></div>
         </c:if>
@@ -205,7 +209,7 @@
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createCourse">
             <div class="field">
-                <label for="courseCode">Code <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                <label for="courseCode"><fmt:message key="academic.code"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                 <input id="courseCode" name="code" type="text" required
                        value="<c:out value='${page.courseForm.code}'/>"
                        <c:if test="${not empty page.courseErrors.courseCode}">aria-invalid="true" aria-describedby="courseCode-error"</c:if>>
@@ -214,7 +218,7 @@
                 </c:if>
             </div>
             <div class="field grow">
-                <label for="courseTitle">Title <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                <label for="courseTitle"><fmt:message key="academic.titleColumn"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                 <input id="courseTitle" name="title" type="text" required
                        value="<c:out value='${page.courseForm.title}'/>"
                        <c:if test="${not empty page.courseErrors.courseTitle}">aria-invalid="true" aria-describedby="courseTitle-error"</c:if>>
@@ -223,7 +227,7 @@
                 </c:if>
             </div>
             <div class="form-actions compact">
-                <button class="btn" type="submit">Add course</button>
+                <button class="btn" type="submit"><fmt:message key="academic.addCourseAction"/></button>
             </div>
         </form>
     </c:if>

@@ -4,6 +4,7 @@ import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.ResourceType;
+import com.dess.shared.i18n.Messages;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -74,7 +75,8 @@ public final class BookingPresentation
         {
             if (ResourceType.ROOM.name().equals(slot.resourceType()))
             {
-                labels.add("Room " + roomCodes.getOrDefault(slot.resourceId(), "unknown"));
+                labels.add(Messages.get("scheduling.roomLabel",
+                        roomCodes.getOrDefault(slot.resourceId(), "unknown")));
             }
             else if (ResourceType.PERSON.name().equals(slot.resourceType()))
             {
@@ -88,14 +90,18 @@ public final class BookingPresentation
 
         if (people > 0)
         {
-            labels.add(people + (people == 1 ? " person" : " people"));
+            labels.add(Messages.count(people, "scheduling.people.one",
+                    "scheduling.people.many"));
         }
         if (groups > 0)
         {
-            labels.add(groups + (groups == 1 ? " student group" : " student groups"));
+            labels.add(Messages.count(groups, "scheduling.groups.one",
+                    "scheduling.groups.many"));
         }
 
-        return labels.isEmpty() ? "No resource recorded" : String.join(", ", labels);
+        return labels.isEmpty()
+                ? Messages.get("scheduling.noResource")
+                : String.join(", ", labels);
     }
 
     /**
@@ -108,8 +114,8 @@ public final class BookingPresentation
     {
         return switch (ownerType)
         {
-            case "SESSION" -> "Teaching session";
-            case "EXAM_SESSION" -> "Exam session";
+            case "SESSION" -> Messages.get("booking.owner.session");
+            case "EXAM_SESSION" -> Messages.get("booking.owner.examSession");
             default -> ownerType;
         };
     }

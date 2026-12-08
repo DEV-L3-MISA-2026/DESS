@@ -3,6 +3,7 @@ package com.dess.platform.web.view;
 import java.util.Objects;
 
 import com.dess.security.domain.InvitationStatus;
+import com.dess.shared.i18n.Messages;
 
 /** One invitation row on the security page. */
 public record InvitationRow(String id, String email, String roleLabel, String invitedBy, String createdAt, String expiresAt, InvitationStatus status, Badge badge, String joinUrl)
@@ -22,10 +23,10 @@ public record InvitationRow(String id, String email, String roleLabel, String in
         this(id, email, roleLabel, invitedBy, createdAt, expiresAt, status,
                 switch (status)
                 {
-                    case PENDING -> Badge.of("info", "Pending");
-                    case ACCEPTED -> Badge.of("ok", "Accepted");
-                    case REVOKED -> Badge.of("off", "Revoked");
-                    case EXPIRED -> Badge.of("warn", "Expired");
+                    case PENDING -> Badge.of("info", Messages.get("security.invitation.pending"));
+                    case ACCEPTED -> Badge.of("ok", Messages.get("security.invitation.accepted"));
+                    case REVOKED -> Badge.of("off", Messages.get("security.invitation.revoked"));
+                    case EXPIRED -> Badge.of("warn", Messages.get("security.invitation.expired"));
                 }, joinUrl);
     }
 

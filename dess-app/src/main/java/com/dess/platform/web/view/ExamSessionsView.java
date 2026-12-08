@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -47,15 +49,14 @@ public final class ExamSessionsView implements PageView
                             Map<String, String> invigilatorErrors,
                             Map<String, String> cancelErrors)
     {
-        this.chrome = PageChrome.builder("Manage exam sessions", "Examinations",
-                        "examinations", "/WEB-INF/views/exam-sessions/index.jsp")
-                .description("Schedule sessions, find one by its id, change its "
-                        + "invigilators or cancel it. A session is stored only after the "
-                        + "booking service confirmed the room and the invigilators for that "
-                        + "time range. Times are entered and shown in UTC.")
-                .breadcrumb("Overview", "/app")
-                .section("Examinations", "/app/examinations")
-                .headerAction("View examinations", "/app/examinations")
+        this.chrome = PageChrome.builder(Messages.get("examSessions.title"),
+                        Messages.get("examSessions.context"), "examinations",
+                        "/WEB-INF/views/exam-sessions/index.jsp")
+                .description(Messages.get("examSessions.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("nav.examinations"), "/app/examinations")
+                .headerAction(Messages.get("examSessions.viewExaminations"),
+                        "/app/examinations")
                 .writable(canWrite)
                 .build();
         this.sessions = List.copyOf(sessions);
@@ -68,23 +69,27 @@ public final class ExamSessionsView implements PageView
         this.invigilatorForm = Map.copyOf(invigilatorForm);
         this.invigilatorErrors = Map.copyOf(invigilatorErrors);
         this.cancelErrors = Map.copyOf(cancelErrors);
-        this.countLabel = sessions.size() + " of "
-                + Views.count(selectableSessions.size(), "session", "sessions") + " shown.";
+        this.countLabel = Messages.get("examSessions.count", sessions.size(),
+                Messages.count(selectableSessions.size(), "examSessions.sessionCount.one",
+                        "examSessions.sessionCount.many"));
 
         if (!query.isBlank())
         {
-            this.sessionsEmpty = EmptyState.withAction("No session matches this id.",
-                    "Try a shorter id or clear the search.",
-                    "Clear search", "/app/exam-sessions");
+            this.sessionsEmpty = EmptyState.withAction(
+                    Messages.get("empty.examSessions.searchTitle"),
+                    Messages.get("empty.examSessions.searchMessage"),
+                    Messages.get("examSessions.clearSearch"), "/app/exam-sessions");
         }
         else
         {
-            this.sessionsEmpty = EmptyState.of("No exam session yet.",
-                    "Schedule the first session below.");
+            this.sessionsEmpty = EmptyState.of(
+                    Messages.get("empty.examSessions.title"),
+                    Messages.get("empty.examSessions.message"));
         }
 
-        this.selectableSessionsEmpty = EmptyState.of("No session to update.",
-                "Schedule a session first.");
+        this.selectableSessionsEmpty = EmptyState.of(
+                Messages.get("empty.examSessions.noUpdateTitle"),
+                Messages.get("empty.examSessions.noUpdateMessage"));
     }
 
     @Override

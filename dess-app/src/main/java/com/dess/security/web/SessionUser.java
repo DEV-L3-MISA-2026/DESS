@@ -3,6 +3,7 @@ package com.dess.security.web;
 import com.dess.security.domain.Role;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
+import com.dess.shared.i18n.Messages;
 
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -94,18 +95,18 @@ public final class SessionUser
     {
         if (hasRole(RoleCatalog.ADMIN))
         {
-            return "Administrator";
+            return Messages.get("role.admin");
         }
         if (hasRole(RoleCatalog.PROFESSOR))
         {
-            return "Professor";
+            return Messages.get("role.professor");
         }
         if (hasRole(RoleCatalog.STUDENT))
         {
-            return "Student";
+            return Messages.get("role.student");
         }
 
-        return "Member";
+        return Messages.get("role.member");
     }
 
     /**

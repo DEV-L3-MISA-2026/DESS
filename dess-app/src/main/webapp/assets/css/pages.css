@@ -339,6 +339,12 @@
 
 /* Auth pages do not use the .dess-content shell, so they restate the link
    treatment instead of falling back to the browser blue. */
+.auth-lang {
+    display: flex;
+    justify-content: center;
+    margin-top: var(--dess-space-5);
+}
+
 .auth-card a:not(.btn) {
     color: var(--dess-accent-strong);
     text-decoration: underline;

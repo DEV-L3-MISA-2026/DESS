@@ -10,6 +10,7 @@
 <%@ page import="com.dess.institution.application.ConfigurationStatus" %>
 <%@ page import="com.dess.institution.application.InstitutionService" %>
 <%@ page import="com.dess.institution.exception.InstitutionException" %>
+<%@ page import="com.dess.shared.i18n.Messages" %>
 <%@ page import="jakarta.enterprise.inject.spi.CDI" %>
 <%
     response.setHeader("Cache-Control", "no-store");
@@ -25,7 +26,7 @@
 
         if (institutionService.getStatus() != ConfigurationStatus.READY)
         {
-            failure = "Nothing to export: the institution is not initialized.";
+            failure = Messages.get("institution.export.notReady");
         }
         else
         {
@@ -44,7 +45,7 @@
     }
     catch (RuntimeException error)
     {
-        failure = "Export failed: " + error.getMessage();
+        failure = Messages.get("institution.export.failed", error.getMessage());
     }
 
     if (failure != null)

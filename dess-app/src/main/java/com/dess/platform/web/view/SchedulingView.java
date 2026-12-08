@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 
@@ -36,23 +38,23 @@ public final class SchedulingView implements PageView {
             String section, List<TreeNode> classes, String selectedGroup, List<TimetableDay> timetableDays,
             String treeHtml, String selectionTitle, List<TreeNode> selection,
             List<RoomCalendarDay> roomCalendar, String availabilityRange, boolean noRoomAvailable) {
-        this.chrome = PageChrome.builder("Scheduling", "Rooms and bookings", "scheduling",
-                "/WEB-INF/views/scheduling/index.jsp")
-                .description("Rooms and the bookings that reserve them. A booking appears "
-                        + "as active only after the scheduling service has stored it. The "
-                        + "weekly timetable shows each class with its rooms, day by day.")
-                .breadcrumb("Overview", "/app")
+        this.chrome = PageChrome.builder(Messages.get("scheduling.title"),
+                        Messages.get("scheduling.context"), "scheduling",
+                        "/WEB-INF/views/scheduling/index.jsp")
+                .description(Messages.get("scheduling.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
                 .writable(canWrite)
                 .build();
         this.rooms = List.copyOf(rooms);
         this.bookings = List.copyOf(bookings);
         this.roomForm = Map.copyOf(roomForm);
         this.roomErrors = Map.copyOf(roomErrors);
-        this.roomCountLabel = Views.count(rooms.size(), "room", "rooms") + ".";
-        this.roomsEmpty = EmptyState.of("No room yet.",
-                "Add a room before a teaching session or an examination can use it.");
-        this.bookingsEmpty = EmptyState.of("No booking yet.",
-                "Teaching sessions and examinations will appear here once they are scheduled.");
+        this.roomCountLabel = Messages.count(rooms.size(),
+                "scheduling.roomCount.one", "scheduling.roomCount.many");
+        this.roomsEmpty = EmptyState.of(Messages.get("empty.rooms.title"),
+                Messages.get("empty.rooms.message"));
+        this.bookingsEmpty = EmptyState.of(Messages.get("empty.schedulingBookings.title"),
+                Messages.get("empty.schedulingBookings.message"));
         this.section = section;
         this.classes = classes;
         this.selectedGroup = selectedGroup;

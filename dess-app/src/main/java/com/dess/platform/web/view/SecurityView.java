@@ -1,6 +1,7 @@
 package com.dess.platform.web.view;
 
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 import java.util.List;
 import java.util.Map;
@@ -39,8 +40,10 @@ public final class SecurityView implements PageView
      */
     public SecurityView(List<AccountRow> accounts, List<InvitationRow> invitations, Map<String, String> inviteForm, Map<String, String> inviteErrors, Map<String, String> accountForm, Map<String, String> accountErrors, InvitationRow newInvite)
     {
-        this.chrome = PageChrome.builder("Security", "Accounts and invitations", "security", "/WEB-INF/views/security/index.jsp")
-                .breadcrumb("Overview", "/app")
+        this.chrome = PageChrome.builder(Messages.get("security.title"),
+                        Messages.get("security.context"), "security",
+                        "/WEB-INF/views/security/index.jsp")
+                .breadcrumb(Messages.get("nav.overview"), "/app")
                 .build();
 
         this.accounts = List.copyOf(accounts);
@@ -52,18 +55,24 @@ public final class SecurityView implements PageView
         this.newInvite = newInvite;
         this.inviteRoles = roleOptions(this.inviteForm.getOrDefault("role",RoleCatalog.STUDENT));
         this.accountRoles = roleOptions(this.accountForm.getOrDefault("role", ""));
-        String accountsCount = Views.count(accounts.size(), "account", "accounts");
-        this.accountCountLabel = accountsCount + ".";
+        String accountsCount = Messages.count(accounts.size(), "security.account.one",
+                "security.account.many");
+        this.accountCountLabel = Messages.get("security.countSuffix", accountsCount);
         long pending = invitations.stream().filter(InvitationRow::isPending).count();
-        this.pendingCountLabel = Views.count((int) pending,
-                "pending invitation", "pending invitations") + ".";
-        this.summaryLabel = accountsCount + " · "
-                + (pending == 0
-                        ? "no pending invitation"
-                        : Views.count((int) pending, "pending invitation",
-                                "pending invitations")) + ".";
-        this.accountsEmpty = EmptyState.of("No account exists.","Set DESS_ADMIN_PASSWORD before starting the application to seed the " + "administrator account, or create one below.");
-        this.invitationsEmpty = EmptyState.of("No invitation yet.","Invite a person by email, then send them the generated link.");
+        this.pendingCountLabel = pending == 0
+                ? Messages.get("security.noPending")
+                : Messages.get("security.countSuffix",
+                        Messages.count((int) pending, "security.pending.one",
+                                "security.pending.many"));
+        this.summaryLabel = Messages.get("security.summary", accountsCount,
+                pending == 0
+                        ? Messages.get("security.noPendingShort")
+                        : Messages.count((int) pending, "security.pending.one",
+                                "security.pending.many"));
+        this.accountsEmpty = EmptyState.of(Messages.get("empty.accounts.title"),
+                Messages.get("empty.accounts.message"));
+        this.invitationsEmpty = EmptyState.of(Messages.get("empty.invitations.title"),
+                Messages.get("empty.invitations.message"));
     }
 
     /**
@@ -80,13 +89,14 @@ public final class SecurityView implements PageView
 
     private static List<Option> roleOptions(String selectedCode)
     {
-        return List.of
-        (
-            Option.of("", "Choose a role", selectedCode.isBlank()),
-            Option.of(RoleCatalog.STUDENT, "Student", RoleCatalog.STUDENT.equals(selectedCode)),
-            Option.of(RoleCatalog.PROFESSOR, "Professor", RoleCatalog.PROFESSOR.equals(selectedCode)),
-            Option.of(RoleCatalog.ADMIN, "Administrator", RoleCatalog.ADMIN.equals(selectedCode))
-        );
+        return List.of(
+                Option.of("", Messages.get("security.chooseRole"), selectedCode.isBlank()),
+                Option.of(RoleCatalog.STUDENT, Messages.get("role.student"),
+                        RoleCatalog.STUDENT.equals(selectedCode)),
+                Option.of(RoleCatalog.PROFESSOR, Messages.get("role.professor"),
+                        RoleCatalog.PROFESSOR.equals(selectedCode)),
+                Option.of(RoleCatalog.ADMIN, Messages.get("role.admin"),
+                        RoleCatalog.ADMIN.equals(selectedCode)));
     }
 
 

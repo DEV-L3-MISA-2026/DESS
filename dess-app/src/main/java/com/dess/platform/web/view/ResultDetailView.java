@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -35,13 +37,13 @@ public final class ResultDetailView implements PageView
                             String enteredBy, String enteredAt, String updatedAt,
                             List<ResultCorrectionRow> corrections)
     {
-        this.chrome = PageChrome.builder("Result detail", "Results by assessment", "results",
+        this.chrome = PageChrome.builder(Messages.get("results.detail.title"),
+                        Messages.get("results.context"), "results",
                         "/WEB-INF/views/results/detail.jsp")
-                .description("The stored value of one result and its correction trail. "
-                        + "Only values saved by the server are shown.")
-                .breadcrumb("Overview", "/app")
-                .section("Results", "/app/results")
-                .headerAction("Back to results", "/app/results")
+                .description(Messages.get("results.detail.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("nav.results"), "/app/results")
+                .headerAction(Messages.get("results.entry.back"), "/app/results")
                 .build();
         this.resultId = Objects.requireNonNull(resultId, "resultId is required");
         this.assessmentTitle = Objects.requireNonNull(assessmentTitle,

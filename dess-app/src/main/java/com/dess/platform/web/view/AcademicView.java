@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 
@@ -44,11 +46,11 @@ public final class AcademicView implements PageView
                         Map<String, String> programForm, Map<String, String> programErrors,
                         Map<String, String> courseForm, Map<String, String> courseErrors)
     {
-        this.chrome = PageChrome.builder("Academic", "Catalogue and calendar", "academic",
+        this.chrome = PageChrome.builder(Messages.get("academic.title"),
+                        Messages.get("academic.context"), "academic",
                         "/WEB-INF/views/academic/index.jsp")
-                .description("Periods set the calendar; programs describe credentials; "
-                        + "courses form the catalogue. A course is not yet an offering.")
-                .breadcrumb("Overview", "/app")
+                .description(Messages.get("academic.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
                 .writable(canWrite)
                 .build();
         this.periods = List.copyOf(periods);
@@ -65,16 +67,18 @@ public final class AcademicView implements PageView
                 Option.of("1", "1", "1".equals(selectedTerm)),
                 Option.of("2", "2", "2".equals(selectedTerm)),
                 Option.of("3", "3", "3".equals(selectedTerm)));
-        this.periodCountLabel = Views.count(periods.size(), "period", "periods") + ".";
-        this.programCountLabel = Views.count(programs.size(), "program", "programs") + ".";
-        this.courseCountLabel = Views.count(courses.size(), "course", "courses")
-                + " in the catalogue.";
-        this.periodsEmpty = EmptyState.of("No academic period yet.",
-                "A period is the year and term that academic operations refer to.");
-        this.programsEmpty = EmptyState.of("No program yet.",
-                "Create a program before adding its versions and enrollments.");
-        this.coursesEmpty = EmptyState.of("No course yet.",
-                "Add the first course to the catalogue.");
+        this.periodCountLabel = Messages.count(periods.size(),
+                "academic.periodCount.one", "academic.periodCount.many");
+        this.programCountLabel = Messages.count(programs.size(),
+                "academic.programCount.one", "academic.programCount.many");
+        this.courseCountLabel = Messages.count(courses.size(),
+                "academic.courseCount.one", "academic.courseCount.many");
+        this.periodsEmpty = EmptyState.of(Messages.get("empty.periods.title"),
+                Messages.get("empty.periods.message"));
+        this.programsEmpty = EmptyState.of(Messages.get("empty.programs.title"),
+                Messages.get("empty.programs.message"));
+        this.coursesEmpty = EmptyState.of(Messages.get("empty.courses.title"),
+                Messages.get("empty.courses.message"));
     }
 
     @Override

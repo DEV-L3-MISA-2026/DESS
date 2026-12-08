@@ -34,7 +34,8 @@ final class JspAccessibilityChecker
     private static final Pattern TABINDEX =
             Pattern.compile("\\btabindex=\"(-?\\d+)\"", Pattern.CASE_INSENSITIVE);
     private static final Pattern JSP_OUTPUT =
-            Pattern.compile("<c:out\\b[^>]*/>|<%=.*?%>|\\$\\{[^}]*\\}", Pattern.DOTALL);
+            Pattern.compile("<fmt:message\\b[^>]*/>|<fmt:message\\b[^>]*>.*?</fmt:message>"
+                    + "|<c:out\\b[^>]*/>|<%=.*?%>|\\$\\{[^}]*\\}", Pattern.DOTALL);
 
     private final Path webappRoot;
 

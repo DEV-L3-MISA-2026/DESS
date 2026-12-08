@@ -19,6 +19,7 @@ import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.DuplicateResultException;
 import com.dess.assessment.exception.IneligibleCandidateException;
 import com.dess.assessment.exception.ResultNotFoundException;
+import com.dess.shared.i18n.Messages;
 
 /**
  * Saves the rows of the bulk result-entry form.
@@ -139,7 +140,7 @@ final class ResultEntryBatch
                 else
                 {
                     errors.put(row.studentPersonId(), RowError.status(
-                            "Choose a status before entering a score."));
+                            Messages.get("results.entry.chooseStatusFirst")));
                 }
                 continue;
             }
@@ -151,7 +152,8 @@ final class ResultEntryBatch
             }
             catch (IllegalArgumentException exception)
             {
-                errors.put(row.studentPersonId(), RowError.status("Choose a valid status."));
+                errors.put(row.studentPersonId(), RowError.status(
+                        Messages.get("results.entry.invalidStatus")));
                 continue;
             }
 
@@ -165,20 +167,20 @@ final class ResultEntryBatch
                 catch (NumberFormatException exception)
                 {
                     errors.put(row.studentPersonId(), RowError.score(
-                            "Enter the score as a number."));
+                            Messages.get("results.entry.scoreNumber")));
                     continue;
                 }
 
                 if (score.compareTo(BigDecimal.ZERO) < 0)
                 {
                     errors.put(row.studentPersonId(), RowError.score(
-                            "The score cannot be negative."));
+                            Messages.get("results.entry.scoreNegative")));
                     continue;
                 }
                 if (score.scale() > 2)
                 {
                     errors.put(row.studentPersonId(), RowError.score(
-                            "Use at most two decimal places."));
+                            Messages.get("results.entry.scoreDecimals")));
                     continue;
                 }
             }
@@ -188,20 +190,20 @@ final class ResultEntryBatch
                 if (score == null)
                 {
                     errors.put(row.studentPersonId(), RowError.score(
-                            "Enter a score for a scored result."));
+                            Messages.get("results.entry.scoreRequired")));
                     continue;
                 }
                 if (score.compareTo(maximumScore) > 0)
                 {
                     errors.put(row.studentPersonId(), RowError.score(
-                            "The score must be at most " + plain(maximumScore) + "."));
+                            Messages.get("results.entry.scoreTooHigh", plain(maximumScore))));
                     continue;
                 }
             }
             else if (score != null)
             {
                 errors.put(row.studentPersonId(), RowError.score(
-                        "Clear the score for an absent or excused result."));
+                        Messages.get("results.entry.scoreClear")));
                 continue;
             }
 
@@ -255,24 +257,24 @@ final class ResultEntryBatch
     {
         if (failure instanceof IneligibleCandidateException)
         {
-            return "This candidate is not eligible for the assessment.";
+            return Messages.get("results.entry.ineligible");
         }
         if (failure instanceof DuplicateResultException)
         {
-            return "A result already exists for this student.";
+            return Messages.get("results.entry.duplicate");
         }
         if (failure instanceof ResultNotFoundException)
         {
-            return "The result no longer exists.";
+            return Messages.get("results.entry.resultMissing");
         }
         if (failure instanceof AssessmentNotFoundException)
         {
-            return "The assessment no longer exists.";
+            return Messages.get("results.entry.assessmentMissing");
         }
 
         String message = failure.getMessage();
         return sentence(message == null || message.isBlank()
-                ? "The result could not be saved." : message);
+                ? Messages.get("results.entry.couldNotSave") : message);
     }
 
     private static String sentence(String message)
@@ -280,7 +282,7 @@ final class ResultEntryBatch
         String text = message.trim();
         if (text.isEmpty())
         {
-            return "The result could not be saved.";
+            return Messages.get("results.entry.couldNotSave");
         }
 
         String first = text.substring(0, 1).toUpperCase();

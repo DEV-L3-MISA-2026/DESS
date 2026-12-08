@@ -3,6 +3,9 @@
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
+<fmt:message key="overview.upcomingBookingsLabel" var="bookingsLabel"/>
+<fmt:message key="overview.shortcuts" var="shortcutsLabel"/>
+
 <c:set var="quickActionsAvailable"
        value="${sessionUser.isPermitted('people:write')
                or sessionUser.isPermitted('academic:write')
@@ -11,14 +14,14 @@
                or sessionUser.admin}"/>
 
 <section class="overview-section" aria-labelledby="counts-title">
-    <h2 class="section-title" id="counts-title">Current data</h2>
+    <h2 class="section-title" id="counts-title"><fmt:message key="overview.currentData"/></h2>
     <ul class="stat-grid">
         <c:forEach var="card" items="${page.stats}">
             <li class="stat-card">
                 <a class="stat-link" href="${ctx}${card.href}">
                     <span class="stat-icon" aria-hidden="true">
                         <c:choose>
-                            <c:when test="${card.label == 'Students'}">
+                            <c:when test="${card.icon == 'students'}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.7" stroke-linecap="round"
                                      stroke-linejoin="round">
@@ -28,7 +31,7 @@
                                     <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
                                 </svg>
                             </c:when>
-                            <c:when test="${card.label == 'Courses'}">
+                            <c:when test="${card.icon == 'courses'}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.7" stroke-linecap="round"
                                      stroke-linejoin="round">
@@ -36,7 +39,7 @@
                                     <path d="M8 7h7M8 11h5"/>
                                 </svg>
                             </c:when>
-                            <c:when test="${card.label == 'Periods'}">
+                            <c:when test="${card.icon == 'periods'}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.7" stroke-linecap="round"
                                      stroke-linejoin="round">
@@ -45,7 +48,7 @@
                                     <path d="M8 13h3M8 17h6"/>
                                 </svg>
                             </c:when>
-                            <c:when test="${card.label == 'Programs'}">
+                            <c:when test="${card.icon == 'programs'}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.7" stroke-linecap="round"
                                      stroke-linejoin="round">
@@ -54,7 +57,7 @@
                                     <path d="M22 8v6"/>
                                 </svg>
                             </c:when>
-                            <c:when test="${card.label == 'Rooms'}">
+                            <c:when test="${card.icon == 'rooms'}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.7" stroke-linecap="round"
                                      stroke-linejoin="round">
@@ -64,7 +67,7 @@
                                     <path d="M9 9h.01M15 9h.01"/>
                                 </svg>
                             </c:when>
-                            <c:when test="${card.label == 'Bookings'}">
+                            <c:when test="${card.icon == 'bookings'}">
                                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor"
                                      stroke-width="1.7" stroke-linecap="round"
                                      stroke-linejoin="round">
@@ -97,10 +100,10 @@
     <section class="panel overview-bookings" aria-labelledby="bookings-title">
         <div class="panel-head">
             <div>
-                <h2 class="section-title" id="bookings-title">Upcoming bookings</h2>
-                <p class="panel-note">The next six active bookings, earliest first. Times are in UTC.</p>
+                <h2 class="section-title" id="bookings-title"><fmt:message key="overview.upcomingBookings"/></h2>
+                <p class="panel-note"><fmt:message key="overview.bookingsNote"/></p>
             </div>
-            <a class="btn btn-sm" href="${ctx}/app/scheduling">Open scheduling</a>
+            <a class="btn btn-sm" href="${ctx}/app/scheduling"><fmt:message key="overview.openScheduling"/></a>
         </div>
 
         <c:choose>
@@ -109,14 +112,14 @@
                 <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
             </c:when>
             <c:otherwise>
-                <div class="table-wrap" tabindex="0" role="region" aria-label="Upcoming bookings">
+                <div class="table-wrap" tabindex="0" role="region" aria-label="${bookingsLabel}">
                     <table>
                         <thead>
                         <tr>
-                            <th scope="col">Owner</th>
-                            <th scope="col">Reserved resources</th>
-                            <th scope="col">Starts (UTC)</th>
-                            <th scope="col">Ends (UTC)</th>
+                            <th scope="col"><fmt:message key="overview.owner"/></th>
+                            <th scope="col"><fmt:message key="overview.resources"/></th>
+                            <th scope="col"><fmt:message key="overview.starts"/></th>
+                            <th scope="col"><fmt:message key="overview.ends"/></th>
                         </tr>
                         </thead>
                         <tbody>
@@ -136,26 +139,26 @@
     </section>
 
     <c:if test="${quickActionsAvailable}">
-        <aside class="overview-side" aria-label="Shortcuts">
+        <aside class="overview-side" aria-label="${shortcutsLabel}">
             <section class="panel quick-panel" aria-labelledby="quick-title">
-                <h2 class="section-title" id="quick-title">Quick actions</h2>
-                <p class="panel-note">Start the tasks you do most often.</p>
+                <h2 class="section-title" id="quick-title"><fmt:message key="overview.quickActions"/></h2>
+                <p class="panel-note"><fmt:message key="overview.quickNote"/></p>
                 <ul class="quick-actions">
                     <c:if test="${sessionUser.isPermitted('people:write')}">
-                        <li><a class="btn" href="${ctx}/app/people">Add a person</a></li>
+                        <li><a class="btn" href="${ctx}/app/people"><fmt:message key="overview.addPerson"/></a></li>
                     </c:if>
                     <c:if test="${sessionUser.isPermitted('academic:write')}">
-                        <li><a class="btn" href="${ctx}/app/academic">Add a course</a></li>
-                        <li><a class="btn" href="${ctx}/app/academic">Add a period</a></li>
+                        <li><a class="btn" href="${ctx}/app/academic"><fmt:message key="overview.addCourse"/></a></li>
+                        <li><a class="btn" href="${ctx}/app/academic"><fmt:message key="overview.addPeriod"/></a></li>
                     </c:if>
                     <c:if test="${sessionUser.isPermitted('scheduling:write')}">
-                        <li><a class="btn" href="${ctx}/app/scheduling">Add a room</a></li>
+                        <li><a class="btn" href="${ctx}/app/scheduling"><fmt:message key="overview.addRoom"/></a></li>
                     </c:if>
                     <c:if test="${sessionUser.isPermitted('assessment:write')}">
-                        <li><a class="btn" href="${ctx}/app/assessments">Create an assessment</a></li>
+                        <li><a class="btn" href="${ctx}/app/assessments"><fmt:message key="overview.createAssessment"/></a></li>
                     </c:if>
                     <c:if test="${sessionUser.admin}">
-                        <li><a class="btn btn-ghost" href="${ctx}/app/security">Invite an account</a></li>
+                        <li><a class="btn btn-ghost" href="${ctx}/app/security"><fmt:message key="overview.inviteAccount"/></a></li>
                     </c:if>
                 </ul>
             </section>

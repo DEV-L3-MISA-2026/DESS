@@ -17,6 +17,7 @@ import com.dess.platform.web.view.ProgramRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -88,7 +89,7 @@ public class AcademicServlet extends HttpServlet
             case "createPeriod" -> createPeriod(request, response);
             case "createProgram" -> createProgram(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "Unknown action.");
+                    Messages.get("error.unknownAction"));
         }
     }
 
@@ -101,26 +102,26 @@ public class AcademicServlet extends HttpServlet
         try
         {
             courseService.create(new CreateCourseCommand(form.get("code"), form.get("title")));
-            Web.flash(request, "success", "Course " + form.get("code").toUpperCase()
-                    + " was added to the catalogue.");
+            Web.flash(request, "success",
+                    Messages.get("academic.courseAdded", form.get("code").toUpperCase()));
             Web.redirect(request, response, LIST_PATH);
         }
         catch (DuplicateCourseCodeException exception)
         {
-            errors.put("courseCode", "This course code is already in use.");
+            errors.put("courseCode", Messages.get("academic.duplicateCourseCode"));
             renderError(request, response, "course", form, errors);
         }
         catch (IllegalArgumentException exception)
         {
             if (form.get("code").isBlank())
             {
-                errors.put("courseCode", "Enter a course code.");
+                errors.put("courseCode", Messages.get("academic.enterCourseCode"));
             }
             if (form.get("title").isBlank())
             {
-                errors.put("courseTitle", "Enter a course title.");
+                errors.put("courseTitle", Messages.get("academic.enterCourseTitle"));
             }
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", Messages.get("error.invalidInput"));
             renderError(request, response, "course", form, errors);
         }
     }
@@ -135,23 +136,23 @@ public class AcademicServlet extends HttpServlet
         {
             int term = Integer.parseInt(form.get("term"));
             periodService.create(new CreatePeriodCommand(form.get("academicYear"), term));
-            Web.flash(request, "success", "Academic period " + form.get("academicYear")
-                    + " term " + term + " was created.");
+            Web.flash(request, "success", Messages.get("academic.periodCreated",
+                    form.get("academicYear"), term));
             Web.redirect(request, response, LIST_PATH);
         }
         catch (NumberFormatException exception)
         {
-            errors.put("term", "Choose a term between 1 and 3.");
+            errors.put("term", Messages.get("academic.chooseTerm"));
             renderError(request, response, "period", form, errors);
         }
         catch (DuplicatePeriodException exception)
         {
-            errors.put("academicYear", "This period already exists.");
+            errors.put("academicYear", Messages.get("academic.duplicatePeriod"));
             renderError(request, response, "period", form, errors);
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", Messages.get("error.invalidInput"));
             renderError(request, response, "period", form, errors);
         }
     }
@@ -165,21 +166,21 @@ public class AcademicServlet extends HttpServlet
         try
         {
             programService.create(new CreateProgramCommand(form.get("code"), form.get("name")));
-            Web.flash(request, "success", "Program " + form.get("code").toUpperCase()
-                    + " was created.");
+            Web.flash(request, "success",
+                    Messages.get("academic.programCreated", form.get("code").toUpperCase()));
             Web.redirect(request, response, LIST_PATH);
         }
         catch (AcademicException | IllegalArgumentException exception)
         {
             if (form.get("code").isBlank())
             {
-                errors.put("programCode", "Enter a program code.");
+                errors.put("programCode", Messages.get("academic.enterProgramCode"));
             }
             if (form.get("name").isBlank())
             {
-                errors.put("programName", "Enter a program name.");
+                errors.put("programName", Messages.get("academic.enterProgramName"));
             }
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", Messages.get("error.invalidInput"));
             renderError(request, response, "program", form, errors);
         }
     }

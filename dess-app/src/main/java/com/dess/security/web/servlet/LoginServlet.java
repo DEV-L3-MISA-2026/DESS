@@ -5,6 +5,7 @@ import com.dess.security.application.UserManagementService;
 import com.dess.security.application.impl.LoginThrottle;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
+import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -72,14 +73,14 @@ public class LoginServlet extends HttpServlet
         if (loginThrottle.isBlocked(key))
         {
             showError(request, response, 429,
-                    "Too many failed attempts. Wait five minutes and try again.");
+                    Messages.get("login.tooMany"));
             return;
         }
 
         if (username == null || username.isEmpty() || password == null || password.isEmpty())
         {
             showError(request, response, HttpServletResponse.SC_BAD_REQUEST,
-                    "Enter your username and password.");
+                    Messages.get("login.required"));
             return;
         }
 
@@ -89,7 +90,7 @@ public class LoginServlet extends HttpServlet
         {
             loginThrottle.recordFailure(key);
             showError(request, response, HttpServletResponse.SC_UNAUTHORIZED,
-                    "The username or password is incorrect.");
+                    Messages.get("login.invalid"));
             return;
         }
 

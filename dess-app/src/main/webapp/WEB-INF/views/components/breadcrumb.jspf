@@ -1,7 +1,8 @@
 <%-- Breadcrumb for the current page. Set breadcrumbParentLabel and
      breadcrumbParentHref before including. Omit both on a root page. Set
      breadcrumbSectionLabel and breadcrumbSectionHref for a three-level trail. --%>
-<nav class="dess-breadcrumb" aria-label="Breadcrumb">
+<fmt:message key="shell.breadcrumb" var="breadcrumbAriaLabel"/>
+<nav class="dess-breadcrumb" aria-label="${breadcrumbAriaLabel}">
     <ol>
         <c:if test="${not empty breadcrumbParentLabel}">
             <li><a href="${breadcrumbParentHref}"><c:out value="${breadcrumbParentLabel}"/></a></li>
