@@ -1,0 +1,11 @@
+# Probes every minute, starting two minutes after boot so dess-boot can finish first.
+[Unit]
+Description=Probe the DESS environments every minute
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=1min
+AccuracySec=5s
+
+[Install]
+WantedBy=timers.target

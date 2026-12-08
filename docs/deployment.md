@@ -111,6 +111,42 @@ sudo install -m 644 deploy/systemd/dess-backup-check.{service,timer} /etc/system
 sudo systemctl daemon-reload && sudo systemctl enable --now dess-backup-check.timer
 ```
 
+## Availability monitoring
+
+Every minute, `dess-monitor.timer` runs [deploy/dess-monitor.sh](../deploy/dess-monitor.sh)
+(installed as `/usr/local/bin/dess-monitor`). It requests `/dess-app/api/health` of each deployed
+environment through the tailnet, the way a user does.
+
+| File in `/srv/dess/monitor/` | Content |
+| --- | --- |
+| `<env>.csv` | One line per check: time (UTC), HTTP code, response time in seconds, `up` or `down`. About one week is kept. |
+| `<env>.state` | Failures in a row, and whether an alert is open |
+| `alerts.log` | Every alert and recovery |
+
+After 3 failed checks in a row, the monitor sends **one** `DOWN` alert. When the environment
+answers again, it sends **one** `RECOVERED` notice. An outage gives two messages, not one per
+minute. Alerts go to the system journal (`journalctl -t dess-monitor -p err`) and to `alerts.log`.
+To receive them elsewhere, put a webhook that accepts a plain-text POST in
+`/srv/dess/monitor.env`:
+
+```bash
+ALERT_WEBHOOK_URL=https://ntfy.sh/<private-topic>
+```
+
+Response times of the last hour, for example:
+
+```bash
+tail -n 60 /srv/dess/monitor/prod.csv
+```
+
+Install, once:
+
+```bash
+sudo install -m 755 deploy/dess-monitor.sh /usr/local/bin/dess-monitor
+sudo install -m 644 deploy/systemd/dess-monitor.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now dess-monitor.timer
+```
+
 ## One-time setup
 
 ### Tailscale (tailnet administrator)
