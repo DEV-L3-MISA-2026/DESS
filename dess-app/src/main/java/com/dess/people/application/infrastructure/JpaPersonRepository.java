@@ -1,4 +1,4 @@
-package com.dess.people.infrastructure;
+package com.dess.people.application.infrastructure;
 
 import com.dess.people.application.spi.PersonRepository;
 import com.dess.people.domain.Person;

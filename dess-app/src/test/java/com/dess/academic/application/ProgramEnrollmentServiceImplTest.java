@@ -5,6 +5,7 @@ import com.dess.academic.domain.*;
 import com.dess.academic.exception.EnrollmentConflictException;
 import com.dess.academic.exception.InvalidEnrollmentException;
 import com.dess.people.application.PeopleService;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 

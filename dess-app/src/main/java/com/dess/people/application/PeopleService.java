@@ -20,11 +20,23 @@ public interface PeopleService {
 
     TeacherProfile createTeacher(CreateTeacherCommand command);
 
+    default Person updateTeacher(long id, UpdateTeacherCommand command) {
+        throw new UnsupportedOperationException("Teacher updates are not implemented by this service");
+    }
+
+    default void deactivateTeacher(long id) {
+        throw new UnsupportedOperationException("Teacher deactivation is not implemented by this service");
+    }
+
     Optional<Person> findById(long id);
 
     Optional<Person> findByEmail(String email);
 
     List<StudentProfile> listStudents();
+
+    default List<TeacherProfile> listTeachers() {
+        return List.of();
+    }
 
     /**
      * @param id person id
@@ -34,6 +46,10 @@ public interface PeopleService {
 
     default List<StudentProfile> listStudentsIncludingInactive() {
         return listStudents();
+    }
+
+    default List<TeacherProfile> listTeachersIncludingInactive() {
+        return listTeachers();
     }
 
     boolean studentExists(long id);

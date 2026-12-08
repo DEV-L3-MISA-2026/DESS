@@ -1,9 +1,10 @@
 package com.dess.people.application.impl;
 
+import com.dess.people.application.PeopleService;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
-import com.dess.people.application.PeopleService;
 import com.dess.people.application.UpdateStudentCommand;
+import com.dess.people.application.UpdateTeacherCommand;
 import com.dess.people.application.spi.PersonRepository;
 import com.dess.people.application.spi.StudentRepository;
 import com.dess.people.application.spi.TeacherRepository;
@@ -59,6 +60,19 @@ public class PeopleServiceImpl implements PeopleService {
     }
 
     @Override
+    public Person updateTeacher(long id, UpdateTeacherCommand command) {
+        if (id <= 0) throw new IllegalArgumentException("L’identifiant doit être positif");
+        if (command == null) throw new IllegalArgumentException("La commande est obligatoire");
+        return teacherRepository.update(id, command);
+    }
+
+    @Override
+    public void deactivateTeacher(long id) {
+        if (id <= 0) throw new IllegalArgumentException("L’identifiant doit être positif");
+        teacherRepository.deactivate(id);
+    }
+
+    @Override
     public Optional<Person> findById(long id) {
         return personRepository.findById(id);
     }
@@ -75,8 +89,18 @@ public class PeopleServiceImpl implements PeopleService {
     }
 
     @Override
+    public List<TeacherProfile> listTeachers() {
+        return teacherRepository.findAll();
+    }
+
+    @Override
     public List<StudentProfile> listStudentsIncludingInactive() {
         return studentRepository.findAllIncludingInactive();
+    }
+
+    @Override
+    public List<TeacherProfile> listTeachersIncludingInactive() {
+        return teacherRepository.findAllIncludingInactive();
     }
 
     @Override

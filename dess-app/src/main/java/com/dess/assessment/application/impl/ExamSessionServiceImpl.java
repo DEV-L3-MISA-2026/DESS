@@ -18,7 +18,6 @@ import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.application.spi.SeatAssignmentRepository;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
-import com.dess.assessment.domain.ExamSessionStatus;
 import com.dess.assessment.domain.SeatAssignment;
 import com.dess.people.application.PeopleService;
 import com.dess.scheduling.application.BookingRequest;

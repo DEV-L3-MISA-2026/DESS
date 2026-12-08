@@ -1,4 +1,4 @@
-package com.dess.people.infrastructure;
+package com.dess.people.application.infrastructure;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -32,5 +32,7 @@ public class TeacherEntity {
     }
 
     public Long getId() { return id; }
+    public AppUserEntity getPerson() { return person; }
     public String getAcademicRank() { return academicRank; }
+    public void setAcademicRank(String academicRank) { this.academicRank = academicRank; }
 }

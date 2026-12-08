@@ -4,6 +4,11 @@ import com.dess.PostgresTestImage;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
 import com.dess.people.application.UpdateStudentCommand;
+import com.dess.people.application.UpdateTeacherCommand;
+import com.dess.people.application.infrastructure.JpaPersonRepository;
+import com.dess.people.application.infrastructure.JpaStudentRepository;
+import com.dess.people.application.infrastructure.JpaTeacherRepository;
+import com.dess.people.domain.Person;
 import com.dess.people.exception.DuplicateEmailException;
 import com.dess.people.exception.DuplicateRegistrationNumberException;
 import com.dess.people.exception.PersonNotFoundException;
@@ -270,6 +275,47 @@ class PeopleJpaRepositoryIntegrationTest {
             assertEquals(1, studentCount.intValue());
 
             entityManager.getTransaction().rollback();
+        } catch (RuntimeException exception) {
+            if (entityManager.getTransaction().isActive()) entityManager.getTransaction().rollback();
+            throw exception;
+        } finally {
+            entityManager.close();
+        }
+    }
+
+    @Test
+    void updatesAndDeactivatesTeacherWithoutRemovingHistory() {
+        EntityManager entityManager = entityManagerFactory.createEntityManager();
+        entityManager.getTransaction().begin();
+        try {
+            JpaPersonRepository people = new JpaPersonRepository(entityManager);
+            JpaTeacherRepository teachers = new JpaTeacherRepository(entityManager);
+            var teacher = teachers.create(new CreateTeacherCommand(
+                    "history.teacher@dess.mg", "Rabe", "Paul", "Professeur"));
+
+            var otherTeacher = teachers.create(new CreateTeacherCommand(
+                    "other.teacher@dess.mg", "Rasoa", "Marie", "Chargée de cours"));
+
+            assertThrows(DuplicateEmailException.class,
+                    () -> teachers.update(teacher.personId(),
+                            new UpdateTeacherCommand("other.teacher@dess.mg", "Rabe", "Paul", "Maître de conférences")));
+
+            Person updated = people.findById(teacher.personId()).orElseThrow();
+            assertEquals("Professeur", teachers.findByPersonId(teacher.personId()).orElseThrow().academicRank());
+            assertEquals("Paul", updated.firstName());
+
+            teachers.update(teacher.personId(),
+                    new UpdateTeacherCommand("updated.teacher@dess.mg", "Andry", "Lala", "Maître de conférences"));
+            teachers.deactivate(teacher.personId());
+            teachers.deactivate(teacher.personId());
+
+            assertFalse(people.findById(teacher.personId()).orElseThrow().active());
+            assertEquals(0, teachers.findAll().stream()
+                    .filter(profile -> profile.personId() == teacher.personId()).count());
+            assertEquals(1, teachers.findAllIncludingInactive().stream()
+                    .filter(profile -> profile.personId() == teacher.personId()).count());
+
+            entityManager.getTransaction().commit();
         } catch (RuntimeException exception) {
             if (entityManager.getTransaction().isActive()) entityManager.getTransaction().rollback();
             throw exception;

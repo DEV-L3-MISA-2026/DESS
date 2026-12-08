@@ -5,9 +5,9 @@
              version="3.2">
     <persistence-unit name="peopleTestPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
-        <class>com.dess.people.infrastructure.AppUserEntity</class>
-        <class>com.dess.people.infrastructure.StudentEntity</class>
-        <class>com.dess.people.infrastructure.TeacherEntity</class>
+        <class>com.dess.people.application.infrastructure.AppUserEntity</class>
+        <class>com.dess.people.application.infrastructure.StudentEntity</class>
+        <class>com.dess.people.application.infrastructure.TeacherEntity</class>
     </persistence-unit>
     <persistence-unit name="courseTestPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
@@ -19,8 +19,8 @@
         <class>com.dess.academic.infrastructure.AcademicProgramEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionEntity</class>
         <class>com.dess.academic.infrastructure.ProgramEnrollmentEntity</class>
-        <class>com.dess.people.infrastructure.AppUserEntity</class>
-        <class>com.dess.people.infrastructure.StudentEntity</class>
+        <class>com.dess.people.application.infrastructure.AppUserEntity</class>
+        <class>com.dess.people.application.infrastructure.StudentEntity</class>
     </persistence-unit>
     <persistence-unit name="examSessionTestPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
@@ -76,9 +76,9 @@
     </persistence-unit>
     <persistence-unit name="teachingPathIntegrationTestPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
-        <class>com.dess.people.infrastructure.AppUserEntity</class>
-        <class>com.dess.people.infrastructure.StudentEntity</class>
-        <class>com.dess.people.infrastructure.TeacherEntity</class>
+        <class>com.dess.people.application.infrastructure.AppUserEntity</class>
+        <class>com.dess.people.application.infrastructure.StudentEntity</class>
+        <class>com.dess.people.application.infrastructure.TeacherEntity</class>
         <class>com.dess.academic.infrastructure.PeriodEntity</class>
         <class>com.dess.academic.infrastructure.CourseEntity</class>
         <class>com.dess.academic.infrastructure.StudentGroupEntity</class>
@@ -97,9 +97,9 @@
     </persistence-unit>
     <persistence-unit name="mvpJourneyTestPU" transaction-type="RESOURCE_LOCAL">
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
-        <class>com.dess.people.infrastructure.AppUserEntity</class>
-        <class>com.dess.people.infrastructure.StudentEntity</class>
-        <class>com.dess.people.infrastructure.TeacherEntity</class>
+        <class>com.dess.people.application.infrastructure.AppUserEntity</class>
+        <class>com.dess.people.application.infrastructure.StudentEntity</class>
+        <class>com.dess.people.application.infrastructure.TeacherEntity</class>
         <class>com.dess.academic.infrastructure.PeriodEntity</class>
         <class>com.dess.academic.infrastructure.CourseEntity</class>
         <class>com.dess.academic.infrastructure.StudentGroupEntity</class>

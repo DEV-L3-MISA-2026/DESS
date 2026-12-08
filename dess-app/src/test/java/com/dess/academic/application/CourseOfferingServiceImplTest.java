@@ -16,7 +16,6 @@ import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.CourseNotFoundException;
-import com.dess.academic.infrastructure.CourseRepository;
 
 class CourseOfferingServiceImplTest
 {

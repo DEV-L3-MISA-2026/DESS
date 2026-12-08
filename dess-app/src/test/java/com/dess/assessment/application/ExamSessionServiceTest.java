@@ -27,9 +27,9 @@ import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.domain.ExamSessionStatus;
 import com.dess.assessment.domain.SeatAssignment;
+import com.dess.people.application.PeopleService;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
-import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
@@ -41,7 +41,6 @@ import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.ResourceRef;
 import com.dess.scheduling.domain.Room;
 
-import java.time.LocalDate;
 import com.dess.scheduling.application.RoomAvailability;
 
 class ExamSessionServiceTest
