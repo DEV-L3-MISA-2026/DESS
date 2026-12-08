@@ -1,8 +1,12 @@
-# Starts the deployed DESS environments in order after a reboot, then checks each one.
+# Starts the deployed DESS environments in order after a reboot or a Docker restart,
+# then checks each one.
 # Install: sudo install -m 644 dess-boot.service /etc/systemd/system/ && sudo systemctl enable dess-boot
 [Unit]
 Description=Start and check the DESS environments
 Requires=docker.service
+# A Docker restart (an automatic package update, for example) restarts the containers
+# without their order; PartOf runs this unit again after it.
+PartOf=docker.service
 After=docker.service network-online.target tailscaled.service
 Wants=network-online.target
 
