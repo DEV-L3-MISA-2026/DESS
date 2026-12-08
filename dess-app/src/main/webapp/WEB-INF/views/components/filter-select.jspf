@@ -1,0 +1,70 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Searchable native selects (progressive enhancement).
+     Any `input[data-filters="<select id>"]` filters the options of that
+     select as the user types and expands the list so matches stay visible.
+     Without JavaScript the native select keeps working unchanged. The
+     selected option is never hidden, so the posted value and the
+     server-side validation stay exactly the same. --%>
+<script>
+    (function () {
+        "use strict";
+
+        function wire(input) {
+            var select = document.getElementById(input.getAttribute("data-filters"));
+
+            if (!select || input.dataset.wired) {
+                return;
+            }
+
+            input.dataset.wired = "1";
+
+            var count = document.querySelector(
+                '[data-filter-count-for="' + select.id + '"]');
+            var total = selectableOptions(select).length;
+
+            function apply() {
+                var query = (input.value || "").trim().toLowerCase();
+                var visible = 0;
+
+                selectableOptions(select).forEach(function (option) {
+                    var keep = option.selected
+                        || (option.textContent || "").toLowerCase().indexOf(query) !== -1;
+                    option.hidden = !keep;
+
+                    if (keep) {
+                        visible += 1;
+                    }
+                });
+
+                if (count) {
+                    count.textContent = visible + " of " + total + " shown";
+                }
+
+                if (query) {
+                    select.setAttribute("size", String(Math.min(8, visible + 1)));
+                } else {
+                    select.removeAttribute("size");
+                }
+            }
+
+            input.addEventListener("input", apply);
+            apply();
+        }
+
+        function selectableOptions(select) {
+            return Array.prototype.filter.call(select.options, function (option) {
+                return option.value !== "";
+            });
+        }
+
+        function wireAll() {
+            document.querySelectorAll("input[data-filters]").forEach(wire);
+        }
+
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", wireAll);
+        } else {
+            wireAll();
+        }
+    })();
+</script>

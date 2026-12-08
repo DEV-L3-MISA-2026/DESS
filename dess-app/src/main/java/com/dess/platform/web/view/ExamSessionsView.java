@@ -10,14 +10,12 @@ public final class ExamSessionsView implements PageView
     private final PageChrome chrome;
     private final List<ManagedSessionRow> sessions;
     private final List<Option> selectableSessions;
-    private final List<Option> assessments;
-    private final List<Option> rooms;
     private final String query;
-    private final Map<String, String> sessionForm;
-    private final Map<String, String> sessionErrors;
     private final Map<String, String> invigilatorForm;
     private final Map<String, String> invigilatorErrors;
     private final Map<String, String> cancelErrors;
+    private final Map<String, String> candidatesForm;
+    private final Map<String, String> candidatesErrors;
     private final String countLabel;
     private final EmptyState sessionsEmpty;
     private final EmptyState selectableSessionsEmpty;
@@ -25,27 +23,23 @@ public final class ExamSessionsView implements PageView
     /**
      * @param sessions visible session rows
      * @param selectableSessions every session, as select options
-     * @param assessments known assessment definitions, as datalist options
-     * @param rooms rooms, as select options
      * @param query current search text
      * @param canWrite whether the account may schedule, update or cancel
-     * @param sessionForm submitted schedule values
-     * @param sessionErrors schedule field errors
      * @param invigilatorForm submitted invigilator values
      * @param invigilatorErrors invigilator field errors
      * @param cancelErrors cancellation errors
+     * @param candidatesForm submitted candidate values
+     * @param candidatesErrors candidate field errors
      */
     public ExamSessionsView(List<ManagedSessionRow> sessions,
                             List<Option> selectableSessions,
-                            List<Option> assessments,
-                            List<Option> rooms,
                             String query,
                             boolean canWrite,
-                            Map<String, String> sessionForm,
-                            Map<String, String> sessionErrors,
                             Map<String, String> invigilatorForm,
                             Map<String, String> invigilatorErrors,
-                            Map<String, String> cancelErrors)
+                            Map<String, String> cancelErrors,
+                            Map<String, String> candidatesForm,
+                            Map<String, String> candidatesErrors)
     {
         this.chrome = PageChrome.builder("Manage exam sessions", "Examinations",
                         "examinations", "/WEB-INF/views/exam-sessions/index.jsp")
@@ -60,14 +54,12 @@ public final class ExamSessionsView implements PageView
                 .build();
         this.sessions = List.copyOf(sessions);
         this.selectableSessions = List.copyOf(selectableSessions);
-        this.assessments = List.copyOf(assessments);
-        this.rooms = List.copyOf(rooms);
         this.query = Objects.requireNonNull(query, "query is required");
-        this.sessionForm = Map.copyOf(sessionForm);
-        this.sessionErrors = Map.copyOf(sessionErrors);
         this.invigilatorForm = Map.copyOf(invigilatorForm);
         this.invigilatorErrors = Map.copyOf(invigilatorErrors);
         this.cancelErrors = Map.copyOf(cancelErrors);
+        this.candidatesForm = Map.copyOf(candidatesForm);
+        this.candidatesErrors = Map.copyOf(candidatesErrors);
         this.countLabel = sessions.size() + " of "
                 + Views.count(selectableSessions.size(), "session", "sessions") + " shown.";
 
@@ -103,29 +95,9 @@ public final class ExamSessionsView implements PageView
         return selectableSessions;
     }
 
-    public List<Option> getAssessments()
-    {
-        return assessments;
-    }
-
-    public List<Option> getRooms()
-    {
-        return rooms;
-    }
-
     public String getQuery()
     {
         return query;
-    }
-
-    public Map<String, String> getSessionForm()
-    {
-        return sessionForm;
-    }
-
-    public Map<String, String> getSessionErrors()
-    {
-        return sessionErrors;
     }
 
     public Map<String, String> getInvigilatorForm()
@@ -141,6 +113,16 @@ public final class ExamSessionsView implements PageView
     public Map<String, String> getCancelErrors()
     {
         return cancelErrors;
+    }
+
+    public Map<String, String> getCandidatesForm()
+    {
+        return candidatesForm;
+    }
+
+    public Map<String, String> getCandidatesErrors()
+    {
+        return candidatesErrors;
     }
 
     public String getCountLabel()

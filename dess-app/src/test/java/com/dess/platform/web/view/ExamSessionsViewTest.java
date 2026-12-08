@@ -42,13 +42,31 @@ class ExamSessionsViewTest
     {
         ExamSessionsView view = new ExamSessionsView(List.of(),
                 List.of(Option.of("s-1", "2026-11-21 10:00 - B202", true)),
-                List.of(), List.of(Option.of("room-1", "B202 - Lab", true)),
-                "", true, Map.of("roomId", "room-1"), Map.of(),
-                Map.of("sessionId", "s-1"), Map.of(), Map.of());
+                "", true,
+                Map.of("sessionId", "s-1"), Map.of(), Map.of(),
+                Map.of("sessionId", "s-1"), Map.of());
 
         assertEquals("selected", view.getSelectableSessions().get(0).getSelectedAttribute());
-        assertEquals("selected", view.getRooms().get(0).getSelectedAttribute());
         assertTrue(view.getChrome().writable());
+    }
+
+    @Test
+    void submittedCandidatesAreKeptAfterAnError()
+    {
+        ExamSessionsView view = new ExamSessionsView(List.of(), List.of(),
+                "", true, Map.of(), Map.of(), Map.of(),
+                Map.of("sessionId", "s-1", "candidates", "9200002"), Map.of());
+
+        assertEquals("s-1", view.getCandidatesForm().get("sessionId"));
+        assertEquals("9200002", view.getCandidatesForm().get("candidates"));
+    }
+
+    @Test
+    void noCandidateErrorByDefault()
+    {
+        ExamSessionsView view = view("", List.of());
+
+        assertTrue(view.getCandidatesErrors().isEmpty());
     }
 
     private static ExamSessionsView view(String query, List<ManagedSessionRow> sessions)
@@ -56,7 +74,8 @@ class ExamSessionsViewTest
         return new ExamSessionsView(sessions,
                 List.of(Option.of("s-1", "2026-11-21 10:00 - B202"),
                         Option.of("s-2", "2026-11-22 10:00 - B203")),
-                List.of(), List.of(), query, true,
-                Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
+                query, true,
+                Map.of(), Map.of(), Map.of(),
+                Map.of(), Map.of());
     }
 }
