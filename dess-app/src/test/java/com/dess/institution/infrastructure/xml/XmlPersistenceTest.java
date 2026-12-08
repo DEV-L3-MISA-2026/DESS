@@ -120,13 +120,11 @@ class XmlPersistenceTest
             "LABORATORY",
             AttributeDefinition.of("manager", "Manager", AttributeType.TEXT, false));
         module.unitTypeService().addAllowedPair("FACULTE", "LABORATORY");
-        module.unitTypeService().deactivate("NIVEAU");
 
         InstitutionConfig onDisk = reloadFromDisk(file);
 
         assertEquals(1, onDisk.findType("LABORATORY").orElseThrow().attributes().size());
         assertTrue(onDisk.isAllowed("FACULTE", "LABORATORY"));
-        assertFalse(onDisk.findType("NIVEAU").orElseThrow().active());
     }
 
     @Test
@@ -138,7 +136,6 @@ class XmlPersistenceTest
         first.hierarchyService().createUnit(CreateUnitCommand.of(
             "ARTS", "Faculty of Arts", "FACULTE", "univ-x", Map.of("doyen", "Rabe Marie")));
         first.hierarchyService().moveUnit("mention-droit", "faculte-sciences");
-        first.hierarchyService().deactivateUnit("dev-m1", false);
 
         InstitutionConfig before = first.institutionService().getConfig();
         InstitutionModule restarted = InstitutionModule.open(file);
@@ -147,7 +144,6 @@ class XmlPersistenceTest
         assertEquals(before.units().size(), restarted.institutionService().getConfig().units().size());
         assertTrue(hierarchy.getByCode("ARTS").isPresent());
         assertEquals("faculte-sciences", hierarchy.getParent("mention-droit").orElseThrow().id());
-        assertFalse(hierarchy.getById("dev-m1").orElseThrow().active());
         assertTrue(restarted.institutionService().check().valid());
     }
 
@@ -158,7 +154,7 @@ class XmlPersistenceTest
         byte[] original = Files.readAllBytes(file);
         InstitutionModule module = InstitutionModule.open(file);
 
-        module.hierarchyService().deactivateUnit("dev-m1", false);
+        module.hierarchyService().deleteUnit("dev-m1");
 
         Path backup = file.resolveSibling("institution.xml.bak");
 

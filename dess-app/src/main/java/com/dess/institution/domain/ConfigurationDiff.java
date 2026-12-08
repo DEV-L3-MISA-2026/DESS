@@ -164,7 +164,6 @@ public record ConfigurationDiff(
     {
         return a.label().equals(b.label())
                && Objects.equals(a.description(), b.description())
-               && a.active() == b.active()
                && new HashSet<>(a.attributes()).equals(new HashSet<>(b.attributes()));
     }
 

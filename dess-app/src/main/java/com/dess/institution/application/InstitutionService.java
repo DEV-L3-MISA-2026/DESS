@@ -124,33 +124,13 @@ public interface InstitutionService
     ImportPreview applyImport(byte[] xml, String sourceName);
 
     /**
-     * Lists the stored versions of the configuration, newest first.
+     * Deletes the whole configuration. The module goes back to the not-initialized state.
      *
-     * <p>One version is kept per applied configuration, up to a limit. The newest version is the
-     * configuration in use.</p>
+     * <p>The XML file is removed; a copy is kept next to it with the {@code .bak} suffix.</p>
      *
-     * @return the versions, newest first; empty when there is no history yet
+     * @throws com.dess.institution.exception.ConfigurationSaveException if the file cannot be removed
      */
-    List<ConfigVersion> versions();
-
-    /**
-     * Shows what restoring a version would change, without changing anything.
-     *
-     * @param versionId version identifier
-     * @return the changes from the current configuration to the version
-     * @throws com.dess.institution.exception.NotFoundException if the version does not exist
-     */
-    ConfigurationDiff previewVersion(String versionId);
-
-    /**
-     * Restores a stored version. The restored configuration becomes a new version.
-     *
-     * @param versionId version identifier
-     * @return the changes that were made
-     * @throws com.dess.institution.exception.NotFoundException if the version does not exist
-     * @throws com.dess.institution.exception.ValidationException if the version breaks the current rules
-     */
-    ConfigurationDiff restoreVersion(String versionId);
+    void reset();
 
     /**
      * Reads an XML configuration without applying it, for example a bundled template.

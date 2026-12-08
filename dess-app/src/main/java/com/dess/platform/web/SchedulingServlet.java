@@ -251,9 +251,7 @@ public class SchedulingServlet extends HttpServlet {
             try {
                 groupsByUnit = groupsByUnit();
                 for (OrganizationalUnit root : hierarchyService.getRoots()) {
-                    if (root.active()) {
-                        tree.add(buildNode(root, groupsByUnit));
-                    }
+                    tree.add(buildNode(root, groupsByUnit));
                 }
             } catch (NotInitializedException exception) {
                 tree = new ArrayList<>();
@@ -418,9 +416,7 @@ public class SchedulingServlet extends HttpServlet {
                     selectionTitle = parent.get().name();
                     Map<String, List<StudentGroup>> byUnit = groupsByUnit();
                     for (OrganizationalUnit child : hierarchyService.getChildren(selectId)) {
-                        if (child.active()) {
-                            selection.add(buildNode(child, byUnit));
-                        }
+                        selection.add(buildNode(child, byUnit));
                     }
                     for (StudentGroup group : byUnit.getOrDefault(selectId, List.of())) {
                         selection.add(new TreeNode(group.code() + " - " + group.name(),
@@ -464,22 +460,15 @@ public class SchedulingServlet extends HttpServlet {
         List<StudentGroup> ownGroups = groupsByUnit.getOrDefault(unit.id(), List.of());
         boolean hasGroups = !ownGroups.isEmpty();
         for (OrganizationalUnit child : hierarchyService.getChildren(unit.id())) {
-            if (child.active()) {
-                TreeNode childNode = buildNode(child, groupsByUnit);
-                children.add(childNode);
-                hasGroups = hasGroups || childNode.isHasGroups();
-            }
+            TreeNode childNode = buildNode(child, groupsByUnit);
+            children.add(childNode);
+            hasGroups = hasGroups || childNode.isHasGroups();
         }
         for (StudentGroup group : ownGroups) {
             children.add(new TreeNode(group.code() + " - " + group.name(), "Class",
                     "group=" + group.id(), true, List.of()));
         }
-        boolean leaf = true;
-        for (OrganizationalUnit child : hierarchyService.getChildren(unit.id())) {
-            if (child.active()) {
-                leaf = false;
-            }
-        }
+        boolean leaf = hierarchyService.getChildren(unit.id()).isEmpty();
         return new TreeNode(unit.name(), unit.code() + " · " + unit.typeCode(),
                 leaf ? "unit=" + unit.id() : "select=" + unit.id(), hasGroups, children);
     }
@@ -491,9 +480,7 @@ public class SchedulingServlet extends HttpServlet {
             collected.add(group.id());
         }
         for (OrganizationalUnit child : hierarchyService.getChildren(unitId)) {
-            if (child.active()) {
-                collectGroupIds(child.id(), groupsByUnit, collected);
-            }
+            collectGroupIds(child.id(), groupsByUnit, collected);
         }
     }
 

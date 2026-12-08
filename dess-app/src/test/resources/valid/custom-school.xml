@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
     Example C: custom institution (music conservatory).
-    Types and relations invented for the occasion, with two roots and one inactive unit:
+    Types and relations invented for the occasion, with two roots:
     the same Java class loads this file without any modification.
 -->
 <institution id="institution-003" code="CONSERVATOIRE_Z" name="Conservatory Z"
@@ -66,7 +66,7 @@
                         </unit>
                     </children>
                 </unit>
-                <unit id="pole-vents" code="POLE_VENTS" name="Wind department" type="POLE" active="false">
+                <unit id="pole-vents" code="POLE_VENTS" name="Wind department" type="POLE">
                     <values>
                         <value key="directeur">Rabary Nina</value>
                     </values>

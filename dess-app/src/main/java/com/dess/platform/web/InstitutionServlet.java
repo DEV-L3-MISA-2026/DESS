@@ -1,0 +1,187 @@
+package com.dess.platform.web;
+
+import com.dess.institution.application.ConfigurationStatus;
+import com.dess.institution.application.CreateUnitCommand;
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.application.InstitutionService;
+import com.dess.institution.application.UpdateUnitCommand;
+import com.dess.institution.domain.AttributeDefinition;
+import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.institution.domain.UnitTypeDefinition;
+import com.dess.institution.exception.InstitutionException;
+import com.dess.platform.web.view.InstitutionView;
+import com.dess.platform.web.view.Views;
+import com.dess.security.application.AuthorizationService;
+import com.dess.security.domain.RoleCatalog;
+import jakarta.inject.Inject;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+import java.io.IOException;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+
+/**
+ * @brief Institution page: the unit tree, with adding, editing and deleting units, and a reset.
+ *
+ * <p>Reading needs {@code institution:read}; every change needs {@code institution:write}. The
+ * security filter leaves {@code /app/} pages to their own checks. The structure itself is changed
+ * on {@link SetupServlet}'s pages.</p>
+ */
+@WebServlet("/app/institution")
+public class InstitutionServlet extends HttpServlet
+{
+    private static final String PATH = "/app/institution";
+
+    @Inject
+    private InstitutionService institutionService;
+
+    @Inject
+    private HierarchyService hierarchyService;
+
+    @Inject
+    private AuthorizationService authorizationService;
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        if (!Web.requirePermission(request, response, authorizationService, RoleCatalog.INSTITUTION_READ))
+        {
+            return;
+        }
+
+        render(request, response, request.getParameter("unit"), request.getParameter("add"), Map.of(), null);
+    }
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        request.setCharacterEncoding("UTF-8");
+
+        if (!Web.requirePermission(request, response, authorizationService, RoleCatalog.INSTITUTION_WRITE))
+        {
+            return;
+        }
+
+        String action = Web.param(request, "action");
+
+        if ("reset".equals(action))
+        {
+            institutionService.reset();
+            request.getSession().removeAttribute(SetupServlet.DRAFT_ATTRIBUTE);
+            Web.flash(request, "success", "Institution reset.");
+            Web.redirect(request, response, PATH);
+            return;
+        }
+
+        if (institutionService.getStatus() != ConfigurationStatus.READY)
+        {
+            Web.redirect(request, response, PATH);
+            return;
+        }
+
+        String id = Web.param(request, "id");
+        Map<String, String> form = form(request);
+
+        try
+        {
+            switch (action)
+            {
+                case "addUnit" ->
+                {
+                    String parentId = Web.param(request, "parentId");
+                    String typeCode = form.get("typeCode");
+                    OrganizationalUnit created = hierarchyService.createUnit(new CreateUnitCommand(
+                        null, form.get("code"), form.get("name"), form.get("description"), typeCode,
+                        parentId.isEmpty() ? null : parentId, values(typeCode, "attr_" + typeCode + "_", form)));
+                    Web.flash(request, "success", "Unit added.");
+                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(created.id()));
+                }
+                case "updateUnit" ->
+                {
+                    String typeCode = hierarchyService.getById(id).map(OrganizationalUnit::typeCode).orElse("");
+                    hierarchyService.updateUnit(id, new UpdateUnitCommand(
+                        form.get("code"), form.get("name"), form.get("description"),
+                        values(typeCode, "attr_", form)));
+                    Web.flash(request, "success", "Unit saved.");
+                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(id));
+                }
+                case "deleteUnit" ->
+                {
+                    hierarchyService.deleteUnit(id);
+                    Web.flash(request, "success", "Unit deleted.");
+                    Web.redirect(request, response, PATH);
+                }
+                default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
+            }
+        }
+        catch (InstitutionException error)
+        {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            String add = "addUnit".equals(action)
+                ? (Web.param(request, "parentId").isEmpty() ? "root" : Web.param(request, "parentId"))
+                : null;
+            render(request, response, add == null ? id : null, add, form, error.getMessage());
+        }
+    }
+
+    private void render(HttpServletRequest request, HttpServletResponse response, String unitId, String add,
+                        Map<String, String> form, String error) throws ServletException, IOException
+    {
+        boolean writable = Web.canWrite(request, authorizationService, RoleCatalog.INSTITUTION_WRITE);
+        InstitutionView view = institutionService.getStatus() == ConfigurationStatus.READY
+            ? InstitutionView.ready(institutionService.getConfig(), writable, unitId, add, form, error)
+            : InstitutionView.notReady(writable);
+
+        Web.exposeFlash(request);
+        Views.render(request, response, view);
+    }
+
+    /**
+     * Collects the submitted text fields, so they can be shown again after an error.
+     */
+    private static Map<String, String> form(HttpServletRequest request)
+    {
+        Map<String, String> form = new LinkedHashMap<>();
+
+        for (String name : Collections.list(request.getParameterNames()))
+        {
+            if (!"csrfToken".equals(name))
+            {
+                form.put(name, Web.param(request, name));
+            }
+        }
+
+        return form;
+    }
+
+    /**
+     * Reads the attribute values of a unit type. Blank values are left out so defaults apply.
+     */
+    private Map<String, String> values(String typeCode, String prefix, Map<String, String> form)
+    {
+        Map<String, String> values = new LinkedHashMap<>();
+        UnitTypeDefinition type = institutionService.getConfig().findType(typeCode).orElse(null);
+
+        if (type != null)
+        {
+            for (AttributeDefinition attribute : type.attributes())
+            {
+                String value = form.get(prefix + attribute.key());
+
+                if (value != null && !value.isEmpty())
+                {
+                    values.put(attribute.key(), value);
+                }
+            }
+        }
+
+        return values;
+    }
+}

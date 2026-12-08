@@ -7,6 +7,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -134,6 +136,17 @@ public final class Web
         SessionUser user = currentUser(request);
 
         return user != null && authorization.isPermitted(user.toAccount(), permissionCode);
+    }
+
+    /**
+     * Encodes a value for a query string.
+     *
+     * @param value raw value; {@code null} becomes an empty string
+     * @return the encoded value
+     */
+    public static String urlEncode(String value)
+    {
+        return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8);
     }
 
     /**

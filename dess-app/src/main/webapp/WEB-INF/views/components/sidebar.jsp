@@ -41,7 +41,7 @@
             </li>
             <c:if test="${sessionUser.isPermitted('institution:read')}">
                 <li>
-                    <a class="dess-nav-link" href="${ctx}/"
+                    <a class="dess-nav-link" href="${ctx}/app/institution"
                        ${active == 'institution' ? 'aria-current="page"' : ''}>
                         <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
                              stroke="currentColor" stroke-width="1.7" stroke-linecap="round"

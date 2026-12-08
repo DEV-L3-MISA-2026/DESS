@@ -32,7 +32,7 @@ class ConfigurationDiffTest
         Map<String, AttributeValue> values = new java.util.LinkedHashMap<>();
         raw.forEach((key, value) -> values.put(key, new AttributeValue(key, value)));
 
-        return new OrganizationalUnit(id, code, "Unit " + code, null, type, parent, true, values);
+        return new OrganizationalUnit(id, code, "Unit " + code, null, type, parent, values);
     }
 
     @Test

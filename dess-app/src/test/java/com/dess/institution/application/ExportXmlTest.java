@@ -172,5 +172,11 @@ class ExportXmlTest
         {
             return target.parse(data, sourceName);
         }
+
+        @Override
+        public void delete()
+        {
+            target.delete();
+        }
     }
 }
