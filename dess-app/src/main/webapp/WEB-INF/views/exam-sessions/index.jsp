@@ -135,12 +135,20 @@
                         </c:if>
                     </div>
                     <div class="field">
-                        <label for="assignInvigilators">Invigilator person ids</label>
-                        <input id="assignInvigilators" name="invigilators" type="text"
-                               value="<c:out value='${page.invigilatorForm.invigilators}'/>"
-                               <c:if test="${not empty page.invigilatorErrors.invigilators}">aria-invalid="true" aria-describedby="assignInvigilators-error"</c:if>>
-                        <p class="hint">Comma-separated person ids. Leave empty to keep only
-                        the room booked.</p>
+                        <span id="assignInvigilatorsLabel">Teachers</span>
+                        <ul class="checkbox-list">
+                            <c:forEach var="teacher" items="${page.teacherOptions}">
+                                <li>
+                                    <label>
+                                        <input type="checkbox" name="invigilatorId"
+                                               value="${teacher.value}" ${teacher.selected ? 'checked' : ''}>
+                                        <c:out value="${teacher.label}"/>
+                                    </label>
+                                </li>
+                            </c:forEach>
+                        </ul>
+                        <p class="hint">Ticked teachers replace the invigilators. Only
+                        teachers are accepted.</p>
                         <c:if test="${not empty page.invigilatorErrors.invigilators}">
                             <p class="field-error" id="assignInvigilators-error"><c:out value="${page.invigilatorErrors.invigilators}"/></p>
                         </c:if>
@@ -159,7 +167,7 @@
             <div>
                 <h2 class="section-title" id="candidates-title">Link candidates</h2>
                 <p class="panel-note">Replaces the linked candidates. Only eligible
-                students are accepted; the reason is shown for each rejected id.</p>
+                students are accepted; the reason is shown for each rejected name.</p>
             </div>
         </div>
         <c:if test="${not empty page.candidatesErrors.form}">
@@ -189,12 +197,25 @@
                         </c:if>
                     </div>
                     <div class="field">
-                        <label for="linkCandidates">Candidate person ids</label>
-                        <input id="linkCandidates" name="candidates" type="text"
-                               value="<c:out value='${page.candidatesForm.candidates}'/>"
-                               <c:if test="${not empty page.candidatesErrors.candidates}">aria-invalid="true" aria-describedby="linkCandidates-error"</c:if>>
-                        <p class="hint">Comma-separated person ids. Leave empty to unlink
-                        everyone.</p>
+                        <span id="linkCandidatesLabel">Students</span>
+                        <input id="candidateFilter" type="text" data-filters-list="candidateList"
+                               autocomplete="off" placeholder="Type to narrow the list"
+                               aria-labelledby="linkCandidatesLabel">
+                        <p class="hint" data-filter-count-for-list="candidateList"></p>
+                        <ul class="checkbox-list" id="candidateList">
+                            <c:forEach var="candidate" items="${page.studentOptions}">
+                                <li>
+                                    <label>
+                                        <input type="checkbox" name="candidateId"
+                                               value="${candidate.value}" ${candidate.selected ? 'checked' : ''}>
+                                        <c:out value="${candidate.label}"/>
+                                    </label>
+                                </li>
+                            </c:forEach>
+                        </ul>
+                        <p class="hint">Ticked students replace the linked candidates. Only
+                        eligible students are accepted; the reason is shown for each rejected
+                        name. Leave empty to unlink everyone.</p>
                         <c:if test="${not empty page.candidatesErrors.candidates}">
                             <p class="field-error" id="linkCandidates-error"><c:out value="${page.candidatesErrors.candidates}"/></p>
                         </c:if>

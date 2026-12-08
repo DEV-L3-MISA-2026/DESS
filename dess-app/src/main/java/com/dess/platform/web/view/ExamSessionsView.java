@@ -16,6 +16,8 @@ public final class ExamSessionsView implements PageView
     private final Map<String, String> cancelErrors;
     private final Map<String, String> candidatesForm;
     private final Map<String, String> candidatesErrors;
+    private final List<Option> teacherOptions;
+    private final List<Option> studentOptions;
     private final String countLabel;
     private final EmptyState sessionsEmpty;
     private final EmptyState selectableSessionsEmpty;
@@ -30,6 +32,8 @@ public final class ExamSessionsView implements PageView
      * @param cancelErrors cancellation errors
      * @param candidatesForm submitted candidate values
      * @param candidatesErrors candidate field errors
+     * @param teacherOptions teachers as checkboxes
+     * @param studentOptions students as checkboxes
      */
     public ExamSessionsView(List<ManagedSessionRow> sessions,
                             List<Option> selectableSessions,
@@ -39,7 +43,9 @@ public final class ExamSessionsView implements PageView
                             Map<String, String> invigilatorErrors,
                             Map<String, String> cancelErrors,
                             Map<String, String> candidatesForm,
-                            Map<String, String> candidatesErrors)
+                            Map<String, String> candidatesErrors,
+                            List<Option> teacherOptions,
+                            List<Option> studentOptions)
     {
         this.chrome = PageChrome.builder("Manage exam sessions", "Examinations",
                         "examinations", "/WEB-INF/views/exam-sessions/index.jsp")
@@ -60,6 +66,8 @@ public final class ExamSessionsView implements PageView
         this.cancelErrors = Map.copyOf(cancelErrors);
         this.candidatesForm = Map.copyOf(candidatesForm);
         this.candidatesErrors = Map.copyOf(candidatesErrors);
+        this.teacherOptions = List.copyOf(teacherOptions);
+        this.studentOptions = List.copyOf(studentOptions);
         this.countLabel = sessions.size() + " of "
                 + Views.count(selectableSessions.size(), "session", "sessions") + " shown.";
 
@@ -123,6 +131,16 @@ public final class ExamSessionsView implements PageView
     public Map<String, String> getCandidatesErrors()
     {
         return candidatesErrors;
+    }
+
+    public List<Option> getTeacherOptions()
+    {
+        return teacherOptions;
+    }
+
+    public List<Option> getStudentOptions()
+    {
+        return studentOptions;
     }
 
     public String getCountLabel()

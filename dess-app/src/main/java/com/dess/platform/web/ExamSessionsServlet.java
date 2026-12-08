@@ -1,13 +1,11 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
-import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -25,6 +23,7 @@ import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.presentation.EligibilityPresentation;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.ExamSessionsView;
 import com.dess.platform.web.view.ManagedSessionRow;
 import com.dess.platform.web.view.Option;
@@ -103,14 +102,15 @@ public class ExamSessionsServlet extends HttpServlet
     private void assignInvigilators(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "sessionId", "invigilators");
+        Map<String, String> form = Web.form(request, "sessionId");
         Map<String, String> errors = Web.errors();
 
         try
         {
             UUID sessionId = Web.parseUuid(form.get("sessionId"), "session", errors, "sessionId");
-            List<Long> invigilators = parseInvigilators(form.get("invigilators"), errors,
-                    "invigilators");
+            List<Long> invigilators = parsePeople(checked(request, "invigilatorId"),
+                    teacherIds(), "invigilators", "is not a teacher", errors);
+            form.put("invigilators", String.join(",", checked(request, "invigilatorId")));
 
             if (!errors.isEmpty())
             {
@@ -140,7 +140,7 @@ public class ExamSessionsServlet extends HttpServlet
     private void linkCandidates(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "sessionId", "candidates");
+        Map<String, String> form = Web.form(request, "sessionId");
         Map<String, String> errors = Web.errors();
 
         UUID sessionId = Web.parseUuid(form.get("sessionId"), "session", errors, "sessionId");
@@ -160,7 +160,9 @@ public class ExamSessionsServlet extends HttpServlet
             }
         }
 
-        List<Long> candidates = parseCandidateIds(form.get("candidates"), errors);
+        List<Long> candidates = parsePeople(checked(request, "candidateId"), null,
+                "candidates", "is not eligible", errors);
+        form.put("candidates", String.join(",", checked(request, "candidateId")));
 
         if (session != null && errors.isEmpty())
         {
@@ -234,93 +236,70 @@ public class ExamSessionsServlet extends HttpServlet
         Web.redirect(request, response, LIST_PATH);
     }
 
-    private List<Long> parseInvigilators(String value, Map<String, String> errors, String field)
+    private List<Long> parsePeople(List<String> rawIds, Set<Long> allowedIds,
+                               String field, String notAllowedMessage,
+                               Map<String, String> errors)
     {
         List<Long> ids = new ArrayList<>();
 
-        if (value == null || value.isBlank())
+        if (rawIds == null)
         {
             return ids;
         }
 
-        for (String part : value.split(","))
+        for (String raw : rawIds)
         {
-            String text = part.trim();
-            if (text.isEmpty())
+            if (raw == null || raw.isBlank())
             {
                 continue;
             }
+
+            long personId;
+
             try
             {
-                long personId = Long.parseLong(text);
+                personId = Long.parseLong(raw.trim());
+
                 if (personId <= 0)
                 {
                     throw new NumberFormatException("person id must be positive");
                 }
-                if (peopleService.findById(personId).isEmpty())
-                {
-                    errors.put(field, "No person exists with id " + personId + ".");
-                    continue;
-                }
-                if (ids.contains(personId))
-                {
-                    errors.put(field, "A person cannot be twice in the same session.");
-                    continue;
-                }
-                ids.add(personId);
             }
             catch (NumberFormatException exception)
             {
-                errors.put(field, "Enter person ids as whole numbers separated by commas.");
+                errors.put(field, "Choose people from the list.");
+                return null;
             }
+
+            if (ids.contains(personId))
+            {
+                errors.put(field, "A person cannot appear twice.");
+                return null;
+            }
+
+            if (allowedIds != null && !allowedIds.contains(personId))
+            {
+                errors.put(field, "Person " + personId + " " + notAllowedMessage + ".");
+                return null;
+            }
+
+            ids.add(personId);
         }
 
         return ids;
     }
 
-    private List<Long> parseCandidateIds(String value, Map<String, String> errors)
+    private Set<Long> teacherIds()
     {
-        List<Long> ids = new ArrayList<>();
+        return peopleService.listTeachers().stream()
+                .map(TeacherProfile::personId)
+                .collect(Collectors.toSet());
+    }
 
-        if (value == null || value.isBlank())
-        {
-            return ids;
-        }
-
-        for (String part : value.split(","))
-        {
-            String text = part.trim();
-
-            if (text.isEmpty())
-            {
-                continue;
-            }
-
-            try
-            {
-                long personId = Long.parseLong(text);
-
-                if (personId <= 0)
-                {
-                    throw new NumberFormatException("person id must be positive");
-                }
-
-                if (ids.contains(personId))
-                {
-                    errors.put("candidates", "A candidate cannot appear twice.");
-                    continue;
-                }
-
-                ids.add(personId);
-            }
-            catch (NumberFormatException exception)
-            {
-                errors.put("candidates",
-                        "Enter candidate ids as whole numbers separated by commas.");
-            }
-        }
-
-        return ids;
+    private static List<String> checked(HttpServletRequest request, String name)
+    {
+        String[] values = request.getParameterValues(name);
+        return values == null ? List.of() : Arrays.asList(values);
     }
 
     private void showPage(HttpServletRequest request, HttpServletResponse response,
@@ -371,13 +350,51 @@ public class ExamSessionsServlet extends HttpServlet
                         session.getId().equals(invigilatorForm.get("sessionId"))))
                 .toList();
 
+        Set<String> checkedInvigilators = csvSet(invigilatorForm.get("invigilators"));
+        Set<String> checkedCandidates = csvSet(candidatesForm.get("candidates"));
+
+        List<Option> teacherOptions = teacherIds().stream()
+                .sorted()
+                .map(personId -> Option.of(String.valueOf(personId),
+                        personName(personId) + " - teacher",
+                        checkedInvigilators.contains(String.valueOf(personId))))
+                .toList();
+
+        List<Option> studentOptions = peopleService.listStudents().stream()
+                .map(profile -> Option.of(String.valueOf(profile.personId()),
+                        personName(profile.personId()),
+                        checkedCandidates.contains(String.valueOf(profile.personId()))))
+                .toList();
+
         ExamSessionsView view = new ExamSessionsView(sessions, selectableSessions,
                 query,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
                 invigilatorForm, invigilatorErrors, cancelErrors,
-                candidatesForm, candidatesErrors);
+                candidatesForm, candidatesErrors,
+                teacherOptions, studentOptions);
 
         Views.render(request, response, view);
+    }
+
+    private String personName(long personId)
+    {
+        return peopleService.findById(personId)
+                .map(person -> person.firstName() + " " + person.lastName()
+                        + " (" + personId + ")")
+                .orElse("Person " + personId);
+    }
+
+    private static Set<String> csvSet(String value)
+    {
+        if (value == null || value.isBlank())
+        {
+            return Set.of();
+        }
+
+        return Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(text -> !text.isEmpty())
+                .collect(Collectors.toSet());
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,

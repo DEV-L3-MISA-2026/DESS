@@ -44,9 +44,13 @@ class ExamSessionsViewTest
                 List.of(Option.of("s-1", "2026-11-21 10:00 - B202", true)),
                 "", true,
                 Map.of("sessionId", "s-1"), Map.of(), Map.of(),
-                Map.of("sessionId", "s-1"), Map.of());
+                Map.of("sessionId", "s-1"), Map.of(),
+                List.of(Option.of("9200001", "Hery Rakoto (9200001)", true)),
+                List.of(Option.of("9200002", "Miora Ranaivo (9200002)")));
 
         assertEquals("selected", view.getSelectableSessions().get(0).getSelectedAttribute());
+        assertEquals("selected", view.getTeacherOptions().get(0).getSelectedAttribute());
+        assertEquals("", view.getStudentOptions().get(0).getSelectedAttribute());
         assertTrue(view.getChrome().writable());
     }
 
@@ -55,7 +59,8 @@ class ExamSessionsViewTest
     {
         ExamSessionsView view = new ExamSessionsView(List.of(), List.of(),
                 "", true, Map.of(), Map.of(), Map.of(),
-                Map.of("sessionId", "s-1", "candidates", "9200002"), Map.of());
+                Map.of("sessionId", "s-1", "candidates", "9200002"), Map.of(),
+                List.of(), List.of());
 
         assertEquals("s-1", view.getCandidatesForm().get("sessionId"));
         assertEquals("9200002", view.getCandidatesForm().get("candidates"));
@@ -76,6 +81,7 @@ class ExamSessionsViewTest
                         Option.of("s-2", "2026-11-22 10:00 - B203")),
                 query, true,
                 Map.of(), Map.of(), Map.of(),
-                Map.of(), Map.of());
+                Map.of(), Map.of(),
+                List.of(), List.of());
     }
 }

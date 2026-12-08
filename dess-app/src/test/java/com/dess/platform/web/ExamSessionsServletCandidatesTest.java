@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
-import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -31,6 +30,8 @@ import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionStatus;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
+import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.ExamSessionsView;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
@@ -48,10 +49,12 @@ class ExamSessionsServletCandidatesTest
 
     private ExamSessionsServlet servlet;
     private Map<String, String> params;
+    private Map<String, String[]> multiParams;
     private Map<String, Object> attributes;
     private AtomicReference<String> redirect;
     private AtomicReference<String> forwarded;
     private AtomicReference<List<Long>> linked;
+    private AtomicReference<List<Long>> invigilated;
     private boolean eligible;
     private ExamSession session;
 
@@ -60,10 +63,12 @@ class ExamSessionsServletCandidatesTest
     {
         servlet = new ExamSessionsServlet();
         params = new HashMap<>();
+        multiParams = new HashMap<>();
         attributes = new HashMap<>();
         redirect = new AtomicReference<>();
         forwarded = new AtomicReference<>();
         linked = new AtomicReference<>();
+        invigilated = new AtomicReference<>();
         eligible = true;
         session = new ExamSession(SESSION_ID, ASSESSMENT_ID, ROOM_ID,
                 OffsetDateTime.parse("2026-12-10T09:00Z"),
@@ -71,8 +76,33 @@ class ExamSessionsServletCandidatesTest
                 List.of(), List.of(), OffsetDateTime.now(ZoneOffset.UTC), "admin",
                 ExamSessionStatus.ACTIVE, null, null);
 
-        inject("examSessionService", examSessions());
-        inject("eligibilityService", eligibility());
+        inject("examSessionService", proxy(ExamSessionService.class,
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "findById" -> Optional.of(session);
+                    case "findAll" -> List.of(session);
+                    case "withCandidates" ->
+                    {
+                        linked.set((List<Long>) args[1]);
+                        yield session;
+                    }
+                    case "withInvigilators" ->
+                    {
+                        invigilated.set((List<Long>) args[1]);
+                        yield session;
+                    }
+                    case "seatingList", "findByDay" -> List.of();
+                    default -> null;
+                }));
+        inject("eligibilityService", proxy(EligibilityService.class,
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "check" -> new EligibilityService.Eligibility(eligible,
+                            eligible ? List.of()
+                                    : List.of(EligibilityReason.NO_ACTIVE_PROGRAM_ENROLLMENT));
+                    case "eligibleStudents" -> List.of();
+                    default -> List.of();
+                }));
         inject("assessmentService", proxy(AssessmentService.class,
                 (proxy, method, args) -> List.of()));
         inject("roomService", proxy(RoomService.class,
@@ -81,7 +111,10 @@ class ExamSessionsServletCandidatesTest
                 (proxy, method, args) -> switch (method.getName())
                 {
                     case "findById" -> Optional.empty();
-                    case "listStudents", "listStudentsIncludingInactive" -> List.of();
+                    case "listStudents" ->
+                            List.of(new StudentProfile(9200002L, "UA-TEST-001"));
+                    case "listTeachers" ->
+                            List.of(new TeacherProfile(9200001L, "Professor"));
                     default -> null;
                 }));
         inject("authorizationService", proxy(AuthorizationService.class,
@@ -93,7 +126,7 @@ class ExamSessionsServletCandidatesTest
     {
         params.put("action", "linkCandidates");
         params.put("sessionId", SESSION_ID.toString());
-        params.put("candidates", "9200002");
+        multiParams.put("candidateId", new String[] {"9200002"});
 
         servlet.doPost(request(), response());
 
@@ -107,7 +140,7 @@ class ExamSessionsServletCandidatesTest
         eligible = false;
         params.put("action", "linkCandidates");
         params.put("sessionId", SESSION_ID.toString());
-        params.put("candidates", "9200002");
+        multiParams.put("candidateId", new String[] {"9200002"});
 
         servlet.doPost(request(), response());
 
@@ -119,44 +152,31 @@ class ExamSessionsServletCandidatesTest
         assertTrue(message.contains("no active program enrollment"));
     }
 
-    private ExamSessionService examSessions()
+    @Test
+    void nonTeacherInvigilatorIsRejected() throws Exception
     {
-        return (ExamSessionService) Proxy.newProxyInstance(
-                ExamSessionService.class.getClassLoader(),
-                new Class<?>[] {ExamSessionService.class},
-                (proxy, method, args) -> switch (method.getName())
-                {
-                    case "findById" -> Optional.of(session);
-                    case "findAll" -> List.of(session);
-                    case "withCandidates" ->
-                    {
-                        linked.set((List<Long>) args[1]);
-                        yield session;
-                    }
-                    case "seatingList", "findByDay" -> List.of();
-                    default -> null;
-                });
+        params.put("action", "assignInvigilators");
+        params.put("sessionId", SESSION_ID.toString());
+        multiParams.put("invigilatorId", new String[] {"9200002"});
+
+        servlet.doPost(request(), response());
+
+        assertNull(invigilated.get());
+        ExamSessionsView view = (ExamSessionsView) attributes.get("page");
+        assertTrue(view.getInvigilatorErrors().get("invigilators").contains("9200002"));
     }
 
-    private EligibilityService eligibility()
+    @Test
+    void teacherInvigilatorIsAccepted() throws Exception
     {
-        return (EligibilityService) Proxy.newProxyInstance(
-                EligibilityService.class.getClassLoader(),
-                new Class<?>[] {EligibilityService.class},
-                (proxy, method, args) -> switch (method.getName())
-                {
-                    case "check" -> new EligibilityService.Eligibility(eligible,
-                            eligible ? List.of()
-                                    : List.of(EligibilityReason.NO_ACTIVE_PROGRAM_ENROLLMENT));
-                    case "eligibleStudents" -> List.of();
-                    default -> List.of();
-                });
-    }
+        params.put("action", "assignInvigilators");
+        params.put("sessionId", SESSION_ID.toString());
+        multiParams.put("invigilatorId", new String[] {"9200001"});
 
-    @SuppressWarnings("unchecked")
-    private <T> T proxy(Class<T> type)
-    {
-        return (T) proxy(type, (proxy, method, args) -> null);
+        servlet.doPost(request(), response());
+
+        assertEquals(List.of(9200001L), invigilated.get());
+        assertEquals("/app/exam-sessions", redirect.get());
     }
 
     @SuppressWarnings("unchecked")
@@ -168,7 +188,8 @@ class ExamSessionsServletCandidatesTest
 
     private void inject(String field, Object value) throws Exception
     {
-        Field target = ExamSessionsServlet.class.getDeclaredField(field);
+        java.lang.reflect.Field target =
+                ExamSessionsServlet.class.getDeclaredField(field);
         target.setAccessible(true);
         target.set(servlet, value);
     }
@@ -206,6 +227,7 @@ class ExamSessionsServletCandidatesTest
                 (proxy, method, args) -> switch (method.getName())
                 {
                     case "getParameter" -> params.get((String) args[0]);
+                    case "getParameterValues" -> multiParams.get((String) args[0]);
                     case "getSession" -> session;
                     case "setAttribute" ->
                     {
