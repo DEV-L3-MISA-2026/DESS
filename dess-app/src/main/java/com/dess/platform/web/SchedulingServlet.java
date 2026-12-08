@@ -127,7 +127,7 @@ public class SchedulingServlet extends HttpServlet {
                 Web.flash(request, "success",
                         Messages.get("scheduling.roomUpdated", room.code()));
             } catch (IllegalArgumentException exception) {
-                Web.flash(request, "error", exception.getMessage());
+                Web.flash(request, "error", ErrorMessages.of(exception));
             }
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
             return;
@@ -140,7 +140,7 @@ public class SchedulingServlet extends HttpServlet {
                 Web.flash(request, "success",
                         Messages.get("scheduling.roomDeactivated", room.code()));
             } catch (IllegalArgumentException exception) {
-                Web.flash(request, "error", exception.getMessage());
+                Web.flash(request, "error", ErrorMessages.of(exception));
             }
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
             return;
@@ -152,7 +152,7 @@ public class SchedulingServlet extends HttpServlet {
                         Web.currentUser(request).getUsername());
                 Web.flash(request, "success", Messages.get("scheduling.bookingCancelled"));
             } catch (IllegalArgumentException exception) {
-                Web.flash(request, "error", exception.getMessage());
+                Web.flash(request, "error", ErrorMessages.of(exception));
             }
             Web.redirect(request, response, LIST_PATH + "?section=timetable");
             return;
@@ -174,8 +174,8 @@ public class SchedulingServlet extends HttpServlet {
                 Web.redirect(request, response, LIST_PATH + "?section=availability&from="
                         + Web.param(request, "startsAt") + "&to=" + Web.param(request, "endsAt"));
             } catch (IllegalArgumentException | DateTimeParseException exception) {
-                Web.flash(request, "error", Messages.get("scheduling.invalidAvailability",
-                        exception.getMessage()));
+                Web.flash(request, "error",
+                        Messages.get("scheduling.invalidAvailability"));
                 Web.redirect(request, response, LIST_PATH + "?section=availability");
             }
             return;
@@ -218,7 +218,7 @@ public class SchedulingServlet extends HttpServlet {
             Web.flash(request, "success", Messages.get("scheduling.roomCreated", room.code()));
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
         } catch (IllegalArgumentException exception) {
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
         }
     }

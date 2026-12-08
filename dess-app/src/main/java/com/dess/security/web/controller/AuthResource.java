@@ -1,10 +1,12 @@
 package com.dess.security.web.controller;
 
 import com.dess.security.application.AuthenticationService;
+import com.dess.security.application.LoginResult;
 import com.dess.security.domain.Role;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
 import com.dess.shared.ApiError;
+import com.dess.shared.i18n.Messages;
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
 import jakarta.servlet.http.HttpServletRequest;
@@ -22,7 +24,6 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -140,29 +141,42 @@ public class AuthResource
         content = @Content(mediaType = MediaType.APPLICATION_JSON, schema = @Schema(implementation = ApiError.class))
     )
     public Response login(LoginRequest request) {
-        if (request == null || request.username() == null || request.password() == null) {
+        if (request == null) {
             return Response.status(Response.Status.BAD_REQUEST)
                     .entity(new ApiError("INVALID_INPUT",
-                            "Username and password are required"))
+                            Messages.get("login.required")))
                     .build();
         }
 
-        Optional<UserAccount> account = authenticationService.authenticate(request.username(), request.password());
+        LoginResult result = authenticationService.login(request.username(),
+                request.password(), httpRequest == null ? null : httpRequest.getRemoteAddr());
 
-        if (account.isEmpty())
+        switch (result.status())
         {
-            return Response.status(Response.Status.UNAUTHORIZED).entity(new ApiError("UNAUTHORIZED", "Invalid credentials")).build();
+            case BLOCKED:
+                return Response.status(429)
+                        .entity(new ApiError("TOO_MANY_ATTEMPTS",
+                                Messages.get("login.tooMany")))
+                        .build();
+            case MISSING:
+                return Response.status(Response.Status.BAD_REQUEST)
+                        .entity(new ApiError("INVALID_INPUT",
+                                Messages.get("login.required")))
+                        .build();
+            case INVALID:
+                return Response.status(Response.Status.UNAUTHORIZED)
+                        .entity(new ApiError("UNAUTHORIZED",
+                                Messages.get("login.invalid")))
+                        .build();
+            case SUCCESS:
+                break;
         }
 
-        UserAccount authenticated = account.get();
+        UserAccount authenticated = result.account();
 
         if (httpRequest != null)
         {
-            HttpSession session = httpRequest.getSession(true);
-
-            // Rotate the identifier so a session fixed before login cannot be reused.
-            httpRequest.changeSessionId();
-            session.setAttribute(SessionUser.SESSION_ATTRIBUTE,SessionUser.from(authenticated));
+            SessionUser.establish(httpRequest, authenticated);
         }
 
         Set<String> roleCodes = authenticated.roles().stream()
@@ -192,7 +206,7 @@ public class AuthResource
             session.invalidate();
         }
 
-        return Response.ok(new LogoutResponse("Signed out")).build();
+        return Response.ok(new LogoutResponse(Messages.get("api.signedOut"))).build();
     }
 
     @POST
@@ -223,26 +237,29 @@ public class AuthResource
         if (user == null)
         {
             return Response.status(Response.Status.UNAUTHORIZED)
-                    .entity(new ApiError("UNAUTHORIZED", "Vous devez être connecté pour changer votre mot de passe"))
+                    .entity(new ApiError("UNAUTHORIZED",
+                            Messages.get("api.passwordSignedOut")))
                     .build();
         }
 
         if (request == null || request.currentPassword() == null || request.newPassword() == null)
         {
             return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(new ApiError("INVALID_INPUT", "Le mot de passe actuel et le nouveau mot de passe sont requis"))
+                    .entity(new ApiError("INVALID_INPUT",
+                            Messages.get("api.passwordRequired")))
                     .build();
         }
 
         try
         {
             userManagementService.changeOwnPassword(user.getId(), request.currentPassword(), request.newPassword());
-            return Response.ok(new MessageResponse("Mot de passe mis à jour avec succès")).build();
+            return Response.ok(new MessageResponse(Messages.get("api.passwordChanged"))).build();
         }
         catch (IllegalArgumentException e)
         {
             return Response.status(Response.Status.BAD_REQUEST)
-                    .entity(new ApiError("INVALID_INPUT", e.getMessage()))
+                    .entity(new ApiError("INVALID_INPUT",
+                            Messages.get("api.passwordInvalid")))
                     .build();
         }
     }

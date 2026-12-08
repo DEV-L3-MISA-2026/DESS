@@ -134,13 +134,13 @@ public class ExamSessionsServlet extends HttpServlet
         }
         catch (ExamSessionConflictException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors, Web.form(), Map.of(),
                     Map.of());
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors, Web.form(), Map.of(),
                     Map.of());
         }
@@ -171,13 +171,13 @@ public class ExamSessionsServlet extends HttpServlet
         }
         catch (ExamSessionConflictException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, Web.form(), Map.of(), form, errors,
                     Map.of());
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, Web.form(), Map.of(), form, errors,
                     Map.of());
         }
@@ -206,7 +206,7 @@ public class ExamSessionsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            Web.flash(request, "error", exception.getMessage());
+            Web.flash(request, "error", ErrorMessages.of(exception));
         }
 
         Web.redirect(request, response, LIST_PATH);

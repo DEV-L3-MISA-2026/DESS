@@ -201,7 +201,7 @@ public class StudentGroupsServlet extends HttpServlet
             {
                 errors.put("owningUnitId", "Enter an owning unit id.");
             }
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, "group", form, errors);
         }
     }
@@ -237,7 +237,7 @@ public class StudentGroupsServlet extends HttpServlet
         }
         catch (InvalidEnrollmentException | DuplicateEnrollmentException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, "enroll", form, errors);
         }
     }
@@ -271,7 +271,7 @@ public class StudentGroupsServlet extends HttpServlet
         }
         catch (Exception exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, "leave", form, errors);
             return;
         }

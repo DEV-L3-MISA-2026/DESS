@@ -109,12 +109,12 @@ public class SeatingServlet extends HttpServlet
         }
         catch (ExamSessionConflictException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
         }
     }

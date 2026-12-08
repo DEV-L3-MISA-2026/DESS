@@ -127,7 +127,8 @@ public class InstitutionServlet extends HttpServlet
             String add = "addUnit".equals(action)
                 ? (Web.param(request, "parentId").isEmpty() ? "root" : Web.param(request, "parentId"))
                 : null;
-            render(request, response, add == null ? id : null, add, form, error.getMessage());
+            render(request, response, add == null ? id : null, add, form,
+                    ErrorMessages.of(error));
         }
     }
 

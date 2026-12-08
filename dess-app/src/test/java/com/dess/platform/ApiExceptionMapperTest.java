@@ -1,6 +1,7 @@
 package com.dess.platform;
 
 import com.dess.shared.ApiError;
+import com.dess.shared.i18n.Messages;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.EntityTag;
 import jakarta.ws.rs.core.GenericType;
@@ -45,7 +46,7 @@ class ApiExceptionMapperTest {
 
         assertNotNull(error);
         assertEquals("INTERNAL_ERROR", error.code());
-        assertEquals("Une erreur inattendue est survenue", error.message());
+        assertEquals(Messages.get("api.internalError"), error.message());
         assertEquals(500, status);
     }
 
@@ -57,7 +58,7 @@ class ApiExceptionMapperTest {
         ApiError error = mapper.toApiError(exception);
 
         assertEquals("INTERNAL_ERROR", error.code());
-        assertEquals("Une erreur inattendue est survenue", error.message());
+        assertEquals(Messages.get("api.internalError"), error.message());
         assertFalse(error.message().contains("security_account"));
     }
 
@@ -70,7 +71,7 @@ class ApiExceptionMapperTest {
         int status = mapper.toStatusCode(exception);
 
         assertEquals("HTTP_ERROR_500", error.code());
-        assertEquals("Une erreur inattendue est survenue", error.message());
+        assertEquals(Messages.get("api.internalError"), error.message());
         assertEquals(500, status);
     }
 
@@ -83,7 +84,7 @@ class ApiExceptionMapperTest {
 
         assertNotNull(error);
         assertEquals("INVALID_INPUT", error.code());
-        assertEquals("Identifiant invalide", error.message());
+        assertEquals(Messages.get("api.invalidInput"), error.message());
         assertEquals(400, status);
     }
 
@@ -112,7 +113,7 @@ class ApiExceptionMapperTest {
 
         assertNotNull(error);
         assertEquals("INTERNAL_ERROR", error.code());
-        assertEquals("Une erreur inattendue est survenue", error.message());
+        assertEquals(Messages.get("api.internalError"), error.message());
         assertEquals(500, status);
     }
 

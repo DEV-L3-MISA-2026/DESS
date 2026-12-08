@@ -137,22 +137,24 @@ public class AssessmentsServlet extends HttpServlet
         }
         catch (InvalidAssessmentException exception)
         {
-            String message = exception.getMessage() == null ? "" : exception.getMessage();
-            if (message.startsWith("student group not found"))
+            // The service message is an internal reason code, never shown.
+            if (hasReason(exception, "student group not found"))
             {
                 errors.put("studentGroupId", Messages.get("assessments.groupMissing"));
             }
-            else
+            else if (hasReason(exception, "course not found"))
             {
                 errors.put("form", Messages.get("assessments.courseMissing"));
+            }
+            else
+            {
+                errors.putIfAbsent("form", ErrorMessages.of(exception));
             }
             renderCreateError(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage() == null
-                    ? Messages.get("assessments.createFailed")
-                    : exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderCreateError(request, response, form, errors);
         }
     }
@@ -197,26 +199,29 @@ public class AssessmentsServlet extends HttpServlet
         }
         catch (InvalidAssessmentException exception)
         {
-            String message = exception.getMessage() == null ? "" : exception.getMessage();
-            if (message.startsWith("course not found"))
+            // The service message is an internal reason code, never shown.
+            if (hasReason(exception, "course not found"))
             {
                 errors.put("editCourseId", Messages.get("assessments.courseMissing"));
             }
-            else if (message.startsWith("student group not found"))
+            else if (hasReason(exception, "student group not found"))
             {
                 errors.put("editStudentGroupId", Messages.get("assessments.groupMissing"));
             }
+            else if (hasReason(exception, "The maximum score cannot be lower"))
+            {
+                errors.put("editMaximumScore",
+                        Messages.get("assessments.maximumScoreBelowResult"));
+            }
             else
             {
-                errors.put("editMaximumScore", message);
+                errors.putIfAbsent("form", ErrorMessages.of(exception));
             }
             renderEditError(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage() == null
-                    ? Messages.get("assessments.updateFailed")
-                    : exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderEditError(request, response, form, errors);
         }
     }
@@ -287,6 +292,15 @@ public class AssessmentsServlet extends HttpServlet
                 prefix.isEmpty() ? "durationMinutes" : "editDurationMinutes");
         return new ParsedDefinition(courseId, studentGroupId, type, maximumScore,
                 durationMinutes);
+    }
+
+    /**
+     * Checks an internal service reason. The text never reaches the page; the
+     * servlet uses it only to attach the error to the right form field.
+     */
+    private static boolean hasReason(Throwable failure, String reason)
+    {
+        return failure.getMessage() != null && failure.getMessage().startsWith(reason);
     }
 
     private static UUID parseAssessmentId(String value)

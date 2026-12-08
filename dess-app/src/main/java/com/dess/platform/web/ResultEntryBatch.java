@@ -272,23 +272,7 @@ final class ResultEntryBatch
             return Messages.get("results.entry.assessmentMissing");
         }
 
-        String message = failure.getMessage();
-        return sentence(message == null || message.isBlank()
-                ? Messages.get("results.entry.couldNotSave") : message);
-    }
-
-    private static String sentence(String message)
-    {
-        String text = message.trim();
-        if (text.isEmpty())
-        {
-            return Messages.get("results.entry.couldNotSave");
-        }
-
-        String first = text.substring(0, 1).toUpperCase();
-        String result = first + text.substring(1);
-        char last = result.charAt(result.length() - 1);
-        return last == '.' || last == '!' || last == '?' ? result : result + ".";
+        return ErrorMessages.of(failure);
     }
 
     private static String plain(BigDecimal value)

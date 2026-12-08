@@ -125,7 +125,7 @@ public class JoinServlet extends HttpServlet
                 return;
             }
 
-            errors.put("form", exception.getMessage());
+            errors.put("form", Messages.get("join.accountFailed"));
             show(request, response, token, form, errors,
                     HttpServletResponse.SC_BAD_REQUEST);
         }

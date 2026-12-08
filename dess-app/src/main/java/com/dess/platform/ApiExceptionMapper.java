@@ -1,6 +1,7 @@
 package com.dess.platform;
 
 import com.dess.shared.ApiError;
+import com.dess.shared.i18n.Messages;
 import jakarta.ws.rs.WebApplicationException;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
@@ -30,7 +31,6 @@ import java.util.logging.Logger;
 public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
 
     private static final Logger LOGGER = Logger.getLogger(ApiExceptionMapper.class.getName());
-    private static final String GENERIC_MESSAGE = "Une erreur inattendue est survenue";
 
     /**
      * Convertit une exception en objet ApiError standardisé (code + message).
@@ -38,13 +38,14 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
      */
     public ApiError toApiError(Throwable exception) {
         if (exception == null) {
-            return new ApiError("INTERNAL_ERROR", GENERIC_MESSAGE);
+            return new ApiError("INTERNAL_ERROR", Messages.get("api.internalError"));
         }
 
-        // Erreur d'argument invalide (ex: validation métier qui échoue)
+        // Erreur d'argument invalide (ex: validation métier qui échoue).
+        // Le détail reste dans les journaux : il peut être en français ou
+        // contenir un identifiant interne.
         if (exception instanceof IllegalArgumentException) {
-            String message = exception.getMessage() != null ? exception.getMessage() : "Paramètre invalide";
-            return new ApiError("INVALID_INPUT", message);
+            return new ApiError("INVALID_INPUT", Messages.get("api.invalidInput"));
         }
 
         // Exception HTTP standard JAX-RS (ex: 404 Not Found, 403 Forbidden)
@@ -52,8 +53,9 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
             int status = wae.getResponse() != null ? wae.getResponse().getStatus() : 500;
             // A server error may carry internal details. Only 4xx messages are safe to echo.
             String message = status >= 500
-                    ? GENERIC_MESSAGE
-                    : (wae.getMessage() != null ? wae.getMessage() : "Erreur HTTP " + status);
+                    ? Messages.get("api.internalError")
+                    : (wae.getMessage() != null ? wae.getMessage()
+                            : Messages.get("api.httpError", status));
             String code = switch (status) {
                 case 400 -> "BAD_REQUEST";
                 case 401 -> "UNAUTHORIZED";
@@ -67,7 +69,7 @@ public class ApiExceptionMapper implements ExceptionMapper<Throwable> {
 
         // Unexpected failure: log the detail for operators, never send it to the client.
         LOGGER.log(Level.SEVERE, "Unhandled API exception", exception);
-        return new ApiError("INTERNAL_ERROR", GENERIC_MESSAGE);
+        return new ApiError("INTERNAL_ERROR", Messages.get("api.internalError"));
     }
 
     /**

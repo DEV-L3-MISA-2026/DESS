@@ -129,7 +129,7 @@ public class ResultsServlet extends HttpServlet
         }
         catch (IllegalArgumentException | AssessmentNotFoundException exception)
         {
-            Web.flash(request, "error", exception.getMessage());
+            Web.flash(request, "error", ErrorMessages.of(exception));
         }
 
         Web.redirect(request, response, LIST_PATH);

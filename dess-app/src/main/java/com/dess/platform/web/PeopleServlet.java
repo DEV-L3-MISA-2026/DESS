@@ -301,14 +301,13 @@ public class PeopleServlet extends HttpServlet
                     form.get("email"), form.get("lastName"), form.get("firstName"),
                     form.get("academicRank"));
             TeacherProfile profile = peopleService.createTeacher(command);
-            Web.flash(request, "success",
-                    "Teacher " + form.get("firstName") + " " + form.get("lastName")
-                            + " was created.");
+            Web.flash(request, "success", Messages.get("people.teacherCreated",
+                    form.get("firstName") + " " + form.get("lastName")));
             Web.redirect(request, response, LIST_PATH + "?section=teachers");
         }
         catch (DuplicateEmailException exception)
         {
-            errors.put("email", "This email address is already used by another person.");
+            errors.put("email", Messages.get("people.duplicateEmail"));
             renderWithErrors(request, response, form, errors);
         }
         catch (TeacherValidationException exception)
@@ -318,12 +317,12 @@ public class PeopleServlet extends HttpServlet
         }
         catch (PeopleException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderWithErrors(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderWithErrors(request, response, form, errors);
         }
     }
@@ -340,7 +339,7 @@ public class PeopleServlet extends HttpServlet
         }
         catch (NumberFormatException exception)
         {
-            errors.put("form", "Choose a valid teacher record.");
+            errors.put("form", Messages.get("people.invalidTeacherRecord"));
             renderWithErrors(request, response, form, errors);
             return;
         }
@@ -350,8 +349,8 @@ public class PeopleServlet extends HttpServlet
             Person person = peopleService.updateTeacher(id,
                     new UpdateTeacherCommand(form.get("email"), form.get("lastName"),
                             form.get("firstName"), form.get("academicRank")));
-            Web.flash(request, "success",
-                    "Teacher " + person.firstName() + " " + person.lastName() + " was updated.");
+            Web.flash(request, "success", Messages.get("people.teacherUpdated",
+                    person.firstName() + " " + person.lastName()));
             Web.redirect(request, response, LIST_PATH + "?section=teachers");
         }
         catch (TeacherValidationException exception)
@@ -361,12 +360,12 @@ public class PeopleServlet extends HttpServlet
         }
         catch (DuplicateEmailException exception)
         {
-            errors.put("email", "This email address is already used by another person.");
+            errors.put("email", Messages.get("people.duplicateEmail"));
             renderWithErrors(request, response, form, errors);
         }
         catch (PeopleException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderWithErrors(request, response, form, errors);
         }
     }
@@ -378,19 +377,19 @@ public class PeopleServlet extends HttpServlet
         {
             long id = Long.parseLong(Web.param(request, "id"));
             peopleService.deactivateTeacher(id);
-            Web.flash(request, "success", "The teacher record was deactivated.");
+            Web.flash(request, "success", Messages.get("people.teacherDeactivated"));
             Web.redirect(request, response, LIST_PATH + "?section=teachers");
         }
         catch (NumberFormatException exception)
         {
             Map<String, String> errors = Web.errors();
-            errors.put("form", "Choose a valid teacher record.");
+            errors.put("form", Messages.get("people.invalidTeacherRecord"));
             renderWithErrors(request, response, Web.form(), errors);
         }
         catch (PeopleException exception)
         {
             Map<String, String> errors = Web.errors();
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderWithErrors(request, response, Web.form(), errors);
         }
     }

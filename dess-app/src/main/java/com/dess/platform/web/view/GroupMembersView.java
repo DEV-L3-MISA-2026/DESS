@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -42,7 +44,8 @@ public final class GroupMembersView implements PageView
         this.enrollErrors = Map.copyOf(enrollErrors);
         this.leaveForm = Map.copyOf(leaveForm);
         this.leaveErrors = Map.copyOf(leaveErrors);
-        this.memberCountLabel = Views.count(members.size(), "member", "members") + ".";
+        this.memberCountLabel = Messages.count(members.size(),
+                "academic.memberCount.one", "academic.memberCount.many");
         this.membersEmpty = EmptyState.of("No member yet.",
                 "Enroll the first student in this group.");
     }

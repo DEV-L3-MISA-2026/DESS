@@ -127,7 +127,7 @@ public class SecurityServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors, Web.form(), Map.of());
         }
     }
@@ -152,7 +152,7 @@ public class SecurityServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            Web.flash(request, "warning", exception.getMessage());
+            Web.flash(request, "warning", Messages.get("security.revokeFailed"));
             Web.redirect(request, response, LIST_PATH);
         }
     }
@@ -210,7 +210,7 @@ public class SecurityServlet extends HttpServlet
             }
             if (errors.isEmpty())
             {
-                errors.put("form", exception.getMessage());
+                errors.put("form", ErrorMessages.of(exception));
             }
             renderError(request, response, Web.form(), Map.of(), form, errors);
         }
