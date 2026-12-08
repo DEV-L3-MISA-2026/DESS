@@ -2,7 +2,8 @@
 
 This runbook covers the local runtime used for development and release rehearsal. It does not
 describe a production deployment: the application has no TLS, no credential store and no
-production hardening.
+production hardening. The shared dev, test and prod environments on the team server are
+described in [deployment.md](deployment.md).
 
 All commands run from the repository root and load `.env` through `ops/lib/env.sh`.
 

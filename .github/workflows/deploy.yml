@@ -1,0 +1,45 @@
+name: Deploy
+
+# Deploys one commit to one environment of the team server. CI calls this workflow after a
+# green build; it can also run by hand to redeploy or promote a commit.
+on:
+  workflow_call:
+    inputs:
+      environment:
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: choice
+        options: [dev, test, prod]
+        required: true
+
+permissions:
+  contents: read
+
+# One deployment per environment at a time; a new one waits instead of cancelling.
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    # The runner lives on the server it deploys to: no SSH key and no network secret.
+    runs-on: [self-hosted, linux, dess]
+    timeout-minutes: 30
+    # The prod GitHub Environment requires a reviewer's approval before this job starts.
+    environment: ${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runner's only privilege: run dess-deploy as the deploy user (see deploy/runner/).
+      # The server builds a commit once; test and prod reuse the images dev already ran.
+      - name: Build on the server
+        run: git archive --format=tar "$GITHUB_SHA" | sudo -n -u deploy /usr/local/bin/dess-deploy build "$GITHUB_SHA"
+
+      - name: Deploy and smoke test
+        env:
+          TARGET: ${{ inputs.environment }}
+        run: sudo -n -u deploy /usr/local/bin/dess-deploy up "$TARGET" "$GITHUB_SHA"
