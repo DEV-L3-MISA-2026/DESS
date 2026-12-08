@@ -19,7 +19,6 @@ import java.util.Optional;
  * @param description optional description
  * @param typeCode    code of the unit type
  * @param parentId    identifier of the parent unit, or {@code null} for a root unit
- * @param active      activation state
  * @param values      read-only custom attribute values keyed by attribute key
  */
 public record OrganizationalUnit(
@@ -29,7 +28,6 @@ public record OrganizationalUnit(
     String description,
     String typeCode,
     String parentId,
-    boolean active,
     Map<String, AttributeValue> values)
 {
     /**
@@ -41,8 +39,7 @@ public record OrganizationalUnit(
      * @param description optional description
      * @param typeCode    unit type code
      * @param parentId    parent identifier, or {@code null} for a root unit
-     * @param active      activation state
-     * @param values      custom attribute values; {@code null} is treated as an empty map
+         * @param values      custom attribute values; {@code null} is treated as an empty map
      */
     public OrganizationalUnit
     {
@@ -86,18 +83,7 @@ public record OrganizationalUnit(
      */
     public OrganizationalUnit withParentId(String newParentId)
     {
-        return new OrganizationalUnit(id, code, name, description, typeCode, newParentId, active, values);
-    }
-
-    /**
-     * Copies this unit with a different activation state.
-     *
-     * @param newActive new activation state
-     * @return a new unit with the supplied state
-     */
-    public OrganizationalUnit withActive(boolean newActive)
-    {
-        return new OrganizationalUnit(id, code, name, description, typeCode, parentId, newActive, values);
+        return new OrganizationalUnit(id, code, name, description, typeCode, newParentId, values);
     }
 
     /**
@@ -108,7 +94,7 @@ public record OrganizationalUnit(
      */
     public OrganizationalUnit withValues(Map<String, AttributeValue> newValues)
     {
-        return new OrganizationalUnit(id, code, name, description, typeCode, parentId, active, newValues);
+        return new OrganizationalUnit(id, code, name, description, typeCode, parentId, newValues);
     }
 
     /**
@@ -121,6 +107,6 @@ public record OrganizationalUnit(
      */
     public OrganizationalUnit withDetails(String newCode, String newName, String newDescription)
     {
-        return new OrganizationalUnit(id, newCode, newName, newDescription, typeCode, parentId, active, values);
+        return new OrganizationalUnit(id, newCode, newName, newDescription, typeCode, parentId, values);
     }
 }

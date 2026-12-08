@@ -76,6 +76,7 @@
         <xs:attribute name="code" type="Code" use="required"/>
         <xs:attribute name="label" type="NonEmptyText" use="required"/>
         <xs:attribute name="description" type="xs:string"/>
+        <!-- Ignored. Kept so that files written by older versions still load. -->
         <xs:attribute name="active" type="xs:boolean" default="true"/>
     </xs:complexType>
 
@@ -116,6 +117,7 @@
         <xs:attribute name="name" type="NonEmptyText" use="required"/>
         <xs:attribute name="type" type="Code" use="required"/>
         <xs:attribute name="description" type="xs:string"/>
+        <!-- Ignored. Kept so that files written by older versions still load. -->
         <xs:attribute name="active" type="xs:boolean" default="true"/>
     </xs:complexType>
 

@@ -61,7 +61,7 @@ DESS/
 │   │   ├── scheduling/        # Rooms, bookings and availability
 │   │   └── shared/
 │   └── src/main/webapp/
-│       ├── index.jsp          # Institution graph editor
+│       ├── index.jsp          # Redirects to /app/institution
 │       ├── export.jsp         # Configuration download
 │       └── WEB-INF/views/     # Application pages and shared fragments
 ├── db-migration/              # Flyway migrations
@@ -231,7 +231,8 @@ page declares the JSTL core library once.
 | `/login` | Sign in | Everyone |
 | `/join` | Create an account from an invitation link | Everyone with a valid token |
 | `/logout` | Ends the session (POST with a CSRF token) | Signed-in users |
-| `/` and `/index.jsp` | Institution structure editor | Signed-in users with `institution:read`; only administrators can change it |
+| `/app/institution` | Institution unit tree (`/` redirects here) | Signed-in users with `institution:read`; only administrators can change it |
+| `/app/institution/setup` | Set up or edit the institution structure | Administrators |
 | `/app` | Overview with counts | Signed-in users |
 | `/app/people` | Student and teacher lists, create form | Administrators and professors; only administrators can create |
 | `/app/academic` | Periods, programs and courses | Signed-in users with `academic:read`; only administrators can create |
@@ -268,28 +269,16 @@ development tool, not a production interface.
 
 The page lets you:
 
-- set up the institution on first launch with the setup assistant (`/app/institution/setup`):
-  details, unit types (optionally from a template), the relation matrix, the first units, then a
-  review before anything is saved. The same assistant edits the architecture later;
-
-- create a named tree, or copy one of the bundled XML examples;
-- manage unit types and allowed relations in two panels at the top of the page;
-- see the hierarchy as an SVG tree;
-- select a unit to edit its code, name, description and custom attribute values;
-- move a unit with the parent selector;
-- add a child with the `+` control, or a root with `New root unit`;
-- activate units, or deactivate them together with their descendants;
-- delete leaf units, unit types and allowed relations;
-- import an XML file: check it first, read the report (line, column and rule for each problem),
-  then apply it after a confirmation;
-- see the history of applied configurations (the last 50), preview what restoring one would
-  change, and restore it after a confirmation;
-- reload the XML file, check the configuration and download it as `CODE.xml`.
+- set up the institution on first launch (`/app/institution/setup`) in three steps:
+  institution, unit types with their attributes, and relations; or import an XML file instead;
+- see the unit tree, select a unit to edit its fields and attribute values, add a child or a
+  root unit, and delete a leaf unit;
+- change the structure later with **Edit structure** (the same three steps);
+- reset the institution to start again.
 
 Every edit goes through the institution services. The module validates the complete
-configuration, including allowed relations, cycles, required attributes and activation rules,
-before it saves. A rejected edit is shown in the section it concerns and leaves the old
-configuration untouched.
+configuration, including allowed relations, cycles and required attributes, before it saves. A
+rejected edit is shown next to the form and leaves the old configuration untouched.
 
 The page requires a signed-in session and every POST form carries a CSRF token. It still
 assumes a local WildFly instance bound to localhost. Do not expose it on a network.
@@ -305,15 +294,14 @@ The XML file path is resolved in this order:
 3. default `config/institution.xml`, relative to the WildFly working directory.
 
 When WildFly is started with `ops/wildfly/run.sh` from the repository root, the default file is
-`config/institution.xml` at the repository root. The page shows the resolved absolute path.
-Example files stay on the classpath under `dess-app/src/main/resources/examples/` and are copied
+`config/institution.xml` at the repository root. Example files stay on the classpath under `dess-app/src/main/resources/examples/` and are copied
 to that path only when the module is not initialized. Every write is validated, saved
-atomically and preceded by a `.bak` copy of the previous file. A copy of every saved
-configuration is also kept in `institution.xml.history/` next to the file (the last 50).
+atomically and preceded by a `.bak` copy of the previous file. A reset also keeps the removed
+file as `.bak`.
 
-The frontend is a JSP on purpose: the architecture guard forbids servlet and JPA imports in
-`src/main/java` for the institution module. `index.jsp` calls the CDI producers of the module
-and never uses the XML infrastructure directly. `export.jsp` downloads the current configuration as
+The pages are served by `InstitutionServlet` and `SetupServlet` in `com.dess.platform.web`; the
+institution module itself has no servlet or JPA import, as the architecture guard requires. They
+call the module services and never use the XML infrastructure directly. `export.jsp` downloads the current configuration as
 XML, named after the institution code. `InstitutionService.exportXml` writes it from memory and
 checks it first: business rules, schema, and a lossless read-back. A file that fails a check is
 never offered; the editor shows the reason instead.

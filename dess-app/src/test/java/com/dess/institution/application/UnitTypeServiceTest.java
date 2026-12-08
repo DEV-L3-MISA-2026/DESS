@@ -43,7 +43,6 @@ class UnitTypeServiceTest
         UnitTypeDefinition created = types.create(UnitTypeDefinition.of("LABORATORY", "Laboratory"));
 
         assertEquals("LABORATORY", created.code());
-        assertTrue(created.active());
         assertEquals(6, types.getAll().size());
     }
 
@@ -152,24 +151,6 @@ class UnitTypeServiceTest
         types.delete("LABORATORY");
 
         assertTrue(types.getByCode("LABORATORY").isEmpty());
-    }
-
-    @Test
-    void deactivatedTypeAcceptsNoNewUnitsButKeepsExistingOnes()
-    {
-        types.deactivate("FACULTE");
-
-        assertFalse(types.getByCode("FACULTE").orElseThrow().active());
-        assertEquals(2, hierarchy.getByType("FACULTE").size());
-
-        assertThrows(ValidationException.class, () -> hierarchy.createUnit(CreateUnitCommand.of(
-            "FAC_ARTS", "Faculty of Arts", "FACULTE", "univ-x", Map.of("doyen", "Rabe"))));
-
-        types.activate("FACULTE");
-        hierarchy.createUnit(CreateUnitCommand.of(
-            "FAC_ARTS", "Faculty of Arts", "FACULTE", "univ-x", Map.of("doyen", "Rabe")));
-
-        assertEquals(3, hierarchy.getByType("FACULTE").size());
     }
 
     @Test

@@ -31,49 +31,34 @@ task or conflict query exists. Do not fake those blocks.
 ## 2. Institution structure
 
 ### Purpose
-Browse and maintain the institution's organizational hierarchy.
+Show the institution's unit tree and let authorized users change its units.
 
-### Main view
-- Tree or hierarchical list of organizational units.
-- Unit name and type.
-- Parent relationship.
-- Active/inactive state.
-- Create, edit, view, and deactivate actions according to permissions.
+### Institution page (`/app/institution`)
+- Before setup: one button, "Set up the institution". Readers see one line saying
+  it is not set up.
+- After setup: the unit tree only. Each line shows the unit name and its type.
+- Selecting a unit opens a side panel: edit name, code, description and attribute
+  values, add a child unit, or delete the unit (refused while it has children).
+- "Add unit" adds a root unit. The type list only offers types the parent allows.
+- "Edit structure" opens the setup pages. "Reset institution" deletes the whole
+  configuration after a confirmation; the file is kept as `institution.xml.bak`.
+- No help paragraphs, no footer notes, no history.
 
-### XML configuration
-- Provide an import action.
-- Show validation results before applying changes.
-- Distinguish XML/schema errors from semantic/business validation errors.
-- Show the affected units and explain invalid parent-child relationships.
-- Require confirmation before applying a valid import.
+### Setup pages (`/app/institution/setup`)
+Three steps, used for the first setup and for "Edit structure":
 
-### Setup assistant
-`/app/institution/setup` creates the institution on first launch and edits its
-architecture later. Five steps: institution details, unit types (optionally from
-a bundled template), the relation matrix (one checkbox per parent and child type,
-never on the diagonal), the first top-level units, and a review that lists the
-changes and every rule problem before the final button applies them. Nothing is
-saved before that button. A type or relation that existing units use is marked,
-and its removal is refused on the review step. The assistant needs
-`institution:write`.
+1. Institution: name, code, description. On first setup only, an XML file can be
+   imported instead; every problem is listed and nothing is saved if one exists.
+   In edit mode the step offers "Download XML".
+2. Unit types: add or remove types (a type used by units cannot be removed), and
+   the attributes of each type (name, key, value type, required). A template can
+   fill the types and relations on first setup.
+3. Relations: one checkbox per parent and child type, never on the diagonal.
+   Ticking `A contains B` disables `B contains A`. A relation used by units stays
+   ticked and disabled. The final button saves the whole draft after full
+   validation; problems are listed on this step.
 
-### Implementation status
-The page shows, in this order and always expanded: unit types, allowed
-relations, the hierarchy with the details of the selected unit, and the
-institution settings. Links at the top lead to each section. Below 720px the
-hierarchy diagram becomes an indented list with the same actions, and the
-legend says so. Feedback appears in
-the section it concerns.
-
-The "Import XML" section checks a file before anything changes. The report
-separates XML syntax, schema (`institution.xsd`) and business rule problems.
-Each problem shows its line and column and the name of the broken rule; a
-business rule problem names the unit or type. A valid file lists the changes
-and the units added or removed, and is applied only after a confirmation.
-
-The "History" section lists the stored versions with their UTC save time. A
-preview lists the units a restore would add back, remove or change, and the
-restore asks for a confirmation.
+Nothing is saved before the final button. The pages need `institution:write`.
 
 ## 3. People
 

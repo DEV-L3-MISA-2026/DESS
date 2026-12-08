@@ -47,8 +47,8 @@ final class JspAccessibilityChecker
      * @brief Audits every full JSP page under {@code WEB-INF/views}.
      *
      * <p>{@code WEB-INF/views/components} holds fragments, not pages. The two
-     * legacy root pages are excluded: {@code index.jsp} is the pre-design-system
-     * institution editor and {@code export.jsp} returns XML.</p>
+     * legacy root pages are excluded: {@code index.jsp} only redirects to the
+     * institution page and {@code export.jsp} returns XML.</p>
      *
      * @return every violation, empty when the pages pass
      * @throws IOException when a page cannot be read

@@ -45,8 +45,7 @@ mvn -B -ntp -Dtest=JspAccessibilityTest test
 
 Known exceptions:
 
-- `src/main/webapp/index.jsp` is the legacy institution editor. It predates the design system
-  and is excluded until it is rewritten.
+- `src/main/webapp/index.jsp` only redirects to `/app/institution`.
 - `src/main/webapp/export.jsp` returns XML, not an HTML page.
 - `WEB-INF/views/components` holds fragments, not pages; the audit checks them through the pages
   that include them, plus the shared skip link.

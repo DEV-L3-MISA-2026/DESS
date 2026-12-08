@@ -147,7 +147,7 @@ public final class InstitutionValidator
 
     /**
      * Validates allowed parent-child relations: referenced types must exist, a type cannot be its
-     * own parent, and relations must be unique.
+     * own parent, relations must be unique, and a relation cannot exist in both directions.
      *
      * @param config configuration being validated
      * @param errors list receiving the detected violations
@@ -185,6 +185,16 @@ public final class InstitutionValidator
                 errors.add(new RuleViolation("pair-duplicate", pairSubject(pair),
                     "Allowed relation " + pair.parent() + " → " + pair.child() + ": duplicate"));
             }
+
+            // A child type can never contain its own parent type. Report the reverse pair once.
+            AllowedParentChildPair reverse = new AllowedParentChildPair(pair.child(), pair.parent());
+
+            if (!pair.parent().equals(pair.child()) && seen.contains(reverse))
+            {
+                errors.add(new RuleViolation("pair-reverse", pairSubject(pair),
+                    "Allowed relation " + pair.parent() + " → " + pair.child()
+                           + ": the reverse relation " + pair.child() + " → " + pair.parent() + " already exists"));
+            }
         }
     }
 
@@ -192,7 +202,7 @@ public final class InstitutionValidator
      * Validates the structural rules of the organizational tree.
      *
      * <p>The checks cover unique identifiers and codes, existing types and parents, allowed
-     * parent-child relations, absence of cycles, and active/inactive consistency.</p>
+     * parent-child relations and absence of cycles.</p>
      *
      * @param config configuration being validated
      * @param errors list receiving the detected violations
@@ -272,12 +282,6 @@ public final class InstitutionValidator
                            + "' cannot have a unit of type '" + parent.typeCode() + "' as parent"));
             }
 
-            if (unit.active() && !parent.active())
-            {
-                errors.add(new RuleViolation("unit-active-parent", unitSubject(unit),
-                    "Unit " + label + ": is active while its parent " + label(parent)
-                           + " is inactive"));
-            }
         }
 
         detectCycles(unitsById, errors);

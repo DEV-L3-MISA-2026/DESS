@@ -12,14 +12,12 @@ import java.util.Optional;
  * @param code        unique type code
  * @param label       human-readable label
  * @param description optional description
- * @param active      activation state; inactive types no longer accept new units
  * @param attributes  custom attribute definitions
  */
 public record UnitTypeDefinition(
     String code,
     String label,
     String description,
-    boolean active,
     List<AttributeDefinition> attributes)
 {
     /**
@@ -28,7 +26,6 @@ public record UnitTypeDefinition(
      * @param code        unique type code
      * @param label       human-readable label
      * @param description optional description
-     * @param active      activation state
      * @param attributes  attribute definitions; {@code null} is treated as an empty list
      */
     public UnitTypeDefinition
@@ -40,7 +37,7 @@ public record UnitTypeDefinition(
     }
 
     /**
-     * Creates an active type without description or attributes.
+     * Creates a type without description or attributes.
      *
      * @param code  unique type code
      * @param label human-readable label
@@ -48,11 +45,11 @@ public record UnitTypeDefinition(
      */
     public static UnitTypeDefinition of(String code, String label)
     {
-        return new UnitTypeDefinition(code, label, null, true, List.of());
+        return new UnitTypeDefinition(code, label, null, List.of());
     }
 
     /**
-     * Creates an active type with attribute definitions and no description.
+     * Creates a type with attribute definitions and no description.
      *
      * @param code       unique type code
      * @param label      human-readable label
@@ -61,7 +58,7 @@ public record UnitTypeDefinition(
      */
     public static UnitTypeDefinition of(String code, String label, List<AttributeDefinition> attributes)
     {
-        return new UnitTypeDefinition(code, label, null, true, attributes);
+        return new UnitTypeDefinition(code, label, null, attributes);
     }
 
     /**
@@ -84,18 +81,7 @@ public record UnitTypeDefinition(
      */
     public UnitTypeDefinition withLabelAndDescription(String newLabel, String newDescription)
     {
-        return new UnitTypeDefinition(code, newLabel, newDescription, active, attributes);
-    }
-
-    /**
-     * Copies this type with a different activation state.
-     *
-     * @param newActive new activation state
-     * @return a new type with the supplied state
-     */
-    public UnitTypeDefinition withActive(boolean newActive)
-    {
-        return new UnitTypeDefinition(code, label, description, newActive, attributes);
+        return new UnitTypeDefinition(code, newLabel, newDescription, attributes);
     }
 
     /**
@@ -106,6 +92,6 @@ public record UnitTypeDefinition(
      */
     public UnitTypeDefinition withAttributes(List<AttributeDefinition> newAttributes)
     {
-        return new UnitTypeDefinition(code, label, description, active, newAttributes);
+        return new UnitTypeDefinition(code, label, description, newAttributes);
     }
 }

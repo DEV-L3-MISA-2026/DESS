@@ -58,12 +58,10 @@ class XmlRoundTripTest
         // above would no longer prove that the writer keeps that field.
         assertTrue(config.description() != null);
         assertTrue(config.unitTypes().stream().anyMatch(type -> type.description() != null));
-        assertTrue(config.unitTypes().stream().anyMatch(type -> !type.active()));
         assertTrue(config.unitTypes().stream()
                          .flatMap(type -> type.attributes().stream())
                          .anyMatch(attribute -> attribute.description() != null && attribute.hasDefault()));
         assertTrue(config.units().stream().anyMatch(unit -> unit.description() != null));
-        assertTrue(config.units().stream().anyMatch(unit -> !unit.active()));
         assertTrue(config.units().stream().filter(OrganizationalUnit::isRoot).count() > 1);
         assertTrue(facts.size() >= 25, facts.toString());
     }
@@ -82,9 +80,9 @@ class XmlRoundTripTest
 
         List<String> differences = differences(imported, loader.parse(broken));
 
-        assertEquals(List.of("missing: unit|s1|NORTH|North school|SCHOOL|-|Main site|true",
+        assertEquals(List.of("missing: unit|s1|NORTH|North school|SCHOOL|-|Main site",
                              "missing: value|c1|evening|true",
-                             "unexpected: unit|s1|NORTH|North school|SCHOOL|-|-|true"),
+                             "unexpected: unit|s1|NORTH|North school|SCHOOL|-|-"),
                      differences);
     }
 
@@ -153,7 +151,7 @@ class XmlRoundTripTest
 
         for (UnitTypeDefinition type : config.unitTypes())
         {
-            facts.add(line("type", type.code(), type.label(), type.description(), type.active()));
+            facts.add(line("type", type.code(), type.label(), type.description()));
 
             for (AttributeDefinition attribute : type.attributes())
             {
@@ -171,7 +169,7 @@ class XmlRoundTripTest
         for (OrganizationalUnit unit : config.units())
         {
             facts.add(line("unit", unit.id(), unit.code(), unit.name(), unit.typeCode(), unit.parentId(),
-                           unit.description(), unit.active()));
+                           unit.description()));
 
             for (AttributeValue value : unit.values().values())
             {
