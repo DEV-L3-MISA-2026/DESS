@@ -185,7 +185,7 @@
                     <input type="hidden" name="action" value="linkCandidates">
                     <div class="field">
                         <label for="candidateSessionId">Session <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                        <select id="candidateSessionId" name="sessionId" required
+                        <select id="candidateSessionId" name="sessionId" required data-narrow="candidateSession"
                                 <c:if test="${not empty page.candidatesErrors.sessionId}">aria-invalid="true" aria-describedby="candidateSessionId-error"</c:if>>
                             <option value="">Choose a session</option>
                             <c:forEach var="session" items="${page.selectableSessions}">
@@ -202,7 +202,7 @@
                                autocomplete="off" placeholder="Type to narrow the list"
                                aria-labelledby="linkCandidatesLabel">
                         <p class="hint" data-filter-count-for-list="candidateList"></p>
-                        <ul class="checkbox-list" id="candidateList">
+                        <ul class="checkbox-list" id="candidateList" data-page-size="20">
                             <c:forEach var="candidate" items="${page.studentOptions}">
                                 <li>
                                     <label>
@@ -213,9 +213,10 @@
                                 </li>
                             </c:forEach>
                         </ul>
-                        <p class="hint">Ticked students replace the linked candidates. Only
-                        eligible students are accepted; the reason is shown for each rejected
-                        name. Leave empty to unlink everyone.</p>
+                        <p class="hint">Pick a session first to narrow the list to its
+                        eligible students. Ticked students replace the linked candidates.
+                        Leave empty to unlink everyone; an ineligible tick is rejected
+                        with its reason.</p>
                         <c:if test="${not empty page.candidatesErrors.candidates}">
                             <p class="field-error" id="linkCandidates-error"><c:out value="${page.candidatesErrors.candidates}"/></p>
                         </c:if>

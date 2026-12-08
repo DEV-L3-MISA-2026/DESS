@@ -60,6 +60,28 @@
         function wireAll() {
             document.querySelectorAll("input[data-filters]").forEach(wire);
             document.querySelectorAll("input[data-filters-list]").forEach(wireList);
+            document.querySelectorAll("select[data-narrow]").forEach(wireNarrow);
+        }
+
+        function wireNarrow(select) {
+            if (select.dataset.wired) {
+                return;
+            }
+
+            select.dataset.wired = "1";
+
+            select.addEventListener("change", function () {
+                var params = new URLSearchParams(window.location.search);
+                var value = select.value;
+
+                if (value) {
+                    params.set(select.getAttribute("data-narrow"), value);
+                } else {
+                    params.delete(select.getAttribute("data-narrow"));
+                }
+
+                window.location.search = params.toString();
+            });
         }
 
         function wireList(input) {
@@ -74,24 +96,83 @@
             var items = Array.prototype.slice.call(list.querySelectorAll("li"));
             var count = document.querySelector(
                 '[data-filter-count-for-list="' + list.id + '"]');
+            var pageSize = parseInt(list.getAttribute("data-page-size") || "0", 10) || 0;
+            var pager = null;
+            var pagerLabel = null;
+            var prevButton = null;
+            var nextButton = null;
+            var page = 0;
+
+            if (pageSize > 0) {
+                pager = document.createElement("div");
+                pager.className = "form-actions";
+                prevButton = document.createElement("button");
+                prevButton.type = "button";
+                prevButton.className = "btn btn-ghost btn-sm";
+                prevButton.textContent = "Previous";
+                pagerLabel = document.createElement("span");
+                pagerLabel.className = "hint";
+                pagerLabel.setAttribute("role", "status");
+                nextButton = document.createElement("button");
+                nextButton.type = "button";
+                nextButton.className = "btn btn-ghost btn-sm";
+                nextButton.textContent = "Next";
+                pager.appendChild(prevButton);
+                pager.appendChild(pagerLabel);
+                pager.appendChild(nextButton);
+                list.parentNode.insertBefore(pager, list.nextSibling);
+                prevButton.addEventListener("click", function () {
+                    page -= 1;
+                    renderPage();
+                });
+                nextButton.addEventListener("click", function () {
+                    page += 1;
+                    renderPage();
+                });
+            }
+
+            function matches() {
+                return items.filter(function (item) {
+                    return item.getAttribute("data-match") !== "0";
+                });
+            }
+
+            function renderPage() {
+                if (pageSize <= 0 || !pager) {
+                    if (count) {
+                        count.textContent = matches().length + " of " + items.length + " shown";
+                    }
+
+                    return;
+                }
+
+                var found = matches();
+                var pages = Math.max(1, Math.ceil(found.length / pageSize));
+                page = Math.min(Math.max(0, page), pages - 1);
+
+                found.forEach(function (item, index) {
+                    item.hidden = index < page * pageSize
+                        || index >= (page + 1) * pageSize;
+                });
+
+                prevButton.disabled = page === 0;
+                nextButton.disabled = page >= pages - 1;
+                pagerLabel.textContent = "Page " + (page + 1) + " of " + pages;
+                count.textContent = found.length + " of " + items.length + " shown";
+            }
 
             function apply() {
                 var query = (input.value || "").trim().toLowerCase();
-                var visible = 0;
 
                 items.forEach(function (item) {
                     var keep = query === ""
                         || (item.textContent || "").toLowerCase().indexOf(query) !== -1;
+                    item.setAttribute("data-match", keep ? "1" : "0");
                     item.hidden = !keep;
-
-                    if (keep) {
-                        visible += 1;
-                    }
                 });
 
-                if (count) {
-                    count.textContent = visible + " of " + items.length + " shown";
-                }
+                page = 0;
+                renderPage();
             }
 
             input.addEventListener("input", apply);

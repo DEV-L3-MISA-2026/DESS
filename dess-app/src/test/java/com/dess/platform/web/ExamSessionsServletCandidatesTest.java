@@ -30,6 +30,7 @@ import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionStatus;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.ExamSessionsView;
@@ -94,15 +95,6 @@ class ExamSessionsServletCandidatesTest
                     case "seatingList", "findByDay" -> List.of();
                     default -> null;
                 }));
-        inject("eligibilityService", proxy(EligibilityService.class,
-                (proxy, method, args) -> switch (method.getName())
-                {
-                    case "check" -> new EligibilityService.Eligibility(eligible,
-                            eligible ? List.of()
-                                    : List.of(EligibilityReason.NO_ACTIVE_PROGRAM_ENROLLMENT));
-                    case "eligibleStudents" -> List.of();
-                    default -> List.of();
-                }));
         inject("assessmentService", proxy(AssessmentService.class,
                 (proxy, method, args) -> List.of()));
         inject("roomService", proxy(RoomService.class,
@@ -110,12 +102,27 @@ class ExamSessionsServletCandidatesTest
         inject("peopleService", proxy(PeopleService.class,
                 (proxy, method, args) -> switch (method.getName())
                 {
-                    case "findById" -> Optional.empty();
-                    case "listStudents" ->
-                            List.of(new StudentProfile(9200002L, "UA-TEST-001"));
+                    case "findById" ->
+                    {
+                        long id = (long) args[0];
+                        yield Optional.of(new Person(id, "e" + id + "@test.local",
+                                "Nom" + id, "Pre" + id, true));
+                    }
+                    case "listStudents" -> List.of(
+                            new StudentProfile(9200002L, "UA-TEST-001"),
+                            new StudentProfile(9200003L, "UA-TEST-002"));
                     case "listTeachers" ->
                             List.of(new TeacherProfile(9200001L, "Professor"));
                     default -> null;
+                }));
+        inject("eligibilityService", proxy(EligibilityService.class,
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "check" -> new EligibilityService.Eligibility(eligible,
+                            eligible ? List.of()
+                                    : List.of(EligibilityReason.NO_ACTIVE_PROGRAM_ENROLLMENT));
+                    case "eligibleStudents" -> eligible ? List.of(9200002L) : List.of();
+                    default -> List.of();
                 }));
         inject("authorizationService", proxy(AuthorizationService.class,
                 (proxy, method, args) -> method.getName().equals("isPermitted")));
@@ -177,6 +184,21 @@ class ExamSessionsServletCandidatesTest
 
         assertEquals(List.of(9200001L), invigilated.get());
         assertEquals("/app/exam-sessions", redirect.get());
+    }
+
+    @Test
+    void studentListNarrowsToTheSessionEligibleStudents() throws Exception
+    {
+        params.put("candidateSession", SESSION_ID.toString());
+
+        servlet.doGet(request(), response());
+
+        assertTrue(forwarded.get().contains("exam-sessions"));
+        ExamSessionsView view = (ExamSessionsView) attributes.get("page");
+        assertEquals(1, view.getStudentOptions().size());
+        assertTrue(view.getStudentOptions().get(0).getLabel().contains("9200002"));
+        assertEquals(1, view.getTeacherOptions().size());
+        assertTrue(view.getTeacherOptions().get(0).getLabel().contains("9200001"));
     }
 
     @SuppressWarnings("unchecked")

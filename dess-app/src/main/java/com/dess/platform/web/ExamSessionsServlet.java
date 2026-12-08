@@ -23,6 +23,7 @@ import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.presentation.EligibilityPresentation;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.ExamSessionsView;
 import com.dess.platform.web.view.ManagedSessionRow;
@@ -353,6 +354,26 @@ public class ExamSessionsServlet extends HttpServlet
         Set<String> checkedInvigilators = csvSet(invigilatorForm.get("invigilators"));
         Set<String> checkedCandidates = csvSet(candidatesForm.get("candidates"));
 
+        ExamSession eligibleFor = filterSession(request);
+        Map<String, String> effectiveCandidatesForm = eligibleFor == null
+                ? candidatesForm
+                : mergeSession(candidatesForm, eligibleFor.id().toString());
+
+        List<Long> allStudentIds = peopleService.listStudents().stream()
+                .map(StudentProfile::personId)
+                .toList();
+        Set<Long> eligibleIds = eligibleFor == null
+                ? Set.copyOf(allStudentIds)
+                : Set.copyOf(eligibilityService.eligibleStudents(
+                        eligibleFor.assessmentId(), allStudentIds));
+
+        List<Option> studentOptions = allStudentIds.stream()
+                .filter(eligibleIds::contains)
+                .map(personId -> Option.of(String.valueOf(personId),
+                        personName(personId),
+                        checkedCandidates.contains(String.valueOf(personId))))
+                .toList();
+
         List<Option> teacherOptions = teacherIds().stream()
                 .sorted()
                 .map(personId -> Option.of(String.valueOf(personId),
@@ -360,17 +381,11 @@ public class ExamSessionsServlet extends HttpServlet
                         checkedInvigilators.contains(String.valueOf(personId))))
                 .toList();
 
-        List<Option> studentOptions = peopleService.listStudents().stream()
-                .map(profile -> Option.of(String.valueOf(profile.personId()),
-                        personName(profile.personId()),
-                        checkedCandidates.contains(String.valueOf(profile.personId()))))
-                .toList();
-
         ExamSessionsView view = new ExamSessionsView(sessions, selectableSessions,
                 query,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
                 invigilatorForm, invigilatorErrors, cancelErrors,
-                candidatesForm, candidatesErrors,
+                effectiveCandidatesForm, candidatesErrors,
                 teacherOptions, studentOptions);
 
         Views.render(request, response, view);
@@ -382,6 +397,37 @@ public class ExamSessionsServlet extends HttpServlet
                 .map(person -> person.firstName() + " " + person.lastName()
                         + " (" + personId + ")")
                 .orElse("Person " + personId);
+    }
+
+    private ExamSession filterSession(HttpServletRequest request)
+    {
+        String raw = Web.param(request, "candidateSession");
+
+        if (raw == null || raw.isBlank())
+        {
+            return null;
+        }
+
+        UUID sessionId;
+
+        try
+        {
+            sessionId = UUID.fromString(raw.trim());
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+
+        ExamSession session = examSessionService.findById(sessionId).orElse(null);
+        return session != null && !session.isCancelled() ? session : null;
+    }
+
+    private static Map<String, String> mergeSession(Map<String, String> form, String sessionId)
+    {
+        Map<String, String> merged = new java.util.LinkedHashMap<>(form);
+        merged.put("sessionId", sessionId);
+        return merged;
     }
 
     private static Set<String> csvSet(String value)
