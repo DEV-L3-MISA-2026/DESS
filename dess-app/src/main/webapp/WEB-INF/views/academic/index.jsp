@@ -6,6 +6,28 @@
 <fmt:message key="academic.periodsLabel" var="periodsLabel"/>
 <fmt:message key="academic.programsLabel" var="programsLabel"/>
 <fmt:message key="academic.coursesLabel" var="coursesLabel"/>
+<fmt:message key="academic.pagesLabel" var="pagesLabel"/>
+
+<section class="panel" aria-labelledby="academic-pages-title">
+    <div class="panel-head">
+        <div>
+            <h2 class="section-title" id="academic-pages-title"><fmt:message key="academic.pages"/></h2>
+            <p class="panel-note"><fmt:message key="academic.pagesNote"/></p>
+        </div>
+    </div>
+    <nav aria-label="${pagesLabel}">
+        <div class="menu-grid">
+            <a class="menu-card" href="${ctx}/app/academic/groups">
+                <span class="menu-card-title"><fmt:message key="academic.groupsPage"/></span>
+                <span class="menu-card-note"><fmt:message key="academic.groupsPageNote"/></span>
+            </a>
+            <a class="menu-card" href="${ctx}/app/academic/offerings">
+                <span class="menu-card-title"><fmt:message key="academic.offeringsPage"/></span>
+                <span class="menu-card-note"><fmt:message key="academic.offeringsPageNote"/></span>
+            </a>
+        </div>
+    </nav>
+</section>
 
 <section class="panel" aria-labelledby="periods-title">
     <div class="panel-head">
