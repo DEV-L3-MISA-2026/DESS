@@ -88,6 +88,18 @@
                         Academic
                     </a>
                 </li>
+                <li>
+                    <a class="dess-nav-link" href="${ctx}/app/academic/offerings"
+                       ${active == 'offerings' ? 'aria-current="page"' : ''}>
+                        <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                             stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"/>
+                            <path d="M12 6v6l4 2"/>
+                        </svg>
+                        Course offerings
+                    </a>
+                </li>
             </c:if>
             <c:if test="${sessionUser.isPermitted('assessment:read')}">
                 <li>

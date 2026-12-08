@@ -229,4 +229,16 @@
     </c:if>
 </section>
 
+<section class="panel" aria-labelledby="offerings-link-title">
+    <div class="panel-head">
+        <div>
+            <h2 class="section-title" id="offerings-link-title">Course offerings</h2>
+            <p class="panel-note">Deliver courses to student groups and assign teachers.</p>
+        </div>
+    </div>
+    <div class="form-actions compact">
+        <a class="btn" href="${ctx}/app/academic/offerings">Manage course offerings</a>
+    </div>
+</section>
+
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>
