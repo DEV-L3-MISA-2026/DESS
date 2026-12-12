@@ -17,6 +17,8 @@ public interface RoomService
      * (history is preserved). Unknown room -> "room not found: <id>".
      */
     Room deactivate(UUID id);
+    Room activate(UUID id);
+
 
     Optional<Room> findById(UUID id);
 
