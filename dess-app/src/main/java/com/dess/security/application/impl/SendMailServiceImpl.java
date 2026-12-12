@@ -1,13 +1,13 @@
 package com.dess.security.application.impl;
 
+import java.util.Objects;
+
 import com.dess.security.application.SendMailService;
 import com.dess.security.domain.EmailMessage;
 import com.dess.security.domain.EmailSender;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-
-import java.util.List;
-import java.util.Objects;
 
 @ApplicationScoped
 public class SendMailServiceImpl implements SendMailService
@@ -21,9 +21,9 @@ public class SendMailServiceImpl implements SendMailService
     }
 
     @Override
-    public List<Boolean> sendManyMailList(List<EmailMessage> messages)
+    public boolean sendEmail(EmailMessage message)
     {
-        Objects.requireNonNull(messages, "messages are required");
-        return messages.stream().map(sender::sendEmail).toList();
+        Objects.requireNonNull(message, "message is required");
+        return sender.sendEmail(message);
     }
 }

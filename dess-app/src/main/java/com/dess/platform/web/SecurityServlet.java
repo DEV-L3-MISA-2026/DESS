@@ -15,9 +15,11 @@ import com.dess.platform.web.view.SecurityView;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.application.InvitationService;
+import com.dess.security.application.SendMailService;
 import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.AccountInvitation;
 import com.dess.security.domain.EmailAddress;
+import com.dess.security.domain.EmailMessage;
 import com.dess.security.domain.InvitationStatus;
 import com.dess.security.domain.PasswordPolicy;
 import com.dess.security.domain.Role;
@@ -42,6 +44,9 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SecurityServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/security";
+
+    @Inject
+    private SendMailService sendMailService;
 
     @Inject
     private UserManagementService userManagementService;
@@ -118,7 +123,22 @@ public class SecurityServlet extends HttpServlet
         try
         {
             AccountInvitation invitation = invitationService.invite(form.get("email"), form.get("role"),Web.currentUser(request).getUsername());
-            Web.flash(request, "success","Invitation created for " + invitation.email() + ".");
+            String link = joinUrl(request, invitation.token());
+
+            EmailMessage message = new EmailMessage(
+                    invitation.email(),
+                    "Votre invitation à DESS",
+                    "<p>Bonjour,</p>"
+                            + "<p>Vous êtes invité à créer votre compte DESS.</p>"
+                            + "<p><a href=\"" + link + "\">Créer mon compte</a></p>");
+
+            boolean sent = sendMailService.sendEmail(message);
+            if (sent) {
+                Web.flash(request, "success", "Invitation envoyée à " + invitation.email() + ".");
+            } else {
+                Web.flash(request, "warning","Invitation créée, mais le mail n'a pas pu être envoyé. Copiez le lien ci-dessous.");
+            }
+
             Web.redirect(request, response, LIST_PATH + "?invite=" + invitation.id());
         }
         catch (IllegalArgumentException exception)

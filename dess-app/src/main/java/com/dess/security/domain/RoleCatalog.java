@@ -4,17 +4,23 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * The roles used by DESS.
+ * Rôles utilisés dans DESS.
  *
- * <p>The catalog keeps role and permission codes in one place so the web layer, the
- * repository and the tests do not drift apart.</p>
+ * <p>Ce catalogue centralise les codes des rôles et des permissions afin que la couche
+ * web, le dépôt et les tests utilisent les mêmes valeurs.</p>
  */
 public final class RoleCatalog
 {
+    /**
+     * Ce soit les roles 3 roles
+     */
     public static final String ADMIN = "ADMIN";
     public static final String PROFESSOR = "PROFESSOR";
     public static final String STUDENT = "STUDENT";
 
+    /**
+     * Permission
+     */
     public static final String PERMISSION_ALL = "ALL";
     public static final String INSTITUTION_READ = "institution:read";
     public static final String INSTITUTION_WRITE = "institution:write";
@@ -33,16 +39,16 @@ public final class RoleCatalog
     }
 
     /**
-     * @return the administrator role, which may do everything
+     * @return le rôle administrateur, qui possède toutes les permissions
      */
     public static Role admin()
     {
-        return new Role(ADMIN, "Administrator",
-                Set.of(new Permission(PERMISSION_ALL, "All actions")));
+        return new Role(ADMIN, "Administrator",Set.of(new Permission(PERMISSION_ALL, "All actions")));
     }
 
     /**
-     * @return the professor role, which may read the institution, people, academic, scheduling and assessment data
+     * @return le rôle professeur, qui peut consulter l'institution, les personnes,
+     *         les données académiques, les horaires, les évaluations et les résultats
      */
     public static Role professor()
     {
@@ -55,7 +61,8 @@ public final class RoleCatalog
     }
 
     /**
-     * @return the student role, which may read the institution, academic, scheduling and assessment data
+     * @return le rôle étudiant, qui peut consulter l'institution, les données
+     *         académiques, les horaires, les évaluations et les résultats
      */
     public static Role student()
     {
@@ -67,12 +74,12 @@ public final class RoleCatalog
     }
 
     /**
-     * Builds a role limited to a single module.
+     * Crée un rôle limité à un seul module.
      *
-     * @param module module name ({@code institution}, {@code people}, {@code academic},
-     *               {@code scheduling}, {@code assessment} or {@code security})
-     * @param canWrite whether write (or manage) permission is included
-     * @return a role scoped to that module only
+     * @param module nom du module ({@code institution}, {@code people}, {@code academic},
+     *               {@code scheduling}, {@code assessment} ou {@code security})
+     * @param canWrite indique si le rôle inclut le droit de modifier ou de gérer le module
+     * @return un rôle limité au module demandé
      */
     public static Role forModule(String module, boolean canWrite)
     {
@@ -81,7 +88,7 @@ public final class RoleCatalog
             throw new IllegalArgumentException("Module name is required");
         }
 
-        String normalized = module.trim().toLowerCase();
+        String normalized = module.trim().toLowerCase(java.util.Locale.ROOT);
         Set<Permission> permissions = switch (normalized)
         {
             case "institution" -> canWrite
@@ -108,18 +115,19 @@ public final class RoleCatalog
             default -> throw new IllegalArgumentException("Unknown module: " + module);
         };
 
-        String upper = normalized.toUpperCase();
+        String upper = normalized.toUpperCase(java.util.Locale.ROOT);
         String suffix = "security".equals(normalized) ? "MANAGER" : (canWrite ? "EDITOR" : "READER");
-        String labelSuffix = "security".equals(normalized) ? "Manager" : (canWrite ? "Editor" : "Reader");
         String capitalized = Character.toUpperCase(normalized.charAt(0)) + normalized.substring(1);
-        return new Role(upper + "_" + suffix, capitalized + " " + labelSuffix, permissions);
+        return new Role(upper + "_" + suffix, capitalized + " "
+                + ("security".equals(normalized) ? "Manager" : (canWrite ? "Editor" : "Reader")),
+                permissions);
     }
 
     /**
-     * Resolves a role code.
+        * Recherche un rôle à partir de son code.
      *
-     * @param code role code, case-insensitive
-     * @return the matching role, or an empty result for an unknown code
+        * @param code code du rôle, sans distinction entre majuscules et minuscules
+        * @return le rôle correspondant, ou un résultat vide si le code est inconnu
      */
     public static Optional<Role> byCode(String code)
     {

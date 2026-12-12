@@ -1,25 +1,23 @@
 package com.dess.security.application.impl;
 
-import com.dess.security.domain.EmailMessage;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
-import static org.junit.jupiter.api.Assertions.assertEquals;
+import com.dess.security.domain.EmailMessage;
 
 class SendMailServiceImplTest
 {
     @Test
-    void sendManyMailList_returnsOneResultPerMessageInOrder()
+    void sendEmail_returnsSenderResult()
     {
         SendMailServiceImpl service = new SendMailServiceImpl(
                 message -> !message.destinataire().startsWith("invalid"));
 
-        List<Boolean> results = service.sendManyMailList(List.of(
-                new EmailMessage("alice@example.org", "Hello", "<p>Hello</p>"),
-                new EmailMessage("invalid@example.org", "Hello", "<p>Hello</p>"),
-                new EmailMessage("bob@example.org", "Hello", "<p>Hello</p>")));
+        EmailMessage valid = new EmailMessage("alice@example.org", "Hello", "<p>Hello</p>");
+        EmailMessage invalid = new EmailMessage("invalid@example.org", "Hello", "<p>Hello</p>");
 
-        assertEquals(List.of(true, false, true), results);
+        assertTrue(service.sendEmail(valid));
+        assertFalse(service.sendEmail(invalid));
     }
 }

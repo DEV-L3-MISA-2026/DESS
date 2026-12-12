@@ -126,6 +126,7 @@
                     <th> Email </th>
                     <th> Role </th>
                     <th> Status </th>
+                    <th> Action </th>
                 </tr>
                 </thead>
                 <tbody>
@@ -134,6 +135,17 @@
                         <td><c:out value="${invitation.email}"/></td>
                         <td><c:out value="${invitation.roleLabel}"/></td>
                         <td><c:out value="${invitation.badge.label}"/></td>
+                        <td>
+                            <c:if test="${invitation.pending}">
+                                <form method="post" action="${ctx}/app/security">
+                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                    <input type="hidden" name="action" value="revoke">
+                                    <input type="hidden" name="invitationId"
+                                        value="<c:out value='${invitation.id}'/>">
+                                    <button type="submit">Revoke</button>
+                                </form>
+                            </c:if>
+                        </td>
                     </tr>
                 </c:forEach>
                 </tbody>
