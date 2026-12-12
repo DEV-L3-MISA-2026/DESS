@@ -21,8 +21,8 @@ import com.dess.security.domain.EmailAddress;
 import com.dess.security.domain.InvitationStatus;
 import com.dess.security.domain.PasswordPolicy;
 import com.dess.security.domain.Role;
-import com.dess.security.domain.UserAccount;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.domain.UserAccount;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -117,11 +117,8 @@ public class SecurityServlet extends HttpServlet
 
         try
         {
-            AccountInvitation invitation = invitationService.invite(
-                    form.get("email"), form.get("role"),
-                    Web.currentUser(request).getUsername());
-            Web.flash(request, "success",
-                    "Invitation created for " + invitation.email() + ".");
+            AccountInvitation invitation = invitationService.invite(form.get("email"), form.get("role"),Web.currentUser(request).getUsername());
+            Web.flash(request, "success","Invitation created for " + invitation.email() + ".");
             Web.redirect(request, response, LIST_PATH + "?invite=" + invitation.id());
         }
         catch (IllegalArgumentException exception)
