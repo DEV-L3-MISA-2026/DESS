@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?><institution code="UNIVERSITE_X" description="Example of a university with five hierarchical levels" id="institution-001" name="University X">
+  <unitTypes>
+    <type code="UNIVERSITE" label="University"/>
+    <type code="FACULTE" label="Faculty">
+      <attributes>
+        <attribute key="doyen" label="Dean" required="true" type="TEXT"/>
+        <attribute key="email" label="E-mail address" required="false" type="EMAIL"/>
+        <attribute key="telephone" label="Phone" required="false" type="TEXT"/>
+      </attributes>
+    </type>
+    <type code="MENTION" label="Department">
+      <attributes>
+        <attribute key="chefMention" label="Department head" required="true" type="TEXT"/>
+        <attribute key="email" label="E-mail address" required="false" type="EMAIL"/>
+        <attribute key="dateCreation" label="Creation date" required="false" type="DATE"/>
+        <attribute key="effectifMaximum" label="Maximum enrollment" required="false" type="NUMBER"/>
+      </attributes>
+    </type>
+    <type code="PARCOURS" label="Program">
+      <attributes>
+        <attribute key="responsable" label="Program coordinator" required="false" type="TEXT"/>
+      </attributes>
+    </type>
+    <type code="NIVEAU" label="Level"/>
+  </unitTypes>
+  <allowedParentChildPairs>
+    <allow child="FACULTE" parent="UNIVERSITE"/>
+    <allow child="MENTION" parent="FACULTE"/>
+    <allow child="PARCOURS" parent="MENTION"/>
+    <allow child="NIVEAU" parent="PARCOURS"/>
+  </allowedParentChildPairs>
+  <units>
+    <unit active="true" code="UNIV_X" id="univ-x" name="University X" type="UNIVERSITE">
+      <children>
+        <unit active="true" code="DROIT" id="faculte-droit" name="Faculty of Law" type="FACULTE">
+          <values>
+            <value key="doyen">Rakoto Jean</value>
+            <value key="email">droit@universite.mg</value>
+          </values>
+          <children>
+            <unit active="true" code="MENTION_DROIT" id="mention-droit" name="Law Department" type="MENTION">
+              <values>
+                <value key="chefMention">Rabe Marie</value>
+                <value key="dateCreation">2020-01-15</value>
+              </values>
+              <children>
+                <unit active="true" code="DROIT_PRIVE" id="parcours-droit-prive" name="Private Law" type="PARCOURS">
+                  <children>
+                    <unit active="true" code="DROIT_PRIVE_L1" id="droit-prive-l1" name="Bachelor 1" type="NIVEAU"/>
+                    <unit active="true" code="DROIT_PRIVE_L2" id="droit-prive-l2" name="Bachelor 2" type="NIVEAU"/>
+                  </children>
+                </unit>
+              </children>
+            </unit>
+          </children>
+        </unit>
+        <unit active="true" code="SCIENCES" id="faculte-sciences" name="Faculty of Sciences" type="FACULTE">
+          <values>
+            <value key="doyen">Randria Paul</value>
+            <value key="telephone">+261 20 00 000 00</value>
+          </values>
+          <children>
+            <unit active="true" code="MENTION_INFO" id="mention-informatique" name="Computer Science Department" type="MENTION">
+              <values>
+                <value key="chefMention">Rakoto Jean</value>
+                <value key="email">informatique@universite.mg</value>
+                <value key="dateCreation">2020-01-15</value>
+                <value key="effectifMaximum">500</value>
+              </values>
+              <children>
+                <unit active="true" code="PARCOURS_DEV" id="parcours-dev" name="Software Development" type="PARCOURS">
+                  <values>
+                    <value key="responsable">Andry Rasoa</value>
+                  </values>
+                  <children>
+                    <unit active="true" code="DEV_L3" id="dev-l3" name="Bachelor 3" type="NIVEAU"/>
+                    <unit active="true" code="DEV_M1" id="dev-m1" name="Master 1" type="NIVEAU"/>
+                  </children>
+                </unit>
+              </children>
+            </unit>
+          </children>
+        </unit>
+      </children>
+    </unit>
+  </units>
+</institution>

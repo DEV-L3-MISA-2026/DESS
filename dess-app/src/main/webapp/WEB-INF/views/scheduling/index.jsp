@@ -300,9 +300,12 @@
                                             <c:out value="${block.timeLabel}" />
                                         </p>
                                         <p class="timetable-label">
-                                            <c:out value="${block.label}" />
+                                            <c:out value="${block.courseLabel}" />
                                         </p>
-                                        <c:if test="${not block.active}">
+                                        <c:if test="${not empty block.roomLabel}">
+                                            <p class="timetable-room">Room <c:out value="${block.roomLabel}" /></p>
+                                        </c:if>
+                                        <c:if test="${block.statusLabel == 'CANCELLED'}">
                                             <p class="timetable-cancelled">Cancelled</p>
                                         </c:if>
                                     </div>

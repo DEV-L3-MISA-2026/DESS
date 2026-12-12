@@ -1,6 +1,12 @@
 package com.dess.platform.web;
 
 import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.TeachingSessionService;
+import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.TeachingSession;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.institution.application.HierarchyService;
@@ -79,6 +85,15 @@ public class SchedulingServlet extends HttpServlet {
 
     @Inject
     private PeriodService periodService;
+
+    @Inject
+    private CourseOfferingService courseOfferingService;
+
+    @Inject
+    private CourseService courseService;
+
+    @Inject
+    private TeachingSessionService teachingSessionService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -285,28 +300,24 @@ public class SchedulingServlet extends HttpServlet {
             if (!selectedGroup.isBlank()) {
                 LocalDate monday = LocalDate.now(ZoneOffset.UTC).with(DayOfWeek.MONDAY);
                 DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Locale.ENGLISH);
-                DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm");
 
                 Map<LocalDate, List<TimetableBlock>> byDay = new HashMap<>();
-                for (var booking : bookingService.findAll()) {
-                    var slots = bookingService.findSlotsByBookingId(booking.id());
-                    boolean forSelection = slots.stream()
-                            .anyMatch(slot -> "STUDENT_GROUP".equals(slot.resourceType())
-                                    && selectedGroupIds.contains(slot.resourceId()));
-                    if (!forSelection) {
-                        continue;
+                Map<UUID, CourseOffering> offerings = new HashMap<>();
+                for (var period : periodService.listAll()) {
+                    for (var offering : courseOfferingService.findByPeriod(period.id())) {
+                        offerings.put(offering.id(), offering);
                     }
-                    LocalDate day = booking.startsAt().toLocalDate();
-                    if (day.isBefore(monday) || day.isAfter(monday.plusDays(5))) {
-                        continue;
-                    }
-                    String label = BookingPresentation.ownerLabel(booking.ownerType())
-                            + " - " + BookingPresentation.resources(slots, roomCodes);
-                    byDay.computeIfAbsent(day, key -> new ArrayList<>())
-                            .add(new TimetableBlock(
-                                    booking.startsAt().format(timeFormat) + " - "
-                                            + booking.endsAt().format(timeFormat),
-                                    label, booking.status() == BookingStatus.ACTIVE));
+                }
+                Map<UUID, Course> courses = courseService.list().stream()
+                        .collect(Collectors.toMap(Course::id, course -> course));
+                Map<UUID, Room> roomsById = allRooms.stream()
+                    .collect(Collectors.toMap(Room::id, room -> room));
+
+                for (int i = 0; i < 6; i++) {
+                    LocalDate day = monday.plusDays(i);
+                    List<TeachingSession> sessions = teachingSessionService.findByDay(day);
+                    byDay.put(day, TimetablePresentation.sessionsForGroups(
+                            sessions, selectedGroupIds, offerings, courses, roomsById));
                 }
 
                 for (int i = 0; i < 6; i++) {
