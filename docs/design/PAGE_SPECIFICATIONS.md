@@ -142,8 +142,10 @@ the Monday-to-Saturday calendar and replaces the calendar with a readable list
 at 375 px. Selecting a class shows its current teaching sessions with course
 code and title, UTC time range, room and cancellation status. The group
 perspective is available; teacher perspective, timetable filters and a session
-create/edit form remain roadmap work. Exam sessions continue to reserve rooms
-through the scheduling service.
+create/edit form remain roadmap work. The menu offers a JSON download of the
+rooms, teachers and groups with their busy intervals for a future solver; the
+format is documented in `docs/timetable-constraints.md`. Exam sessions continue
+to reserve rooms through the scheduling service.
 
 ## 6. Examinations
 

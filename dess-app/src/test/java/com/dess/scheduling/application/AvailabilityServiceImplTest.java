@@ -132,11 +132,57 @@ class AvailabilityServiceImplTest
     }
 
     @Test
+    void mergesTakenIntervalsAcrossDaysForAnExportRange()
+    {
+        UUID roomId = UUID.randomUUID();
+        slots.add(BookingSlot.create(UUID.randomUUID(), "ROOM", roomId,
+                OffsetDateTime.parse("2026-11-23T22:00:00Z"),
+                OffsetDateTime.parse("2026-11-24T02:00:00Z")));
+        slots.add(BookingSlot.create(UUID.randomUUID(), "ROOM", roomId,
+                OffsetDateTime.parse("2026-11-24T01:00:00Z"),
+                OffsetDateTime.parse("2026-11-24T03:00:00Z")));
+        slots.add(BookingSlot.create(UUID.randomUUID(), "ROOM", roomId,
+                OffsetDateTime.parse("2026-11-22T10:00:00Z"),
+                OffsetDateTime.parse("2026-11-22T11:00:00Z")));
+
+        OffsetDateTime from = OffsetDateTime.parse("2026-11-23T00:00:00Z");
+        OffsetDateTime to = OffsetDateTime.parse("2026-11-25T00:00:00Z");
+
+        List<DayAvailability.Interval> taken = service.findTaken(
+                ResourceRef.room(roomId), from, to);
+
+        assertEquals(List.of(new DayAvailability.Interval(
+                        OffsetDateTime.parse("2026-11-23T22:00:00Z"),
+                        OffsetDateTime.parse("2026-11-24T03:00:00Z"))),
+                taken);
+        assertEquals(from, slots.lastFrom);
+        assertEquals(to, slots.lastTo);
+    }
+
+    @Test
     void rejectsMissingArguments()
     {
         assertThrows(NullPointerException.class, () -> service.find(null, DAY));
         assertThrows(NullPointerException.class,
                 () -> service.find(ResourceRef.room(UUID.randomUUID()), null));
+    }
+
+    @Test
+    void rejectsAnEmptyOrReversedExportRange()
+    {
+        ResourceRef room = ResourceRef.room(UUID.randomUUID());
+        OffsetDateTime start = OffsetDateTime.parse("2026-11-23T00:00:00Z");
+
+        assertThrows(NullPointerException.class,
+                () -> service.findTaken(null, start, start.plusDays(1)));
+        assertThrows(NullPointerException.class,
+                () -> service.findTaken(room, null, start.plusDays(1)));
+        assertThrows(NullPointerException.class,
+                () -> service.findTaken(room, start, null));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.findTaken(room, start, start));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.findTaken(room, start, start.minusDays(1)));
     }
 
     private static OffsetDateTime at(String time)

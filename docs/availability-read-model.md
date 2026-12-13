@@ -27,6 +27,9 @@ from 10:00. Times are UTC, like the booking contract.
   booking contract uses for invigilators.
 - `findStudentGroup(groupId, day)` reads the `STUDENT_GROUP` slots.
 - `find(resource, day)` is the general form for a typed `ResourceRef`.
+- `findTaken(resource, from, to)` returns the merged busy intervals for a
+  half-open UTC range. The constraints export uses it to read a whole window
+  with one query per resource instead of one query per day.
 
 ## Rules
 

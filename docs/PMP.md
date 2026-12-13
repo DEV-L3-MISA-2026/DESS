@@ -397,7 +397,7 @@ These are follow-up work packages, not hidden MVP requirements.
 | Work package | First useful increment |
 |---|---|
 | Full teaching timetables | Weekly templates, recurring sessions, substitutions, cancellation and term-wide views. The MVP already stores individual booked teaching sessions. |
-| Timetable optimization | Generate candidate timetables from teacher, room, group and course constraints; show conflicts and let an administrator approve the result. |
+| Timetable optimization | The versioned constraints export (`docs/timetable-constraints.md`) exposes rooms, teachers and groups with their busy intervals. Next: generate candidate timetables from those constraints; show conflicts and let an administrator approve the result. |
 | Academic programs and curricula | Extend the MVP program/version records with curriculum modules, courses, credits, prerequisites and progression rules. |
 | Grading | Grading policies, averages, weighted components, retakes and rankings. |
 | Configuration lifecycle | XML export, configuration versioning, migration/preview and validated custom unit attributes. |

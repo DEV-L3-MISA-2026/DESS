@@ -36,6 +36,10 @@
                     <span class="menu-card-title"><fmt:message key="scheduling.menuTimetableTitle"/></span>
                     <span class="menu-card-note"><fmt:message key="scheduling.menuTimetableNote"/></span>
                 </a>
+                <a class="menu-card" href="${ctx}/app/scheduling/constraints">
+                    <span class="menu-card-title"><fmt:message key="scheduling.menuExportTitle"/></span>
+                    <span class="menu-card-note"><fmt:message key="scheduling.menuExportNote"/></span>
+                </a>
             </div>
         </nav>
     </section>
