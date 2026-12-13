@@ -119,16 +119,12 @@ Fields:
 Check room, teacher, and group overlap. Explain each conflict clearly. A failed validation must not create a confirmed booking.
 
 ### Implementation status
-The page is currently a room register with a read-only booking list. Rooms can
-be created. Each booking shows its owner, the reserved resources (room codes),
-the UTC time range and the status.
-
-The weekly or daily calendar, the group, teacher and room perspectives, the
-filters, the create/edit session form and the on-page conflict explanation are
-roadmap items. They need course offerings, student groups, teaching sessions and
-a conflict query that the backend does not have yet. Until then the page must
-not imply that a timetable or a booking action exists. Exam sessions already
-create bookings through the scheduling service.
+The page manages rooms and shows a read-only booking list. Selecting a class
+shows its current Monday-to-Saturday teaching sessions with course code and
+title, UTC time range, room and cancellation status. The room availability
+calendar and group perspective are available; teacher perspective, timetable
+filters and a session create/edit form remain roadmap work. Exam sessions
+continue to reserve rooms through the scheduling service.
 
 ## 6. Examinations
 

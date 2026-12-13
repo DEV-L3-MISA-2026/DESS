@@ -901,6 +901,12 @@ tr.selected td {
     margin: 2px 0 0;
 }
 
+.timetable-room {
+    margin: 2px 0 0;
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+}
+
 .timetable-empty {
     color: var(--dess-text-muted);
     margin: 0;
