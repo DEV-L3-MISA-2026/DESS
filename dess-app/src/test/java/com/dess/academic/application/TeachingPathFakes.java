@@ -156,6 +156,15 @@ final class TeachingPathFakes
                     .sorted(Comparator.comparing(CourseOffering::createdAt))
                     .toList();
         }
+
+        @Override
+        public List<CourseOffering> findByCourse(UUID courseId)
+        {
+            return values.values().stream()
+                    .filter(offering -> offering.courseId().equals(courseId))
+                    .sorted(Comparator.comparing(CourseOffering::createdAt))
+                    .toList();
+        }
     }
 
     static final class InMemoryTeachingPatternRepository
@@ -340,6 +349,16 @@ final class TeachingPathFakes
             return values.values().stream()
                     .filter(enrollment -> enrollment.groupId().equals(groupId))
                     .filter(enrollment -> enrollment.academicPeriodId() == periodId)
+                    .sorted(Comparator.comparing(GroupEnrollment::enrolledAt))
+                    .toList();
+        }
+
+        @Override
+        public List<GroupEnrollment> findCurrentByStudent(long studentId)
+        {
+            return values.values().stream()
+                    .filter(enrollment -> enrollment.studentId() == studentId)
+                    .filter(GroupEnrollment::isCurrent)
                     .sorted(Comparator.comparing(GroupEnrollment::enrolledAt))
                     .toList();
         }

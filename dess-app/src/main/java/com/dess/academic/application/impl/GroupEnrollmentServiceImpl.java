@@ -138,6 +138,16 @@ public class GroupEnrollmentServiceImpl implements GroupEnrollmentService
         return repository.findAllByGroupAndPeriod(groupId, periodId);
     }
 
+    @Override
+    public List<GroupEnrollment> listByStudent(long studentId)
+    {
+        if (studentId <= 0)
+        {
+            throw new IllegalArgumentException("studentId must be positive");
+        }
+        return repository.findCurrentByStudent(studentId);
+    }
+
     private DuplicateEnrollmentException duplicate(long studentId, UUID groupId, long periodId)
     {
         return new DuplicateEnrollmentException(studentId, groupId, periodId);

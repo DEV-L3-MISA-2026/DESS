@@ -1,9 +1,12 @@
 package com.dess.academic.application;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -14,6 +17,7 @@ import com.dess.academic.application.impl.CourseOfferingServiceImpl;
 import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.CourseNotFoundException;
 
@@ -23,6 +27,7 @@ class CourseOfferingServiceImplTest
     private TeachingPathFakes.InMemoryPeriodRepository periods;
     private TeachingPathFakes.InMemoryStudentGroupLookup groups;
     private TeachingPathFakes.InMemoryCourseOfferingRepository offerings;
+    private StubGroupEnrollmentService enrollments;
     private CourseOfferingServiceImpl service;
 
     private Course course;
@@ -37,7 +42,9 @@ class CourseOfferingServiceImplTest
         periods = new TeachingPathFakes.InMemoryPeriodRepository();
         groups = new TeachingPathFakes.InMemoryStudentGroupLookup();
         offerings = new TeachingPathFakes.InMemoryCourseOfferingRepository();
-        service = new CourseOfferingServiceImpl(offerings, courses, periods, groups);
+        enrollments = new StubGroupEnrollmentService();
+        service = new CourseOfferingServiceImpl(offerings, courses, periods, groups,
+                enrollments);
 
         course = courses.save(Course.create("CS101", "Computer Science"));
         period = new AcademicPeriod(7L, "2026-2027", 1);
@@ -119,6 +126,84 @@ class CourseOfferingServiceImplTest
                         period.id(), List.of(unknown))));
 
         assertEquals("student group not found: " + unknown, error.getMessage());
+    }
+
+    @Test
+    void detectsAStudentEnrolledInTheOffering()
+    {
+        service.create(new CreateCourseOfferingCommand(course.id(), period.id(),
+                List.of(firstGroup.id())));
+        enrollments.add(new GroupEnrollment(UUID.randomUUID(), 42L, firstGroup.id(),
+                period.id(), Instant.now(), null));
+
+        assertTrue(service.isEnrolled(course.id(), null, 42L));
+        assertTrue(service.isEnrolled(course.id(), firstGroup.id(), 42L));
+        assertFalse(service.isEnrolled(course.id(), secondGroup.id(), 42L));
+    }
+
+    @Test
+    void aStudentWithoutAGroupEnrollmentIsNotEnrolled()
+    {
+        service.create(new CreateCourseOfferingCommand(course.id(), period.id(),
+                List.of(firstGroup.id())));
+
+        assertFalse(service.isEnrolled(course.id(), null, 42L));
+    }
+
+    @Test
+    void rejectsAnInvalidStudentId()
+    {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.isEnrolled(course.id(), null, 0L));
+    }
+
+    private static final class StubGroupEnrollmentService
+            implements GroupEnrollmentService
+    {
+        private final List<GroupEnrollment> members = new ArrayList<>();
+
+        void add(GroupEnrollment enrollment)
+        {
+            members.add(enrollment);
+        }
+
+        @Override
+        public GroupEnrollment enroll(long studentId, UUID groupId, long periodId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public void leave(UUID enrollmentId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public GroupEnrollment get(UUID enrollmentId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public List<GroupEnrollment> listByGroupAndPeriod(UUID groupId, long periodId)
+        {
+            return List.of();
+        }
+
+        @Override
+        public List<GroupEnrollment> listAllByGroupAndPeriod(UUID groupId, long periodId)
+        {
+            return List.of();
+        }
+
+        @Override
+        public List<GroupEnrollment> listByStudent(long studentId)
+        {
+            return members.stream()
+                    .filter(member -> member.studentId() == studentId)
+                    .toList();
+        }
     }
 
     private StudentGroup group(String code, long periodId)
