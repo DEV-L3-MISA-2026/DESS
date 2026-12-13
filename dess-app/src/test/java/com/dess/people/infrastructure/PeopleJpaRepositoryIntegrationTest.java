@@ -93,6 +93,37 @@ class PeopleJpaRepositoryIntegrationTest {
     }
 
     @Test
+    void pagesAndSearchesStudents() {
+        EntityManager entityManager = entityManagerFactory.createEntityManager();
+        entityManager.getTransaction().begin();
+        try {
+            JpaStudentRepository students = new JpaStudentRepository(entityManager);
+            students.create(new CreateStudentCommand("alpha.page@dess.mg", "Pages",
+                    "Alpha", "PAGE-A"));
+            students.create(new CreateStudentCommand("beta.page@dess.mg", "Pages",
+                    "Beta", "PAGE-B"));
+            students.create(new CreateStudentCommand("gamma.page@dess.mg", "Pages",
+                    "Gamma", "PAGE-C"));
+            entityManager.flush();
+
+            assertEquals(3, students.count("pages", false));
+            assertEquals(2, students.findPage("pages", false, 0, 2).size());
+            assertEquals(1, students.findPage("pages", false, 2, 2).size());
+            assertEquals(0, students.findPage("pages", false, 4, 2).size());
+            assertEquals(1, students.count("beta.page", false));
+            assertEquals(1, students.count("page-c", false));
+            assertEquals(1, students.count("alpha page", false));
+
+            entityManager.getTransaction().rollback();
+        } catch (RuntimeException exception) {
+            if (entityManager.getTransaction().isActive()) entityManager.getTransaction().rollback();
+            throw exception;
+        } finally {
+            entityManager.close();
+        }
+    }
+
+    @Test
     void rejectsDuplicateEmailAndRegistrationNumber() {
         EntityManager entityManager = entityManagerFactory.createEntityManager();
         entityManager.getTransaction().begin();

@@ -11,10 +11,12 @@ import com.dess.people.application.spi.TeacherRepository;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
+import com.dess.shared.application.PageResult;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /** Implémentation applicative du module people. */
@@ -101,6 +103,45 @@ public class PeopleServiceImpl implements PeopleService {
     @Override
     public List<TeacherProfile> listTeachersIncludingInactive() {
         return teacherRepository.findAllIncludingInactive();
+    }
+
+    @Override
+    public PageResult<StudentProfile> pageStudents(String search, boolean includeInactive,
+                                                   int page, int pageSize) {
+        requirePage(page, pageSize);
+        String needle = normalizeSearch(search);
+        long total = studentRepository.count(needle, includeInactive);
+        int offset = (page - 1) * pageSize;
+        List<StudentProfile> items = offset >= total
+                ? List.of()
+                : studentRepository.findPage(needle, includeInactive, offset, pageSize);
+        return new PageResult<>(items, page, pageSize, total);
+    }
+
+    @Override
+    public PageResult<TeacherProfile> pageTeachers(String search, boolean includeInactive,
+                                                   int page, int pageSize) {
+        requirePage(page, pageSize);
+        String needle = normalizeSearch(search);
+        long total = teacherRepository.count(needle, includeInactive);
+        int offset = (page - 1) * pageSize;
+        List<TeacherProfile> items = offset >= total
+                ? List.of()
+                : teacherRepository.findPage(needle, includeInactive, offset, pageSize);
+        return new PageResult<>(items, page, pageSize, total);
+    }
+
+    private static void requirePage(int page, int pageSize) {
+        if (page < 1) {
+            throw new IllegalArgumentException("La page doit être positive");
+        }
+        if (pageSize < 1 || pageSize > 200) {
+            throw new IllegalArgumentException("La taille de page doit être comprise entre 1 et 200");
+        }
+    }
+
+    private static String normalizeSearch(String search) {
+        return search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
     }
 
     @Override

@@ -13,6 +13,7 @@ import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.PersistenceException;
 import jakarta.persistence.TypedQuery;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /** Implémentation JPA du port enseignant. */
@@ -93,6 +94,41 @@ public class JpaTeacherRepository implements TeacherRepository {
         return query.getResultStream()
                 .map(teacher -> new TeacherProfile(teacher.getId(), teacher.getAcademicRank()))
                 .toList();
+    }
+
+    @Override
+    public List<TeacherProfile> findPage(String search, boolean includeInactive,
+                                         int offset, int limit) {
+        String active = includeInactive ? "" : "t.person.active = true and ";
+        String jpql = "select t from TeacherEntity t where " + active
+                + "(lower(concat(t.person.firstName, ' ', t.person.lastName)) like :search"
+                + " or lower(t.person.email) like :search"
+                + " or lower(t.academicRank) like :search)"
+                + " order by t.person.lastName, t.person.firstName, t.id";
+        return entityManager.createQuery(jpql, TeacherEntity.class)
+                .setParameter("search", searchPattern(search))
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultStream()
+                .map(teacher -> new TeacherProfile(teacher.getId(), teacher.getAcademicRank()))
+                .toList();
+    }
+
+    @Override
+    public long count(String search, boolean includeInactive) {
+        String active = includeInactive ? "" : "t.person.active = true and ";
+        String jpql = "select count(t) from TeacherEntity t where " + active
+                + "(lower(concat(t.person.firstName, ' ', t.person.lastName)) like :search"
+                + " or lower(t.person.email) like :search"
+                + " or lower(t.academicRank) like :search)";
+        return entityManager.createQuery(jpql, Long.class)
+                .setParameter("search", searchPattern(search))
+                .getSingleResult();
+    }
+
+    private static String searchPattern(String search) {
+        String needle = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+        return "%" + needle + "%";
     }
 
     @Override

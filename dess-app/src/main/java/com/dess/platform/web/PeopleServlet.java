@@ -25,6 +25,7 @@ import com.dess.platform.web.view.TeacherRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.application.PageResult;
 import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -51,6 +52,7 @@ import java.util.stream.Collectors;
 public class PeopleServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/people";
+    private static final int PAGE_SIZE = 25;
 
     @Inject
     private PeopleService peopleService;
@@ -165,65 +167,83 @@ public class PeopleServlet extends HttpServlet
                           Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
     {
-        String query = Web.param(request, "q").toLowerCase();
+        String query = Web.param(request, "q");
         String section = Web.param(request, "section");
         if (!"teachers".equals(section)) section = "students";
         boolean includeInactive = "true".equalsIgnoreCase(Web.param(request, "includeInactive"));
+        int page = pageNumber(request);
 
-        List<StudentProfile> students = includeInactive
-                ? peopleService.listStudentsIncludingInactive()
-                : peopleService.listStudents();
-
-        List<PersonRow> studentRows = students.stream()
-                .flatMap(student -> peopleService.findById(student.personId()).stream()
-                        .map(person -> new PersonRow(student.personId(),
-                                (person.firstName() + " " + person.lastName()).trim(),
-                                person.email(), student.registrationNumber(),
-                                person.active())))
-                .filter(row -> query.isEmpty()
-                        || (row.getName() + " " + row.getEmail() + " "
-                                + row.getRegistrationNumber()).toLowerCase().contains(query))
-                .toList();
-
-        List<TeacherRow> teacherRows = (includeInactive
-                ? peopleService.listTeachersIncludingInactive()
-                : peopleService.listTeachers()).stream()
-                .flatMap(teacher -> peopleService.findById(teacher.personId()).stream()
-                        .map(person -> new TeacherRow(teacher.personId(), person.firstName(),
-                                person.lastName(), person.email(), teacher.academicRank(),
-                                person.active())))
-                .filter(row -> query.isEmpty()
-                        || (row.getName() + " " + row.getEmail() + " "
-                                + row.getAcademicRank()).toLowerCase().contains(query))
-                .toList();
-
+        List<PersonRow> studentRows = List.of();
+        List<TeacherRow> teacherRows = List.of();
         Map<Long, String> studentGroups = new HashMap<>();
-        for (StudentProfile student : students)
-        {
-            String codes = groupEnrollmentService.listByStudent(student.personId()).stream()
-                    .map(GroupEnrollment::groupId)
-                    .map(studentGroupService::findById)
-                    .flatMap(Optional::stream)
-                    .map(StudentGroup::code)
-                    .sorted()
-                    .collect(Collectors.joining(", "));
-            if (!codes.isEmpty())
-            {
-                studentGroups.put(student.personId(), codes);
-            }
-        }
-        List<Option> groupOptions = studentGroupService.listAll().stream()
-                .filter(StudentGroup::active)
-                .map(group -> Option.of(group.id().toString(),
-                        group.code() + " - " + group.name()))
-                .toList();
+        List<Option> groupOptions = List.of();
+        long totalItems;
 
-        PeopleView view = new PeopleView(studentRows, teacherRows, Web.param(request, "q"),
+        if ("teachers".equals(section))
+        {
+            PageResult<TeacherProfile> result = peopleService.pageTeachers(query,
+                    includeInactive, page, PAGE_SIZE);
+            teacherRows = result.items().stream()
+                    .flatMap(teacher -> peopleService.findById(teacher.personId()).stream()
+                            .map(person -> new TeacherRow(teacher.personId(), person.firstName(),
+                                    person.lastName(), person.email(), teacher.academicRank(),
+                                    person.active())))
+                    .toList();
+            totalItems = result.totalItems();
+        }
+        else
+        {
+            PageResult<StudentProfile> result = peopleService.pageStudents(query,
+                    includeInactive, page, PAGE_SIZE);
+            studentRows = result.items().stream()
+                    .flatMap(student -> peopleService.findById(student.personId()).stream()
+                            .map(person -> new PersonRow(student.personId(),
+                                    (person.firstName() + " " + person.lastName()).trim(),
+                                    person.email(), student.registrationNumber(),
+                                    person.active())))
+                    .toList();
+            totalItems = result.totalItems();
+
+            for (StudentProfile student : result.items())
+            {
+                String codes = groupEnrollmentService.listByStudent(student.personId()).stream()
+                        .map(GroupEnrollment::groupId)
+                        .map(studentGroupService::findById)
+                        .flatMap(Optional::stream)
+                        .map(StudentGroup::code)
+                        .sorted()
+                        .collect(Collectors.joining(", "));
+                if (!codes.isEmpty())
+                {
+                    studentGroups.put(student.personId(), codes);
+                }
+            }
+            groupOptions = studentGroupService.listAll().stream()
+                    .filter(StudentGroup::active)
+                    .map(group -> Option.of(group.id().toString(),
+                            group.code() + " - " + group.name()))
+                    .toList();
+        }
+
+        PeopleView view = new PeopleView(studentRows, teacherRows, query,
                 section, includeInactive,
                 Web.canWrite(request, authorizationService, RoleCatalog.PEOPLE_WRITE),
-                form, errors, studentGroups, groupOptions);
+                form, errors, studentGroups, groupOptions, page, PAGE_SIZE, totalItems);
 
         Views.render(request, response, view);
+    }
+
+    private static int pageNumber(HttpServletRequest request)
+    {
+        try
+        {
+            int page = Integer.parseInt(Web.param(request, "p"));
+            return page < 1 ? 1 : Math.min(page, 100_000);
+        }
+        catch (NumberFormatException exception)
+        {
+            return 1;
+        }
     }
 
     private void enrollGroup(HttpServletRequest request, HttpServletResponse response)

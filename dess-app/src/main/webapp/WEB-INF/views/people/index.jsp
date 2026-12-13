@@ -45,6 +45,10 @@
         </div>
 
         <c:choose>
+            <c:when test="${page.beyondEnd}">
+                <c:set var="emptyState" value="${page.pageEmpty}"/>
+                <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
+            </c:when>
             <c:when test="${empty page.students}">
                 <c:set var="emptyState" value="${page.studentsEmpty}"/>
                 <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
@@ -140,6 +144,10 @@
                 </div>
             </c:otherwise>
         </c:choose>
+
+        <c:if test="${page.showPagination}">
+            <%@ include file="/WEB-INF/views/components/pagination.jspf" %>
+        </c:if>
     </section>
 
     <c:if test="${canWrite}">
@@ -250,6 +258,10 @@
         </div>
 
         <c:choose>
+            <c:when test="${page.beyondEnd}">
+                <c:set var="emptyState" value="${page.pageEmpty}"/>
+                <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
+            </c:when>
             <c:when test="${empty page.teachers}">
                 <c:set var="emptyState" value="${page.teachersEmpty}"/>
                 <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
@@ -319,6 +331,10 @@
                 </div>
             </c:otherwise>
         </c:choose>
+
+        <c:if test="${page.showPagination}">
+            <%@ include file="/WEB-INF/views/components/pagination.jspf" %>
+        </c:if>
     </section>
 
     <c:if test="${canWrite}">
