@@ -3,7 +3,6 @@ package com.dess.assessment.application.impl;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +19,7 @@ import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.domain.SeatAssignment;
 import com.dess.people.application.PeopleService;
+import com.dess.scheduling.application.BookingConflictMessage;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
@@ -28,6 +28,7 @@ import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.ResourceRef;
 import com.dess.scheduling.domain.ResourceType;
+import com.dess.scheduling.domain.Room;
 
 /**
  * @brief Application service of the assessment module.
@@ -39,8 +40,6 @@ import com.dess.scheduling.domain.ResourceType;
 @Transactional
 public class ExamSessionServiceImpl implements ExamSessionService
 {
-    private static final DateTimeFormatter MOMENT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
     private final ExamSessionRepository repository;
     private final BookingService bookingService;
     private final RoomService roomService;
@@ -232,18 +231,23 @@ public class ExamSessionServiceImpl implements ExamSessionService
                         Stream.of(ResourceRef.room(session.roomId())),
                         invigilatorPersonIds.stream().map(ResourceRef::personId))
                 .toList();
+        String roomLabel = BookingConflictMessage.roomLabel(
+                roomService.findById(session.roomId()).map(Room::code).orElse(null));
 
-        for (ResourceRef resource : resources)
+        for (int index = 0; index < resources.size(); index++)
         {
+            ResourceRef resource = resources.get(index);
             Booking conflict = findConflict(resource, session.startsAt(), session.endsAt());
 
             if (conflict != null)
             {
-                throw new ExamSessionConflictException(
-                        describe(resource) + " is already booked from "
-                        + MOMENT.format(conflict.startsAt().withOffsetSameInstant(ZoneOffset.UTC))
-                        + " to " + MOMENT.format(conflict.endsAt().withOffsetSameInstant(ZoneOffset.UTC))
-                        + " UTC by " + conflict.ownerType() + ".");
+                String label = index == 0
+                        ? roomLabel
+                        : BookingConflictMessage.teacherLabel(
+                                invigilatorPersonIds.get(index - 1));
+                throw new ExamSessionConflictException(BookingConflictMessage.describe(
+                        label, conflict.startsAt(), conflict.endsAt(),
+                        conflict.ownerType()));
             }
         }
 
@@ -338,15 +342,5 @@ public class ExamSessionServiceImpl implements ExamSessionService
                                 && slot.endsAt().isAfter(startsAt)))
                 .findFirst()
                 .orElse(null);
-    }
-
-    private String describe(ResourceRef resource)
-    {
-        return switch (resource.type())
-        {
-            case ROOM -> "the room";
-            case PERSON -> "an invigilator";
-            case STUDENT_GROUP -> "the student group";
-        };
     }
 }

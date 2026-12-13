@@ -3,7 +3,6 @@ package com.dess.academic.application.impl;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -27,6 +26,7 @@ import com.dess.academic.domain.TeachingSession;
 import com.dess.academic.exception.CourseOfferingNotFoundException;
 import com.dess.academic.exception.TeachingSessionConflictException;
 import com.dess.academic.exception.TeachingSessionNotFoundException;
+import com.dess.scheduling.application.BookingConflictMessage;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
@@ -34,7 +34,6 @@ import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.ResourceRef;
-import com.dess.scheduling.domain.ResourceType;
 import com.dess.scheduling.domain.Room;
 
 /**
@@ -53,9 +52,6 @@ import com.dess.scheduling.domain.Room;
 @Transactional
 public class TeachingSessionServiceImpl implements TeachingSessionService
 {
-    private static final DateTimeFormatter MOMENT =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-
     private final TeachingSessionRepository repository;
     private final CourseOfferingRepository offerings;
     private final TeachingAssignmentRepository assignments;
@@ -109,12 +105,14 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
                 command.startsAt(), command.endsAt(), command.createdBy(),
                 command.patternId());
 
-        requireAvailable("room " + room.code(), ResourceRef.room(room.id()),
-                session.startsAt(), session.endsAt());
-        teachers.forEach(teacher -> requireAvailable("teacher " + teacher.teacherPersonId(),
+        requireAvailable(BookingConflictMessage.roomLabel(room.code()),
+                ResourceRef.room(room.id()), session.startsAt(), session.endsAt());
+        teachers.forEach(teacher -> requireAvailable(
+                BookingConflictMessage.teacherLabel(teacher.teacherPersonId()),
                 ResourceRef.personId(teacher.teacherPersonId()),
                 session.startsAt(), session.endsAt()));
-        groups.forEach(group -> requireAvailable("student group " + group.code(),
+        groups.forEach(group -> requireAvailable(
+                BookingConflictMessage.studentGroupLabel(group.code()),
                 ResourceRef.studentGroup(group.id()), session.startsAt(), session.endsAt()));
 
         bookingService.create(new BookingRequest(BookingService.TEACHING_SESSION_OWNER,
@@ -179,12 +177,14 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
 
         // Ignore the session's current booking: it is released only after every
         // target resource is known to be free, so a conflict keeps it active.
-        requireAvailable("room " + room.code(), ResourceRef.room(room.id()),
-                moved.startsAt(), moved.endsAt(), session.id());
-        teachers.forEach(teacher -> requireAvailable("teacher " + teacher.teacherPersonId(),
+        requireAvailable(BookingConflictMessage.roomLabel(room.code()),
+                ResourceRef.room(room.id()), moved.startsAt(), moved.endsAt(), session.id());
+        teachers.forEach(teacher -> requireAvailable(
+                BookingConflictMessage.teacherLabel(teacher.teacherPersonId()),
                 ResourceRef.personId(teacher.teacherPersonId()),
                 moved.startsAt(), moved.endsAt(), session.id()));
-        groups.forEach(group -> requireAvailable("student group " + group.code(),
+        groups.forEach(group -> requireAvailable(
+                BookingConflictMessage.studentGroupLabel(group.code()),
                 ResourceRef.studentGroup(group.id()), moved.startsAt(), moved.endsAt(),
                 session.id()));
 
@@ -279,8 +279,9 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
 
     /**
      * Rejects a resource that an active booking already holds for an
-     * overlapping half-open range. The message names the resource, so the
-     * caller learns which room, teacher or group is busy.
+     * overlapping half-open range. The shared {@link BookingConflictMessage}
+     * names the resource, so the caller learns which room, teacher or group
+     * is busy with the same wording the exam sessions use.
      */
     private void requireAvailable(String label, ResourceRef resource,
                                   OffsetDateTime startsAt, OffsetDateTime endsAt)
@@ -299,11 +300,8 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
         Booking conflict = findConflict(resource, startsAt, endsAt, ignoredSessionId);
         if (conflict != null)
         {
-            throw new TeachingSessionConflictException(label + " is already booked from "
-                    + MOMENT.format(conflict.startsAt().withOffsetSameInstant(ZoneOffset.UTC))
-                    + " to "
-                    + MOMENT.format(conflict.endsAt().withOffsetSameInstant(ZoneOffset.UTC))
-                    + " UTC by " + conflict.ownerType() + ".");
+            throw new TeachingSessionConflictException(BookingConflictMessage.describe(
+                    label, conflict.startsAt(), conflict.endsAt(), conflict.ownerType()));
         }
     }
 

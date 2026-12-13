@@ -73,8 +73,9 @@ service validates the reservation.
   date in `conflicts`, so the rest of the term is still generated.
   `cancelOccurrence` cancels the matching session only; the pattern stays stored.
 
-A conflict message names the clashing resource and the owner that holds it, for
-example:
+A conflict message names the clashing resource and the owner that holds it. The
+sentence is built by `BookingConflictMessage`, shared with the exam sessions, so
+both modules explain a conflict the same way, for example:
 
 ```text
 teacher 7 is already booked from 2026-11-23 08:00 to 2026-11-23 10:00 UTC by SESSION.
