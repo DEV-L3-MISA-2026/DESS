@@ -102,6 +102,12 @@ archives a version. It also lists the enrollments of the selected version and
 enrolls a student in an active version. Every write goes through the academic
 application services; the page never changes a status or an enrollment itself.
 
+The same page shows the curriculum of the selected version: its modules (courses)
+with their credits, the prerequisites of each course, the credit total and the
+declared minimum and maximum. An administrator can add or remove a module and
+change the credit range. The academic service refuses a change that would move
+the total outside the declared range and the page shows the localized reason.
+
 ## 5. Scheduling — teaching timetable
 
 ### Purpose

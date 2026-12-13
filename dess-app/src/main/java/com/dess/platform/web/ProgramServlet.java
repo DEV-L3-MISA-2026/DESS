@@ -1,11 +1,18 @@
 package com.dess.platform.web;
 
+import com.dess.academic.application.AddProgramVersionModuleCommand;
+import com.dess.academic.application.CoursePrerequisiteService;
+import com.dess.academic.application.CourseService;
 import com.dess.academic.application.CreateProgramVersionCommand;
 import com.dess.academic.application.EnrollStudentCommand;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.application.ProgramService;
+import com.dess.academic.application.ProgramVersionCurriculumService;
+import com.dess.academic.application.ProgramVersionModuleView;
+import com.dess.academic.application.SetProgramVersionCreditRangeCommand;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
+import com.dess.academic.domain.Course;
 import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.exception.AcademicException;
@@ -15,6 +22,7 @@ import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ProgramDetailView;
 import com.dess.platform.web.view.ProgramEnrollmentRow;
+import com.dess.platform.web.view.ProgramModuleRow;
 import com.dess.platform.web.view.ProgramVersionRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
@@ -28,13 +36,17 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * Program detail page: versions, their status and the students enrolled in a
@@ -53,6 +65,15 @@ public class ProgramServlet extends HttpServlet
 
     @Inject
     private ProgramEnrollmentService enrollmentService;
+
+    @Inject
+    private ProgramVersionCurriculumService curriculumService;
+
+    @Inject
+    private CourseService courseService;
+
+    @Inject
+    private CoursePrerequisiteService prerequisiteService;
 
     @Inject
     private PeopleService peopleService;
@@ -84,7 +105,9 @@ public class ProgramServlet extends HttpServlet
             return;
         }
         render(request, response, programId, versionId,
-                Web.form(), Map.of(), Web.form(), Map.of(), HttpServletResponse.SC_OK);
+                Web.form(), Map.of(), Web.form(), Map.of(),
+                Web.form(), Map.of(), Web.form(), Map.of(),
+                HttpServletResponse.SC_OK);
     }
 
     @Override
@@ -108,6 +131,9 @@ public class ProgramServlet extends HttpServlet
                 case "createVersion" -> createVersion(request, response, programId);
                 case "activateVersion" -> changeVersionStatus(request, response, programId, true);
                 case "archiveVersion" -> changeVersionStatus(request, response, programId, false);
+                case "setCreditRange" -> setCreditRange(request, response, programId);
+                case "addModule" -> addModule(request, response, programId);
+                case "removeModule" -> removeModule(request, response, programId);
                 case "enroll" -> enroll(request, response, programId);
                 default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                         Messages.get("error.unknownAction"));
@@ -229,6 +255,104 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    private void setCreditRange(HttpServletRequest request, HttpServletResponse response,
+                                long programId) throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "versionId", "minCredits", "maxCredits");
+        Map<String, String> errors = Web.errors();
+        long versionId = requiredVersionId(request);
+        String action = "setCreditRange";
+
+        Integer minCredits = parseCredits(form.get("minCredits"), "minCredits",
+                errors, "academic.enterMinCredits", true);
+        Integer maxCredits = parseCredits(form.get("maxCredits"), "maxCredits",
+                errors, "academic.invalidMaxCredits", false);
+        if (minCredits != null && maxCredits != null && maxCredits < minCredits)
+        {
+            errors.put("maxCredits", Messages.get("academic.maxBelowMin"));
+        }
+
+        if (!errors.isEmpty())
+        {
+            renderError(request, response, programId, versionId, action, form, errors);
+            return;
+        }
+
+        try
+        {
+            curriculumService.setCreditRange(new SetProgramVersionCreditRangeCommand(
+                    versionId, minCredits, maxCredits));
+            Web.flash(request, "success", Messages.get("academic.creditRangeSaved"));
+            Web.redirect(request, response, LIST_PATH + "/programs?programId=" + programId
+                    + "&versionId=" + versionId);
+        }
+        catch (AcademicException | IllegalArgumentException exception)
+        {
+            errors.put("form", ErrorMessages.of(exception));
+            renderError(request, response, programId, versionId, action, form, errors);
+        }
+    }
+
+    private void addModule(HttpServletRequest request, HttpServletResponse response,
+                           long programId) throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "versionId", "courseId", "credits");
+        Map<String, String> errors = Web.errors();
+        long versionId = requiredVersionId(request);
+        String action = "addModule";
+
+        UUID courseId = parseCourseId(form.get("courseId"), errors);
+        Integer credits = parseCredits(form.get("credits"), "credits",
+                errors, "academic.enterModuleCredits", true);
+
+        if (!errors.isEmpty())
+        {
+            renderError(request, response, programId, versionId, action, form, errors);
+            return;
+        }
+
+        try
+        {
+            ProgramVersionModuleView module = curriculumService.addModule(
+                    new AddProgramVersionModuleCommand(versionId, courseId, credits));
+            Web.flash(request, "success",
+                    Messages.get("academic.moduleAdded", module.courseCode()));
+            Web.redirect(request, response, LIST_PATH + "/programs?programId=" + programId
+                    + "&versionId=" + versionId);
+        }
+        catch (AcademicException | IllegalArgumentException exception)
+        {
+            errors.put("form", ErrorMessages.of(exception));
+            renderError(request, response, programId, versionId, action, form, errors);
+        }
+    }
+
+    private void removeModule(HttpServletRequest request, HttpServletResponse response,
+                              long programId) throws ServletException, IOException
+    {
+        long versionId = requiredVersionId(request);
+        Map<String, String> errors = Web.errors();
+        UUID courseId = parseCourseId(Web.param(request, "courseId"), errors);
+        if (courseId == null)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            return;
+        }
+
+        try
+        {
+            curriculumService.removeModule(versionId, courseId);
+            Web.flash(request, "success", Messages.get("academic.moduleRemoved"));
+        }
+        catch (AcademicException | IllegalArgumentException exception)
+        {
+            Web.flash(request, "error", ErrorMessages.of(exception));
+        }
+
+        Web.redirect(request, response, LIST_PATH + "/programs?programId=" + programId
+                + "&versionId=" + versionId);
+    }
+
     private void renderError(HttpServletRequest request, HttpServletResponse response,
                              long programId, Long versionId, String action,
                              Map<String, String> form, Map<String, String> errors)
@@ -236,10 +360,15 @@ public class ProgramServlet extends HttpServlet
     {
         Map<String, String> versionForm = "createVersion".equals(action) ? form : Web.form();
         Map<String, String> versionErrors = "createVersion".equals(action) ? errors : Map.of();
+        Map<String, String> creditForm = "setCreditRange".equals(action) ? form : Web.form();
+        Map<String, String> creditErrors = "setCreditRange".equals(action) ? errors : Map.of();
+        Map<String, String> moduleForm = "addModule".equals(action) ? form : Web.form();
+        Map<String, String> moduleErrors = "addModule".equals(action) ? errors : Map.of();
         Map<String, String> enrollForm = "enroll".equals(action) ? form : Web.form();
         Map<String, String> enrollErrors = "enroll".equals(action) ? errors : Map.of();
 
-        if ("enroll".equals(action))
+        if ("enroll".equals(action) || "setCreditRange".equals(action)
+                || "addModule".equals(action))
         {
             Long parsed = versionId;
             if (parsed == null)
@@ -250,13 +379,16 @@ public class ProgramServlet extends HttpServlet
         }
 
         render(request, response, programId, versionId,
-                versionForm, versionErrors, enrollForm, enrollErrors,
+                versionForm, versionErrors, creditForm, creditErrors,
+                moduleForm, moduleErrors, enrollForm, enrollErrors,
                 HttpServletResponse.SC_BAD_REQUEST);
     }
 
     private void render(HttpServletRequest request, HttpServletResponse response,
                         long programId, Long versionId,
                         Map<String, String> versionForm, Map<String, String> versionErrors,
+                        Map<String, String> creditForm, Map<String, String> creditErrors,
+                        Map<String, String> moduleForm, Map<String, String> moduleErrors,
                         Map<String, String> enrollForm, Map<String, String> enrollErrors,
                         int status) throws ServletException, IOException
     {
@@ -296,6 +428,30 @@ public class ProgramServlet extends HttpServlet
                         openVersionId != null && version.id().equals(openVersionId)))
                 .toList();
 
+        ProgramVersionRow selectedRow = versionRows.stream()
+                .filter(ProgramVersionRow::isSelected).findFirst().orElse(null);
+        List<ProgramVersionModuleView> storedModules = selectedVersion == null ? List.of()
+                : curriculumService.listModules(selectedVersion.id());
+        long totalCredits = selectedVersion == null ? 0
+                : curriculumService.totalCredits(selectedVersion.id());
+        List<ProgramModuleRow> moduleRows = storedModules.stream()
+                .map(module -> new ProgramModuleRow(module.courseId(), module.courseCode(),
+                        module.courseTitle(), module.credits(),
+                        prerequisites(module.courseId())))
+                .toList();
+        Set<UUID> attached = new HashSet<>();
+        for (ProgramVersionModuleView module : storedModules)
+        {
+            attached.add(module.courseId());
+        }
+        List<Option> courseOptions = courseService.list().stream()
+                .filter(Course::active)
+                .filter(course -> !attached.contains(course.id()))
+                .map(course -> Option.of(course.id().toString(),
+                        course.code() + " — " + course.title()))
+                .sorted(Comparator.comparing(Option::getLabel))
+                .toList();
+
         List<ProgramEnrollment> storedEnrollments = selectedVersion == null ? List.of()
                 : enrollmentService.listByProgramVersion(selectedVersion.id());
         Map<Long, StudentProfile> profiles = new HashMap<>();
@@ -329,11 +485,11 @@ public class ProgramServlet extends HttpServlet
 
         ProgramDetailView view = new ProgramDetailView(programId, program.code(),
                 program.name(), program.status() == AcademicProgramStatus.ACTIVE,
-                versionRows, versionRows.stream()
-                        .filter(ProgramVersionRow::isSelected).findFirst().orElse(null),
-                enrollmentRows, studentOptions,
+                versionRows, selectedRow, moduleRows, totalCredits,
+                enrollmentRows, studentOptions, courseOptions,
                 Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
-                versionForm, versionErrors, enrollForm, enrollErrors);
+                versionForm, versionErrors, creditForm, creditErrors,
+                moduleForm, moduleErrors, enrollForm, enrollErrors);
 
         response.setStatus(status);
         Views.render(request, response, view);
@@ -408,6 +564,52 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    private UUID parseCourseId(String value, Map<String, String> errors)
+    {
+        if (value == null || value.isBlank())
+        {
+            errors.put("courseId", Messages.get("academic.chooseCourse"));
+            return null;
+        }
+        try
+        {
+            return UUID.fromString(value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("courseId", Messages.get("academic.chooseCourse"));
+            return null;
+        }
+    }
+
+    private Integer parseCredits(String value, String field, Map<String, String> errors,
+                                 String messageKey, boolean required)
+    {
+        if (value == null || value.isBlank())
+        {
+            if (required)
+            {
+                errors.put(field, Messages.get(messageKey));
+            }
+            return null;
+        }
+        try
+        {
+            int credits = Integer.parseInt(value);
+            if (credits < 0 || (required && credits == 0))
+            {
+                errors.put(field, Messages.get(messageKey));
+                return null;
+            }
+            return credits;
+        }
+        catch (NumberFormatException exception)
+        {
+            errors.put(field, Messages.get(messageKey));
+            return null;
+        }
+    }
+
     private Long parseLongQuietly(String value)
     {
         try
@@ -418,6 +620,20 @@ public class ProgramServlet extends HttpServlet
         {
             return null;
         }
+    }
+
+    private List<String> prerequisites(UUID courseId)
+    {
+        return prerequisiteService.listForCourse(courseId).stream()
+                .map(prerequisite -> Messages.get("academic.prerequisiteWithGrade",
+                        prerequisite.requiredCourseCode(),
+                        formatGrade(prerequisite.minimumGrade())))
+                .toList();
+    }
+
+    private static String formatGrade(BigDecimal grade)
+    {
+        return grade.stripTrailingZeros().toPlainString();
     }
 
     private String studentName(long studentId)

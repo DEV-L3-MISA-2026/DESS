@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,8 +22,10 @@ class ProgramDetailViewTest
     private static ProgramDetailView view(ProgramVersionRow selected)
     {
         return new ProgramDetailView(10L, "LICENCE", "Licence 3", true,
-                List.of(selected), selected, List.of(), List.of(),
-                true, Map.of(), Map.of(), Map.of(), Map.of());
+                List.of(selected), selected, List.of(), 0L, List.of(),
+                List.of(), List.of(), true,
+                Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of(), Map.of(), Map.of(), Map.of());
     }
 
     @Test
@@ -60,7 +63,46 @@ class ProgramDetailViewTest
 
         assertFalse(archived.isActivatable());
         assertFalse(archived.isArchivable());
+        assertFalse(view(archived).isCanManageCurriculum());
         assertEquals("2025-06-30", archived.getEffectiveToLabel());
         assertEquals("Archived", archived.getStatusBadge().getLabel());
+    }
+
+    @Test
+    void theCurriculumShowsCreditsAndPrerequisites()
+    {
+        ProgramVersionRow active = activeVersion();
+        ProgramModuleRow module = new ProgramModuleRow(UUID.randomUUID(), "CS101",
+                "Algorithms", 6, List.of("MA101 (minimum 10)"));
+        ProgramDetailView view = new ProgramDetailView(10L, "LICENCE", "Licence 3", true,
+                List.of(active), active, List.of(module), 6L, List.of(),
+                List.of(), List.of(), true,
+                Map.of(), Map.of(), Map.of(), Map.of(),
+                Map.of(), Map.of(), Map.of(), Map.of());
+
+        assertEquals("Total credits: 6", view.getTotalCreditsLabel());
+        assertEquals("1 module.", view.getModuleCountLabel());
+        assertEquals("Curriculum of version 2026", view.getCurriculumTitle());
+        assertEquals("Declared range: 0 – 120", view.getDeclaredRangeLabel());
+        assertEquals("Enrollments in version 2026", view.getEnrollmentsTitle());
+        assertTrue(view.getModules().get(0).isHasPrerequisites());
+        assertTrue(view.isCanManageCurriculum());
+        assertEquals("0", view.getCreditMinValue());
+        assertEquals("120", view.getCreditMaxValue());
+    }
+
+    @Test
+    void submittedCreditValuesWinOverTheStoredRange()
+    {
+        ProgramDetailView view = new ProgramDetailView(10L, "LICENCE", "Licence 3", true,
+                List.of(activeVersion()), activeVersion(), List.of(), 0L, List.of(),
+                List.of(), List.of(), true,
+                Map.of(), Map.of(),
+                Map.of("minCredits", "30", "maxCredits", "90"), Map.of("maxCredits", "bad"),
+                Map.of(), Map.of(), Map.of(), Map.of());
+
+        assertEquals("30", view.getCreditMinValue());
+        assertEquals("90", view.getCreditMaxValue());
+        assertEquals("bad", view.getCreditErrors().get("maxCredits"));
     }
 }
