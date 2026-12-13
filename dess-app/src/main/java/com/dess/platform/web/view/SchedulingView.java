@@ -27,6 +27,7 @@ public final class SchedulingView implements PageView {
     private final String selectedRoomId;
     private final String selectedRoomLabel;
     private final List<OfferingRow> offerings;
+    private final AvailabilityNavigation availabilityNavigation;
 
     /**
      * @param rooms      rooms
@@ -40,7 +41,8 @@ public final class SchedulingView implements PageView {
             String section, List<TreeNode> classes, String selectedGroup, List<TimetableDay> timetableDays,
             String treeHtml, String selectionTitle, List<TreeNode> selection,
             List<RoomCalendarDay> roomCalendar, String availabilityRange, boolean noRoomAvailable,
-            String selectedRoomId, String selectedRoomLabel, List<OfferingRow> offerings) {
+            String selectedRoomId, String selectedRoomLabel, List<OfferingRow> offerings,
+            AvailabilityNavigation availabilityNavigation) {
         this.chrome = PageChrome.builder(Messages.get("scheduling.title"),
                         Messages.get("scheduling.context"), "scheduling",
                         "/WEB-INF/views/scheduling/index.jsp")
@@ -71,6 +73,7 @@ public final class SchedulingView implements PageView {
         this.selectedRoomId = selectedRoomId;
         this.selectedRoomLabel = selectedRoomLabel;
         this.offerings = List.copyOf(offerings);
+        this.availabilityNavigation = availabilityNavigation;
     }
 
     @Override
@@ -160,5 +163,9 @@ public final class SchedulingView implements PageView {
 
     public List<OfferingRow> getOfferings() {
         return offerings;
+    }
+
+    public AvailabilityNavigation getAvailabilityNavigation() {
+        return availabilityNavigation;
     }
 }

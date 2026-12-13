@@ -63,12 +63,13 @@
             </c:when>
             <c:otherwise>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='scheduling.roomsLabel'/>">
-                    <table>
+                    <table class="table-stack">
                         <thead>
                             <tr>
                                 <th scope="col"><fmt:message key="scheduling.code"/></th>
                                 <th scope="col"><fmt:message key="scheduling.name"/></th>
                                 <th scope="col"><fmt:message key="scheduling.capacity"/></th>
+                                <th scope="col"><fmt:message key="scheduling.nextBookings"/></th>
                                 <th scope="col"><fmt:message key="scheduling.status"/></th>
                                 <c:if test="${canWrite}">
                                     <th scope="col"><fmt:message key="scheduling.actions"/></th>
@@ -78,18 +79,43 @@
                         <tbody>
                             <c:forEach var="room" items="${page.rooms}">
                                 <tr>
-                                    <td class="mono">
+                                    <td class="mono" data-label="<fmt:message key='scheduling.code'/>">
                                         <c:out value="${room.code}" />
                                     </td>
-                                    <td>
+                                    <td data-label="<fmt:message key='scheduling.name'/>">
                                         <c:out value="${room.name}" />
                                     </td>
-                                    <td>
+                                    <td data-label="<fmt:message key='scheduling.capacity'/>">
                                         <c:out value="${room.capacity}" />
                                     </td>
-                                    <td>${room.active ? 'Active' : 'Inactive'}</td>
+                                    <td data-label="<fmt:message key='scheduling.nextBookings'/>">
+                                        <c:choose>
+                                            <c:when test="${empty room.upcoming}">
+                                                <span class="muted"><fmt:message key="scheduling.noUpcomingBookings"/></span>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <ul class="upcoming-list">
+                                                    <c:forEach var="next" items="${room.upcoming}">
+                                                        <li>
+                                                            <span class="upcoming-time mono"><c:out value="${next.timeLabel}"/></span>
+                                                            <span class="upcoming-detail"><c:out value="${next.detailLabel}"/></span>
+                                                            <c:if test="${next.inProgress}">
+                                                                <span class="badge info"><fmt:message key="scheduling.inProgress"/></span>
+                                                            </c:if>
+                                                        </li>
+                                                    </c:forEach>
+                                                </ul>
+                                            </c:otherwise>
+                                        </c:choose>
+                                    </td>
+                                    <td data-label="<fmt:message key='scheduling.status'/>">
+                                        <c:choose>
+                                            <c:when test="${room.active}"><fmt:message key="scheduling.active"/></c:when>
+                                            <c:otherwise><fmt:message key="scheduling.inactive"/></c:otherwise>
+                                        </c:choose>
+                                    </td>
                                     <c:if test="${canWrite}">
-                                        <td>
+                                        <td data-label="<fmt:message key='scheduling.actions'/>">
                                             <c:if test="${room.active}">
                                                 <form method="post" action="${ctx}/app/scheduling"
                                                     class="inline-form">
@@ -233,14 +259,37 @@
                                 Room
                                 <c:out value="${page.selectedRoomLabel}" /> —
                             </c:if>
-                            Current week, Monday to Saturday. Times are in UTC.
+                            <fmt:message key="scheduling.weekOf"/>
+                            <c:out value="${page.availabilityNavigation.weekLabel}" />.
+                            <fmt:message key="scheduling.selectedDay"/>
+                            <c:out value="${page.availabilityNavigation.selectedDayLabel}" />.
+                            <fmt:message key="scheduling.timesAreUtc"/>
                         </c:otherwise>
                     </c:choose>
                 </p>
             </div>
         </div>
 
-        <nav class="room-picker" aria-label="Choose a room">
+        <div class="availability-nav">
+            <a class="btn btn-ghost" href="${ctx}/app/scheduling${page.availabilityNavigation.previousDayUrl}">&larr; <fmt:message key="scheduling.previousDay"/></a>
+            <form method="get" action="${ctx}/app/scheduling" class="form-row availability-day-form">
+                <input type="hidden" name="section" value="availability">
+                <c:if test="${not empty page.selectedRoomId}">
+                    <input type="hidden" name="room" value="${page.selectedRoomId}">
+                </c:if>
+                <div class="field">
+                    <label for="availabilityDay"><fmt:message key="scheduling.selectedDay"/></label>
+                    <input id="availabilityDay" name="day" type="date"
+                        value="${page.availabilityNavigation.selectedDayIso}">
+                </div>
+                <div class="form-actions compact">
+                    <button class="btn btn-sm" type="submit"><fmt:message key="scheduling.showDay"/></button>
+                </div>
+            </form>
+            <a class="btn btn-ghost" href="${ctx}/app/scheduling${page.availabilityNavigation.nextDayUrl}"><fmt:message key="scheduling.nextDay"/> &rarr;</a>
+        </div>
+
+        <nav class="room-picker" aria-label="<fmt:message key='scheduling.chooseRoom'/>">
             <a class="room-chip${empty page.selectedRoomId ? ' room-chip-active' : ''}"
                 href="${ctx}/app/scheduling?section=availability">All rooms</a>
             <c:forEach var="room" items="${page.rooms}">
@@ -267,7 +316,7 @@
                     </c:forEach>
                 </div>
                 <c:forEach var="day" items="${page.roomCalendar}">
-                    <div class="cal-day">
+                    <div class="cal-day${day.selected ? ' cal-day-selected' : ''}">
                         <h3 class="cal-day-title">
                             <c:out value="${day.label}" />
                         </h3>
@@ -301,6 +350,33 @@
                     </div>
                 </c:forEach>
             </div>
+        </div>
+
+        <div class="cal-list">
+            <c:forEach var="day" items="${page.roomCalendar}">
+                <section class="cal-list-day${day.selected ? ' cal-list-day-selected' : ''}">
+                    <h3 class="cal-list-title"><c:out value="${day.label}"/></h3>
+                    <c:choose>
+                        <c:when test="${empty day.blocks}">
+                            <p class="muted"><fmt:message key="scheduling.noBookingThatDay"/></p>
+                        </c:when>
+                        <c:otherwise>
+                            <ul class="cal-list-items">
+                                <c:forEach var="block" items="${day.blocks}">
+                                    <li>
+                                        <span class="mono"><c:out value="${block.timeLabel}"/></span>
+                                        <span><c:out value="${block.roomLabel}"/></span>
+                                        <span><c:out value="${block.occupantLabel}"/></span>
+                                        <c:if test="${not empty block.courseLabel}">
+                                            <span class="muted"><c:out value="${block.courseLabel}"/></span>
+                                        </c:if>
+                                    </li>
+                                </c:forEach>
+                            </ul>
+                        </c:otherwise>
+                    </c:choose>
+                </section>
+            </c:forEach>
         </div>
 
         <form method="post" action="${ctx}/app/scheduling" class="form-row">

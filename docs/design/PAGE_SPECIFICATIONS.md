@@ -134,12 +134,16 @@ Fields:
 Check room, teacher, and group overlap. Explain each conflict clearly. A failed validation must not create a confirmed booking.
 
 ### Implementation status
-The page manages rooms and shows a read-only booking list. Selecting a class
-shows its current Monday-to-Saturday teaching sessions with course code and
-title, UTC time range, room and cancellation status. The room availability
-calendar and group perspective are available; teacher perspective, timetable
-filters and a session create/edit form remain roadmap work. Exam sessions
-continue to reserve rooms through the scheduling service.
+The rooms list shows each room with its next active bookings (time, course or
+class, and an explicit "in progress" label) and becomes a labelled stacked list
+on small screens. The availability section names the selected room and day,
+offers previous/next day links and a date picker, highlights the selected day in
+the Monday-to-Saturday calendar and replaces the calendar with a readable list
+at 375 px. Selecting a class shows its current teaching sessions with course
+code and title, UTC time range, room and cancellation status. The group
+perspective is available; teacher perspective, timetable filters and a session
+create/edit form remain roadmap work. Exam sessions continue to reserve rooms
+through the scheduling service.
 
 ## 6. Examinations
 
