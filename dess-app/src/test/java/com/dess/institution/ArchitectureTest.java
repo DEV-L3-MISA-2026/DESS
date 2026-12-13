@@ -466,4 +466,69 @@ class ArchitectureTest
             }
         }
     }
+
+    /**
+     * @brief scheduling et security gardent leur domaine sans dépendance technique.
+     */
+    @Test
+    void schedulingAndSecurityDomainsHaveNoTechnicalDependencies() throws IOException
+    {
+        for (String module : List.of("scheduling", "security"))
+        {
+            for (Path source : moduleSources(module))
+            {
+                if (!source.toString().contains("/domain/")) continue;
+                for (String line : Files.readAllLines(source))
+                {
+                    String trimmed = line.trim();
+                    assertFalse(trimmed.startsWith("import jakarta.persistence"), source + " imports JPA");
+                    assertFalse(trimmed.startsWith("import jakarta.ws.rs"), source + " imports REST");
+                    assertFalse(trimmed.startsWith("import jakarta.servlet"), source + " imports Servlet");
+                    assertFalse(trimmed.contains("com.dess." + module + ".infrastructure"),
+                            source + " depends on infrastructure");
+                }
+            }
+        }
+    }
+
+    /**
+     * @brief people, scheduling et security gardent JPA dans l'infrastructure.
+     *
+     * <p>Les producers CDI de scheduling sont de la configuration technique, comme
+     * dans assessment, donc {@code /cdi/} est toléré. Les annotations
+     * {@code @Transactional} restent dans {@code application/impl} ou
+     * l'infrastructure.</p>
+     */
+    @Test
+    void otherModulesKeepPersistenceInInfrastructure() throws IOException
+    {
+        for (String module : List.of("people", "scheduling", "security"))
+        {
+            for (Path source : moduleSources(module))
+            {
+                boolean jpaAllowed = source.toString().contains("/" + module + "/infrastructure/")
+                        || source.toString().contains("/" + module + "/cdi/");
+                boolean transactionalAllowed = source.toString()
+                        .contains("/" + module + "/application/impl/")
+                        || source.toString().contains("/" + module + "/infrastructure/");
+
+                for (String line : Files.readAllLines(source))
+                {
+                    String trimmed = line.trim();
+
+                    if (trimmed.startsWith("import jakarta.persistence"))
+                    {
+                        assertTrue(jpaAllowed,
+                                source + " utilise JPA en dehors de l'infrastructure " + module);
+                    }
+                    if (trimmed.startsWith("@Transactional"))
+                    {
+                        assertTrue(transactionalAllowed,
+                                source + " utilise @Transactional hors de application/impl "
+                                        + "ou de l'infrastructure " + module);
+                    }
+                }
+            }
+        }
+    }
 }

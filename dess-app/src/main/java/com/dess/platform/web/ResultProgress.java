@@ -1,5 +1,7 @@
 package com.dess.platform.web;
 
+import com.dess.shared.i18n.Messages;
+
 /**
  * Result completion for one exam session, as shown on the results page.
  *
@@ -26,18 +28,19 @@ public record ResultProgress(String label, String tone)
 
         if (candidates == 0 && recorded == 0)
         {
-            return new ResultProgress("No candidate yet", "info");
+            return new ResultProgress(Messages.get("results.progress.noCandidate"), "info");
         }
         if (recorded == 0)
         {
-            return new ResultProgress("Not entered", "off");
+            return new ResultProgress(Messages.get("results.progress.notEntered"), "off");
         }
         if (recorded > candidates)
         {
-            return new ResultProgress(recorded + " recorded", "warn");
+            return new ResultProgress(Messages.get("results.progress.recorded", recorded),
+                    "warn");
         }
 
-        String label = recorded + " of " + candidates + " entered";
+        String label = Messages.get("results.progress.entered", recorded, candidates);
 
         return new ResultProgress(label, recorded == candidates ? "ok" : "warn");
     }

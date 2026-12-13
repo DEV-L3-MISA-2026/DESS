@@ -1,4 +1,4 @@
-package com.dess.people.application.infrastructure;
+package com.dess.people.infrastructure.persistence;
 
 import com.dess.people.application.spi.PersonRepository;
 import com.dess.people.domain.Person;

@@ -39,6 +39,7 @@ import com.dess.security.application.impl.AuthorizationServiceImpl;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
+import com.dess.shared.i18n.Messages;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -309,7 +310,8 @@ class AssessmentsServletTest
         AssessmentsView view = (AssessmentsView) attributes.get("page");
         assertNotNull(view);
         assertTrue(view.isEditDialogOpen());
-        assertTrue(view.getEditErrors().get("editMaximumScore").contains("18.50"));
+        assertEquals(Messages.get("assessments.maximumScoreBelowResult"),
+                view.getEditErrors().get("editMaximumScore"));
     }
 
     @Test

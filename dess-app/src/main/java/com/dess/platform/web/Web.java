@@ -2,6 +2,7 @@ package com.dess.platform.web;
 
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.web.SessionUser;
+import com.dess.shared.i18n.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
@@ -113,7 +114,7 @@ public final class Web
         if (!canWrite(request, authorization, permissionCode))
         {
             response.sendError(HttpServletResponse.SC_FORBIDDEN,
-                    "Your account cannot perform this action.");
+                    Messages.get("error.forbiddenAction"));
             return false;
         }
 
@@ -238,7 +239,7 @@ public final class Web
     {
         if (value == null || value.isBlank())
         {
-            errors.put(field, "Enter the " + label + " id.");
+            errors.put(field, Messages.get("validation.id." + label + ".required"));
             return null;
         }
 
@@ -248,7 +249,7 @@ public final class Web
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put(field, "Enter a valid " + label + " id.");
+            errors.put(field, Messages.get("validation.id." + label + ".invalid"));
             return null;
         }
     }

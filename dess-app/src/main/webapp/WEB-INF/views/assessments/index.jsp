@@ -6,50 +6,50 @@
 <section class="panel" aria-labelledby="assessments-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="assessments-title">Assessment definitions</h2>
+            <h2 class="section-title" id="assessments-title"><fmt:message key="assessments.listTitle"/></h2>
             <p class="panel-note"><c:out value="${page.countLabel}"/></p>
         </div>
         <c:if test="${canWrite}">
             <button class="btn" type="button" data-open-create-dialog
                     aria-haspopup="dialog" aria-controls="create-assessment-dialog">
-                Create assessment
+                <fmt:message key="assessments.createAction"/>
             </button>
         </c:if>
     </div>
 
     <form method="get" action="${ctx}/app/assessments" class="row" role="search"
-          aria-label="Filter assessments">
+          aria-label="<fmt:message key='assessments.filterLabel'/>">
         <div class="field grow">
-            <label for="filterType">Type</label>
+            <label for="filterType"><fmt:message key="assessments.type"/></label>
             <select id="filterType" name="type">
-                <option value="">All types</option>
+                <option value=""><fmt:message key="assessments.allTypes"/></option>
                 <c:forEach var="option" items="${page.typeFilterOptions}">
                     <option value="${option.value}" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
                 </c:forEach>
             </select>
         </div>
         <div class="field grow">
-            <label for="filterCourse">Course</label>
+            <label for="filterCourse"><fmt:message key="assessments.course"/></label>
             <select id="filterCourse" name="course">
-                <option value="">All courses</option>
+                <option value=""><fmt:message key="assessments.allCourses"/></option>
                 <c:forEach var="course" items="${page.courseFilterOptions}">
                     <option value="${course.value}" ${course.selectedAttribute}><c:out value="${course.label}"/></option>
                 </c:forEach>
             </select>
         </div>
         <div class="field grow">
-            <label for="filterGroup">Class group</label>
+            <label for="filterGroup"><fmt:message key="assessments.classGroup"/></label>
             <select id="filterGroup" name="group">
-                <option value="">All class groups</option>
+                <option value=""><fmt:message key="assessments.allClassGroups"/></option>
                 <c:forEach var="group" items="${page.groupFilterOptions}">
                     <option value="${group.value}" ${group.selectedAttribute}><c:out value="${group.label}"/></option>
                 </c:forEach>
             </select>
         </div>
         <div class="form-actions compact">
-            <button class="btn btn-ghost" type="submit">Filter</button>
+            <button class="btn btn-ghost" type="submit"><fmt:message key="assessments.filter"/></button>
             <c:if test="${page.filtersActive}">
-                <a class="btn btn-ghost" href="${ctx}/app/assessments">Clear filters</a>
+                <a class="btn btn-ghost" href="${ctx}/app/assessments"><fmt:message key="assessments.clearFilters"/></a>
             </c:if>
         </div>
     </form>
@@ -60,19 +60,19 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Assessment definitions">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='assessments.listLabel'/>">
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col">Title</th>
-                        <th scope="col">Course</th>
-                        <th scope="col">Class group</th>
-                        <th scope="col">Type</th>
-                        <th scope="col">Maximum score</th>
-                        <th scope="col">Duration</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Created (UTC)</th>
-                        <th scope="col">Actions</th>
+                        <th scope="col"><fmt:message key="assessments.titleColumn"/></th>
+                        <th scope="col"><fmt:message key="assessments.course"/></th>
+                        <th scope="col"><fmt:message key="assessments.classGroup"/></th>
+                        <th scope="col"><fmt:message key="assessments.type"/></th>
+                        <th scope="col"><fmt:message key="assessments.maximumScore"/></th>
+                        <th scope="col"><fmt:message key="assessments.duration"/></th>
+                        <th scope="col"><fmt:message key="assessments.status"/></th>
+                        <th scope="col"><fmt:message key="assessments.created"/></th>
+                        <th scope="col"><fmt:message key="assessments.actions"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -92,7 +92,7 @@
                             <td>
                                 <div class="row-actions">
                                     <a class="btn btn-ghost btn-sm"
-                                       href="${ctx}${assessment.eligibilityHref}">Eligibility</a>
+                                       href="${ctx}${assessment.eligibilityHref}"><fmt:message key="assessments.eligibility"/></a>
                                     <c:if test="${canWrite}">
                                         <button class="btn btn-ghost btn-sm" type="button"
                                                 data-open-edit-dialog
@@ -154,11 +154,11 @@
             <input type="hidden" name="returnGroup" value="<c:out value='${page.filterGroup}'/>">
             <div class="dialog-head">
                 <div>
-                    <h2 id="create-assessment-title">Create an assessment</h2>
-                    <p>A definition of what is evaluated. Exam sessions are scheduled separately.</p>
+                    <h2 id="create-assessment-title"><fmt:message key="assessments.create"/></h2>
+                    <p><fmt:message key="assessments.dialogNote"/></p>
                 </div>
                 <button type="button" class="icon-btn" data-close-dialog
-                        aria-label="Close dialog">&times;</button>
+                        aria-label="<fmt:message key='common.closeDialog'/>">&times;</button>
             </div>
             <div class="dialog-body">
                 <c:if test="${not empty page.errors.form}">
@@ -175,10 +175,10 @@
                     <c:otherwise>
                         <div class="grid">
                             <div class="field">
-                                <label for="courseId">Course <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                                <label for="courseId"><fmt:message key="assessments.course"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                                 <select id="courseId" name="courseId" required
                                         <c:if test="${not empty page.errors.courseId}">aria-invalid="true" aria-describedby="courseId-error"</c:if>>
-                                    <option value="">Choose a course</option>
+                                    <option value=""><fmt:message key="assessments.chooseCourse"/></option>
                                     <c:forEach var="course" items="${page.courseOptions}">
                                         <option value="${course.value}" ${course.selectedAttribute}><c:out value="${course.label}"/></option>
                                     </c:forEach>
@@ -190,21 +190,20 @@
 
 
                             <div class="field">
-                                <label for="studentGroupId">Class group</label>
+                                <label for="studentGroupId"><fmt:message key="assessments.classGroup"/></label>
                                 <select id="studentGroupId" name="studentGroupId"
                                         <c:if test="${not empty page.errors.studentGroupId}">aria-invalid="true" aria-describedby="studentGroupId-error"</c:if>>
-                                    <option value="">No class group</option>
+                                    <option value=""><fmt:message key="assessments.noClassGroup"/></option>
                                     <c:forEach var="group" items="${page.groupOptions}">
                                         <option value="${group.value}" ${group.selectedAttribute}><c:out value="${group.label}"/></option>
                                     </c:forEach>
                                 </select>
                                 <c:choose>
                                     <c:when test="${page.hasGroups}">
-                                        <p class="hint">The class this assessment is for. Optional.</p>
+                                        <p class="hint"><fmt:message key="assessments.groupHint"/></p>
                                     </c:when>
                                     <c:otherwise>
-                                        <p class="hint">No class group yet. Create one in
-                                            Academic, Student groups, or leave this empty.</p>
+                                        <p class="hint"><fmt:message key="assessments.noGroupsHint"/></p>
                                     </c:otherwise>
                                 </c:choose>
                                 <c:if test="${not empty page.errors.studentGroupId}">
@@ -213,7 +212,7 @@
                             </div>
 
                             <div class="field">
-                                <label for="title">Title <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                                <label for="title"><fmt:message key="assessments.titleColumn"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                                 <input id="title" name="title" type="text" required maxlength="200"
                                        value="<c:out value='${page.form.title}'/>"
                                        <c:if test="${not empty page.errors.title}">aria-invalid="true" aria-describedby="title-error"</c:if>>
@@ -223,10 +222,10 @@
                             </div>
 
                             <div class="field">
-                                <label for="type">Type <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                                <label for="type"><fmt:message key="assessments.type"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                                 <select id="type" name="type" required
                                         <c:if test="${not empty page.errors.type}">aria-invalid="true" aria-describedby="type-error"</c:if>>
-                                    <option value="">Choose a type</option>
+                                    <option value=""><fmt:message key="assessments.chooseType"/></option>
                                     <c:forEach var="option" items="${page.typeOptions}">
                                         <option value="${option.value}" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
                                     </c:forEach>
@@ -237,24 +236,24 @@
                             </div>
 
                             <div class="field">
-                                <label for="maximumScore">Maximum score <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                                <label for="maximumScore"><fmt:message key="assessments.maximumScore"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                                 <input id="maximumScore" name="maximumScore" type="number" required
                                        min="0.01" max="9999.99" step="0.01"
                                        value="<c:out value='${page.form.maximumScore}'/>"
                                        <c:if test="${not empty page.errors.maximumScore}">aria-invalid="true" aria-describedby="maximumScore-error"</c:if>>
-                                <p class="hint">Greater than zero, with at most two decimal places.</p>
+                                <p class="hint"><fmt:message key="assessments.maximumScoreHint"/></p>
                                 <c:if test="${not empty page.errors.maximumScore}">
                                     <p class="field-error" id="maximumScore-error"><c:out value="${page.errors.maximumScore}"/></p>
                                 </c:if>
                             </div>
 
                             <div class="field">
-                                <label for="durationMinutes">Duration (minutes) <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                                <label for="durationMinutes"><fmt:message key="assessments.durationMinutes"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                                 <input id="durationMinutes" name="durationMinutes" type="number" required
                                        min="1" step="1"
                                        value="<c:out value='${page.form.durationMinutes}'/>"
                                        <c:if test="${not empty page.errors.durationMinutes}">aria-invalid="true" aria-describedby="durationMinutes-error"</c:if>>
-                                <p class="hint">Whole minutes, greater than zero.</p>
+                                <p class="hint"><fmt:message key="assessments.durationHint"/></p>
                                 <c:if test="${not empty page.errors.durationMinutes}">
                                     <p class="field-error" id="durationMinutes-error"><c:out value="${page.errors.durationMinutes}"/></p>
                                 </c:if>
@@ -264,9 +263,9 @@
                 </c:choose>
             </div>
             <div class="dialog-foot">
-                <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+                <button type="button" class="btn btn-ghost" data-close-dialog><fmt:message key="common.cancel"/></button>
                 <c:if test="${not empty page.courseOptions}">
-                    <button class="btn" type="submit">Create assessment</button>
+                    <button class="btn" type="submit"><fmt:message key="assessments.createAction"/></button>
                 </c:if>
             </div>
         </form>
@@ -284,12 +283,12 @@
             <input type="hidden" name="returnGroup" value="<c:out value='${page.filterGroup}'/>">
             <div class="dialog-head">
                 <div>
-                    <h2 id="edit-assessment-title">Edit assessment</h2>
+                    <h2 id="edit-assessment-title"><fmt:message key="assessments.editTitle"/></h2>
                     <p>Update the definition. Existing results are kept, and the
                         maximum score cannot go below the highest existing result.</p>
                 </div>
                 <button type="button" class="icon-btn" data-close-dialog
-                        aria-label="Close dialog">&times;</button>
+                        aria-label="<fmt:message key='common.closeDialog'/>">&times;</button>
             </div>
             <div class="dialog-body">
                 <c:if test="${not empty page.editErrors.form}">
@@ -300,10 +299,10 @@
 
                 <div class="grid">
                     <div class="field">
-                        <label for="editCourseId">Course <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="editCourseId"><fmt:message key="assessments.course"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <select id="editCourseId" name="courseId" required
                                 <c:if test="${not empty page.editErrors.editCourseId}">aria-invalid="true" aria-describedby="editCourseId-error"</c:if>>
-                            <option value="">Choose a course</option>
+                            <option value=""><fmt:message key="assessments.chooseCourse"/></option>
                             <c:forEach var="course" items="${page.editCourseOptions}">
                                 <option value="${course.value}" ${course.selectedAttribute}><c:out value="${course.label}"/></option>
                             </c:forEach>
@@ -315,22 +314,22 @@
 
 
                     <div class="field">
-                        <label for="editStudentGroupId">Class group</label>
+                        <label for="editStudentGroupId"><fmt:message key="assessments.classGroup"/></label>
                         <select id="editStudentGroupId" name="studentGroupId"
                                 <c:if test="${not empty page.editErrors.editStudentGroupId}">aria-invalid="true" aria-describedby="editStudentGroupId-error"</c:if>>
-                            <option value="">No class group</option>
+                            <option value=""><fmt:message key="assessments.noClassGroup"/></option>
                             <c:forEach var="group" items="${page.editGroupOptions}">
                                 <option value="${group.value}" ${group.selectedAttribute}><c:out value="${group.label}"/></option>
                             </c:forEach>
                         </select>
-                        <p class="hint">The class this assessment is for. Optional.</p>
+                        <p class="hint"><fmt:message key="assessments.groupHint"/></p>
                         <c:if test="${not empty page.editErrors.editStudentGroupId}">
                             <p class="field-error" id="editStudentGroupId-error"><c:out value="${page.editErrors.editStudentGroupId}"/></p>
                         </c:if>
                     </div>
 
                     <div class="field">
-                        <label for="editTitle">Title <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="editTitle"><fmt:message key="assessments.titleColumn"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="editTitle" name="title" type="text" required maxlength="200"
                                value="<c:out value='${page.editForm.title}'/>"
                                <c:if test="${not empty page.editErrors.editTitle}">aria-invalid="true" aria-describedby="editTitle-error"</c:if>>
@@ -340,10 +339,10 @@
                     </div>
 
                     <div class="field">
-                        <label for="editType">Type <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="editType"><fmt:message key="assessments.type"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <select id="editType" name="type" required
                                 <c:if test="${not empty page.editErrors.editType}">aria-invalid="true" aria-describedby="editType-error"</c:if>>
-                            <option value="">Choose a type</option>
+                            <option value=""><fmt:message key="assessments.chooseType"/></option>
                             <c:forEach var="option" items="${page.editTypeOptions}">
                                 <option value="${option.value}" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
                             </c:forEach>
@@ -354,24 +353,24 @@
                     </div>
 
                     <div class="field">
-                        <label for="editMaximumScore">Maximum score <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="editMaximumScore"><fmt:message key="assessments.maximumScore"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="editMaximumScore" name="maximumScore" type="number" required
                                min="0.01" max="9999.99" step="0.01"
                                value="<c:out value='${page.editForm.maximumScore}'/>"
                                <c:if test="${not empty page.editErrors.editMaximumScore}">aria-invalid="true" aria-describedby="editMaximumScore-error"</c:if>>
-                        <p class="hint">Greater than zero, with at most two decimal places.</p>
+                        <p class="hint"><fmt:message key="assessments.maximumScoreHint"/></p>
                         <c:if test="${not empty page.editErrors.editMaximumScore}">
                             <p class="field-error" id="editMaximumScore-error"><c:out value="${page.editErrors.editMaximumScore}"/></p>
                         </c:if>
                     </div>
 
                     <div class="field">
-                        <label for="editDurationMinutes">Duration (minutes) <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
+                        <label for="editDurationMinutes"><fmt:message key="assessments.durationMinutes"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="editDurationMinutes" name="durationMinutes" type="number" required
                                min="1" step="1"
                                value="<c:out value='${page.editForm.durationMinutes}'/>"
                                <c:if test="${not empty page.editErrors.editDurationMinutes}">aria-invalid="true" aria-describedby="editDurationMinutes-error"</c:if>>
-                        <p class="hint">Whole minutes, greater than zero.</p>
+                        <p class="hint"><fmt:message key="assessments.durationHint"/></p>
                         <c:if test="${not empty page.editErrors.editDurationMinutes}">
                             <p class="field-error" id="editDurationMinutes-error"><c:out value="${page.editErrors.editDurationMinutes}"/></p>
                         </c:if>
@@ -379,8 +378,8 @@
                 </div>
             </div>
             <div class="dialog-foot">
-                <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
-                <button class="btn" type="submit">Save changes</button>
+                <button type="button" class="btn btn-ghost" data-close-dialog><fmt:message key="common.cancel"/></button>
+                <button class="btn" type="submit"><fmt:message key="assessments.saveChanges"/></button>
             </div>
         </form>
     </dialog>
@@ -395,22 +394,31 @@
             <input type="hidden" name="returnGroup" value="<c:out value='${page.filterGroup}'/>">
             <div class="dialog-head">
                 <div>
-                    <h2 id="confirm-assessment-title">Deactivate assessment</h2>
+                    <h2 id="confirm-assessment-title"><fmt:message key="assessments.deactivateTitle"/></h2>
                 </div>
                 <button type="button" class="icon-btn" data-close-dialog
-                        aria-label="Close dialog">&times;</button>
+                        aria-label="<fmt:message key='common.closeDialog'/>">&times;</button>
             </div>
             <div class="dialog-body">
                 <p id="confirm-assessment-message"></p>
             </div>
             <div class="dialog-foot">
                 <button type="button" class="btn btn-ghost" data-close-dialog
-                        id="confirm-cancel">Cancel</button>
+                        id="confirm-cancel"><fmt:message key="common.cancel"/></button>
                 <button class="btn btn-danger" type="submit"
-                        id="confirm-submit">Deactivate</button>
+                        id="confirm-submit"><fmt:message key="assessments.deactivate"/></button>
             </div>
         </form>
     </dialog>
+
+    <div hidden>
+        <span id="msg-reactivate-title"><fmt:message key="assessments.reactivateTitle"/></span>
+        <span id="msg-deactivate-title"><fmt:message key="assessments.deactivateTitle"/></span>
+        <span id="msg-reactivate"><fmt:message key="assessments.reactivateAction"/></span>
+        <span id="msg-deactivate"><fmt:message key="assessments.deactivate"/></span>
+        <span id="msg-reactivate-message"><fmt:message key="assessments.reactivateMessage"><fmt:param value="@@TITLE@@"/></fmt:message></span>
+        <span id="msg-deactivate-message"><fmt:message key="assessments.deactivateMessage"><fmt:param value="@@TITLE@@"/></fmt:message></span>
+    </div>
 
     <script>
     (function () {
@@ -497,17 +505,16 @@
                         button.getAttribute('data-action') || '';
                     document.getElementById('confirmAssessmentId').value =
                         button.getAttribute('data-assessment-id') || '';
+                    var message = function (id) {
+                        return document.getElementById(id).textContent;
+                    };
                     document.getElementById('confirm-assessment-title').textContent =
-                        reactivate ? 'Reactivate assessment' : 'Deactivate assessment';
+                        message(reactivate ? 'msg-reactivate-title' : 'msg-deactivate-title');
                     document.getElementById('confirm-assessment-message').textContent =
-                        reactivate
-                            ? 'Reactivate "' + title + '"? It will accept new results again. '
-                                + 'Existing results are kept.'
-                            : 'Deactivate "' + title + '"? It will no longer accept new '
-                                + 'results. Existing results are kept, and the assessment '
-                                + 'is not deleted.';
+                        message(reactivate ? 'msg-reactivate-message' : 'msg-deactivate-message')
+                            .replace('@@TITLE@@', title);
                     var submit = document.getElementById('confirm-submit');
-                    submit.textContent = reactivate ? 'Reactivate' : 'Deactivate';
+                    submit.textContent = message(reactivate ? 'msg-reactivate' : 'msg-deactivate');
                     submit.className = reactivate ? 'btn' : 'btn btn-danger';
                     openDialog(confirmDialog, '#confirm-cancel');
                 });

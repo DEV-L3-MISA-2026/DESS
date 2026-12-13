@@ -41,92 +41,98 @@
         color: #900;
     }
 
-    .security-simple .invite-form {
-        display: grid;
-        grid-template-columns: minmax(220px, 1fr) minmax(180px, 220px) auto;
-        align-items: end;
-        gap: 12px;
-    }
-
-    .security-simple .form-field {
-        min-width: 0;
-    }
-
-    .security-simple .form-field label,
-    .security-simple .form-field input,
-    .security-simple .form-field select {
-        width: 100%;
-        box-sizing: border-box;
-    }
-
-    .security-simple .form-actions {
-        margin: 0;
-    }
-
-    .security-simple .form-actions button {
-        margin: 0;
-    }
-
     @media (max-width: 700px) {
-        .security-simple .invite-form {
-            grid-template-columns: 1fr;
+        .security-simple {
+            overflow-x: auto;
         }
 
-        .security-simple .form-actions,
-        .security-simple .form-actions button {
+        .security-simple input,
+        .security-simple select,
+        .security-simple button {
             width: 100%;
+            margin: 4px 0;
         }
-
-        .security-simple .form-actions button {
-            margin: 0;
-        }
-    }
-    .create-account-form {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px;
     }
 </style>
 
 <div class="security-simple">
+    <h2><fmt:message key="security.inviteTitle"/></h2>
 
-    <!-- Petit dashboard -->
-    <div class="dashboard">
-        
-        <!-- Nombre d'utilisateurs -->
-        <div class="people_and_access">
-            <h2>People and access</h2>
+    <c:if test="${not empty page.inviteErrors.form}">
+        <p class="error"><c:out value="${page.inviteErrors.form}"/></p>
+    </c:if>
+
+    <form method="post" action="${ctx}/app/security">
+        <input type="hidden" name="csrfToken" value="${csrfToken}">
+        <input type="hidden" name="action" value="invite">
+
+        <label for="invite-email"><fmt:message key="security.email"/></label>
+        <input id="invite-email" name="email" type="email" required
+               value="<c:out value='${page.inviteForm.email}'/>">
+
+        <label for="invite-role"><fmt:message key="security.role"/></label>
+        <select id="invite-role" name="role" required>
+            <c:forEach var="role" items="${page.inviteRoles}">
+                <option value="${role.value}" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
+            </c:forEach>
+        </select>
+
+        <button type="submit"><fmt:message key="security.createInvite"/></button>
+    </form>
+
+    <c:if test="${not empty page.newInvite}">
+        <h2><fmt:message key="security.invitationLink"/></h2>
+        <p><fmt:message key="security.emailLabel"/> <c:out value="${page.newInvite.email}"/></p>
+        <label for="invitation-link"><fmt:message key="security.invitationLink"/></label>
+        <input id="invitation-link" type="text" readonly
+               value="<c:out value='${page.newInvite.joinUrl}'/>" size="70">
+    </c:if>
+
+    <h2><fmt:message key="security.accountsTitle"/></h2>
+    <c:choose>
+        <c:when test="${empty page.accounts}">
+            <p><fmt:message key="empty.accounts.title"/></p>
+        </c:when>
+        <c:otherwise>
             <table>
                 <thead>
                 <tr>
-                    <th> Nom </th>
-                    <th> Role </th>
-                    <th> Status </th>
+                    <th><fmt:message key="security.account"/></th>
+                    <th><fmt:message key="security.roles"/></th>
+                    <th><fmt:message key="security.status"/></th>
                 </tr>
                 </thead>
                 <tbody>
                 <c:forEach var="account" items="${page.accounts}">
                     <tr>
-                        <td><c:out value="${account.displayName}"/></td>
+                        <td>
+                            <c:out value="${account.displayName}"/><br>
+                            <c:out value="${account.username}"/>
+                        </td>
                         <td><c:out value="${account.roles}"/></td>
                         <td><c:out value="${account.status.label}"/></td>
                     </tr>
                 </c:forEach>
                 </tbody>
             </table>
-            <p>Total users: <c:out value="${page.accountCountLabel}"/></p>
-        </div>
+        </c:otherwise>
+    </c:choose>
 
-        <!-- Nombre d'invitations -->
-        <div class="invitations">
-            <h2>Invitations</h2>
+    <h2><fmt:message key="security.invitationsTitle"/></h2>
+    <c:choose>
+        <c:when test="${empty page.invitations}">
+            <p><fmt:message key="empty.invitations.title"/></p>
+        </c:when>
+        <c:otherwise>
             <table>
                 <thead>
                 <tr>
-                    <th> Email </th>
-                    <th> Role </th>
-                    <th> Status </th>
-                    <th> Action </th>
+                    <th><fmt:message key="security.email"/></th>
+                    <th><fmt:message key="security.role"/></th>
+                    <th><fmt:message key="security.created"/></th>
+                    <th><fmt:message key="security.expires"/></th>
+                    <th><fmt:message key="security.status"/></th>
+                    <th><fmt:message key="security.action"/></th>
                 </tr>
                 </thead>
                 <tbody>
@@ -134,6 +140,8 @@
                     <tr>
                         <td><c:out value="${invitation.email}"/></td>
                         <td><c:out value="${invitation.roleLabel}"/></td>
+                        <td><c:out value="${invitation.createdAt}"/></td>
+                        <td><c:out value="${invitation.expiresAt}"/></td>
                         <td><c:out value="${invitation.badge.label}"/></td>
                         <td>
                             <c:if test="${invitation.pending}">
@@ -141,8 +149,8 @@
                                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                                     <input type="hidden" name="action" value="revoke">
                                     <input type="hidden" name="invitationId"
-                                        value="<c:out value='${invitation.id}'/>">
-                                    <button type="submit">Revoke</button>
+                                           value="<c:out value='${invitation.id}'/>">
+                                    <button type="submit"><fmt:message key="security.revoke"/></button>
                                 </form>
                             </c:if>
                         </td>
@@ -150,73 +158,39 @@
                 </c:forEach>
                 </tbody>
             </table>
-            <p>Total invitations: <c:out value="${page.pendingCountLabel}"/></p>
-        </div>
-    </div>
+        </c:otherwise>
+    </c:choose>
 
-    <!-- Creation d'un compte -->
-    <div class="user_creation">
+    <h2><fmt:message key="security.createAccountTitle"/></h2>
 
-        <!-- Creation d'un compte manuel -->
-        <div class="create_manual_account">
-            <h2> Creation d'une compte </h2>
-            <form method="post" action="${ctx}/app/security" class="create-account-form">
-                <input type="hidden" name="csrfToken" value="${csrfToken}">
-                <input type="hidden" name="action" value="createAccount">
+    <c:if test="${not empty page.accountErrors.form}">
+        <p class="error"><c:out value="${page.accountErrors.form}"/></p>
+    </c:if>
 
-                <label for="account-username">Nom d'utilisateur</label>
-                <input id="account-username" name="username" type="text" required value="${page.accountForm.username}">
+    <form method="post" action="${ctx}/app/security">
+        <input type="hidden" name="csrfToken" value="${csrfToken}">
+        <input type="hidden" name="action" value="createAccount">
 
-                <label for="account-displayName">Nom affiché</label>
-                <input id="account-displayName" name="displayName" type="text" required value="${page.accountForm.displayName}">
+        <label for="account-username"><fmt:message key="security.username"/></label>
+        <input id="account-username" name="username" type="text" required
+               value="<c:out value='${page.accountForm.username}'/>">
 
-                <label for="account-role">Role</label>
-                <select id="account-role" name="role" required>
-                    <c:forEach var="role" items="${page.accountRoles}">
-                        <option value="${role.value}" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
-                    </c:forEach>
-                </select>
+        <label for="account-displayName"><fmt:message key="security.displayName"/></label>
+        <input id="account-displayName" name="displayName" type="text" required
+               value="<c:out value='${page.accountForm.displayName}'/>">
 
-                <label for="account-password">Mot de passe : </label>
-                <input id="account-password" name="password" type="password" required minlength="6">
+        <label for="account-role"><fmt:message key="security.role"/></label>
+        <select id="account-role" name="role" required>
+            <c:forEach var="role" items="${page.accountRoles}">
+                <option value="${role.value}" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
+            </c:forEach>
+        </select>
 
-                <button type="submit">Creer</button>
-            </form>
-        </div>
+        <label for="account-password"><fmt:message key="security.initialPassword"/></label>
+        <input id="account-password" name="password" type="password" required minlength="6">
 
-        <!-- Creation d'un compte via invitation -->
-        <div class="create_account_by_invitation">
-            <h2>Creation d'un compte via invitation</h2>
-            <form class="invite-form" method="post" action="${ctx}/app/security">
-                <input type="hidden" name="csrfToken" value="${csrfToken}">
-                <input type="hidden" name="action" value="invite">
-
-                <div class="form-field">
-                    <label for="invite-email">Email address</label>
-                    <input id="invite-email" name="email" type="email" required value="${page.inviteForm.email}">
-                </div>
-
-                <div class="form-field">
-                    <label for="invite-role">Role</label>
-                    <select id="invite-role" name="role" required>
-                        <c:forEach var="role" items="${page.inviteRoles}">
-                            <option value="${role.value}" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
-                        </c:forEach>
-                    </select>
-                </div>
-
-                <div class="form-actions">
-                    <button type="submit">Create invite link</button>
-                </div>
-            </form>
-            <c:if test="${not empty page.newInvite}">
-                <p>Lien a copier : <c:out value="${page.newInvite.joinUrl}"/></p>
-            </c:if>
-        </div>
-    </div>
+        <button type="submit"><fmt:message key="security.createAccount"/></button>
+    </form>
 </div>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>
-
-
-

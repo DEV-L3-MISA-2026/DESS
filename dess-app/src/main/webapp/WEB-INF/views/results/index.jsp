@@ -3,10 +3,13 @@
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
+<fmt:message key="results.listLabel" var="resultsListLabel"/>
+<fmt:message key="results.deliveryHistory" var="deliveryHistoryLabel"/>
+
 <section class="panel" aria-labelledby="sessions-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="sessions-title">Exam sessions</h2>
+            <h2 class="section-title" id="sessions-title"><fmt:message key="examSessions.listTitle"/></h2>
             <p class="panel-note"><c:out value="${page.countLabel}"/></p>
         </div>
     </div>
@@ -17,17 +20,17 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Exam sessions and results">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="${resultsListLabel}">
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col">Starts (UTC)</th>
-                        <th scope="col">Ends (UTC)</th>
-                        <th scope="col">Room</th>
-                        <th scope="col">Candidates</th>
-                        <th scope="col">Results</th>
+                        <th scope="col"><fmt:message key="scheduling.starts"/></th>
+                        <th scope="col"><fmt:message key="scheduling.ends"/></th>
+                        <th scope="col"><fmt:message key="scheduling.rooms"/></th>
+                        <th scope="col"><fmt:message key="examSessions.candidates"/></th>
+                        <th scope="col"><fmt:message key="results.results"/></th>
                         <c:if test="${page.canWrite}">
-                            <th scope="col">Result entry</th>
+                            <th scope="col"><fmt:message key="results.resultEntry"/></th>
                         </c:if>
                     </tr>
                     </thead>
@@ -47,9 +50,9 @@
                                     <c:choose>
                                         <c:when test="${session.enterable}">
                                             <a class="btn btn-ghost btn-sm"
-                                               href="${ctx}/app/results/entry?sessionId=${session.sessionId}">Enter results</a>
+                                               href="${ctx}/app/results/entry?sessionId=${session.sessionId}"><fmt:message key="results.enterResults"/></a>
                                         </c:when>
-                                        <c:otherwise>Cancelled</c:otherwise>
+                                        <c:otherwise><fmt:message key="badge.bookingCancelled"/></c:otherwise>
                                     </c:choose>
                                 </td>
                             </c:if>
@@ -65,13 +68,13 @@
 <section class="panel" aria-labelledby="publications-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="publications-title">Assessment publications</h2>
-            <p class="panel-note">Nothing is sent to candidates before a result set is published. A failed delivery stays listed so it can be retried.</p>
+            <h2 class="section-title" id="publications-title"><fmt:message key="results.publicationsTitle"/></h2>
+            <p class="panel-note"><fmt:message key="results.publicationsNote"/></p>
         </div>
     </div>
 
     <c:if test="${empty page.publications}">
-        <p class="empty">No exam session yet, so no result set to publish.</p>
+        <p class="empty"><fmt:message key="results.noPublication"/></p>
     </c:if>
     <c:forEach var="publication" items="${page.publications}">
         <div class="publication">
@@ -83,17 +86,17 @@
             <p class="panel-note"><c:out value="${publication.deliverySummary}"/></p>
             <c:choose>
                 <c:when test="${empty publication.deliveries}">
-                    <p class="empty">No delivery yet.</p>
+                    <p class="empty"><fmt:message key="results.noDelivery"/></p>
                 </c:when>
                 <c:otherwise>
-                    <div class="table-wrap" tabindex="0" role="region" aria-label="Delivery history">
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="${deliveryHistoryLabel}">
                         <table>
                             <thead>
                             <tr>
-                                <th scope="col">Candidate</th>
-                                <th scope="col">Status</th>
-                                <th scope="col">Attempted</th>
-                                <th scope="col">Failure reason</th>
+                                <th scope="col"><fmt:message key="results.candidate"/></th>
+                                <th scope="col"><fmt:message key="results.status"/></th>
+                                <th scope="col"><fmt:message key="results.attempted"/></th>
+                                <th scope="col"><fmt:message key="results.failureReason"/></th>
                             </tr>
                             </thead>
                             <tbody>
@@ -115,7 +118,7 @@
                     <input type="hidden" name="csrfToken" value="${csrfToken}"/>
                     <input type="hidden" name="action" value="publish"/>
                     <input type="hidden" name="assessmentId" value="${publication.assessmentId}"/>
-                    <button type="submit" class="btn">Publish results</button>
+                    <button type="submit" class="btn"><fmt:message key="results.publish"/></button>
                 </form>
             </c:if>
         </div>

@@ -13,9 +13,9 @@
         <provider>org.hibernate.jpa.HibernatePersistenceProvider</provider>
         <jta-data-source>java:/jdbc/DessDS</jta-data-source>
         <exclude-unlisted-classes>false</exclude-unlisted-classes>
-        <class>com.dess.people.application.infrastructure.AppUserEntity</class>
-        <class>com.dess.people.application.infrastructure.StudentEntity</class>
-        <class>com.dess.people.application.infrastructure.TeacherEntity</class>
+        <class>com.dess.people.infrastructure.persistence.AppUserEntity</class>
+        <class>com.dess.people.infrastructure.persistence.StudentEntity</class>
+        <class>com.dess.people.infrastructure.persistence.TeacherEntity</class>
         <class>com.dess.academic.infrastructure.PeriodEntity</class>
         <class>com.dess.academic.infrastructure.AcademicProgramEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionEntity</class>

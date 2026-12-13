@@ -236,7 +236,7 @@ public class CourseOfferingsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
         }
     }

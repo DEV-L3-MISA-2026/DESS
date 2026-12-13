@@ -28,6 +28,7 @@ import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.InvalidAssessmentException;
+import com.dess.shared.i18n.Messages;
 import com.dess.platform.web.view.AssessmentRow;
 import com.dess.platform.web.view.AssessmentsView;
 import com.dess.platform.web.view.Option;
@@ -56,9 +57,6 @@ import com.dess.security.domain.RoleCatalog;
 public class AssessmentsServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/assessments";
-    private static final String UNKNOWN_COURSE = "Unknown course";
-    private static final String UNKNOWN_GROUP = "Unknown group";
-    private static final String NO_GROUP = "No group";
     private static final BigDecimal MAXIMUM_SCORE = new BigDecimal("9999.99");
 
     @Inject
@@ -110,7 +108,7 @@ public class AssessmentsServlet extends HttpServlet
             case "deactivateAssessment" -> changeActive(request, response, false);
             case "reactivateAssessment" -> changeActive(request, response, true);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "Unknown action.");
+                    Messages.get("error.unknownAction"));
         }
     }
 
@@ -133,30 +131,30 @@ public class AssessmentsServlet extends HttpServlet
             Assessment assessment = assessmentService.create(new CreateAssessmentCommand(
                     parsed.courseId(), parsed.studentGroupId(), form.get("title"),
                     parsed.type(), parsed.maximumScore(), parsed.durationMinutes()));
-            Web.flash(request, "success", "Assessment \"" + assessment.title()
-                    + "\" was created.");
+            Web.flash(request, "success",
+                    Messages.get("assessments.createdMessage", assessment.title()));
             redirectToList(request, response);
         }
         catch (InvalidAssessmentException exception)
         {
-            String message = exception.getMessage() == null ? "" : exception.getMessage();
-            if (message.startsWith("student group not found"))
+            // The service message is an internal reason code, never shown.
+            if (hasReason(exception, "student group not found"))
             {
-                errors.put("studentGroupId",
-                        "The selected class group no longer exists. Choose another group.");
+                errors.put("studentGroupId", Messages.get("assessments.groupMissing"));
+            }
+            else if (hasReason(exception, "course not found"))
+            {
+                errors.put("form", Messages.get("assessments.courseMissing"));
             }
             else
             {
-                errors.put("form",
-                        "The selected course no longer exists. Choose another course.");
+                errors.putIfAbsent("form", ErrorMessages.of(exception));
             }
             renderCreateError(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage() == null
-                    ? "The assessment could not be created."
-                    : exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderCreateError(request, response, form, errors);
         }
     }
@@ -172,7 +170,7 @@ public class AssessmentsServlet extends HttpServlet
         if (assessmentId == null)
         {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "Unknown assessment.");
+                    Messages.get("assessments.unknown"));
             return;
         }
 
@@ -190,40 +188,40 @@ public class AssessmentsServlet extends HttpServlet
                     assessmentId, parsed.courseId(), parsed.studentGroupId(),
                     form.get("title"), parsed.type(), parsed.maximumScore(),
                     parsed.durationMinutes()));
-            Web.flash(request, "success", "Assessment \"" + assessment.title()
-                    + "\" was updated.");
+            Web.flash(request, "success",
+                    Messages.get("assessments.updatedMessage", assessment.title()));
             redirectToList(request, response);
         }
         catch (AssessmentNotFoundException exception)
         {
             response.sendError(HttpServletResponse.SC_NOT_FOUND,
-                    "Assessment not found.");
+                    Messages.get("assessments.notFound"));
         }
         catch (InvalidAssessmentException exception)
         {
-            String message = exception.getMessage() == null ? "" : exception.getMessage();
-            if (message.startsWith("course not found"))
+            // The service message is an internal reason code, never shown.
+            if (hasReason(exception, "course not found"))
             {
-                errors.put("editCourseId",
-                        "The selected course no longer exists. Choose another course.");
+                errors.put("editCourseId", Messages.get("assessments.courseMissing"));
             }
-            else if (message.startsWith("student group not found"))
+            else if (hasReason(exception, "student group not found"))
             {
-                errors.put("editStudentGroupId",
-                        "The selected class group no longer exists. "
-                                + "Choose another group.");
+                errors.put("editStudentGroupId", Messages.get("assessments.groupMissing"));
+            }
+            else if (hasReason(exception, "The maximum score cannot be lower"))
+            {
+                errors.put("editMaximumScore",
+                        Messages.get("assessments.maximumScoreBelowResult"));
             }
             else
             {
-                errors.put("editMaximumScore", message);
+                errors.putIfAbsent("form", ErrorMessages.of(exception));
             }
             renderEditError(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage() == null
-                    ? "The assessment could not be updated."
-                    : exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderEditError(request, response, form, errors);
         }
     }
@@ -236,7 +234,7 @@ public class AssessmentsServlet extends HttpServlet
         if (assessmentId == null)
         {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "Unknown assessment.");
+                    Messages.get("assessments.unknown"));
             return;
         }
 
@@ -245,16 +243,15 @@ public class AssessmentsServlet extends HttpServlet
             Assessment assessment = reactivate
                     ? assessmentService.reactivate(assessmentId)
                     : assessmentService.deactivate(assessmentId);
-            Web.flash(request, "success", "Assessment \"" + assessment.title()
-                    + (reactivate
-                            ? "\" was reactivated and accepts new results again."
-                            : "\" was deactivated. Existing results are kept."));
+            Web.flash(request, "success", Messages.get(reactivate
+                    ? "assessments.reactivatedMessage"
+                    : "assessments.deactivatedMessage", assessment.title()));
             redirectToList(request, response);
         }
         catch (AssessmentNotFoundException exception)
         {
             response.sendError(HttpServletResponse.SC_NOT_FOUND,
-                    "Assessment not found.");
+                    Messages.get("assessments.notFound"));
         }
     }
 
@@ -281,11 +278,11 @@ public class AssessmentsServlet extends HttpServlet
         String titleField = prefix.isEmpty() ? "title" : "editTitle";
         if (title.isBlank())
         {
-            errors.put(titleField, "Enter a title.");
+            errors.put(titleField, Messages.get("assessments.enterTitle"));
         }
         else if (title.length() > 200)
         {
-            errors.put(titleField, "Use at most 200 characters.");
+            errors.put(titleField, Messages.get("assessments.titleTooLong", 200));
         }
         AssessmentType type = parseType(form.get("type"), errors,
                 prefix.isEmpty() ? "type" : "editType");
@@ -295,6 +292,15 @@ public class AssessmentsServlet extends HttpServlet
                 prefix.isEmpty() ? "durationMinutes" : "editDurationMinutes");
         return new ParsedDefinition(courseId, studentGroupId, type, maximumScore,
                 durationMinutes);
+    }
+
+    /**
+     * Checks an internal service reason. The text never reaches the page; the
+     * servlet uses it only to attach the error to the right form field.
+     */
+    private static boolean hasReason(Throwable failure, String reason)
+    {
+        return failure.getMessage() != null && failure.getMessage().startsWith(reason);
     }
 
     private static UUID parseAssessmentId(String value)
@@ -347,7 +353,7 @@ public class AssessmentsServlet extends HttpServlet
     {
         if (value == null || value.isBlank())
         {
-            errors.put(field, "Choose a course.");
+            errors.put(field, Messages.get("assessments.chooseCourseError"));
             return null;
         }
 
@@ -357,7 +363,7 @@ public class AssessmentsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put(field, "Choose a course from the list.");
+            errors.put(field, Messages.get("assessments.chooseCourseFromList"));
             return null;
         }
     }
@@ -376,7 +382,7 @@ public class AssessmentsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put(field, "Choose a class group from the list.");
+            errors.put(field, Messages.get("assessments.chooseGroupFromList"));
             return null;
         }
     }
@@ -386,7 +392,7 @@ public class AssessmentsServlet extends HttpServlet
     {
         if (value == null || value.isBlank())
         {
-            errors.put(field, "Choose an assessment type.");
+            errors.put(field, Messages.get("assessments.chooseTypeError"));
             return null;
         }
 
@@ -396,7 +402,7 @@ public class AssessmentsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put(field, "Choose an assessment type.");
+            errors.put(field, Messages.get("assessments.chooseTypeError"));
             return null;
         }
     }
@@ -407,7 +413,7 @@ public class AssessmentsServlet extends HttpServlet
     {
         if (value == null || value.isBlank())
         {
-            errors.put(field, "Enter a maximum score.");
+            errors.put(field, Messages.get("assessments.enterMaximumScore"));
             return null;
         }
 
@@ -418,23 +424,23 @@ public class AssessmentsServlet extends HttpServlet
         }
         catch (NumberFormatException exception)
         {
-            errors.put(field, "Enter a number such as 20 or 20.5.");
+            errors.put(field, Messages.get("assessments.maximumScoreNumber"));
             return null;
         }
 
         if (score.compareTo(BigDecimal.ZERO) <= 0)
         {
-            errors.put(field, "The maximum score must be greater than zero.");
+            errors.put(field, Messages.get("assessments.maximumScorePositive"));
             return null;
         }
         if (score.scale() > 2)
         {
-            errors.put(field, "Use at most two decimal places.");
+            errors.put(field, Messages.get("assessments.maximumScoreDecimals"));
             return null;
         }
         if (score.compareTo(MAXIMUM_SCORE) > 0)
         {
-            errors.put(field, "Use a score of at most 9999.99.");
+            errors.put(field, Messages.get("assessments.maximumScoreTooHigh", MAXIMUM_SCORE.toPlainString()));
             return null;
         }
 
@@ -446,7 +452,7 @@ public class AssessmentsServlet extends HttpServlet
     {
         if (value == null || value.isBlank())
         {
-            errors.put(field, "Enter a duration in minutes.");
+            errors.put(field, Messages.get("assessments.enterDuration"));
             return null;
         }
 
@@ -455,14 +461,14 @@ public class AssessmentsServlet extends HttpServlet
             int minutes = Integer.parseInt(value);
             if (minutes <= 0)
             {
-                errors.put(field, "The duration must be greater than zero.");
+                errors.put(field, Messages.get("assessments.durationPositive"));
                 return null;
             }
             return minutes;
         }
         catch (NumberFormatException exception)
         {
-            errors.put(field, "Enter whole minutes, for example 90.");
+            errors.put(field, Messages.get("assessments.durationNumber"));
             return null;
         }
     }
@@ -525,17 +531,19 @@ public class AssessmentsServlet extends HttpServlet
                         assessment.id().toString(),
                         assessment.title(),
                         assessment.courseId().toString(),
-                        courseLabels.getOrDefault(assessment.courseId(), UNKNOWN_COURSE),
+                        courseLabels.getOrDefault(assessment.courseId(),
+                                Messages.get("assessments.unknownCourse")),
                         assessment.studentGroupId() == null
                                 ? "" : assessment.studentGroupId().toString(),
-                        assessment.studentGroupId() == null ? NO_GROUP
+                        assessment.studentGroupId() == null
+                                ? Messages.get("assessments.noGroup")
                                 : groupLabels.getOrDefault(
-                                        assessment.studentGroupId(), UNKNOWN_GROUP),
+                                        assessment.studentGroupId(), Messages.get("assessments.unknownGroup")),
                         assessment.type().name(),
                         AssessmentPresentation.typeLabel(assessment.type()),
                         assessment.maximumScore().toPlainString(),
                         Integer.toString(assessment.durationMinutes()),
-                        assessment.durationMinutes() + " min",
+                        Messages.get("assessments.durationValue", assessment.durationMinutes()),
                         assessment.active(),
                         Web.moment(assessment.createdAt()),
                         eligibilityHref(assessment.id(), filterType, filterCourse, filterGroup)))

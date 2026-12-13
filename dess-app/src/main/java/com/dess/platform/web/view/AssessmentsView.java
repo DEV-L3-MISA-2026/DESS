@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 
@@ -68,13 +70,12 @@ public final class AssessmentsView implements PageView
                            Map<String, String> editErrors,
                            boolean canWrite, boolean filtersActive)
     {
-        this.chrome = PageChrome.builder("Assessments", "Assessment definitions",
-                        "assessments", "/WEB-INF/views/assessments/index.jsp")
-                .description("Definitions of what is evaluated: the course, the type, "
-                        + "the maximum score and the duration. An assessment is not an "
-                        + "exam session; sessions are scheduled separately.")
-                .breadcrumb("Overview", "/app")
-                .section("Examinations", "/app/examinations")
+        this.chrome = PageChrome.builder(Messages.get("assessments.title"),
+                        Messages.get("assessments.context"), "assessments",
+                        "/WEB-INF/views/assessments/index.jsp")
+                .description(Messages.get("assessments.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("nav.examinations"), "/app/examinations")
                 .writable(canWrite)
                 .build();
         this.assessments = List.copyOf(assessments);
@@ -105,48 +106,58 @@ public final class AssessmentsView implements PageView
                 .toList();
         String editType = editForm.get("type");
         this.editTypeOptions = List.of(
-                Option.of("EXAM", "Exam", "EXAM".equals(editType)),
-                Option.of("TEST", "Test", "TEST".equals(editType)),
-                Option.of("PRACTICAL", "Practical", "PRACTICAL".equals(editType)));
+                Option.of("EXAM", Messages.get("assessment.type.exam"),
+                        "EXAM".equals(editType)),
+                Option.of("TEST", Messages.get("assessment.type.test"),
+                        "TEST".equals(editType)),
+                Option.of("PRACTICAL", Messages.get("assessment.type.practical"),
+                        "PRACTICAL".equals(editType)));
         String selectedType = form.get("type");
         this.typeOptions = List.of(
-                Option.of("EXAM", "Exam", "EXAM".equals(selectedType)),
-                Option.of("TEST", "Test", "TEST".equals(selectedType)),
-                Option.of("PRACTICAL", "Practical", "PRACTICAL".equals(selectedType)));
+                Option.of("EXAM", Messages.get("assessment.type.exam"),
+                        "EXAM".equals(selectedType)),
+                Option.of("TEST", Messages.get("assessment.type.test"),
+                        "TEST".equals(selectedType)),
+                Option.of("PRACTICAL", Messages.get("assessment.type.practical"),
+                        "PRACTICAL".equals(selectedType)));
         this.typeFilterOptions = List.of(
-                Option.of("EXAM", "Exam", "EXAM".equals(filterType)),
-                Option.of("TEST", "Test", "TEST".equals(filterType)),
-                Option.of("PRACTICAL", "Practical", "PRACTICAL".equals(filterType)));
-        this.countLabel = Views.count(assessments.size(), "assessment", "assessments")
-                + (filtersActive ? " matching the filters." : ".")
-                + " Times are in UTC.";
+                Option.of("EXAM", Messages.get("assessment.type.exam"),
+                        "EXAM".equals(filterType)),
+                Option.of("TEST", Messages.get("assessment.type.test"),
+                        "TEST".equals(filterType)),
+                Option.of("PRACTICAL", Messages.get("assessment.type.practical"),
+                        "PRACTICAL".equals(filterType)));
+        this.countLabel = filtersActive
+                ? Messages.count(assessments.size(),
+                        "assessments.countFilters.one", "assessments.countFilters.many")
+                : Messages.count(assessments.size(),
+                        "assessments.count.one", "assessments.count.many");
 
         if (filtersActive)
         {
             this.assessmentsEmpty = EmptyState.withAction(
-                    "No assessment matches these filters.",
-                    "Change the type or course filter, or clear the filters to see "
-                            + "every assessment.",
-                    "Clear filters", "/app/assessments");
+                    Messages.get("empty.assessments.filteredTitle"),
+                    Messages.get("empty.assessments.filteredMessage"),
+                    Messages.get("assessments.clearFilters"), "/app/assessments");
         }
         else if (courseOptions.isEmpty())
         {
-            this.assessmentsEmpty = EmptyState.withAction("No assessment yet.",
-                    "An assessment belongs to a course. Add a course before creating one.",
-                    "Open academic catalogue", "/app/academic");
+            this.assessmentsEmpty = EmptyState.withAction(
+                    Messages.get("empty.assessments.title"),
+                    Messages.get("empty.assessments.noCourseMessage"),
+                    Messages.get("assessments.openCatalogue"), "/app/academic");
         }
         else
         {
-            this.assessmentsEmpty = EmptyState.of("No assessment yet.",
+            this.assessmentsEmpty = EmptyState.of(Messages.get("empty.assessments.title"),
                     canWrite
-                            ? "Use the Create assessment button to add the first one."
-                            : "No assessment definition has been created yet.");
+                            ? Messages.get("empty.assessments.firstMessage")
+                            : Messages.get("empty.assessments.message"));
         }
 
-        this.courseEmpty = EmptyState.withAction("No course to assess.",
-                "An assessment belongs to a course. Add a course in the academic "
-                        + "catalogue first.",
-                "Open academic catalogue", "/app/academic");
+        this.courseEmpty = EmptyState.withAction(Messages.get("empty.coursesForAssessment.title"),
+                Messages.get("empty.coursesForAssessment.message"),
+                Messages.get("assessments.openCatalogue"), "/app/academic");
     }
 
     /** View without class groups, kept for existing callers and tests. */

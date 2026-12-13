@@ -1,5 +1,6 @@
 package com.dess.security.web.servlet;
 
+import com.dess.shared.i18n.Messages;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -36,6 +37,6 @@ public class LogoutServlet extends HttpServlet
             throws IOException
     {
         response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED,
-                "Sign out requires a POST request.");
+                Messages.get("logout.postOnly"));
     }
 }

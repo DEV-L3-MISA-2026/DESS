@@ -1,0 +1,114 @@
+package com.dess.shared.i18n;
+
+import java.text.MessageFormat;
+import java.util.Locale;
+import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.TreeSet;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class MessagesBundleTest
+{
+    @AfterEach
+    void clearLocale()
+    {
+        Messages.clear();
+    }
+
+    @Test
+    void englishAndFrenchBundlesHaveTheSameKeys()
+    {
+        ResourceBundle english = ResourceBundle.getBundle(Messages.BUNDLE, Locale.ENGLISH);
+        ResourceBundle french = ResourceBundle.getBundle(Messages.BUNDLE, Locale.FRENCH);
+
+        Set<String> englishKeys = new TreeSet<>(english.keySet());
+        Set<String> frenchKeys = new TreeSet<>(french.keySet());
+
+        assertEquals(englishKeys, frenchKeys);
+    }
+
+    @Test
+    void frenchIsUsedWhenTheRequestLocaleIsFrench()
+    {
+        Messages.use(Locale.FRENCH);
+
+        assertEquals("Vue d'ensemble", Messages.get("nav.overview"));
+        assertEquals("Connexion", Messages.get("auth.signInTitle"));
+    }
+
+    @Test
+    void englishIsTheDefaultOutsideARequest()
+    {
+        Messages.clear();
+
+        assertEquals("Overview", Messages.get("nav.overview"));
+    }
+
+    @Test
+    void pluralFormIsUsedForZeroAndSeveralItems()
+    {
+        assertEquals("0 sessions", Messages.count(0, "results.sessionCount.one", "results.sessionCount.many"));
+        assertEquals("2 sessions", Messages.count(2, "results.sessionCount.one", "results.sessionCount.many"));
+        assertEquals("1 session", Messages.count(1, "results.sessionCount.one", "results.sessionCount.many"));
+    }
+
+    @Test
+    void frenchParameterizedJspMessagesFormatWithoutLosingText()
+    {
+        ResourceBundle french = ResourceBundle.getBundle(Messages.BUNDLE, Locale.FRENCH);
+
+        for (String key : french.keySet())
+        {
+            String pattern = french.getString(key);
+
+            if (!pattern.contains("{0}"))
+            {
+                continue;
+            }
+
+            int last = 0;
+
+            for (int index = 0; index < 5; index++)
+            {
+                if (pattern.contains("{" + index + "}"))
+                {
+                    last = index;
+                }
+            }
+
+            Object[] arguments = new Object[last + 1];
+
+            for (int index = 0; index < arguments.length; index++)
+            {
+                arguments[index] = "X";
+            }
+
+            String formatted = new MessageFormat(pattern, Locale.FRENCH).format(arguments);
+
+            assertNotNull(formatted, key);
+            assertFalse(formatted.contains("''"), "double apostrophe left in " + key);
+            assertFalse(formatted.contains("{0}"), "placeholder left in " + key);
+            assertTrue(formatted.length() >= pattern.length() - 8, "text lost in " + key);
+        }
+    }
+
+    @Test
+    void everyMessageCanBeReadInBothLanguages()
+    {
+        ResourceBundle english = ResourceBundle.getBundle(Messages.BUNDLE, Locale.ENGLISH);
+        ResourceBundle french = ResourceBundle.getBundle(Messages.BUNDLE, Locale.FRENCH);
+
+        for (String key : english.keySet())
+        {
+            assertNotNull(english.getString(key), key);
+            assertNotNull(french.getString(key), key);
+        }
+    }
+}

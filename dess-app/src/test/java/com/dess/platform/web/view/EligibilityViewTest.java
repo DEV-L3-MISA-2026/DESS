@@ -22,7 +22,7 @@ class EligibilityViewTest
                 List.of());
 
         assertTrue(view.isHasStudents());
-        assertEquals("2 students checked: 1 eligible, 1 not eligible.",
+        assertEquals("Checked: 2. Eligible: 1. Not eligible: 1.",
                 view.getCountLabel());
         assertEquals("Eligible", view.getEligibleStudents().get(0)
                 .getStatus().getLabel());

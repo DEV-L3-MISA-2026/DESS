@@ -16,6 +16,7 @@ import com.dess.security.domain.PasswordPolicy;
 import com.dess.security.domain.Role;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
+import com.dess.shared.i18n.Messages;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -64,30 +65,30 @@ public class JoinServlet extends HttpServlet
 
         if (form.get("displayName").isBlank())
         {
-            errors.put("displayName", "Enter your display name.");
+            errors.put("displayName", Messages.get("join.displayNameRequired"));
         }
         else if (form.get("displayName").trim().length() > UserAccount.MAX_DISPLAY_NAME_LENGTH)
         {
-            errors.put("displayName", "Use 255 characters or fewer.");
+            errors.put("displayName", Messages.get("join.max255"));
         }
 
         if (password == null || password.isBlank())
         {
-            errors.put("password", "Choose a password.");
+            errors.put("password", Messages.get("join.passwordRequired"));
         }
         else if (password.length() < PasswordPolicy.MINIMUM_LENGTH)
         {
-            errors.put("password", "Use at least " + PasswordPolicy.MINIMUM_LENGTH
-                    + " characters.");
+            errors.put("password", Messages.get("join.passwordMin",
+                    PasswordPolicy.MINIMUM_LENGTH));
         }
 
         if (confirmation == null || confirmation.isBlank())
         {
-            errors.put("confirmPassword", "Repeat the password.");
+            errors.put("confirmPassword", Messages.get("join.confirmRequired"));
         }
         else if (password != null && !password.equals(confirmation))
         {
-            errors.put("confirmPassword", "The two passwords do not match.");
+            errors.put("confirmPassword", Messages.get("join.passwordMismatch"));
         }
 
         if (!errors.isEmpty())
@@ -124,7 +125,7 @@ public class JoinServlet extends HttpServlet
                 return;
             }
 
-            errors.put("form", exception.getMessage());
+            errors.put("form", Messages.get("join.accountFailed"));
             show(request, response, token, form, errors,
                     HttpServletResponse.SC_BAD_REQUEST);
         }
@@ -169,7 +170,7 @@ public class JoinServlet extends HttpServlet
             throws ServletException, IOException
     {
         String reason = invitation == null
-                ? "This invitation link is not valid. Ask an administrator for a new link."
+                ? Messages.get("join.invalidLink")
                 : reason(invitation);
         render(request, response, JoinView.unavailable(token, reason), status);
     }
@@ -188,20 +189,22 @@ public class JoinServlet extends HttpServlet
     {
         return switch (invitation.status(now()))
         {
-            case ACCEPTED -> "This invitation has already been used. "
-                    + "Sign in with your email address.";
-            case REVOKED -> "This invitation was revoked. "
-                    + "Ask an administrator for a new invitation.";
-            case EXPIRED -> "This invitation has expired. "
-                    + "Ask an administrator for a new invitation.";
-            case PENDING -> "This invitation link is not valid. "
-                    + "Ask an administrator for a new link.";
+            case ACCEPTED -> Messages.get("join.used");
+            case REVOKED -> Messages.get("join.revoked");
+            case EXPIRED -> Messages.get("join.expired");
+            case PENDING -> Messages.get("join.invalidLink");
         };
     }
 
     private static String roleLabel(String roleCode)
     {
-        return RoleCatalog.byCode(roleCode).map(Role::name).orElse(roleCode);
+        return switch (roleCode)
+        {
+            case RoleCatalog.ADMIN -> Messages.get("role.admin");
+            case RoleCatalog.PROFESSOR -> Messages.get("role.professor");
+            case RoleCatalog.STUDENT -> Messages.get("role.student");
+            default -> RoleCatalog.byCode(roleCode).map(Role::name).orElse(roleCode);
+        };
     }
 
     private static OffsetDateTime now()

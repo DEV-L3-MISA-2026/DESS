@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.Objects;
 
 /** One read-only exam-session row on the examinations page. */
@@ -51,5 +53,23 @@ public final class SessionRow
     public int getInvigilatorCount()
     {
         return invigilatorCount;
+    }
+
+    /**
+     * @return the candidate count with a localized singular or plural noun
+     */
+    public String getCandidateLabel()
+    {
+        return Messages.count(candidateCount, "examinations.candidate.one",
+                "examinations.candidate.many");
+    }
+
+    /**
+     * @return the invigilator count with a localized singular or plural noun
+     */
+    public String getInvigilatorLabel()
+    {
+        return Messages.count(invigilatorCount, "examinations.invigilator.one",
+                "examinations.invigilator.many");
     }
 }

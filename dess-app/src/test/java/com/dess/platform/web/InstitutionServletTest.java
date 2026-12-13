@@ -8,6 +8,7 @@ import com.dess.security.application.impl.AuthorizationServiceImpl;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
+import com.dess.shared.i18n.Messages;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -108,7 +109,7 @@ class InstitutionServletTest
 
         InstitutionView view = (InstitutionView) attributes.get("page");
         assertEquals(400, response.status);
-        assertTrue(view.getError().contains("doyen"), view.getError());
+        assertEquals(Messages.get("error.institutionInvalid"), view.getError());
         assertEquals("Faculty of Arts", view.getForm().get("name"));
         assertEquals("univ-x", view.getAdd().parentId());
         assertTrue(module.hierarchyService().getByCode("ARTS").isEmpty());

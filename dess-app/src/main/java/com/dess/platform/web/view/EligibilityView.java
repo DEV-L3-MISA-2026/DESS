@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -79,14 +81,12 @@ public final class EligibilityView implements PageView
         this.ineligibleStudents = List.copyOf(ineligibleStudents);
         this.prerequisites = List.copyOf(prerequisites);
         int total = eligibleStudents.size() + ineligibleStudents.size();
-        this.countLabel = Views.count(total, "student", "students")
-                + " checked: " + eligibleStudents.size() + " eligible, "
-                + ineligibleStudents.size() + " not eligible.";
-        this.eligibleCountLabel = Views.count(eligibleStudents.size(),
-                "eligible student", "eligible students") + ".";
-        this.ineligibleCountLabel = Views.count(ineligibleStudents.size(),
-                "student who is not eligible",
-                "students who are not eligible") + ".";
+        this.countLabel = Messages.get("assessments.eligibilityCount", total,
+                eligibleStudents.size(), ineligibleStudents.size());
+        this.eligibleCountLabel = Messages.count(eligibleStudents.size(),
+                "assessments.eligibleCount.one", "assessments.eligibleCount.many");
+        this.ineligibleCountLabel = Messages.count(ineligibleStudents.size(),
+                "assessments.ineligibleCount.one", "assessments.ineligibleCount.many");
         this.studentsEmpty = EmptyState.withAction("No student yet.",
                 "Eligibility is checked for every student. Add students "
                         + "before checking who may sit this assessment.",

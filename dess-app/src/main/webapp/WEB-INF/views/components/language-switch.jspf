@@ -1,0 +1,23 @@
+<%--
+    Language switch.
+
+    LocaleFilter exposes currentUrl (the current path and query) and uiLocale.
+    LanguageServlet validates the return path and stores the choice in the
+    session and in the dess.lang cookie.
+--%>
+<fmt:message key="shell.chooseLanguage" var="chooseLanguage"/>
+<c:set var="returnUrl" value="${empty currentUrl ? pageContext.request.requestURI : currentUrl}"/>
+<c:url var="frHref" value="/language">
+    <c:param name="lang" value="fr"/>
+    <c:param name="next" value="${returnUrl}"/>
+</c:url>
+<c:url var="enHref" value="/language">
+    <c:param name="lang" value="en"/>
+    <c:param name="next" value="${returnUrl}"/>
+</c:url>
+<nav class="dess-lang-switch" aria-label="${chooseLanguage}">
+    <a href="${frHref}" lang="fr" hreflang="fr"
+       ${uiLocale.language == 'fr' ? 'aria-current="true"' : ''}>FR</a>
+    <a href="${enHref}" lang="en" hreflang="en"
+       ${uiLocale.language == 'en' ? 'aria-current="true"' : ''}>EN</a>
+</nav>

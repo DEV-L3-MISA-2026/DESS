@@ -11,6 +11,7 @@ import com.dess.platform.web.view.SetupView;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.MultipartConfig;
@@ -169,7 +170,8 @@ public class SetupServlet extends HttpServlet
         catch (InstitutionException error)
         {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            render(request, response, 3, Map.of(), Map.of(), List.of(error.getMessage()));
+            render(request, response, 3, Map.of(), Map.of(),
+                    List.of(ErrorMessages.of(error)));
         }
     }
 
@@ -211,7 +213,8 @@ public class SetupServlet extends HttpServlet
         catch (InstitutionException error)
         {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            render(request, response, 1, Map.of(), Map.of(), List.of(error.getMessage()));
+            render(request, response, 1, Map.of(), Map.of(),
+                    List.of(ErrorMessages.of(error)));
         }
     }
 
@@ -233,7 +236,8 @@ public class SetupServlet extends HttpServlet
         }
         catch (IOException | InstitutionException error)
         {
-            Web.flash(request, "error", "The template could not be read: " + error.getMessage());
+            Web.flash(request, "error",
+                    Messages.get("setup.templateError", ErrorMessages.of(error)));
         }
     }
 
