@@ -1,5 +1,10 @@
 package com.dess.platform.web;
 
+import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.GroupEnrollment;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.exception.AcademicException;
 import com.dess.people.application.PeopleService;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
@@ -13,6 +18,7 @@ import com.dess.people.exception.DuplicateRegistrationNumberException;
 import com.dess.people.exception.PeopleException;
 import com.dess.people.exception.StudentValidationException;
 import com.dess.people.exception.TeacherValidationException;
+import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.PeopleView;
 import com.dess.platform.web.view.PersonRow;
 import com.dess.platform.web.view.TeacherRow;
@@ -28,8 +34,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Student list and creation form.
@@ -47,6 +57,12 @@ public class PeopleServlet extends HttpServlet
 
     @Inject
     private AuthorizationService authorizationService;
+
+    @Inject
+    private GroupEnrollmentService groupEnrollmentService;
+
+    @Inject
+    private StudentGroupService studentGroupService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -86,6 +102,11 @@ public class PeopleServlet extends HttpServlet
         }
 
         String action = Web.param(request, "action");
+        if ("enrollGroup".equals(action))
+        {
+            enrollGroup(request, response);
+            return;
+        }
         if ("update".equals(action))
         {
             updateStudent(request, response, form);
@@ -176,12 +197,62 @@ public class PeopleServlet extends HttpServlet
                                 + row.getAcademicRank()).toLowerCase().contains(query))
                 .toList();
 
+        Map<Long, String> studentGroups = new HashMap<>();
+        for (StudentProfile student : students)
+        {
+            String codes = groupEnrollmentService.listByStudent(student.personId()).stream()
+                    .map(GroupEnrollment::groupId)
+                    .map(studentGroupService::findById)
+                    .flatMap(Optional::stream)
+                    .map(StudentGroup::code)
+                    .sorted()
+                    .collect(Collectors.joining(", "));
+            if (!codes.isEmpty())
+            {
+                studentGroups.put(student.personId(), codes);
+            }
+        }
+        List<Option> groupOptions = studentGroupService.listAll().stream()
+                .filter(StudentGroup::active)
+                .map(group -> Option.of(group.id().toString(),
+                        group.code() + " - " + group.name()))
+                .toList();
+
         PeopleView view = new PeopleView(studentRows, teacherRows, Web.param(request, "q"),
                 section, includeInactive,
                 Web.canWrite(request, authorizationService, RoleCatalog.PEOPLE_WRITE),
-                form, errors);
+                form, errors, studentGroups, groupOptions);
 
         Views.render(request, response, view);
+    }
+
+    private void enrollGroup(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.ACADEMIC_WRITE))
+        {
+            return;
+        }
+
+        try
+        {
+            long studentId = Long.parseLong(Web.param(request, "studentId"));
+            UUID groupId = UUID.fromString(Web.param(request, "groupId"));
+            StudentGroup group = studentGroupService.findById(groupId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "student group not found: " + groupId));
+
+            groupEnrollmentService.enroll(studentId, groupId, group.academicPeriodId());
+            Web.flash(request, "success",
+                    Messages.get("people.groupEnrolled", group.code()));
+        }
+        catch (AcademicException | IllegalArgumentException exception)
+        {
+            Web.flash(request, "error", ErrorMessages.of(exception));
+        }
+
+        Web.redirect(request, response, LIST_PATH + "?section=students");
     }
 
     private void renderWithErrors(HttpServletRequest request, HttpServletResponse response,
