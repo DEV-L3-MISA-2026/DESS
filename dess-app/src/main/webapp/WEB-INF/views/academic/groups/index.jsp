@@ -2,10 +2,10 @@
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
-<section class="panel" aria-labelledby="groups-title">
+<section class="panel" id="groups" aria-labelledby="groups-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="groups-title">Student groups</h2>
+            <h2 class="section-title" id="groups-title"><fmt:message key="academic.groupsPage"/></h2>
             <p class="panel-note"><c:out value="${page.groupCountLabel}"/></p>
         </div>
     </div>
@@ -20,13 +20,13 @@
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col">Id</th>
-                        <th scope="col">Code</th>
-                        <th scope="col">Name</th>
-                        <th scope="col">Owning unit</th>
-                        <th scope="col">Period</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Members</th>
+                        <th scope="col"><fmt:message key="academic.id"/></th>
+                        <th scope="col"><fmt:message key="academic.code"/></th>
+                        <th scope="col"><fmt:message key="academic.name"/></th>
+                        <th scope="col"><fmt:message key="academic.owningUnit"/></th>
+                        <th scope="col"><fmt:message key="academic.period"/></th>
+                        <th scope="col"><fmt:message key="academic.status"/></th>
+                        <th scope="col"><fmt:message key="academic.actions"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -36,13 +36,20 @@
                             <td class="mono"><c:out value="${group.code}"/></td>
                             <td><c:out value="${group.name}"/></td>
                             <td><c:out value="${group.owningUnitId}"/></td>
-                            <td><c:out value="${group.academicPeriodId}"/></td>
+                            <td><c:out value="${group.periodLabel}"/></td>
                             <td>
-                                <c:set var="badge" value="${group.active ? 'ACTIVE' : 'INACTIVE'}"/>
-                                <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                                <c:choose>
+                                    <c:when test="${group.active}">
+                                        <span class="badge ok"><fmt:message key="badge.active"/></span>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <span class="badge off"><fmt:message key="badge.inactive"/></span>
+                                    </c:otherwise>
+                                </c:choose>
                             </td>
                             <td>
-                                <a class="btn btn-ghost btn-sm" href="${ctx}/app/academic/groups?action=members&groupId=<c:out value='${group.id}'/>&periodId=<c:out value='${group.academicPeriodId}'/>">View members</a>
+                                <a class="btn btn-ghost btn-sm" href="${ctx}/app/academic/groups?action=offers&groupId=<c:out value='${group.id}'/>&periodId=<c:out value='${group.academicPeriodId}'/>"><fmt:message key="academic.groupOffers"/></a>
+                                <a class="btn btn-ghost btn-sm" href="${ctx}/app/academic/groups?action=members&groupId=<c:out value='${group.id}'/>&periodId=<c:out value='${group.academicPeriodId}'/>"><fmt:message key="academic.members"/></a>
                             </td>
                         </tr>
                     </c:forEach>
@@ -59,7 +66,7 @@
         </c:if>
         <c:set var="validationErrors" value="${page.groupErrors}"/>
         <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
-        <form method="post" action="${ctx}/app/academic/groups" class="form-row">
+        <form method="post" action="${ctx}/app/academic/groups" class="form-row" autocomplete="off" data-soft data-soft-anchor="#groups">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createGroup">
             <div class="field">

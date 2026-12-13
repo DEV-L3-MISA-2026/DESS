@@ -1,9 +1,9 @@
 /*
- * Security page interactions: copy an invitation link and confirm a revocation.
+ * Security page interactions: copy an invitation link.
  *
  * The page works without this file: the link is a readable input, and the
- * revoke form still posts when JavaScript is unavailable. The script only adds
- * the clipboard shortcut and the confirmation dialog.
+ * revoke form still posts with the shared data-confirm guard in shell.js.
+ * This script only adds the clipboard shortcut and its feedback message.
  */
 (function () {
     'use strict';
@@ -75,42 +75,6 @@
                     ? message('copied', 'Copied.')
                     : message('copy-failed', 'Copy failed. Select the link and copy it.'));
             });
-        });
-    });
-
-    var dialog = document.getElementById('revoke-dialog');
-    var revokeForm = document.getElementById('revoke-form');
-
-    if (!dialog || !revokeForm) {
-        return;
-    }
-
-    var invitationId = document.getElementById('revoke-invitation-id');
-    var email = dialog.querySelector('[data-revoke-email]');
-
-    document.querySelectorAll('[data-revoke-id]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            invitationId.value = button.getAttribute('data-revoke-id') || '';
-
-            if (email) {
-                email.textContent = button.getAttribute('data-revoke-email') || '';
-            }
-
-            if (typeof dialog.showModal === 'function') {
-                dialog.showModal();
-                return;
-            }
-
-            if (window.confirm(message('revoke-confirm',
-                    'Revoke this invitation? The link will stop working.'))) {
-                revokeForm.requestSubmit();
-            }
-        });
-    });
-
-    dialog.querySelectorAll('[data-dialog-close]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            dialog.close();
         });
     });
 })();

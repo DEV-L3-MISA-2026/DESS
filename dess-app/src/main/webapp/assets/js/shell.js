@@ -1,27 +1,102 @@
 /*
  * DESS application shell behaviour.
  *
- * Keeps the mobile navigation drawer and confirmation prompts out of page
- * scripts so every server-rendered page behaves the same way.
+ * Two controls share the same behaviour:
+ * - the toggle in the sidebar header collapses the rail on wide screens;
+ * - the top bar toggle opens the off-canvas drawer on phones.
+ *
+ * Only one of them is visible at a time. The rail state is stored in
+ * localStorage and restored by an inline script in head.jspf, so the sidebar
+ * does not flicker on load. Confirmation prompts are handled here too, so
+ * every page behaves the same way.
  */
 (function () {
     'use strict';
 
+    var STORAGE_KEY = 'dess.nav.rail';
+    var root = document.documentElement;
+    var shell = document.querySelector('.dess-shell');
     var body = document.body;
-    var toggle = document.querySelector('[data-nav-toggle]');
+    var toggles = Array.prototype.slice.call(
+        document.querySelectorAll('[data-nav-toggle]')
+    );
+    var toggle = toggles[0] || null;
     var sidebar = document.getElementById('dess-sidebar');
     var main = document.querySelector('.dess-main');
     var scrim = document.querySelector('.dess-scrim');
     var closeButtons = Array.prototype.slice.call(
         document.querySelectorAll('[data-nav-close]')
     );
-    var mobileQuery = window.matchMedia('(max-width: 960px)');
+    var desktopQuery = window.matchMedia('(min-width: 768px)');
 
-    function isOpen() {
+    function labels() {
+        return toggle ? {
+            collapse: toggle.getAttribute('data-label-collapse') || 'Collapse navigation',
+            expand: toggle.getAttribute('data-label-expand') || 'Expand navigation',
+            open: toggle.getAttribute('data-label-open') || 'Open navigation',
+            close: toggle.getAttribute('data-label-close') || 'Close navigation'
+        } : null;
+    }
+
+    function storedRail() {
+        try {
+            return window.localStorage.getItem(STORAGE_KEY) === 'true';
+        } catch (error) {
+            return false;
+        }
+    }
+
+    function storeRail(collapsed) {
+        try {
+            window.localStorage.setItem(STORAGE_KEY, collapsed ? 'true' : 'false');
+        } catch (error) {
+            // Private mode or blocked storage: the rail still works per page.
+        }
+    }
+
+    function setLabel(text, expanded) {
+        toggles.forEach(function (button) {
+            button.setAttribute('aria-label', text);
+            button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+            button.setAttribute('title', text);
+        });
+    }
+
+    function visibleToggle() {
+        return toggles.filter(function (button) {
+            return button.getClientRects().length > 0;
+        })[0] || null;
+    }
+
+    function isRail() {
+        return root.hasAttribute('data-nav-rail');
+    }
+
+    /* Desktop: collapse and expand the rail. */
+    function setRail(collapsed, remember) {
+        if (collapsed) {
+            root.setAttribute('data-nav-rail', '');
+        } else {
+            root.removeAttribute('data-nav-rail');
+        }
+
+        if (remember) {
+            storeRail(collapsed);
+        }
+
+        setLabel(collapsed ? labels().expand : labels().collapse, !collapsed);
+    }
+
+    /* Phone: open and close the drawer. */
+    function isDrawerOpen() {
         return body.classList.contains('nav-open');
     }
 
     function focusableItems() {
+        if (!sidebar) {
+            return [];
+        }
+
         return Array.prototype.filter.call(
             sidebar.querySelectorAll(
                 'a[href], button:not([disabled]), input:not([disabled]), ' +
@@ -34,14 +109,14 @@
         );
     }
 
-    function setOpen(open, returnFocus) {
+    function setDrawer(open, returnFocus) {
         if (!toggle || !sidebar) {
             return;
         }
 
         body.classList.toggle('nav-open', open);
         sidebar.classList.toggle('is-open', open);
-        toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+        setLabel(open ? labels().close : labels().open, open);
 
         // While the drawer is open, take the page behind it out of the tab
         // order and the accessibility tree. Inert also blocks pointer events,
@@ -65,38 +140,68 @@
                 first.focus();
             }
         } else if (returnFocus) {
-            toggle.focus();
+            var opener = visibleToggle();
+
+            if (opener) {
+                opener.focus();
+            }
         }
     }
 
-    if (toggle && sidebar) {
-        if (scrim) {
-            scrim.hidden = true;
+    function syncMode() {
+        if (!toggle) {
+            return;
         }
 
-        toggle.addEventListener('click', function () {
-            setOpen(!isOpen(), true);
+        if (desktopQuery.matches) {
+            // Leaving the phone layout closes an open drawer and hands the
+            // page back to the keyboard before the rail is restored.
+            if (isDrawerOpen()) {
+                setDrawer(false, false);
+            }
+
+            setRail(storedRail(), false);
+        } else {
+            setDrawer(isDrawerOpen(), false);
+        }
+    }
+
+    if (toggle && shell) {
+        syncMode();
+
+        toggles.forEach(function (button) {
+            button.addEventListener('click', function () {
+                if (desktopQuery.matches) {
+                    setRail(!isRail(), true);
+                } else {
+                    setDrawer(!isDrawerOpen(), true);
+                }
+            });
         });
 
         closeButtons.forEach(function (button) {
             button.addEventListener('click', function () {
-                setOpen(false, true);
+                setDrawer(false, true);
             });
         });
 
-        sidebar.querySelectorAll('a').forEach(function (link) {
-            link.addEventListener('click', function () {
-                setOpen(false, false);
+        if (sidebar) {
+            sidebar.querySelectorAll('a').forEach(function (link) {
+                link.addEventListener('click', function () {
+                    if (!desktopQuery.matches) {
+                        setDrawer(false, false);
+                    }
+                });
             });
-        });
+        }
 
         document.addEventListener('keydown', function (event) {
-            if (!isOpen()) {
+            if (!isDrawerOpen()) {
                 return;
             }
 
             if (event.key === 'Escape') {
-                setOpen(false, true);
+                setDrawer(false, true);
                 return;
             }
 
@@ -124,16 +229,10 @@
             }
         });
 
-        function syncViewport() {
-            if (!mobileQuery.matches && isOpen()) {
-                setOpen(false, false);
-            }
-        }
-
-        if (mobileQuery.addEventListener) {
-            mobileQuery.addEventListener('change', syncViewport);
-        } else if (mobileQuery.addListener) {
-            mobileQuery.addListener(syncViewport);
+        if (desktopQuery.addEventListener) {
+            desktopQuery.addEventListener('change', syncMode);
+        } else if (desktopQuery.addListener) {
+            desktopQuery.addListener(syncMode);
         }
     }
 

@@ -1,152 +1,182 @@
 # DESS Component Catalog
 
-This catalog defines the shared UI building blocks. Implement shared components before duplicating patterns across feature pages.
+This catalog defines the shared patterns for the light, responsive DESS
+workspace. It describes their visual purpose and behavior, not JSP fragments,
+Java view models, or CSS class names.
 
-## 1. Application shell
+## Interaction states
 
-### Sidebar
-Contains the DESS identity and primary navigation. Shows active location and permission-appropriate links. On small screens, becomes a drawer. Links and buttons in the sidebar use the light focus ring from `--dess-focus-ring-on-dark`.
-
-### Top navbar
-Contains page-level global controls such as current institution/context, user menu, and optional notifications. Avoid placing every page action in the global navbar.
-
-### Breadcrumb
-Shows the current location in the information hierarchy. Use links for navigable ancestors and plain text for the current page. Breadcrumb links are muted and underline on hover.
-
-## 2. Interaction states
-
-Every interactive component defines the same states. Do not ship a component with only a hover state.
+Use only the states that apply to the component.
 
 | State | Requirement |
 |---|---|
-| Default | Token colours, visible border or background |
-| Hover | Small colour change, never a layout shift, `--dess-transition-fast` |
-| Active/pressed | Clearly darker or tinted; buttons keep their own colour family |
-| Focus-visible | Two-layer ring; light ring on dark surfaces |
-| Disabled | Reduced opacity, `cursor: not-allowed`, no hover effect |
-| Invalid | `--dess-danger` border plus a message; never colour alone |
-| Selected/current | Accent border or `--dess-accent-soft` background plus `aria-current` or `aria-pressed` |
+| Default | Make the component's role and boundary clear. |
+| Hover | Use a small visual change for hover-capable pointers; do not shift layout. |
+| Pressed | Acknowledge an intentional action without changing its meaning. |
+| Focus-visible | Keep keyboard focus clear against the component and its surroundings. |
+| Disabled | Use only when a control is unavailable; explain why when useful. |
+| Selected/current | Show selection clearly and use the correct semantic state. |
+| Invalid | Explain the problem in text and associate it with the control. |
 
-Controls are 40px high on a mouse and at least 44px on a coarse pointer.
+Use aria-current for the current navigation location. A button that expands or
+collapses a region uses aria-expanded and aria-controls. Reserve aria-pressed
+for a two-state action that does not show or hide a region. Use aria-selected
+only for widgets whose semantics support it. These states are not
+interchangeable.
 
-## 3. Buttons and actions
+## Application shell
 
-### Button hierarchy
-- Primary: accent background, one per region.
-- Secondary: white surface with a border.
-- Destructive: danger fill, separated from frequent actions, always confirmed.
-- Quiet: text or icon-only action in toolbars and table rows.
+### Sidebar
 
-Icon-only buttons need an accessible name. Prefer an icon with text when the meaning is not universal.
+Use a near-white surface with the DESS mark, readable labels, and grouped
+primary destinations. Show the active destination with a pale blue surface, a
+blue icon and a semibold label.
 
-## 4. Page components
+Render the sidebar and the content as two separate rounded panels on the warm
+canvas, with a visible gutter between them. The top bar belongs to the content
+panel. On wide screens the rail toggle sits in the sidebar header, next to the
+DESS mark; the content panel keeps only page context and account controls.
 
-### Page header
-- Breadcrumb (optional)
-- Title (required)
-- Description (optional)
-- Primary action (optional)
-- Secondary actions (optional)
+On wide screens, default to an expanded sidebar and keep a visible toggle in
+both expanded and compact modes. Name it `Collapse navigation` while expanded
+and `Expand navigation` while compact. Set aria-expanded to match the sidebar
+state and aria-controls to the navigation region. In compact mode, every icon
+retains an accessible name and gets a tooltip on hover and keyboard focus.
 
-The application pages render the header, breadcrumb, empty state and status badge
-from shared JSP fragments under `WEB-INF/views/components/`: `page-header.jspf`,
-`breadcrumb.jspf`, `empty-state.jspf` and `status-badge.jspf`. Pages set EL variables
-and include the fragment; they do not repeat the markup.
+On tablet screens, allow the same expanded or compact modes. On phones, use a
+drawer that is closed by default. Its visible toggle is named `Open navigation`
+or `Close navigation` according to the action and exposes the drawer state
+with aria-expanded and aria-controls. Escape closes the drawer and focus
+returns to the opener.
 
-### Section header
-A small heading and optional supporting action used to organize long pages.
+### Global bar
 
-### Panel
-A restrained white surface with a subtle border. Use for grouping related content, not as a wrapper around every element.
+Reserve the global bar for institution context, page title context, and
+account-level controls. Keep page actions with the page that owns them. Do not
+add notifications, contact details, or selectors without a real DESS task.
+Below the desktop width, omit the page title context so the account controls
+keep their space; the page header still shows the title.
 
-`.panel` is the shared class for application pages. The institution editor still uses
-`.card`; both render the same surface, padding, radius and shadow, so they cannot drift
-apart. Only the stacking margin differs.
+### Institution banner
 
-### Summary tile
-A linked count with a small decorative icon, a label, the value and a supporting note.
-Four tiles per row on wide screens, two from 1120px and one from 560px. The icon is
-`aria-hidden`; the visible label carries the meaning. Used on the overview page.
+Use a wide banner to identify the institution on the overview page. A restrained
+blue-to-gold gradient may provide the brand field. Show only available
+institution details. Place white text on the blue region and dark text on the
+gold region; do not lay text across a gradient without checking contrast.
 
-### Quick actions panel
-A navy panel of secondary buttons that link to the create forms the signed-in account
-may use. Render it only when at least one action is permitted. Hiding an action is not
-authorization: the server still guards every form. Used on the overview page.
+On narrow screens, stack the identity and secondary details vertically.
 
-## 5. Data components
+### Page header and breadcrumb
+
+Show one page title. Use a short description only when it clarifies the task.
+Use breadcrumbs when the page has a meaningful hierarchy. Link navigable
+ancestors and present the current location as text.
+
+Put one primary action near the page title when it applies. Keep filters and
+secondary actions near the content they affect.
+
+## Overview components
+
+### Summary card
+
+Use a pale blue, gold, sage, or green tint to distinguish a small set of useful
+counts. Each card has a prominent number, a plain label, and a relevant scope
+or detail link. Add a small icon only when it helps identify the measure; do
+not repeat icons as decoration. The label carries the meaning without the icon
+or color.
+
+Use up to four cards in one row on a wide desktop and up to two columns on a
+tablet. Show fewer when that is all the real data supports. On a phone, use a
+single column unless labels remain readable in two columns. Never shrink the
+type or add filler cards to preserve a grid.
+
+Show a comparison delta only when the previous period is defined and the
+underlying values are comparable. State the comparison period in the card.
+Use a direction marker plus text; green or gold color alone must not indicate
+whether a value improved.
+
+### Dashboard module
+
+Group related data in a white panel with a light shadow and rounded corners.
+Use a two-column layout for complementary lists, tables, or results when both
+remain readable. Stack the modules on narrow screens.
+
+### Chart and result summary
+
+Use a chart only when it helps compare real values. Include date or period
+filters where the dataset supports them. Include the same information in text
+or a compact table; color alone must not distinguish outcomes. Do not render
+an empty chart or comparison with invented data.
+
+## Data and forms
 
 ### Data table
-Required capabilities depend on the page:
-- Clear column labels.
-- Consistent row spacing and left-aligned text.
-- Optional sorting, with `aria-sort` on the header cell.
-- Optional search and filters.
-- Row-level action menu where appropriate.
-- Pagination for large datasets.
-- Empty state.
-- Loading and error state when data is fetched asynchronously.
 
-Wrap the table in `.table-wrap`. Give the wrapper `tabindex="0"` and an accessible name so keyboard users can scroll it horizontally on narrow screens. Do not use a checkbox column unless bulk actions are actually supported.
+Use descriptive column headings, consistent alignment, and readable row
+grouping. Show sort state accessibly. Add filters and pagination when they
+help the user work with the dataset.
+
+On narrow screens, keep horizontal scrolling inside the table region or show
+a readable list alternative. Only make an overflowing region focusable when
+keyboard scrolling is needed, and give that region an accessible name.
 
 ### Pagination
-Show current page, total pages or result count, previous/next controls, and page size only when useful. Implemented as `pagination.jspf`: the page model exposes `hasPrevious`, `pageLabel`, `hasNext`, `previousUrl` and `nextUrl`. Pagination links keep the active search and filters.
 
-### Empty state
-Explain what data is absent and provide a relevant next action when the user has permission to create it. Avoid decorative illustrations that consume space.
+Show the current page, total pages or result count, previous/next controls, and
+page size only when useful. Implemented as `pagination.jspf`: the page model
+exposes `hasPrevious`, `pageLabel`, `hasNext`, `previousUrl` and `nextUrl`.
+Pagination links keep the active search and filters.
 
 ### Filter bar
-Keep frequently used filters visible. Put infrequent/advanced filters behind a clearly labeled control. Make active filters apparent and easy to clear.
 
-## 6. Form components
+Keep common filters visible. Put infrequent filters behind a clearly named
+control. Show active filters and provide a simple way to clear them. Preserve
+filters when users return from a related action.
 
-### Text field
-Label, optional required indicator, input, hint, and field-level error. Use `.hint` for guidance and `.field-error` for the message. Native `:user-invalid` and `aria-invalid="true"` both show a danger border; always render the message in text as well.
+### Form field and validation
 
-### Select field
-Use for a bounded set of known choices. For large datasets, use searchable selection rather than a very long native select.
+Give each field a visible label or accessible name. Mark required fields
+consistently and explain the convention once. Put guidance and errors beside
+the relevant field. Preserve safe entered values after a failed submission.
 
-### Date/time fields
-Use explicit labels and unambiguous date/time formats. State the timezone if the deployment context makes it necessary.
+For several errors, show a summary near the form start and link each item to
+its field. A native select suits a short list; use searchable selection only
+when the larger list makes it necessary and the interaction remains
+accessible.
 
-### Form section
-Group related fields under a meaningful heading. Avoid one giant undifferentiated form.
+### Empty state
 
-### Form actions
-Primary submit action, secondary cancel/back action, and destructive action separated visually.
+Say what is missing or why there are no matches. Offer the next useful action
+when the user is allowed to take it. Keep the explanation concise.
 
-## 7. Feedback components
+## Feedback and confirmation
 
-### Alert
-Variants: success, info, warning, danger. Each alert has a concise title or message and actionable guidance when relevant. Success, info and warning use a soft background with a 4px left border; danger uses the same structure with `--dess-danger-soft`. Include the outcome in the text so the colour is not the only signal.
+### Alert and status badge
 
-### Status badge
-Variants: draft, pending, confirmed, conflict, inactive, cancelled. Always include text. The inactive state uses a hollow dot so it differs by shape as well as colour.
+Use text to explain the result. Use color and shape as additional signals.
+Status names and meanings belong to the relevant page or domain, not to one
+universal list. Map a status to a semantic color only when that meaning is
+clear.
 
 ### Confirmation dialog
-Used for irreversible or consequential actions. State the object and consequence explicitly. Destructive action must not be the default focused action. Use a native `<dialog>`: it traps focus, closes on Escape, and returns focus to the control that opened it. Use the shared head, body and foot parts.
 
-### Validation summary
-Summarizes form errors and links/focuses the corresponding fields where practical. Implemented as `validation-summary.jspf`. Servlets use the field's DOM id as the error-map key, so each message links to `#<key>`. A `form` key is reserved for a form-level message and stays in the page's own alert.
+Use a modal for a short, consequential decision, not a multi-step workflow.
+Name the affected object and consequence. Keep focus inside while the modal is
+open, provide a cancel path, and return focus to the control that opened it.
+A destructive action must not receive initial focus.
 
-## 8. Scheduling components
+## Scheduling patterns
 
-### Timetable toolbar
-Shows the selected view (group, teacher, room), date range, navigation controls, and relevant filters.
+These patterns apply when a timetable workflow is in scope.
 
-### Timetable event
-Shows a concise title, time, and key resource label. Details can appear in a popover or detail panel.
+- Keep the selected group or teacher, room, date range, and filters visible.
+- Each event identifies its time and the resource relevant to the current view.
+- A conflict notice names the resource and overlapping time. Include details
+  about the other session only when the user may see them.
+- Never present an attempted or conflicted booking as confirmed.
+- On a phone, provide a chronological list grouped by day.
 
-### Conflict notice
-Must state:
-- Which resource conflicts (room, teacher, group).
-- The overlapping date/time.
-- The conflicting session, when the current user is authorized to see it.
-- A suggested correction, when one can be safely inferred.
-
-### Mobile schedule list
-Chronological list grouped by day, preserving the same information as the calendar.
-
-## 9. Naming and implementation
+## Naming and implementation
 
 Suggested JSP fragments/tag files:
 ```text

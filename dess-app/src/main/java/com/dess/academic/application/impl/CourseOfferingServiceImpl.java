@@ -11,6 +11,7 @@ import jakarta.transaction.Transactional;
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CreateCourseOfferingCommand;
 import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.academic.application.spi.CourseOfferingRepository;
 import com.dess.academic.application.spi.PeriodRepository;
 import com.dess.academic.application.spi.StudentGroupLookup;
@@ -35,6 +36,7 @@ public class CourseOfferingServiceImpl implements CourseOfferingService
     private final CourseRepository courseRepository;
     private final PeriodRepository periodRepository;
     private final StudentGroupLookup groupLookup;
+    private final TeachingAssignmentService assignments;
     private final GroupEnrollmentService groupEnrollments;
 
     @Inject
@@ -42,12 +44,14 @@ public class CourseOfferingServiceImpl implements CourseOfferingService
                                      CourseRepository courseRepository,
                                      PeriodRepository periodRepository,
                                      StudentGroupLookup groupLookup,
+                                     TeachingAssignmentService assignments,
                                      GroupEnrollmentService groupEnrollments)
     {
         this.repository = repository;
         this.courseRepository = courseRepository;
         this.periodRepository = periodRepository;
         this.groupLookup = groupLookup;
+        this.assignments = assignments;
         this.groupEnrollments = groupEnrollments;
     }
 
@@ -88,6 +92,20 @@ public class CourseOfferingServiceImpl implements CourseOfferingService
 
         return repository.save(CourseOffering.create(command.courseId(),
                 command.academicPeriodId(), groups));
+    }
+
+    @Override
+    public CourseOffering createWithTeacher(CreateCourseOfferingCommand command,
+                                            long teacherPersonId)
+    {
+        if (teacherPersonId <= 0)
+        {
+            throw new IllegalArgumentException("teacherPersonId must be positive");
+        }
+
+        CourseOffering offering = create(command);
+        assignments.assign(offering.id(), teacherPersonId);
+        return offering;
     }
 
     @Override

@@ -6,6 +6,10 @@
 
     <display-name>DESS</display-name>
 
+    <listener>
+        <listener-class>com.dess.platform.web.listener.AssetVersionListener</listener-class>
+    </listener>
+
     <!--
         Default message bundle for fmt:message. The locale itself is supplied per
         request by LocaleFilter through the JSTL locale attribute.
@@ -48,6 +52,20 @@
     <filter-mapping>
         <filter-name>securityFilter</filter-name>
         <url-pattern>/*</url-pattern>
+    </filter-mapping>
+
+    <!-- Static assets only. Authenticated pages keep the no-store policy. -->
+    <filter>
+        <filter-name>browserCacheFilter</filter-name>
+        <filter-class>com.dess.platform.web.filter.BrowserCacheFilter</filter-class>
+    </filter>
+    <filter-mapping>
+        <filter-name>browserCacheFilter</filter-name>
+        <url-pattern>/assets/*</url-pattern>
+    </filter-mapping>
+    <filter-mapping>
+        <filter-name>browserCacheFilter</filter-name>
+        <url-pattern>/favicon.ico</url-pattern>
     </filter-mapping>
 
     <session-config>

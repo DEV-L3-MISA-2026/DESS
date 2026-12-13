@@ -20,8 +20,9 @@ import jakarta.enterprise.inject.Produces;
  * }</pre>
  *
  * <p>The module is opened only once, so a single in-memory state is shared by every consumer. The
- * XML file path comes from {@link InstitutionSettings#fromEnvironment()}. When the file is invalid,
- * injection fails with the corresponding loading exception and the file is never modified.</p>
+ * XML file path comes from {@link InstitutionSettings#fromEnvironment()}. When the file cannot be
+ * read, the module opens in degraded mode and the institution page explains the problem instead of
+ * failing the request. The file is never modified.</p>
  */
 @ApplicationScoped
 public class InstitutionProducers
@@ -37,7 +38,8 @@ public class InstitutionProducers
     {
         if (module == null)
         {
-            module = InstitutionModule.open(InstitutionSettings.fromEnvironment());
+            module = InstitutionModule.openQuietly(
+                    InstitutionSettings.fromEnvironment().configFile());
         }
 
         return module;

@@ -1,21 +1,93 @@
 package com.dess.academic.infrastructure;
 
-import jakarta.persistence.*;
+import com.dess.academic.domain.PeriodType;
+import jakarta.persistence.Cacheable;
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
 
 /** Entité JPA de la table period. */
+@Cacheable
 @Entity
 @Table(name = "period")
-public class PeriodEntity {
-    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+public class PeriodEntity
+{
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+
     @Column(name = "academic_year", nullable = false, length = 9)
     private String academicYear;
+
     @Column(nullable = false)
     private int term;
 
-    protected PeriodEntity() {}
-    public PeriodEntity(String academicYear, int term) { this.academicYear = academicYear; this.term = term; }
-    public Long getId() { return id; }
-    public String getAcademicYear() { return academicYear; }
-    public int getTerm() { return term; }
+    @Enumerated(EnumType.STRING)
+    @Column(name = "period_type", nullable = false, length = 20)
+    private PeriodType periodType;
+
+    @Column(name = "period_count", nullable = false)
+    private int periodCount;
+
+    @Column(length = 100)
+    private String label;
+
+    protected PeriodEntity()
+    {
+    }
+
+    public PeriodEntity(String academicYear, int term)
+    {
+        this(academicYear, term, PeriodType.TRIMESTER);
+    }
+
+    public PeriodEntity(String academicYear, int term, PeriodType periodType)
+    {
+        this(academicYear, term, periodType, periodType.defaultPeriodCount(), null);
+    }
+
+    public PeriodEntity(String academicYear, int term, PeriodType periodType,
+                        int periodCount, String label)
+    {
+        this.academicYear = academicYear;
+        this.term = term;
+        this.periodType = periodType;
+        this.periodCount = periodCount;
+        this.label = label;
+    }
+
+    public Long getId()
+    {
+        return id;
+    }
+
+    public String getAcademicYear()
+    {
+        return academicYear;
+    }
+
+    public int getTerm()
+    {
+        return term;
+    }
+
+    public PeriodType getPeriodType()
+    {
+        return periodType;
+    }
+
+    public int getPeriodCount()
+    {
+        return periodCount;
+    }
+
+    public String getLabel()
+    {
+        return label;
+    }
 }

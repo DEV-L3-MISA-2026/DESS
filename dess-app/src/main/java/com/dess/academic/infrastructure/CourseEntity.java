@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /** Entité JPA de la table course. */
+@Cacheable
 @Entity
 @Table(name = "course")
 public class CourseEntity {

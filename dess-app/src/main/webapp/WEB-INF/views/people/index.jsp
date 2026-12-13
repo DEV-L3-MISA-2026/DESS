@@ -127,7 +127,7 @@
                                         </details>
                                         <c:if test="${student.status.tone == 'ok'}">
                                             <form method="post" action="${ctx}/app/people" class="inline"
-                                                  onsubmit="return confirm('<fmt:message key='people.confirmDeactivateStudent'/>')">
+                                                  data-confirm="<fmt:message key='people.confirmDeactivateStudent'/>">
                                                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                 <input type="hidden" name="section" value="students">
                                                 <input type="hidden" name="action" value="deactivate">
@@ -314,7 +314,7 @@
                                         </details>
                                         <c:if test="${teacher.status.tone == 'ok'}">
                                             <form method="post" action="${ctx}/app/people" class="inline"
-                                                  onsubmit="return confirm('<fmt:message key='people.confirmDeactivateTeacher'/>')">
+                                                  data-confirm="<fmt:message key='people.confirmDeactivateTeacher'/>">
                                                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                                                 <input type="hidden" name="section" value="teachers">
                                                 <input type="hidden" name="action" value="deactivate">

@@ -2,6 +2,7 @@ package com.dess.institution.application.impl;
 
 import com.dess.institution.application.spi.ConfigPersistence;
 import com.dess.institution.domain.InstitutionConfig;
+import com.dess.institution.exception.InstitutionException;
 import com.dess.institution.exception.NotInitializedException;
 import com.dess.institution.exception.ValidationException;
 import com.dess.institution.validation.InstitutionValidator;
@@ -36,6 +37,7 @@ public final class ConfigurationHolder
 
     private final ConfigPersistence persistence;
     private volatile InstitutionConfig current;
+    private volatile String loadFailure;
 
     /**
      * Creates a holder backed by the supplied persistence.
@@ -72,6 +74,37 @@ public final class ConfigurationHolder
         Optional<InstitutionConfig> loaded = persistence.load();
         loaded.ifPresent(InstitutionValidator::validateOrThrow);
         current = loaded.orElse(null);
+        loadFailure = null;
+    }
+
+    /**
+     * Loads the configuration and remembers a failure instead of throwing it.
+     *
+     * <p>The web layer uses this mode so an unreadable file degrades to a readable page rather
+     * than a server error. The module stays in the not-initialized state and no write is
+     * performed.</p>
+     */
+    public synchronized void loadQuietly()
+    {
+        try
+        {
+            load();
+        }
+        catch (InstitutionException error)
+        {
+            current = null;
+            loadFailure = error.getMessage();
+        }
+    }
+
+    /**
+     * Returns the reason the last quiet load failed.
+     *
+     * @return the failure message, or empty when the configuration loaded
+     */
+    public Optional<String> loadFailure()
+    {
+        return Optional.ofNullable(loadFailure);
     }
 
     /**

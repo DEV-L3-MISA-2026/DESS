@@ -13,43 +13,66 @@ import java.util.Optional;
 
 /** Implémentation JPA du port des périodes. */
 @ApplicationScoped
-public class JpaPeriodRepository implements PeriodRepository {
+public class JpaPeriodRepository implements PeriodRepository
+{
     @PersistenceContext(unitName = "dessPU")
     private EntityManager entityManager;
 
-    public JpaPeriodRepository() {}
+    public JpaPeriodRepository()
+    {
+    }
 
-    public JpaPeriodRepository(EntityManager entityManager) {
+    public JpaPeriodRepository(EntityManager entityManager)
+    {
         this.entityManager = entityManager;
     }
 
     @Override
-    public AcademicPeriod create(CreatePeriodCommand command) {
-        AcademicPeriod domain = new AcademicPeriod(null, command.academicYear(), command.term());
-        try {
-            PeriodEntity entity = new PeriodEntity(domain.academicYear(), domain.term());
+    public AcademicPeriod create(CreatePeriodCommand command)
+    {
+        AcademicPeriod domain = new AcademicPeriod(null, command.academicYear(), command.term(),
+                command.type(), command.periodCount(), command.label());
+        try
+        {
+            PeriodEntity entity = new PeriodEntity(domain.academicYear(), domain.term(),
+                    domain.type(), domain.periodCount(), domain.label());
             entityManager.persist(entity);
             entityManager.flush();
-            return new AcademicPeriod(entity.getId(), entity.getAcademicYear(), entity.getTerm());
-        } catch (PersistenceException exception) {
+            return toDomain(entity);
+        }
+        catch (PersistenceException exception)
+        {
             throw new DuplicatePeriodException("Cette période académique existe déjà", exception);
         }
     }
 
     @Override
-    public List<AcademicPeriod> findAll() {
-        return entityManager.createQuery("select p from PeriodEntity p", PeriodEntity.class)
-                .getResultStream()
-                .map(entity -> new AcademicPeriod(entity.getId(), entity.getAcademicYear(), entity.getTerm()))
+    public List<AcademicPeriod> findAll()
+    {
+        return entityManager.createQuery(
+                        "select p from PeriodEntity p order by p.academicYear desc, p.term",
+                        PeriodEntity.class)
+                .setHint("org.hibernate.cacheable", true)
+                .getResultList()
+                .stream()
+                .map(this::toDomain)
                 .toList();
     }
 
     @Override
-    public Optional<AcademicPeriod> findById(long id) {
+    public Optional<AcademicPeriod> findById(long id)
+    {
         PeriodEntity entity = entityManager.find(PeriodEntity.class, id);
-        if (entity == null) {
+        if (entity == null)
+        {
             return Optional.empty();
         }
-        return Optional.of(new AcademicPeriod(entity.getId(), entity.getAcademicYear(), entity.getTerm()));
+        return Optional.of(toDomain(entity));
+    }
+
+    private AcademicPeriod toDomain(PeriodEntity entity)
+    {
+        return new AcademicPeriod(entity.getId(), entity.getAcademicYear(), entity.getTerm(),
+                entity.getPeriodType(), entity.getPeriodCount(), entity.getLabel());
     }
 }

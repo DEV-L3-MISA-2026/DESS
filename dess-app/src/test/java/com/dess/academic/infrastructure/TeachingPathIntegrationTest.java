@@ -155,11 +155,11 @@ class TeachingPathIntegrationTest
         bookings = new BookingServiceImpl(bookingRepository, slotRepository, roomRepository);
         rooms = new RoomServiceImpl(roomRepository);
 
-        offerings = new CourseOfferingServiceImpl(
-                offeringRepository, courseRepository, periodRepository, studentGroups,
-                enrollments);
         assignments = new TeachingAssignmentServiceImpl(
                 assignmentRepository, offeringRepository, people);
+        offerings = new CourseOfferingServiceImpl(
+                offeringRepository, courseRepository, periodRepository, studentGroups,
+                assignments, enrollments);
         sessions = new TeachingSessionServiceImpl(
                 new JpaTeachingSessionRepository(entityManager), offeringRepository,
                 assignmentRepository, studentGroups, bookings, rooms);

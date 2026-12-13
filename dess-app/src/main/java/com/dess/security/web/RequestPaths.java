@@ -43,4 +43,16 @@ public final class RequestPaths
     {
         return path(request).startsWith("/api/");
     }
+
+    /**
+     * Static assets may be cached by the browser for a long time because every page
+     * links them with an {@code assetVersion} query token.
+     *
+     * @param path application-relative request path
+     * @return {@code true} for {@code /assets/...} and {@code /favicon.ico}
+     */
+    public static boolean isStaticAsset(String path)
+    {
+        return path != null && (path.startsWith("/assets/") || path.equals("/favicon.ico"));
+    }
 }

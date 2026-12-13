@@ -52,7 +52,7 @@
     </div>
 
     <c:if test="${not empty page.prerequisites}">
-        <h3 class="section-title">Prerequisites</h3>
+        <h3 class="form-section-title">Prerequisites</h3>
         <p class="panel-note">Declared for this course, shown as information
             only. Eligibility does not reject a student on a prerequisite yet.</p>
         <ul>
@@ -85,7 +85,9 @@
             </div>
             <c:choose>
                 <c:when test="${empty page.eligibleStudents}">
-                    <p class="empty">No student is eligible for this assessment.</p>
+                    <div class="empty">
+                        <strong>No student is eligible for this assessment.</strong>
+                    </div>
                 </c:when>
                 <c:otherwise>
                     <div class="table-wrap" tabindex="0" role="region" aria-label="Eligible students">
@@ -126,7 +128,9 @@
             </div>
             <c:choose>
                 <c:when test="${empty page.ineligibleStudents}">
-                    <p class="empty">Every student is eligible for this assessment.</p>
+                    <div class="empty">
+                        <strong>Every student is eligible for this assessment.</strong>
+                    </div>
                 </c:when>
                 <c:otherwise>
                     <div class="table-wrap" tabindex="0" role="region" aria-label="Students who are not eligible">

@@ -138,7 +138,8 @@ public class InstitutionServlet extends HttpServlet
         boolean writable = Web.canWrite(request, authorizationService, RoleCatalog.INSTITUTION_WRITE);
         InstitutionView view = institutionService.getStatus() == ConfigurationStatus.READY
             ? InstitutionView.ready(institutionService.getConfig(), writable, unitId, add, form, error)
-            : InstitutionView.notReady(writable);
+            : InstitutionView.notReady(writable,
+                    institutionService.getLoadFailure().orElse(null));
 
         Web.exposeFlash(request);
         Views.render(request, response, view);

@@ -1,10 +1,13 @@
 /*
  * DESS application shell.
  *
- * Desktop: a persistent sidebar and a sticky top bar.
- * Small screens: the sidebar becomes an off-canvas drawer. The drawer only
- * activates when JavaScript is available; without it the sidebar stays in the
- * normal document flow and remains usable.
+ * The sidebar and the content are two separate rounded panels on the canvas,
+ * with the gutter visible between them. The toggle sits in the sidebar header
+ * and animates the rail width between the expanded and compact sizes.
+ *
+ * Phones: the sidebar becomes an off-canvas drawer. The drawer only activates
+ * when JavaScript is available; without it the sidebar stays in the normal
+ * document flow and remains usable.
  */
 
 .dess-skip-link {
@@ -13,11 +16,11 @@
     left: var(--dess-space-2);
     z-index: 100;
     padding: var(--dess-space-2) var(--dess-space-3);
-    border: var(--dess-border-width) solid var(--dess-accent);
+    border: var(--dess-border-width) solid var(--dess-primary);
     border-radius: var(--dess-radius-sm);
     background: var(--dess-surface);
     color: var(--dess-primary);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
     text-decoration: none;
     transform: translateY(-150%);
 }
@@ -27,32 +30,104 @@
 }
 
 .dess-shell {
-    display: grid;
-    grid-template-columns: var(--dess-sidebar-width) minmax(0, 1fr);
+    display: flex;
+    gap: var(--dess-space-3);
     min-height: 100vh;
+    padding: var(--dess-space-3);
 }
+
+/* JavaScript turns the shell into a fixed viewport frame: both panels keep
+   their rounded edges and only the content area scrolls. Without JavaScript
+   the page keeps its normal document flow. */
+.js .dess-shell {
+    height: 100vh;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+}
+
+/* Sidebar */
 
 .dess-sidebar {
     position: sticky;
-    top: 0;
+    top: var(--dess-space-3);
     display: flex;
+    flex: none;
     flex-direction: column;
-    height: 100vh;
+    width: var(--dess-sidebar-width);
+    max-height: calc(100vh - 2 * var(--dess-space-3));
     overflow-y: auto;
-    background: var(--dess-primary);
-    color: var(--dess-surface);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-lg);
+    background: var(--dess-sidebar-background);
+    box-shadow: var(--dess-shadow-panel);
+    color: var(--dess-sidebar-text);
+    transition: width var(--dess-transition-drawer);
+}
+
+.js .dess-sidebar {
+    position: relative;
+    top: auto;
+    height: 100%;
+    max-height: none;
 }
 
 .dess-sidebar-header {
-    padding: var(--dess-space-5) var(--dess-space-4) var(--dess-space-4);
-    border-bottom: var(--dess-border-width) solid var(--dess-border-on-dark);
+    padding: var(--dess-space-5) var(--dess-space-4) var(--dess-space-3);
 }
 
 .dess-sidebar-header-row {
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: var(--dess-space-2);
+}
+
+.dess-sidebar-header-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--dess-space-1);
+}
+
+/* The rail toggle is named Collapse navigation while expanded and Expand
+   navigation while compact; shell.js updates the name and aria-expanded. */
+.dess-sidebar-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--dess-control-height-sm);
+    height: var(--dess-control-height-sm);
+    padding: 0;
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-surface);
+    color: var(--dess-sidebar-muted);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.dess-sidebar-toggle:hover {
+    border-color: var(--dess-border-control);
+    background: var(--dess-background);
+    color: var(--dess-sidebar-text);
+}
+
+.dess-sidebar-toggle svg {
+    width: 16px;
+    height: 16px;
+    transition: transform var(--dess-transition-drawer);
+}
+
+html[data-nav-rail] .dess-shell .dess-sidebar-toggle svg {
+    transform: rotate(180deg);
+}
+
+/* The rail and the drawer cannot move without JavaScript, so the controls
+   would be dead. The phone drawer keeps its top bar control only. */
+html:not(.js) .dess-sidebar-toggle {
+    display: none;
 }
 
 .dess-sidebar-close {
@@ -60,29 +135,30 @@
     flex: none;
     min-height: var(--dess-control-height-sm);
     padding: var(--dess-space-1) var(--dess-space-2);
-    border: var(--dess-border-width) solid var(--dess-border-on-dark);
+    border: var(--dess-border-width) solid var(--dess-border-control);
     border-radius: var(--dess-radius-sm);
-    background: transparent;
-    color: var(--dess-surface);
+    background: var(--dess-surface);
+    color: var(--dess-sidebar-text);
     font-size: var(--dess-font-size-label);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
     cursor: pointer;
 }
 
 .dess-sidebar-close:hover {
-    background: var(--dess-on-dark-hover);
+    background: var(--dess-background);
 }
 
 .dess-brand {
     display: flex;
     align-items: center;
     gap: var(--dess-space-3);
-    color: var(--dess-surface);
+    min-width: 0;
+    color: var(--dess-sidebar-text);
     text-decoration: none;
 }
 
 .dess-brand:hover {
-    color: var(--dess-surface);
+    color: var(--dess-sidebar-text);
     text-decoration: none;
 }
 
@@ -93,10 +169,10 @@
     width: var(--dess-brand-mark-size);
     height: var(--dess-brand-mark-size);
     border-radius: var(--dess-radius-md);
-    background: var(--dess-accent);
-    color: var(--dess-surface);
+    background: var(--dess-primary);
+    color: var(--dess-text-on-primary);
     font-size: var(--dess-font-size-component-title);
-    font-weight: 700;
+    font-weight: var(--dess-font-weight-bold);
     letter-spacing: 0.02em;
 }
 
@@ -107,21 +183,23 @@
 }
 
 .dess-brand-name {
+    color: var(--dess-sidebar-text);
     font-size: var(--dess-font-size-brand);
-    font-weight: 700;
+    font-weight: var(--dess-font-weight-bold);
     letter-spacing: 0.01em;
-    line-height: 1.2;
+    line-height: var(--dess-line-height-heading);
 }
 
 .dess-brand-sub {
-    color: var(--dess-on-dark-muted);
+    margin: var(--dess-space-2) 0 0;
+    color: var(--dess-sidebar-muted);
     font-size: var(--dess-font-size-meta);
-    line-height: 1.35;
+    line-height: var(--dess-line-height-compact);
 }
 
 .dess-nav {
     flex: 1;
-    padding: var(--dess-space-4) var(--dess-space-3);
+    padding: var(--dess-space-2) var(--dess-space-3) var(--dess-space-4);
 }
 
 .dess-nav + .dess-nav {
@@ -130,9 +208,9 @@
 
 .dess-nav-heading {
     margin: var(--dess-space-4) var(--dess-space-2) var(--dess-space-2);
-    color: var(--dess-on-dark-muted);
+    color: var(--dess-sidebar-muted);
     font-size: var(--dess-font-size-label);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
     letter-spacing: 0.02em;
 }
 
@@ -145,50 +223,52 @@
 }
 
 .dess-nav-link {
+    position: relative;
     display: flex;
     align-items: center;
-    gap: var(--dess-space-2);
+    gap: var(--dess-space-3);
     padding: var(--dess-space-2) var(--dess-space-3);
-    border-left: var(--dess-nav-indicator-width) solid transparent;
     border-radius: var(--dess-radius-sm);
-    color: var(--dess-on-dark);
+    color: var(--dess-sidebar-text);
     font-size: var(--dess-font-size-body);
-    line-height: 1.35;
+    line-height: var(--dess-line-height-compact);
     text-decoration: none;
 }
 
 .dess-nav-icon {
     flex: none;
-    width: 17px;
-    height: 17px;
-    opacity: 0.85;
-}
-
-a.dess-nav-link:hover .dess-nav-icon,
-a.dess-nav-link[aria-current="page"] .dess-nav-icon {
-    opacity: 1;
+    width: 18px;
+    height: 18px;
+    color: var(--dess-sidebar-muted);
 }
 
 a.dess-nav-link:hover {
-    background: var(--dess-on-dark-hover);
-    color: var(--dess-surface);
+    background: var(--dess-blue-soft);
+    color: var(--dess-sidebar-text);
     text-decoration: none;
 }
 
+a.dess-nav-link:hover .dess-nav-icon {
+    color: var(--dess-primary);
+}
+
 a.dess-nav-link[aria-current="page"] {
-    border-left-color: var(--dess-accent);
-    background: var(--dess-on-dark-active);
-    color: var(--dess-surface);
-    font-weight: 600;
+    background: var(--dess-sidebar-active);
+    color: var(--dess-sidebar-text);
+    font-weight: var(--dess-font-weight-semibold);
+}
+
+a.dess-nav-link[aria-current="page"] .dess-nav-icon {
+    color: var(--dess-primary);
 }
 
 .dess-sidebar-footer {
     margin-top: auto;
     padding: var(--dess-space-4);
-    border-top: var(--dess-border-width) solid var(--dess-border-on-dark);
-    color: var(--dess-on-dark-muted);
+    border-top: var(--dess-border-width) solid var(--dess-border);
+    color: var(--dess-sidebar-muted);
     font-size: var(--dess-font-size-meta);
-    line-height: 1.5;
+    line-height: var(--dess-line-height-body);
 }
 
 .dess-sidebar-footer p {
@@ -199,10 +279,116 @@ a.dess-nav-link[aria-current="page"] {
     margin-top: var(--dess-space-0);
 }
 
+/* Compact icon rail. Only applies from the tablet breakpoint upwards, so a
+   phone always shows the full drawer. */
+@media (min-width: 768px) {
+    html[data-nav-rail] .dess-shell .dess-sidebar {
+        width: var(--dess-sidebar-collapsed-width);
+        overflow: visible;
+    }
+
+    html[data-nav-rail] .dess-shell .dess-sidebar-header {
+        padding: var(--dess-space-4) var(--dess-space-2);
+    }
+
+    html[data-nav-rail] .dess-shell .dess-sidebar-header-row {
+        flex-direction: column;
+        justify-content: center;
+        gap: var(--dess-space-2);
+    }
+
+    html[data-nav-rail] .dess-shell .dess-brand {
+        justify-content: center;
+    }
+
+    html[data-nav-rail] .dess-shell .dess-brand-copy,
+    html[data-nav-rail] .dess-shell .dess-brand-sub,
+    html[data-nav-rail] .dess-shell .dess-nav-heading,
+    html[data-nav-rail] .dess-shell .dess-sidebar-footer {
+        display: none;
+    }
+
+    /* Keep the label in the accessibility tree: the rail icon must keep its
+       accessible name even when only the tooltip is visible. */
+    html[data-nav-rail] .dess-shell .dess-nav-label {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+    }
+
+    html[data-nav-rail] .dess-shell .dess-nav {
+        padding: var(--dess-space-2) var(--dess-space-2) var(--dess-space-4);
+    }
+
+    html[data-nav-rail] .dess-shell .dess-nav-list {
+        gap: var(--dess-space-1);
+    }
+
+    html[data-nav-rail] .dess-shell .dess-nav-link {
+        justify-content: center;
+        width: var(--dess-touch-target);
+        height: var(--dess-touch-target);
+        margin: 0 auto;
+        padding: 0;
+        border-radius: var(--dess-radius-md);
+    }
+
+    /* Tooltip for the compact rail. It appears on hover and on keyboard focus,
+       while the link keeps its accessible name from the hidden label. */
+    html[data-nav-rail] .dess-shell .dess-nav-link::after {
+        content: attr(data-tooltip);
+        position: absolute;
+        top: 50%;
+        left: calc(100% + var(--dess-space-2));
+        z-index: 60;
+        width: max-content;
+        max-width: 220px;
+        padding: var(--dess-space-1) var(--dess-space-2);
+        border: var(--dess-border-width) solid var(--dess-border);
+        border-radius: var(--dess-radius-sm);
+        background: var(--dess-surface);
+        color: var(--dess-text);
+        font-size: var(--dess-font-size-label);
+        font-weight: var(--dess-font-weight-medium);
+        line-height: var(--dess-line-height-compact);
+        box-shadow: var(--dess-shadow-panel);
+        opacity: 0;
+        visibility: hidden;
+        transform: translateY(-50%);
+        transition: opacity var(--dess-transition-fast),
+            visibility var(--dess-transition-fast);
+        pointer-events: none;
+    }
+
+    html[data-nav-rail] .dess-shell .dess-nav-link:hover::after,
+    html[data-nav-rail] .dess-shell .dess-nav-link:focus-visible::after {
+        opacity: 1;
+        visibility: visible;
+    }
+}
+
+/* Main area and top bar */
+
+/* The content is its own panel: the canvas gutter and the sidebar shadow stay
+   visible around it. shell.js keeps the top bar at the top of this panel. */
 .dess-main {
     display: flex;
+    flex: 1;
     flex-direction: column;
     min-width: 0;
+    min-height: 0;
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-lg);
+    background: var(--dess-surface);
+    box-shadow: var(--dess-shadow-panel);
+}
+
+.js .dess-main {
+    height: 100%;
+    overflow-y: auto;
 }
 
 .dess-topbar {
@@ -219,6 +405,53 @@ a.dess-nav-link[aria-current="page"] {
     background: var(--dess-surface);
 }
 
+.dess-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: var(--dess-space-3);
+    min-width: 0;
+}
+
+/* Phone-only drawer control. The desktop rail is toggled from the sidebar
+   header, so the top bar keeps just the page context on wide screens. */
+.dess-nav-toggle {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    width: var(--dess-sidebar-toggle-size);
+    height: var(--dess-sidebar-toggle-size);
+    padding: 0;
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-surface);
+    color: var(--dess-text);
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.dess-nav-toggle:hover {
+    border-color: var(--dess-border-control);
+    background: var(--dess-background);
+}
+
+.dess-nav-toggle svg {
+    width: 20px;
+    height: 20px;
+}
+
+@media (min-width: 768px) {
+    .dess-nav-toggle {
+        display: none;
+    }
+}
+
+/* Without JavaScript the rail and the drawer cannot move. On a phone the
+   sidebar stays in the document flow, so the toggle would be a dead control. */
+html:not(.js) .dess-nav-toggle {
+    display: none;
+}
+
 .dess-topbar-context {
     display: flex;
     flex-wrap: wrap;
@@ -232,11 +465,11 @@ a.dess-nav-link[aria-current="page"] {
 .dess-topbar-title {
     color: var(--dess-text);
     font-size: var(--dess-font-size-body);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
 }
 
 .dess-topbar-separator {
-    color: var(--dess-border);
+    color: var(--dess-border-strong);
 }
 
 .dess-topbar-right {
@@ -244,25 +477,6 @@ a.dess-nav-link[aria-current="page"] {
     flex: none;
     align-items: center;
     gap: var(--dess-space-2);
-}
-
-.dess-mobile-menu {
-    display: none;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--dess-control-height);
-    padding: var(--dess-space-1) var(--dess-space-3);
-    border: var(--dess-border-width) solid var(--dess-border-control);
-    border-radius: var(--dess-radius-sm);
-    background: var(--dess-surface);
-    color: var(--dess-text);
-    font-size: var(--dess-font-size-label);
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.dess-mobile-menu:hover {
-    background: var(--dess-background);
 }
 
 .dess-scrim {
@@ -278,6 +492,9 @@ a.dess-nav-link[aria-current="page"] {
     max-width: var(--dess-content-max);
     margin: 0 auto;
     padding: var(--dess-space-6);
+    /* The top bar is sticky; keep focused content, especially the skip-link
+       target, clear of it instead of scrolling the page title underneath. */
+    scroll-margin-top: var(--dess-header-height);
 }
 
 .dess-content:focus {
@@ -290,7 +507,7 @@ a.dess-nav-link[aria-current="page"] {
     border-top: var(--dess-border-width) solid var(--dess-border);
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-label);
-    line-height: 1.5;
+    line-height: var(--dess-line-height-body);
 }
 
 .dess-footer p {
@@ -301,29 +518,47 @@ a.dess-nav-link[aria-current="page"] {
     margin-top: var(--dess-space-1);
 }
 
-/* The global ring uses the accent, which does not separate from the navy
-   sidebar. Use a white ring on dark surfaces instead. */
+/* The global ring uses near-black, which stays visible on the light rail. */
 .dess-sidebar a:focus-visible,
 .dess-sidebar button:focus-visible {
     outline: none;
-    box-shadow: var(--dess-focus-ring-on-dark);
+    box-shadow: var(--dess-focus-ring);
 }
 
-@media (max-width: 960px) {
+/* Phone drawer */
+
+@media (max-width: 767px) {
     .dess-shell {
-        grid-template-columns: minmax(0, 1fr);
+        gap: var(--dess-space-2);
+        padding: var(--dess-space-2);
+    }
+
+    /* Without JavaScript the drawer cannot open, so the sidebar stacks above
+       the content and stays reachable. */
+    html:not(.js) .dess-shell {
+        flex-direction: column;
+    }
+
+    html:not(.js) .dess-sidebar {
+        position: static;
+        width: 100%;
+        max-height: none;
     }
 
     .js .dess-sidebar {
         position: fixed;
-        inset: 0 auto 0 0;
+        top: var(--dess-space-2);
+        bottom: var(--dess-space-2);
+        left: var(--dess-space-2);
         z-index: 50;
         width: var(--dess-sidebar-drawer-width);
-        height: 100vh;
+        height: auto;
+        max-height: none;
         visibility: hidden;
-        transform: translateX(-100%);
+        transform: translateX(calc(-100% - var(--dess-space-6)));
         transition: transform var(--dess-transition-drawer),
             visibility 0s linear var(--dess-transition-drawer);
+        box-shadow: var(--dess-shadow-dialog);
     }
 
     .js .dess-sidebar.is-open {
@@ -343,12 +578,18 @@ a.dess-nav-link[aria-current="page"] {
         display: block;
     }
 
-    .js .dess-mobile-menu {
+    .js .dess-sidebar-close {
         display: inline-flex;
     }
 
-    .js .dess-sidebar-close {
-        display: inline-flex;
+    /* On a phone the rail toggle has no rail to move; the top bar drawer
+       control is the only navigation toggle. */
+    .dess-sidebar-toggle {
+        display: none;
+    }
+
+    .dess-sidebar-header {
+        padding: var(--dess-space-4);
     }
 
     .dess-topbar {
@@ -360,32 +601,34 @@ a.dess-nav-link[aria-current="page"] {
     }
 }
 
-@media (max-width: 640px) {
-    /* The page header repeats the title, so the top bar keeps only the menu
-       control and the account actions on a phone. */
-    .dess-topbar-title,
-    .dess-topbar-separator,
-    .dess-topbar-section {
+/* The page header repeats the title, so the top bar keeps only the
+   navigation and account controls while the panels leave too little room
+   for the page context. */
+@media (max-width: 1023px) {
+    .dess-topbar-context {
         display: none;
     }
+}
 
+@media (max-width: 640px) {
     .dess-content {
         padding: var(--dess-space-3);
     }
-
 }
 
-/* Shell controls that only appear on narrow screens still need a touch
-   target when the device reports a coarse pointer. */
+/* Shell controls aimed at touch keep the DESS target size. */
 @media (pointer: coarse) {
-    .dess-mobile-menu,
+    .dess-nav-toggle,
+    .dess-sidebar-toggle,
     .dess-sidebar-close {
+        min-width: var(--dess-touch-target);
         min-height: var(--dess-touch-target);
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .js .dess-sidebar {
+    .dess-sidebar,
+    .dess-sidebar-toggle svg {
         transition: none;
     }
 }
@@ -393,14 +636,36 @@ a.dess-nav-link[aria-current="page"] {
 @media print {
     .dess-sidebar,
     .dess-topbar,
-    .dess-mobile-menu,
+    .dess-nav-toggle,
+    .dess-sidebar-toggle,
     .dess-scrim,
     .dess-skip-link {
         display: none !important;
     }
 
+    .js .dess-shell {
+        display: block;
+        height: auto;
+        min-height: 0;
+        overflow: visible;
+        padding: 0;
+    }
+
     .dess-shell {
         display: block;
+        padding: 0;
+    }
+
+    .dess-main,
+    .js .dess-main {
+        display: block;
+        height: auto;
+        min-height: 0;
+        overflow: visible;
+        border: 0;
+        border-radius: 0;
+        background: transparent;
+        box-shadow: none;
     }
 
     .dess-content {
