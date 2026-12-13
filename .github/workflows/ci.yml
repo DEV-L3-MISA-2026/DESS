@@ -3,19 +3,51 @@ name: CI
 on:
   push:
     branches: [main, dev]
+    # vX.Y.Z-rc.N deploys to test; vX.Y.Z deploys to prod after approval.
+    tags: ['v*']
   pull_request:
 
+# The workflow only reads the repository; it never needs to write to it.
+permissions:
+  contents: read
+
+# A newer push to the same pull request cancels the older run.
+# Runs on main and dev are never cancelled, so every merged commit keeps its result.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
+  # Branch protection on main requires a check named "build": keep this name.
   build:
-    runs-on: ubuntu-latest
+    # The team server runs CI. Its runner uses a rootless Docker daemon of its own, so the
+    # Testcontainers tests cannot reach the dev, test and prod containers.
+    runs-on: [self-hosted, linux, dess]
+    # The site link is slow; the first run also downloads the JDK and Maven dependencies.
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      # No "cache: maven": ~/.m2 stays on the runner, and uploading a cache is slow from here.
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-          cache: maven
       - name: Unit tests
         run: mvn -B -ntp -Punit-tests test
       - name: Container tests
         run: mvn -B -ntp -Pcontainer-tests verify
+
+  # A green push deploys: dev branch -> dev, vX.Y.Z-rc.N -> test, vX.Y.Z -> prod.
+  # Pull requests and pushes to main deploy nothing.
+  deploy:
+    needs: build
+    if: >-
+      github.event_name == 'push' && (
+        github.ref == 'refs/heads/dev' ||
+        startsWith(github.ref, 'refs/tags/v'))
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: >-
+        ${{ github.ref == 'refs/heads/dev' && 'dev'
+        || contains(github.ref, '-rc.') && 'test'
+        || 'prod' }}

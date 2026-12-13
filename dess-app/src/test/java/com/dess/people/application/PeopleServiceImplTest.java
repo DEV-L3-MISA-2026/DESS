@@ -9,6 +9,7 @@ import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.people.exception.DuplicateEmailException;
+import com.dess.shared.application.PageResult;
 import com.dess.people.exception.DuplicateRegistrationNumberException;
 import com.dess.people.exception.PersonNotFoundException;
 import com.dess.people.exception.StudentValidationException;
@@ -16,7 +17,9 @@ import com.dess.people.exception.TeacherValidationException;
 import org.junit.jupiter.api.Test;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -226,6 +229,65 @@ class PeopleServiceImplTest {
         assertTrue(service.findById(teacher.personId()).isPresent());
     }
 
+    @Test
+    void pagesStudentsAndKeepsTheSearch() {
+        PeopleService service = service(new InMemoryPeopleRepositories());
+        for (int index = 1; index <= 30; index++) {
+            service.createStudent(new CreateStudentCommand("student" + index + "@dess.mg",
+                    "Rakoto", "Jean" + index, "ETU-" + index));
+        }
+
+        PageResult<StudentProfile> first = service.pageStudents("rakoto", false, 1, 25);
+        assertEquals(25, first.items().size());
+        assertEquals(30, first.totalItems());
+        assertEquals(2, first.totalPages());
+
+        PageResult<StudentProfile> second = service.pageStudents("rakoto", false, 2, 25);
+        assertEquals(5, second.items().size());
+
+        PageResult<StudentProfile> beyond = service.pageStudents("rakoto", false, 3, 25);
+        assertTrue(beyond.beyondEnd());
+        assertEquals(0, beyond.items().size());
+    }
+
+    @Test
+    void pageSearchMatchesNameEmailAndRegistrationNumber() {
+        PeopleService service = service(new InMemoryPeopleRepositories());
+        service.createStudent(new CreateStudentCommand("ada@dess.mg", "Lovelace", "Ada", "S-ADA"));
+        service.createStudent(new CreateStudentCommand("grace@dess.mg", "Hopper", "Grace", "S-GRACE"));
+
+        assertEquals(1, service.pageStudents("ada lovelace", false, 1, 25).totalItems());
+        assertEquals(1, service.pageStudents("grace@dess.mg", false, 1, 25).totalItems());
+        assertEquals(1, service.pageStudents("s-ada", false, 1, 25).totalItems());
+        assertEquals(0, service.pageStudents("unknown", false, 1, 25).totalItems());
+    }
+
+    @Test
+    void pagesTeachersAndCanIncludeInactiveOnes() {
+        PeopleService service = service(new InMemoryPeopleRepositories());
+        TeacherProfile first = service.createTeacher(
+                new CreateTeacherCommand("one@dess.mg", "Rabe", "Paul", "Professeur"));
+        service.createTeacher(new CreateTeacherCommand("two@dess.mg", "Rasoa", "Marie", "Assistant"));
+        service.deactivateTeacher(first.personId());
+
+        PageResult<TeacherProfile> active = service.pageTeachers("", false, 1, 25);
+        assertEquals(1, active.totalItems());
+
+        PageResult<TeacherProfile> all = service.pageTeachers("", true, 1, 25);
+        assertEquals(2, all.totalItems());
+        assertEquals(2, all.items().size());
+    }
+
+    @Test
+    void rejectsAnInvalidPageRequest() {
+        PeopleService service = service(new InMemoryPeopleRepositories());
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.pageStudents("", false, 0, 25));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.pageTeachers("", false, 1, 0));
+    }
+
     private PeopleService service(InMemoryPeopleRepositories repositories) {
         return new PeopleServiceImpl(
                 new InMemoryPersonRepository(repositories),
@@ -324,6 +386,35 @@ class PeopleServiceImplTest {
         }
 
         @Override
+        public List<StudentProfile> findPage(String search, boolean includeInactive,
+                                             int offset, int limit) {
+            List<StudentProfile> matches = filtered(search, includeInactive);
+            if (offset >= matches.size()) return List.of();
+            return matches.subList(offset, Math.min(matches.size(), offset + limit));
+        }
+
+        @Override
+        public long count(String search, boolean includeInactive) {
+            return filtered(search, includeInactive).size();
+        }
+
+        private List<StudentProfile> filtered(String search, boolean includeInactive) {
+            String needle = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+            return data.students.values().stream()
+                    .filter(student -> includeInactive
+                            || data.persons.get(student.personId()).active())
+                    .filter(student -> {
+                        Person person = data.persons.get(student.personId());
+                        String haystack = (person.firstName() + " " + person.lastName() + " "
+                                + person.email() + " " + student.registrationNumber())
+                                .toLowerCase(Locale.ROOT);
+                        return needle.isEmpty() || haystack.contains(needle);
+                    })
+                    .sorted(Comparator.comparingLong(StudentProfile::personId))
+                    .toList();
+        }
+
+        @Override
         public boolean exists(long id) {
             return data.students.containsKey(id);
         }
@@ -390,6 +481,35 @@ class PeopleServiceImplTest {
         @Override
         public List<TeacherProfile> findAllIncludingInactive() {
             return new ArrayList<>(data.teachers.values());
+        }
+
+        @Override
+        public List<TeacherProfile> findPage(String search, boolean includeInactive,
+                                             int offset, int limit) {
+            List<TeacherProfile> matches = filtered(search, includeInactive);
+            if (offset >= matches.size()) return List.of();
+            return matches.subList(offset, Math.min(matches.size(), offset + limit));
+        }
+
+        @Override
+        public long count(String search, boolean includeInactive) {
+            return filtered(search, includeInactive).size();
+        }
+
+        private List<TeacherProfile> filtered(String search, boolean includeInactive) {
+            String needle = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+            return data.teachers.values().stream()
+                    .filter(teacher -> includeInactive
+                            || data.persons.get(teacher.personId()).active())
+                    .filter(teacher -> {
+                        Person person = data.persons.get(teacher.personId());
+                        String haystack = (person.firstName() + " " + person.lastName() + " "
+                                + person.email() + " " + teacher.academicRank())
+                                .toLowerCase(Locale.ROOT);
+                        return needle.isEmpty() || haystack.contains(needle);
+                    })
+                    .sorted(Comparator.comparingLong(TeacherProfile::personId))
+                    .toList();
         }
 
         @Override

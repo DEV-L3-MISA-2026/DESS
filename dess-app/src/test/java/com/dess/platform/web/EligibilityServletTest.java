@@ -368,6 +368,14 @@ class EligibilityServletTest
         {
             return members;
         }
+
+        @Override
+        public List<GroupEnrollment> listByStudent(long studentId)
+        {
+            return members.stream()
+                    .filter(member -> member.studentId() == studentId)
+                    .toList();
+        }
     }
 
     private static final class FakeAssessmentService implements AssessmentService

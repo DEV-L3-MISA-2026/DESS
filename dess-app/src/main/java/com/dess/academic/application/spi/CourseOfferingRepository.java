@@ -31,4 +31,10 @@ public interface CourseOfferingRepository
      * @return the offerings of that period, oldest first
      */
     List<CourseOffering> findByPeriod(long academicPeriodId);
+
+    /**
+     * @param courseId course id
+     * @return every offering of that course, oldest first
+     */
+    List<CourseOffering> findByCourse(UUID courseId);
 }

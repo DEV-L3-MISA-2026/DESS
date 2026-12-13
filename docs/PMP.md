@@ -38,6 +38,7 @@ The deliverable is a locally runnable **modular monolith**. The application, dat
 | ADR-003: database-enforced booking conflicts | **Approved** | Application checks give a clear error; PostgreSQL exclusion constraints protect against concurrent requests. |
 | ADR-004: assessment owns `ExamSession`; scheduling owns bookings | **Confirmed** | Scheduling stays generic and has no dependency on Assessment. The same service is also used by Academic for teaching sessions. |
 | ADR-002: `StudentGroup` is explicit; programs are deferred | **Amended** | `StudentGroup`, `AcademicProgram` and `ProgramVersion` are all in the MVP. Program enrollment is supported. |
+| ADR-005: academic periods are term slots | **Confirmed** | One `(academic year, term)` pair per period. The same pair is refused; consecutive terms touch and are allowed. Periods have no start or end dates yet. See `docs/academic-periods.md`. |
 | One institution per database | **Confirmed for MVP** | No tenant-routing layer or cross-institution administration. |
 | Local deployment | **Required** | Backend and database run locally. The application is accessed on the same machine first; access from the institution's local network can be added later. |
 
@@ -396,7 +397,7 @@ These are follow-up work packages, not hidden MVP requirements.
 | Work package | First useful increment |
 |---|---|
 | Full teaching timetables | Weekly templates, recurring sessions, substitutions, cancellation and term-wide views. The MVP already stores individual booked teaching sessions. |
-| Timetable optimization | Generate candidate timetables from teacher, room, group and course constraints; show conflicts and let an administrator approve the result. |
+| Timetable optimization | The versioned constraints export (`docs/timetable-constraints.md`) exposes rooms, teachers and groups with their busy intervals. Next: generate candidate timetables from those constraints; show conflicts and let an administrator approve the result. |
 | Academic programs and curricula | Extend the MVP program/version records with curriculum modules, courses, credits, prerequisites and progression rules. |
 | Grading | Grading policies, averages, weighted components, retakes and rankings. |
 | Configuration lifecycle | XML export, configuration versioning, migration/preview and validated custom unit attributes. |

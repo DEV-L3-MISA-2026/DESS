@@ -156,6 +156,15 @@ final class TeachingPathFakes
                     .sorted(Comparator.comparing(CourseOffering::createdAt))
                     .toList();
         }
+
+        @Override
+        public List<CourseOffering> findByCourse(UUID courseId)
+        {
+            return values.values().stream()
+                    .filter(offering -> offering.courseId().equals(courseId))
+                    .sorted(Comparator.comparing(CourseOffering::createdAt))
+                    .toList();
+        }
     }
 
     static final class InMemoryTeachingPatternRepository
@@ -214,8 +223,7 @@ final class TeachingPathFakes
         public List<TeachingAssignment> findByOffering(UUID courseOfferingId)
         {
             return values.values().stream()
-                    .filter(assignment -> assignment.courseOfferingId()
-                            .equals(courseOfferingId))
+                    .filter(assignment -> assignment.courseOfferingId().equals(courseOfferingId))
                     .sorted(Comparator.comparing(TeachingAssignment::assignedAt)
                             .thenComparing(TeachingAssignment::id))
                     .toList();
@@ -346,6 +354,16 @@ final class TeachingPathFakes
         }
 
         @Override
+        public List<GroupEnrollment> findCurrentByStudent(long studentId)
+        {
+            return values.values().stream()
+                    .filter(enrollment -> enrollment.studentId() == studentId)
+                    .filter(GroupEnrollment::isCurrent)
+                    .sorted(Comparator.comparing(GroupEnrollment::enrolledAt))
+                    .toList();
+        }
+
+        @Override
         public boolean isDuplicateConstraintViolation(RuntimeException exception)
         {
             return exception.getMessage() != null
@@ -451,6 +469,15 @@ final class TeachingPathFakes
             Room deactivated = current.deactivate();
             rooms.put(id, deactivated);
             return deactivated;
+        }
+
+        @Override
+        public Room activate(UUID id)
+        {
+            Room current = rooms.get(id);
+            Room activated = current.activate();
+            rooms.put(id, activated);
+            return activated;
         }
 
         @Override

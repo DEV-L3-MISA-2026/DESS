@@ -2,11 +2,17 @@ package com.dess.platform.web;
 
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.AlreadyLeftEnrollmentException;
+import com.dess.academic.exception.CourseNotFoundException;
 import com.dess.academic.exception.CourseOfferingNotFoundException;
 import com.dess.academic.exception.DuplicateEnrollmentException;
+import com.dess.academic.exception.DuplicateProgramVersionModuleException;
 import com.dess.academic.exception.DuplicateStudentGroupException;
 import com.dess.academic.exception.DuplicateTeachingAssignmentException;
+import com.dess.academic.exception.EnrollmentConflictException;
 import com.dess.academic.exception.InvalidEnrollmentException;
+import com.dess.academic.exception.InvalidProgramVersionCreditsException;
+import com.dess.academic.exception.ProgramVersionModuleNotFoundException;
+import com.dess.academic.exception.ProgramVersionNotFoundException;
 import com.dess.academic.exception.TeachingAssignmentNotFoundException;
 import com.dess.academic.exception.TeachingSessionConflictException;
 import com.dess.academic.exception.TeachingSessionNotFoundException;
@@ -66,7 +72,13 @@ public final class ErrorMessages
                     "error.teachingAssignmentNotFound"),
             Map.entry(InvalidEnrollmentException.class, "error.invalidEnrollment"),
             Map.entry(DuplicateEnrollmentException.class, "error.duplicateEnrollment"),
+            Map.entry(EnrollmentConflictException.class, "error.enrollmentConflict"),
             Map.entry(AlreadyLeftEnrollmentException.class, "error.alreadyLeft"),
+            Map.entry(CourseNotFoundException.class, "error.courseNotFound"),
+            Map.entry(ProgramVersionNotFoundException.class, "error.programVersionNotFound"),
+            Map.entry(InvalidProgramVersionCreditsException.class, "error.programVersionCredits"),
+            Map.entry(DuplicateProgramVersionModuleException.class, "error.duplicateModule"),
+            Map.entry(ProgramVersionModuleNotFoundException.class, "error.moduleNotFound"),
             Map.entry(AcademicException.class, "error.academic"),
             Map.entry(NotInitializedException.class, "error.notInitialized"),
             Map.entry(ValidationException.class, "error.institutionInvalid"),

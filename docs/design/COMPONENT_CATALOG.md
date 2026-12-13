@@ -120,6 +120,13 @@ On narrow screens, keep horizontal scrolling inside the table region or show
 a readable list alternative. Only make an overflowing region focusable when
 keyboard scrolling is needed, and give that region an accessible name.
 
+### Pagination
+
+Show the current page, total pages or result count, previous/next controls, and
+page size only when useful. Implemented as `pagination.jspf`: the page model
+exposes `hasPrevious`, `pageLabel`, `hasNext`, `previousUrl` and `nextUrl`.
+Pagination links keep the active search and filters.
+
 ### Filter bar
 
 Keep common filters visible. Put infrequent filters behind a clearly named
@@ -168,3 +175,41 @@ These patterns apply when a timetable workflow is in scope.
   about the other session only when the user may see them.
 - Never present an attempted or conflicted booking as confirmed.
 - On a phone, provide a chronological list grouped by day.
+
+## Naming and implementation
+
+Suggested JSP fragments/tag files:
+```text
+WEB-INF/views/components/
+├── head.jspf
+├── sidebar.jsp
+├── topbar.jsp
+├── breadcrumb.jspf
+├── page-header.jspf
+├── flash.jsp
+├── status-badge.jspf
+├── empty-state.jspf
+├── pagination.jspf
+└── validation-summary.jspf
+```
+
+### Page view models
+
+Application pages expose one `page` request attribute built under
+`com.dess.platform.web.view`. A page view carries the shell (`PageChrome`), the
+count labels, the empty states, the badges and typed rows. The JSP reads
+`${page.*}` and keeps markup only; it does not build labels or choose badge
+tones.
+
+`Views.render` also sets the flat shell attributes, so the institution editor,
+login and error pages keep working. Hrefs inside a view model are
+application-relative. `Views.render` adds the context path for shell values and
+`empty-state.jspf` adds it for empty-state actions.
+
+Suggested CSS organization:
+- `tokens.css`: canonical variables.
+- `layout.css`: shell, sidebar, navbar, content layout.
+- `components.css`: reusable controls and patterns.
+- `pages.css`: narrowly scoped page-specific layout.
+
+Do not create a shared component that hides fundamentally different behavior behind many boolean flags. Prefer a small set of composable, understandable components.

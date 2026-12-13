@@ -111,6 +111,19 @@
     line-height: var(--dess-line-height-body);
 }
 
+.pagination {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--dess-space-2);
+    margin-top: var(--dess-space-4);
+}
+
+.pagination .panel-note {
+    margin: 0;
+}
+
 .panel .table-wrap {
     margin-top: var(--dess-space-2);
 }

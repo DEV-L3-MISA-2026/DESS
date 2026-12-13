@@ -4,6 +4,7 @@
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
 <fmt:message key="academic.periodsLabel" var="periodsLabel"/>
+<fmt:message key="academic.programsLabel" var="programsLabel"/>
 <fmt:message key="academic.coursesLabel" var="coursesLabel"/>
 <fmt:message key="academic.pagesLabel" var="pagesLabel"/>
 
@@ -140,6 +141,88 @@
             </div>
             <div class="form-actions compact">
                 <button class="btn" type="submit"><fmt:message key="academic.addPeriodAction"/></button>
+            </div>
+        </form>
+    </c:if>
+</section>
+
+<section class="panel" id="programs" aria-labelledby="programs-title">
+    <div class="panel-head">
+        <div>
+            <h2 class="section-title" id="programs-title"><fmt:message key="academic.programs"/></h2>
+            <p class="panel-note"><c:out value="${page.programCountLabel}"/></p>
+        </div>
+    </div>
+
+    <c:choose>
+        <c:when test="${empty page.programs}">
+            <c:set var="emptyState" value="${page.programsEmpty}"/>
+            <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
+        </c:when>
+        <c:otherwise>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="${programsLabel}">
+                <table>
+                    <thead>
+                    <tr>
+                        <th scope="col"><fmt:message key="academic.code"/></th>
+                        <th scope="col"><fmt:message key="academic.name"/></th>
+                        <th scope="col"><fmt:message key="academic.status"/></th>
+                        <th scope="col"><fmt:message key="people.actions"/></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <c:forEach var="program" items="${page.programs}">
+                        <tr>
+                            <td class="mono"><c:out value="${program.code}"/></td>
+                            <td><c:out value="${program.name}"/></td>
+                            <td>
+                                <c:set var="badge" value="${program.status}"/>
+                                <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                            </td>
+                            <td>
+                                <a class="btn btn-ghost btn-sm"
+                                   href="${ctx}/app/academic/programs?programId=${program.id}">
+                                    <fmt:message key="academic.versions"/>
+                                </a>
+                            </td>
+                        </tr>
+                    </c:forEach>
+                    </tbody>
+                </table>
+            </div>
+        </c:otherwise>
+    </c:choose>
+
+    <c:if test="${canWrite}">
+        <h3 class="form-section-title"><fmt:message key="academic.addProgram"/></h3>
+        <c:if test="${not empty page.programErrors.form}">
+            <div class="flash error" role="alert"><c:out value="${page.programErrors.form}"/></div>
+        </c:if>
+        <c:set var="validationErrors" value="${page.programErrors}"/>
+        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
+        <form method="post" action="${ctx}/app/academic" class="form-row" autocomplete="off" data-soft data-soft-anchor="#programs">
+            <input type="hidden" name="csrfToken" value="${csrfToken}">
+            <input type="hidden" name="action" value="createProgram">
+            <div class="field">
+                <label for="programCode"><fmt:message key="academic.code"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                <input id="programCode" name="code" type="text" required
+                       value="<c:out value='${page.programForm.code}'/>"
+                       <c:if test="${not empty page.programErrors.programCode}">aria-invalid="true" aria-describedby="programCode-error"</c:if>>
+                <c:if test="${not empty page.programErrors.programCode}">
+                    <p class="field-error" id="programCode-error"><c:out value="${page.programErrors.programCode}"/></p>
+                </c:if>
+            </div>
+            <div class="field grow">
+                <label for="programName"><fmt:message key="academic.name"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                <input id="programName" name="name" type="text" required
+                       value="<c:out value='${page.programForm.name}'/>"
+                       <c:if test="${not empty page.programErrors.programName}">aria-invalid="true" aria-describedby="programName-error"</c:if>>
+                <c:if test="${not empty page.programErrors.programName}">
+                    <p class="field-error" id="programName-error"><c:out value="${page.programErrors.programName}"/></p>
+                </c:if>
+            </div>
+            <div class="form-actions compact">
+                <button class="btn" type="submit"><fmt:message key="academic.addProgramAction"/></button>
             </div>
         </form>
     </c:if>

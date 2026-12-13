@@ -1,9 +1,14 @@
 package com.dess.security.web.filter;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.web.RequestPaths;
 import com.dess.security.web.SessionUser;
+
 import jakarta.inject.Inject;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
@@ -13,19 +18,17 @@ import jakarta.servlet.ServletResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
-import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 
 /**
- * Requires a signed-in user for application pages and the REST API.
+ * Exige un utilisateur connecté pour les pages de l'application et l'API REST.
  *
- * <p>API callers receive JSON errors; browser requests are redirected to the login page
- * with a safe return path. The security area also requires the administrator role, and
- * changing the institution structure requires the {@code institution:write} permission.</p>
+ * <p>Les appels API reçoivent des erreurs JSON ; les requêtes du navigateur sont redirigées vers
+ * la page de connexion avec un chemin de retour sécurisé. La zone de sécurité exige également le
+ * rôle administrateur, et toute modification de la structure de l'établissement nécessite la
+ * permission {@code institution:write}.</p>
  */
-public class SecurityFilter implements Filter {
-
+public class SecurityFilter implements Filter
+{
     private static final String LOGIN_PATH = "/login";
     private static final String LOGIN_API_PATH = "/api/auth/login";
     private static final String JOIN_PATH = "/join";
@@ -35,77 +38,69 @@ public class SecurityFilter implements Filter {
     private static final String SETUP_PATH = "/setup";
     private static final String SECURITY_AREA = "/app/security";
     private static final String JSON_401 =
-        "{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\"}";
+            "{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\"}";
     private static final String JSON_403 =
-        "{\"code\":\"FORBIDDEN\",\"message\":\"Access denied\"}";
+            "{\"code\":\"FORBIDDEN\",\"message\":\"Access denied\"}";
 
     @Inject
     private UserManagementService userManagementService;
 
     @Override
-    public void doFilter(
-        ServletRequest req,
-        ServletResponse res,
-        FilterChain chain
-    ) throws IOException, ServletException {
+    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
+            throws IOException, ServletException
+    {
         HttpServletRequest request = (HttpServletRequest) req;
         HttpServletResponse response = (HttpServletResponse) res;
         String path = RequestPaths.path(request);
 
         addSecurityHeaders(response);
 
-        // Authenticated pages must not come back from the browser cache after
-        // sign-out. Static assets keep their normal caching.
-        if (!RequestPaths.isStaticAsset(path)) {
+        // Les pages authentifiées ne doivent pas être récupérées depuis le cache du navigateur
+        // après une déconnexion. Les ressources statiques conservent leur mise en cache normale.
+        if (!RequestPaths.isStaticAsset(path))
+        {
             response.setHeader("Cache-Control", "no-store");
         }
 
         HttpSession session = request.getSession(false);
-        SessionUser user =
-            session == null
+        SessionUser user = session == null
                 ? null
-                : (SessionUser) session.getAttribute(
-                      SessionUser.SESSION_ATTRIBUTE
-                  );
+                : (SessionUser) session.getAttribute(SessionUser.SESSION_ATTRIBUTE);
 
-        // A fresh database has no account. Every browser request goes to the
-        // first-start page until the administrator account exists.
-        if (user == null && !setupPageOrAsset(path) && accountsMissing()) {
+        // Une base neuve n'a aucun compte : toute requête du navigateur va à la page de
+        // premier démarrage tant que le compte administrateur n'existe pas.
+        if (user == null && !setupPageOrAsset(path) && accountsMissing())
+        {
             redirectToSetup(request, response);
             return;
         }
 
-        if (estRoutePublique(path)) {
+        if (estRoutePublique(path))
+        {
             chain.doFilter(req, res);
             return;
         }
 
-        if (user == null) {
+        if (user == null)
+        {
             denyUnauthenticated(request, response);
             return;
         }
 
-        String requiredPermission = requiredPermission(
-            path,
-            request.getMethod()
-        );
-        if (
-            requiredPermission != null && !user.isPermitted(requiredPermission)
-        ) {
+        String requiredPermission = requiredPermission(path, request.getMethod());
+        if (requiredPermission != null && !user.isPermitted(requiredPermission))
+        {
             denyForbidden(request, response);
             return;
         }
 
-        // The raw URI can hide the target behind encoded or dot segments, so the decoded servlet
-        // path is checked as well. Either one naming the editor is enough to require the permission.
-        if (
-            (estEcritureInstitution(path, request.getMethod()) ||
-                estEcritureInstitution(
-                    servletPath(request),
-                    request.getMethod()
-                )) &&
-            !user.isPermitted(RoleCatalog.INSTITUTION_WRITE)
-        ) {
+        // L'URI brute peut dissimuler la cible derrière des segments encodés ou avec des points,
+        // donc le chemin servlet décodé est aussi vérifié. Chaque chemin nommant l'éditeur exige
+        // la permission correspondante.
+        if ((estEcritureInstitution(path, request.getMethod())
+                || estEcritureInstitution(servletPath(request), request.getMethod()))
+                && !user.isPermitted(RoleCatalog.INSTITUTION_WRITE))
+        {
             denyForbidden(request, response);
             return;
         }
@@ -114,153 +109,148 @@ public class SecurityFilter implements Filter {
     }
 
     /**
-     * Returns the permission code required for a request path and HTTP method,
-     * or {@code null} when only authentication is required.
+     * Retourne le code de permission requis pour un chemin de requête et une méthode HTTP,
+     * ou {@code null} lorsque seule l'authentification est requise.
      *
-     * @param path normalized path inside the context
-     * @param method HTTP method
-     * @return required permission code, or {@code null}
+     * @param path chemin normalisé à l'intérieur du contexte
+     * @param method méthode HTTP
+     * @return code de permission requis, ou {@code null}
      */
-    public String requiredPermission(String path, String method) {
-        if (path == null) {
+    public String requiredPermission(String path, String method)
+    {
+        if (path == null)
+        {
             return null;
         }
 
-        if (matchesArea(path, SECURITY_AREA)) {
+        if (matchesArea(path, SECURITY_AREA))
+        {
             return RoleCatalog.SECURITY_MANAGE;
         }
 
         boolean readOnly = isReadMethod(method);
-        if (matchesArea(path, "/app/people")) {
-            return readOnly
-                ? RoleCatalog.PEOPLE_READ
-                : RoleCatalog.PEOPLE_WRITE;
+        if (matchesArea(path, "/app/people"))
+        {
+            return readOnly ? RoleCatalog.PEOPLE_READ : RoleCatalog.PEOPLE_WRITE;
         }
-        if (matchesArea(path, "/app/academic")) {
-            return readOnly
-                ? RoleCatalog.ACADEMIC_READ
-                : RoleCatalog.ACADEMIC_WRITE;
+        if (matchesArea(path, "/app/academic"))
+        {
+            return readOnly ? RoleCatalog.ACADEMIC_READ : RoleCatalog.ACADEMIC_WRITE;
         }
-        if (matchesArea(path, "/app/scheduling")) {
-            return readOnly
-                ? RoleCatalog.SCHEDULING_READ
-                : RoleCatalog.SCHEDULING_WRITE;
+        if (matchesArea(path, "/app/scheduling"))
+        {
+            return readOnly ? RoleCatalog.SCHEDULING_READ : RoleCatalog.SCHEDULING_WRITE;
         }
-        if (
-            matchesArea(path, "/app/assessments") ||
-            matchesArea(path, "/app/exam-sessions") ||
-            matchesArea(path, "/app/examinations") ||
-            matchesArea(path, "/app/results")
-        ) {
-            return readOnly
-                ? RoleCatalog.ASSESSMENT_READ
-                : RoleCatalog.ASSESSMENT_WRITE;
+        if (matchesArea(path, "/app/assessments")
+                || matchesArea(path, "/app/exam-sessions")
+                || matchesArea(path, "/app/examinations")
+                || matchesArea(path, "/app/results"))
+        {
+            return readOnly ? RoleCatalog.ASSESSMENT_READ : RoleCatalog.ASSESSMENT_WRITE;
         }
-        if (estEcritureInstitution(path, method)) {
+        if (estEcritureInstitution(path, method))
+        {
             return RoleCatalog.INSTITUTION_WRITE;
         }
-        if (readOnly && isInstitutionPage(path)) {
+        if (readOnly && isInstitutionPage(path))
+        {
             return RoleCatalog.INSTITUTION_READ;
         }
 
         return null;
     }
 
-    private static boolean matchesArea(String path, String prefix) {
+    private static boolean matchesArea(String path, String prefix)
+    {
         return path.equals(prefix) || path.startsWith(prefix + "/");
     }
 
-    private static boolean isReadMethod(String method) {
-        return (
-            method == null ||
-            "GET".equalsIgnoreCase(method) ||
-            "HEAD".equalsIgnoreCase(method) ||
-            "OPTIONS".equalsIgnoreCase(method)
-        );
+    private static boolean isReadMethod(String method)
+    {
+        return method == null
+                || "GET".equalsIgnoreCase(method)
+                || "HEAD".equalsIgnoreCase(method)
+                || "OPTIONS".equalsIgnoreCase(method);
     }
 
-    private static boolean isInstitutionPage(String path) {
+    private static boolean isInstitutionPage(String path)
+    {
         return path.isEmpty() || "/".equals(path) || "/index.jsp".equals(path);
     }
 
     /**
-     * Checks whether a request tries to change the institution structure.
+     * Vérifie si une requête tente de modifier la structure de l'établissement.
      */
-    public boolean estEcritureInstitution(String path, String method) {
-        if (path == null || method == null) {
+    public boolean estEcritureInstitution(String path, String method)
+    {
+        if (path == null || method == null)
+        {
             return false;
         }
 
-        if (
-            "GET".equalsIgnoreCase(method) ||
-            "HEAD".equalsIgnoreCase(method) ||
-            "OPTIONS".equalsIgnoreCase(method)
-        ) {
+        if ("GET".equalsIgnoreCase(method) || "HEAD".equalsIgnoreCase(method)
+                || "OPTIONS".equalsIgnoreCase(method))
+        {
             return false;
         }
 
-        return (
-            !path.equals(LOGIN_PATH) &&
-            !path.equals(LOGOUT_PATH) &&
-            !path.equals(SETUP_PATH) &&
-            !path.startsWith("/api/") &&
-            !path.startsWith("/app/") &&
-            !path.startsWith("/assets/") &&
-            !path.equals("/favicon.ico")
-        );
+        return !path.equals(LOGIN_PATH)
+                && !path.equals(LOGOUT_PATH)
+                && !path.equals(SETUP_PATH)
+                && !path.startsWith("/api/")
+                && !path.startsWith("/app/")
+                && !path.startsWith("/assets/")
+                && !path.equals("/favicon.ico");
     }
 
     /**
-     * Checks whether a path is available without a session.
+     * Vérifie si un chemin est accessible sans session.
      */
-    public boolean estRoutePublique(String path) {
-        if (path == null) {
+    public boolean estRoutePublique(String path)
+    {
+        if (path == null)
+        {
             return false;
         }
 
-        return (
-            path.equals(LOGIN_PATH) ||
-            path.equals(LOGIN_API_PATH) ||
-            path.equals(JOIN_PATH) ||
-            path.equals(SETUP_PATH) ||
-            path.equals(LANGUAGE_PATH) ||
-            path.equals(HEALTH_PATH) ||
-            path.startsWith("/assets/") ||
-            path.equals("/favicon.ico")
-        );
+        return path.equals(LOGIN_PATH)
+                || path.equals(LOGIN_API_PATH)
+                || path.equals(JOIN_PATH)
+                || path.equals(SETUP_PATH)
+                || path.equals(LANGUAGE_PATH)
+                || path.equals(HEALTH_PATH)
+                || path.startsWith("/assets/")
+                || path.equals("/favicon.ico");
     }
 
     /**
-     * @param path application-relative request path
-     * @return {@code true} when the first-start redirect must leave the request alone
+     * @param path chemin de requête relatif à l'application
+     * @return {@code true} si la redirection de premier démarrage doit laisser passer la requête
      */
-    private static boolean setupPageOrAsset(String path) {
-        return (
-            path != null &&
-            (path.equals(SETUP_PATH) ||
-                path.equals(LANGUAGE_PATH) ||
-                path.equals(HEALTH_PATH) ||
-                path.startsWith("/assets/") ||
-                path.equals("/favicon.ico"))
-        );
+    private static boolean setupPageOrAsset(String path)
+    {
+        return path != null
+                && (path.equals(SETUP_PATH)
+                || path.equals(LANGUAGE_PATH)
+                || path.equals(HEALTH_PATH)
+                || path.startsWith("/assets/")
+                || path.equals("/favicon.ico"));
     }
 
     /**
-     * @return {@code true} when the account table is empty and the setup page is required
+     * @return {@code true} si la table des comptes est vide et que la page de démarrage est requise
      */
-    private boolean accountsMissing() {
-        // The filter is also used in unit tests without CDI injection.
-        return (
-            userManagementService != null &&
-            userManagementService.findAll().isEmpty()
-        );
+    private boolean accountsMissing()
+    {
+        // Le filtre est aussi utilisé dans les tests unitaires sans injection CDI.
+        return userManagementService != null && userManagementService.findAll().isEmpty();
     }
 
-    private static void redirectToSetup(
-        HttpServletRequest request,
-        HttpServletResponse response
-    ) throws IOException {
-        if (RequestPaths.isApi(request)) {
+    private static void redirectToSetup(HttpServletRequest request,
+                                        HttpServletResponse response) throws IOException
+    {
+        if (RequestPaths.isApi(request))
+        {
             writeJson(response, HttpServletResponse.SC_UNAUTHORIZED, JSON_401);
             return;
         }
@@ -268,36 +258,31 @@ public class SecurityFilter implements Filter {
         response.sendRedirect(request.getContextPath() + SETUP_PATH);
     }
 
-    /** Alias for compatibility with existing tests. */
-    public boolean isRoutePublic(String chemin) {
-        return estRoutePublique(chemin);
-    }
-
     /**
-     * Returns the decoded and normalized path that the container resolved for the request.
+     * Retourne le chemin décodé et normalisé résolu par le conteneur pour la requête.
      *
-     * @param request current request
-     * @return the servlet path followed by the path info, or {@code null} when both are absent
+     * @param request requête actuelle
+     * @return le chemin servlet suivi des informations de chemin, ou {@code null} si les deux sont absents
      */
-    private static String servletPath(HttpServletRequest request) {
+    private static String servletPath(HttpServletRequest request)
+    {
         String servletPath = request.getServletPath();
         String pathInfo = request.getPathInfo();
 
-        if (servletPath == null && pathInfo == null) {
+        if (servletPath == null && pathInfo == null)
+        {
             return null;
         }
 
-        return (
-            (servletPath == null ? "" : servletPath) +
-            (pathInfo == null ? "" : pathInfo)
-        );
+        return (servletPath == null ? "" : servletPath) + (pathInfo == null ? "" : pathInfo);
     }
 
-    private static void denyUnauthenticated(
-        HttpServletRequest request,
-        HttpServletResponse response
-    ) throws IOException {
-        if (RequestPaths.isApi(request)) {
+    private static void denyUnauthenticated(HttpServletRequest request,
+                                            HttpServletResponse response)
+            throws IOException
+    {
+        if (RequestPaths.isApi(request))
+        {
             writeJson(response, HttpServletResponse.SC_UNAUTHORIZED, JSON_401);
             return;
         }
@@ -305,21 +290,22 @@ public class SecurityFilter implements Filter {
         String target = request.getRequestURI();
         String query = request.getQueryString();
 
-        if (query != null && !query.isBlank()) {
+        if (query != null && !query.isBlank())
+        {
             target = target + "?" + query;
         }
 
         String login = request.getContextPath() + LOGIN_PATH;
-        response.sendRedirect(
-            login + "?next=" + URLEncoder.encode(target, StandardCharsets.UTF_8)
-        );
+        response.sendRedirect(login + "?next="
+                + URLEncoder.encode(target, StandardCharsets.UTF_8));
     }
 
-    private static void denyForbidden(
-        HttpServletRequest request,
-        HttpServletResponse response
-    ) throws IOException {
-        if (RequestPaths.isApi(request)) {
+    private static void denyForbidden(HttpServletRequest request,
+                                      HttpServletResponse response)
+            throws IOException
+    {
+        if (RequestPaths.isApi(request))
+        {
             writeJson(response, HttpServletResponse.SC_FORBIDDEN, JSON_403);
             return;
         }
@@ -327,26 +313,23 @@ public class SecurityFilter implements Filter {
         response.sendError(HttpServletResponse.SC_FORBIDDEN);
     }
 
-    private static void writeJson(
-        HttpServletResponse response,
-        int status,
-        String body
-    ) throws IOException {
+    private static void writeJson(HttpServletResponse response, int status, String body)
+            throws IOException
+    {
         response.setStatus(status);
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
         response.getWriter().write(body);
     }
 
-    private static void addSecurityHeaders(HttpServletResponse response) {
+    private static void addSecurityHeaders(HttpServletResponse response)
+    {
         response.setHeader("X-Content-Type-Options", "nosniff");
         response.setHeader("X-Frame-Options", "DENY");
         response.setHeader("Referrer-Policy", "same-origin");
-        response.setHeader(
-            "Content-Security-Policy",
-            "default-src 'self'; script-src 'self' 'unsafe-inline'; " +
-                "style-src 'self' 'unsafe-inline'; img-src 'self' data:; " +
-                "font-src 'self' data:; base-uri 'self'; form-action 'self'"
-        );
+        response.setHeader("Content-Security-Policy",
+                "default-src 'self'; script-src 'self' 'unsafe-inline'; "
+                        + "style-src 'self' 'unsafe-inline'; img-src 'self' data:; "
+                        + "font-src 'self' data:; base-uri 'self'; form-action 'self'");
     }
 }

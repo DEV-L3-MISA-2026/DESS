@@ -22,13 +22,12 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Alternative
 @ApplicationScoped
-public class InMemoryUserAccountRepository implements UserAccountRepository {
-    private final Map<String, UserAccount> usersByUsername =
-        new ConcurrentHashMap<>();
+public class InMemoryUserAccountRepository implements UserAccountRepository
+{
+    private final Map<String, UserAccount> usersByUsername = new ConcurrentHashMap<>();
 
     /**
-     * Creates the repository with explicit passwords. Tests use this constructor; the
-     * environment is read only by the no-argument constructor.
+     * Creates the repository with explicit passwords. Tests use this constructor.
      *
      * @param encoder password encoder
      * @param adminPassword administrator password, or {@code null} to skip the account
@@ -52,17 +51,10 @@ public class InMemoryUserAccountRepository implements UserAccountRepository {
             );
         }
 
-        if (professorPassword != null && !professorPassword.isBlank()) {
-            save(
-                new UserAccount(
-                    "usr-prof",
-                    "professor",
-                    "Principal Professor",
-                    encoder.encode(professorPassword),
-                    true,
-                    Set.of(RoleCatalog.professor())
-                )
-            );
+        if (professorPassword != null && !professorPassword.isBlank())
+        {
+            save(new UserAccount("usr-prof", "professor", "Principal Professor",
+                    encoder.encode(professorPassword), true, Set.of(RoleCatalog.professor())));
         }
     }
 

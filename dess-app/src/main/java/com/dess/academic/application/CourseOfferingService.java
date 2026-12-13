@@ -48,4 +48,24 @@ public interface CourseOfferingService
      * @return the offerings of that period, oldest first
      */
     List<CourseOffering> findByPeriod(long academicPeriodId);
+
+    /**
+     * @param courseId course id
+     * @return every offering of that course, oldest first
+     */
+    List<CourseOffering> findByCourse(UUID courseId);
+
+    /**
+     * @brief Tells whether a student is enrolled in an offering of a course.
+     *
+     * <p>The student must have a current group enrollment in one of the
+     * offering's groups, for the offering's period. When {@code studentGroupId}
+     * is not null, only offerings that include that group count.</p>
+     *
+     * @param courseId course whose offerings are inspected
+     * @param studentGroupId class group the assessment is for, or null
+     * @param studentPersonId numeric person id of the student
+     * @return true when the student is enrolled in a matching offering
+     */
+    boolean isEnrolled(UUID courseId, UUID studentGroupId, long studentPersonId);
 }

@@ -1,0 +1,11 @@
+<%-- Pagination. The page model exposes hasPrevious, pageLabel, hasNext,
+     previousUrl and nextUrl. --%>
+<nav class="pagination" aria-label="<fmt:message key='common.pagination.label'/>">
+    <c:if test="${page.hasPrevious}">
+        <a class="btn btn-ghost btn-sm" href="${ctx}${page.previousUrl}" rel="prev"><fmt:message key="common.pagination.previous"/></a>
+    </c:if>
+    <span class="panel-note" aria-current="page"><c:out value="${page.pageLabel}"/></span>
+    <c:if test="${page.hasNext}">
+        <a class="btn btn-ghost btn-sm" href="${ctx}${page.nextUrl}" rel="next"><fmt:message key="common.pagination.next"/></a>
+    </c:if>
+</nav>

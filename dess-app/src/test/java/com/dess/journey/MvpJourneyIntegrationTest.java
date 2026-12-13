@@ -297,7 +297,7 @@ class MvpJourneyIntegrationTest
             assignments = new TeachingAssignmentServiceImpl(assignmentRepository,
                     offeringRepository, people);
             offerings = new CourseOfferingServiceImpl(offeringRepository, courseRepository,
-                    periodRepository, studentGroups, assignments);
+                    periodRepository, studentGroups, assignments, groupEnrollments);
             sessions = new TeachingSessionServiceImpl(
                     new JpaTeachingSessionRepository(entityManager), offeringRepository,
                     assignmentRepository, studentGroups, bookings, rooms);
@@ -305,7 +305,8 @@ class MvpJourneyIntegrationTest
             assessments = new AssessmentServiceImpl(assessmentRepository,
                     new JpaResultRepository(entityManager), courses);
             eligibility = new EligibilityServiceImpl(
-                    assessmentRepository, people, programEnrollments, coursePrerequisites);
+                    assessmentRepository, people, programEnrollments, offerings,
+                    coursePrerequisites);
             results = new ResultServiceImpl(new JpaResultRepository(entityManager),
                     assessmentRepository, eligibility,
                     new JpaResultCorrectionRepository(entityManager),

@@ -86,6 +86,18 @@ public class JpaGroupEnrollmentRepository implements GroupEnrollmentRepository
     }
 
     @Override
+    public List<GroupEnrollment> findCurrentByStudent(long studentId)
+    {
+        return entityManager.createQuery(
+                        "select e from GroupEnrollmentEntity e "
+                                + "where e.studentId = :studentId and e.leftAt is null "
+                                + "order by e.enrolledAt",
+                        GroupEnrollmentEntity.class)
+                .setParameter("studentId", studentId)
+                .getResultStream().map(this::toDomain).toList();
+    }
+
+    @Override
     public boolean isDuplicateConstraintViolation(RuntimeException exception)
     {
         Throwable cause = exception;

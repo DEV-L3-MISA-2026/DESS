@@ -109,6 +109,13 @@ the existing configuration intact.
 
 Help staff find and manage students, professors, and other staff.
 
+### Main view
+- Search by name or institutional identifier.
+- Filters appropriate to the selected person type.
+- 25 rows per page; paging keeps the active search and inactive filter.
+- Table columns should include identifier, name, relevant academic/organizational context, and status.
+- Profile/detail page for a selected person.
+
 ### Current outline
 
 - Support search by name or institutional identifier.
@@ -140,6 +147,20 @@ versions, and enrollments.
   they support a real decision.
 - Do not present roadmap capabilities as available.
 
+### Implementation status
+`/app/academic` lists periods, programs and courses, and each program links to
+`/app/academic/programs?programId=…`. That page lists the program versions with
+their effective dates and status, creates versions, activates a draft version and
+archives a version. It also lists the enrollments of the selected version and
+enrolls a student in an active version. Every write goes through the academic
+application services; the page never changes a status or an enrollment itself.
+
+The same page shows the curriculum of the selected version: its modules (courses)
+with their credits, the prerequisites of each course, the credit total and the
+declared minimum and maximum. An administrator can add or remove a module and
+change the credit range. The academic service refuses a change that would move
+the total outside the declared range and the page shows the localized reason.
+
 ### Decisions still needed
 
 Page-level content and workflows for periods, groups, courses, offerings,
@@ -162,12 +183,19 @@ Schedule teaching sessions and detect room, teacher, and group conflicts.
 - Explain each conflict and offer a correction path when one is clear.
 - Never show a failed or unvalidated booking as confirmed.
 
-### Current boundary
-
-The previous document describes a room register with a read-only booking list;
-rooms can be created. The teaching timetable, perspectives, filters, session
-form, and conflict explanation are future work. Exam sessions already create
-bookings through scheduling. Recheck this snapshot before implementation.
+### Implementation status
+The rooms list shows each room with its next active bookings (time, course or
+class, and an explicit "in progress" label) and becomes a labelled stacked list
+on small screens. The availability section names the selected room and day,
+offers previous/next day links and a date picker, highlights the selected day in
+the Monday-to-Saturday calendar and replaces the calendar with a readable list
+at 375 px. Selecting a class shows its current teaching sessions with course
+code and title, UTC time range, room and cancellation status. The group
+perspective is available; teacher perspective, timetable filters and a session
+create/edit form remain roadmap work. The menu offers a JSON download of the
+rooms, teachers and groups with their busy intervals for a future solver; the
+format is documented in `docs/timetable-constraints.md`. Exam sessions continue
+to reserve rooms through the scheduling service.
 
 ## 6. Assessments and exam sessions
 

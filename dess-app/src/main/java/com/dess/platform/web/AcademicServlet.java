@@ -3,13 +3,18 @@ package com.dess.platform.web;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.CreateCourseCommand;
 import com.dess.academic.application.CreatePeriodCommand;
+import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.ProgramService;
+import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.PeriodType;
+import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.DuplicateCourseCodeException;
 import com.dess.academic.exception.DuplicatePeriodException;
 import com.dess.platform.web.view.AcademicView;
 import com.dess.platform.web.view.CourseRow;
 import com.dess.platform.web.view.PeriodRow;
+import com.dess.platform.web.view.ProgramRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
@@ -26,7 +31,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Academic catalogue page: periods and courses.
+ * Academic catalogue page: periods, programs and courses.
  *
  * <p>Each creation form sits next to its list. A group's program is not a catalogue entry:
  * it is identified by the group, the academic year and the period.</p>
@@ -38,6 +43,9 @@ public class AcademicServlet extends HttpServlet
 
     @Inject
     private PeriodService periodService;
+
+    @Inject
+    private ProgramService programService;
 
     @Inject
     private CourseService courseService;
@@ -57,6 +65,7 @@ public class AcademicServlet extends HttpServlet
 
         Web.exposeFlash(request);
         render(request, response,
+                Web.form(), Map.of(),
                 Web.form(), Map.of(),
                 Web.form(), Map.of());
     }
@@ -79,6 +88,7 @@ public class AcademicServlet extends HttpServlet
         {
             case "createCourse" -> createCourse(request, response);
             case "createPeriod" -> createPeriod(request, response);
+            case "createProgram" -> createProgram(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     Messages.get("error.unknownAction"));
         }
@@ -211,8 +221,37 @@ public class AcademicServlet extends HttpServlet
         }
     }
 
+    private void createProgram(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "code", "name");
+        Map<String, String> errors = Web.errors();
+
+        try
+        {
+            programService.create(new CreateProgramCommand(form.get("code"), form.get("name")));
+            Web.flash(request, "success",
+                    Messages.get("academic.programCreated", form.get("code").toUpperCase()));
+            Web.redirect(request, response, LIST_PATH + "#programs");
+        }
+        catch (AcademicException | IllegalArgumentException exception)
+        {
+            if (form.get("code").isBlank())
+            {
+                errors.put("programCode", Messages.get("academic.enterProgramCode"));
+            }
+            if (form.get("name").isBlank())
+            {
+                errors.put("programName", Messages.get("academic.enterProgramName"));
+            }
+            errors.putIfAbsent("form", Messages.get("error.invalidInput"));
+            renderError(request, response, "program", form, errors);
+        }
+    }
+
     private void render(HttpServletRequest request, HttpServletResponse response,
                         Map<String, String> periodForm, Map<String, String> periodErrors,
+                        Map<String, String> programForm, Map<String, String> programErrors,
                         Map<String, String> courseForm, Map<String, String> courseErrors)
             throws ServletException, IOException
     {
@@ -221,13 +260,19 @@ public class AcademicServlet extends HttpServlet
                         period.periodCount(), period.label()))
                 .toList();
 
+        List<ProgramRow> programs = programService.listAll().stream()
+                .map(program -> new ProgramRow(program.id(), program.code(), program.name(),
+                        program.status() == AcademicProgramStatus.ACTIVE))
+                .toList();
+
         List<CourseRow> courses = courseService.list().stream()
                 .map(course -> new CourseRow(course.id(), course.code(), course.title(), course.active()))
                 .toList();
 
-        AcademicView view = new AcademicView(periods, courses,
+        AcademicView view = new AcademicView(periods, programs, courses,
                 Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
                 periodForm, periodErrors,
+                programForm, programErrors,
                 courseForm, courseErrors);
 
         Views.render(request, response, view);
@@ -243,11 +288,14 @@ public class AcademicServlet extends HttpServlet
         Map<String, String> empty = Map.of();
         Map<String, String> periodForm = "period".equals(formName) ? form : Web.form();
         Map<String, String> periodErrors = "period".equals(formName) ? errors : empty;
+        Map<String, String> programForm = "program".equals(formName) ? form : Web.form();
+        Map<String, String> programErrors = "program".equals(formName) ? errors : empty;
         Map<String, String> courseForm = "course".equals(formName) ? form : Web.form();
         Map<String, String> courseErrors = "course".equals(formName) ? errors : empty;
 
         render(request, response,
                 periodForm, periodErrors,
+                programForm, programErrors,
                 courseForm, courseErrors);
     }
 }

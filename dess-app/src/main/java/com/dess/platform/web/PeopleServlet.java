@@ -1,5 +1,10 @@
 package com.dess.platform.web;
 
+import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.GroupEnrollment;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.exception.AcademicException;
 import com.dess.people.application.PeopleService;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
@@ -13,12 +18,14 @@ import com.dess.people.exception.DuplicateRegistrationNumberException;
 import com.dess.people.exception.PeopleException;
 import com.dess.people.exception.StudentValidationException;
 import com.dess.people.exception.TeacherValidationException;
+import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.PeopleView;
 import com.dess.platform.web.view.PersonRow;
 import com.dess.platform.web.view.TeacherRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.application.PageResult;
 import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -28,8 +35,12 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * Student list and creation form.
@@ -41,12 +52,19 @@ import java.util.Map;
 public class PeopleServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/people";
+    private static final int PAGE_SIZE = 25;
 
     @Inject
     private PeopleService peopleService;
 
     @Inject
     private AuthorizationService authorizationService;
+
+    @Inject
+    private GroupEnrollmentService groupEnrollmentService;
+
+    @Inject
+    private StudentGroupService studentGroupService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -86,6 +104,11 @@ public class PeopleServlet extends HttpServlet
         }
 
         String action = Web.param(request, "action");
+        if ("enrollGroup".equals(action))
+        {
+            enrollGroup(request, response);
+            return;
+        }
         if ("update".equals(action))
         {
             updateStudent(request, response, form);
@@ -144,44 +167,112 @@ public class PeopleServlet extends HttpServlet
                           Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
     {
-        String query = Web.param(request, "q").toLowerCase();
+        String query = Web.param(request, "q");
         String section = Web.param(request, "section");
         if (!"teachers".equals(section)) section = "students";
         boolean includeInactive = "true".equalsIgnoreCase(Web.param(request, "includeInactive"));
+        int page = pageNumber(request);
 
-        List<StudentProfile> students = includeInactive
-                ? peopleService.listStudentsIncludingInactive()
-                : peopleService.listStudents();
+        List<PersonRow> studentRows = List.of();
+        List<TeacherRow> teacherRows = List.of();
+        Map<Long, String> studentGroups = new HashMap<>();
+        List<Option> groupOptions = List.of();
+        long totalItems;
 
-        List<PersonRow> studentRows = students.stream()
-                .flatMap(student -> peopleService.findById(student.personId()).stream()
-                        .map(person -> new PersonRow(student.personId(),
-                                (person.firstName() + " " + person.lastName()).trim(),
-                                person.email(), student.registrationNumber(),
-                                person.active())))
-                .filter(row -> query.isEmpty()
-                        || (row.getName() + " " + row.getEmail() + " "
-                                + row.getRegistrationNumber()).toLowerCase().contains(query))
-                .toList();
+        if ("teachers".equals(section))
+        {
+            PageResult<TeacherProfile> result = peopleService.pageTeachers(query,
+                    includeInactive, page, PAGE_SIZE);
+            teacherRows = result.items().stream()
+                    .flatMap(teacher -> peopleService.findById(teacher.personId()).stream()
+                            .map(person -> new TeacherRow(teacher.personId(), person.firstName(),
+                                    person.lastName(), person.email(), teacher.academicRank(),
+                                    person.active())))
+                    .toList();
+            totalItems = result.totalItems();
+        }
+        else
+        {
+            PageResult<StudentProfile> result = peopleService.pageStudents(query,
+                    includeInactive, page, PAGE_SIZE);
+            studentRows = result.items().stream()
+                    .flatMap(student -> peopleService.findById(student.personId()).stream()
+                            .map(person -> new PersonRow(student.personId(),
+                                    (person.firstName() + " " + person.lastName()).trim(),
+                                    person.email(), student.registrationNumber(),
+                                    person.active())))
+                    .toList();
+            totalItems = result.totalItems();
 
-        List<TeacherRow> teacherRows = (includeInactive
-                ? peopleService.listTeachersIncludingInactive()
-                : peopleService.listTeachers()).stream()
-                .flatMap(teacher -> peopleService.findById(teacher.personId()).stream()
-                        .map(person -> new TeacherRow(teacher.personId(), person.firstName(),
-                                person.lastName(), person.email(), teacher.academicRank(),
-                                person.active())))
-                .filter(row -> query.isEmpty()
-                        || (row.getName() + " " + row.getEmail() + " "
-                                + row.getAcademicRank()).toLowerCase().contains(query))
-                .toList();
+            for (StudentProfile student : result.items())
+            {
+                String codes = groupEnrollmentService.listByStudent(student.personId()).stream()
+                        .map(GroupEnrollment::groupId)
+                        .map(studentGroupService::findById)
+                        .flatMap(Optional::stream)
+                        .map(StudentGroup::code)
+                        .sorted()
+                        .collect(Collectors.joining(", "));
+                if (!codes.isEmpty())
+                {
+                    studentGroups.put(student.personId(), codes);
+                }
+            }
+            groupOptions = studentGroupService.listAll().stream()
+                    .filter(StudentGroup::active)
+                    .map(group -> Option.of(group.id().toString(),
+                            group.code() + " - " + group.name()))
+                    .toList();
+        }
 
-        PeopleView view = new PeopleView(studentRows, teacherRows, Web.param(request, "q"),
+        PeopleView view = new PeopleView(studentRows, teacherRows, query,
                 section, includeInactive,
                 Web.canWrite(request, authorizationService, RoleCatalog.PEOPLE_WRITE),
-                form, errors);
+                form, errors, studentGroups, groupOptions, page, PAGE_SIZE, totalItems);
 
         Views.render(request, response, view);
+    }
+
+    private static int pageNumber(HttpServletRequest request)
+    {
+        try
+        {
+            int page = Integer.parseInt(Web.param(request, "p"));
+            return page < 1 ? 1 : Math.min(page, 100_000);
+        }
+        catch (NumberFormatException exception)
+        {
+            return 1;
+        }
+    }
+
+    private void enrollGroup(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        if (!Web.requirePermission(request, response, authorizationService,
+                RoleCatalog.ACADEMIC_WRITE))
+        {
+            return;
+        }
+
+        try
+        {
+            long studentId = Long.parseLong(Web.param(request, "studentId"));
+            UUID groupId = UUID.fromString(Web.param(request, "groupId"));
+            StudentGroup group = studentGroupService.findById(groupId)
+                    .orElseThrow(() -> new IllegalArgumentException(
+                            "student group not found: " + groupId));
+
+            groupEnrollmentService.enroll(studentId, groupId, group.academicPeriodId());
+            Web.flash(request, "success",
+                    Messages.get("people.groupEnrolled", group.code()));
+        }
+        catch (AcademicException | IllegalArgumentException exception)
+        {
+            Web.flash(request, "error", ErrorMessages.of(exception));
+        }
+
+        Web.redirect(request, response, LIST_PATH + "?section=students");
     }
 
     private void renderWithErrors(HttpServletRequest request, HttpServletResponse response,

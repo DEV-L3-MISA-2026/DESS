@@ -18,5 +18,21 @@ public interface StudentRepository {
 
     List<StudentProfile> findAllIncludingInactive();
 
+    /**
+     * @param search lower-case text matched against name, email and registration number
+     * @param includeInactive whether inactive students are listed
+     * @param offset zero-based index of the first row
+     * @param limit maximum number of rows
+     * @return one page of students ordered by last name, first name and id
+     */
+    List<StudentProfile> findPage(String search, boolean includeInactive, int offset, int limit);
+
+    /**
+     * @param search lower-case text matched against name, email and registration number
+     * @param includeInactive whether inactive students are counted
+     * @return number of students matching the filter
+     */
+    long count(String search, boolean includeInactive);
+
     boolean exists(long id);
 }

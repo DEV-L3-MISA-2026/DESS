@@ -108,6 +108,14 @@ public class ProgramEnrollmentServiceImpl implements ProgramEnrollmentService {
     }
 
     @Override
+    public List<ProgramEnrollment> listByProgramVersion(long programVersionId) {
+        if (programVersionId <= 0) {
+            throw new IllegalArgumentException("L'identifiant de version doit être positif");
+        }
+        return repository.findByProgramVersionId(programVersionId);
+    }
+
+    @Override
     public List<EnrollmentHistoryRow> listHistory(EnrollmentHistoryFilter filter) {
         if (filter == null) throw new IllegalArgumentException("Le filtre historique est obligatoire");
         if (filter.periodId() != null && filter.periodId() <= 0) {

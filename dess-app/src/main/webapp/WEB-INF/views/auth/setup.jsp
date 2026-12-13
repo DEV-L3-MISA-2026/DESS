@@ -50,8 +50,8 @@
                 </label>
                 <input id="username" name="username" type="text" required autofocus
                        autocomplete="username" value="<c:out value='${form.username}'/>"
-                       aria-describedby="username-hint"
-                       <c:if test="${not empty errors.username}">aria-invalid="true" aria-describedby="username-hint username-error"</c:if>>
+                       aria-describedby="username-hint<c:if test="${not empty errors.username}"> username-error</c:if>"
+                       <c:if test="${not empty errors.username}">aria-invalid="true"</c:if>>
                 <p class="hint" id="username-hint"><fmt:message key="auth.setupUsernameHint"/></p>
                 <c:if test="${not empty errors.username}">
                     <p class="field-error" id="username-error"><c:out value="${errors.username}"/></p>
@@ -65,8 +65,8 @@
                 </label>
                 <input id="displayName" name="displayName" type="text" required
                        autocomplete="name" value="<c:out value='${form.displayName}'/>"
-                       aria-describedby="displayName-hint"
-                       <c:if test="${not empty errors.displayName}">aria-invalid="true" aria-describedby="displayName-hint displayName-error"</c:if>>
+                       aria-describedby="displayName-hint<c:if test="${not empty errors.displayName}"> displayName-error</c:if>"
+                       <c:if test="${not empty errors.displayName}">aria-invalid="true"</c:if>>
                 <p class="hint" id="displayName-hint"><fmt:message key="auth.displayNameHint"/></p>
                 <c:if test="${not empty errors.displayName}">
                     <p class="field-error" id="displayName-error"><c:out value="${errors.displayName}"/></p>
@@ -80,8 +80,8 @@
                 </label>
                 <input id="password" name="password" type="password" required
                        minlength="6" autocomplete="new-password"
-                       aria-describedby="password-hint"
-                       <c:if test="${not empty errors.password}">aria-invalid="true" aria-describedby="password-hint password-error"</c:if>>
+                       aria-describedby="password-hint<c:if test="${not empty errors.password}"> password-error</c:if>"
+                       <c:if test="${not empty errors.password}">aria-invalid="true"</c:if>>
                 <p class="hint" id="password-hint"><fmt:message key="auth.passwordHint"/></p>
                 <c:if test="${not empty errors.password}">
                     <p class="field-error" id="password-error"><c:out value="${errors.password}"/></p>

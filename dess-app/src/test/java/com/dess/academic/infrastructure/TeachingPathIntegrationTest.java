@@ -159,7 +159,7 @@ class TeachingPathIntegrationTest
                 assignmentRepository, offeringRepository, people);
         offerings = new CourseOfferingServiceImpl(
                 offeringRepository, courseRepository, periodRepository, studentGroups,
-                assignments);
+                assignments, enrollments);
         sessions = new TeachingSessionServiceImpl(
                 new JpaTeachingSessionRepository(entityManager), offeringRepository,
                 assignmentRepository, studentGroups, bookings, rooms);

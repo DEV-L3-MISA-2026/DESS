@@ -45,6 +45,10 @@
         </div>
 
         <c:choose>
+            <c:when test="${page.beyondEnd}">
+                <c:set var="emptyState" value="${page.pageEmpty}"/>
+                <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
+            </c:when>
             <c:when test="${empty page.students}">
                 <c:set var="emptyState" value="${page.studentsEmpty}"/>
                 <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
@@ -57,6 +61,7 @@
                             <th scope="col"><fmt:message key="people.name"/></th>
                             <th scope="col"><fmt:message key="people.email"/></th>
                             <th scope="col"><fmt:message key="people.registrationNumber"/></th>
+                            <th scope="col"><fmt:message key="people.classGroups"/></th>
                             <th scope="col"><fmt:message key="people.status"/></th>
                             <th scope="col"><fmt:message key="people.actions"/></th>
                         </tr>
@@ -68,11 +73,39 @@
                                 <td><c:out value="${student.email}"/></td>
                                 <td class="mono"><c:out value="${student.registrationNumber}"/></td>
                                 <td>
+                                    <c:choose>
+                                        <c:when test="${empty page.studentGroups[student.id]}">
+                                            <fmt:message key="people.noGroup"/>
+                                        </c:when>
+                                        <c:otherwise><c:out value="${page.studentGroups[student.id]}"/></c:otherwise>
+                                    </c:choose>
+                                </td>
+                                <td>
                                     <c:set var="badge" value="${student.status}"/>
                                     <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                 </td>
                                 <td>
                                     <c:if test="${canWrite}">
+                                        <c:if test="${not empty page.groupOptions}">
+                                            <details>
+                                                <summary class="btn btn-ghost btn-sm"><fmt:message key="people.enrollGroup"/></summary>
+                                                <form method="post" action="${ctx}/app/people" class="stack">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                    <input type="hidden" name="section" value="students">
+                                                    <input type="hidden" name="action" value="enrollGroup">
+                                                    <input type="hidden" name="studentId" value="${student.id}">
+                                                    <label><fmt:message key="people.chooseGroup"/>
+                                                        <select name="groupId" required>
+                                                            <option value=""><fmt:message key="people.chooseGroup"/></option>
+                                                            <c:forEach var="group" items="${page.groupOptions}">
+                                                                <option value="${group.value}"><c:out value="${group.label}"/></option>
+                                                            </c:forEach>
+                                                        </select>
+                                                    </label>
+                                                    <button class="btn btn-sm" type="submit"><fmt:message key="people.enroll"/></button>
+                                                </form>
+                                            </details>
+                                        </c:if>
                                         <details>
                                             <summary class="btn btn-ghost btn-sm"><fmt:message key="people.edit"/></summary>
                                             <form method="post" action="${ctx}/app/people" class="stack">
@@ -111,6 +144,10 @@
                 </div>
             </c:otherwise>
         </c:choose>
+
+        <c:if test="${page.showPagination}">
+            <%@ include file="/WEB-INF/views/components/pagination.jspf" %>
+        </c:if>
     </section>
 
     <c:if test="${canWrite}">
@@ -221,6 +258,10 @@
         </div>
 
         <c:choose>
+            <c:when test="${page.beyondEnd}">
+                <c:set var="emptyState" value="${page.pageEmpty}"/>
+                <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
+            </c:when>
             <c:when test="${empty page.teachers}">
                 <c:set var="emptyState" value="${page.teachersEmpty}"/>
                 <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
@@ -290,6 +331,10 @@
                 </div>
             </c:otherwise>
         </c:choose>
+
+        <c:if test="${page.showPagination}">
+            <%@ include file="/WEB-INF/views/components/pagination.jspf" %>
+        </c:if>
     </section>
 
     <c:if test="${canWrite}">

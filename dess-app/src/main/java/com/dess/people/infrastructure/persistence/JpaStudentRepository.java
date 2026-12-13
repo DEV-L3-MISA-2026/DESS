@@ -103,6 +103,41 @@ public class JpaStudentRepository implements StudentRepository {
     }
 
     @Override
+    public List<StudentProfile> findPage(String search, boolean includeInactive,
+                                         int offset, int limit) {
+        String active = includeInactive ? "" : "s.person.active = true and ";
+        String jpql = "select s from StudentEntity s where " + active
+                + "(lower(concat(s.person.firstName, ' ', s.person.lastName)) like :search"
+                + " or lower(s.person.email) like :search"
+                + " or lower(s.registrationNumber) like :search)"
+                + " order by s.person.lastName, s.person.firstName, s.id";
+        return entityManager.createQuery(jpql, StudentEntity.class)
+                .setParameter("search", searchPattern(search))
+                .setFirstResult(offset)
+                .setMaxResults(limit)
+                .getResultStream()
+                .map(student -> new StudentProfile(student.getId(), student.getRegistrationNumber()))
+                .toList();
+    }
+
+    @Override
+    public long count(String search, boolean includeInactive) {
+        String active = includeInactive ? "" : "s.person.active = true and ";
+        String jpql = "select count(s) from StudentEntity s where " + active
+                + "(lower(concat(s.person.firstName, ' ', s.person.lastName)) like :search"
+                + " or lower(s.person.email) like :search"
+                + " or lower(s.registrationNumber) like :search)";
+        return entityManager.createQuery(jpql, Long.class)
+                .setParameter("search", searchPattern(search))
+                .getSingleResult();
+    }
+
+    private static String searchPattern(String search) {
+        String needle = search == null ? "" : search.trim().toLowerCase(Locale.ROOT);
+        return "%" + needle + "%";
+    }
+
+    @Override
     public boolean exists(long id) {
         Long count = entityManager.createQuery(
                         "select count(s) from StudentEntity s where s.id = :id", Long.class)
