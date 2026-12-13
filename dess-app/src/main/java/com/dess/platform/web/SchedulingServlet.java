@@ -17,6 +17,7 @@ import com.dess.assessment.application.ExamSessionService;
 import com.dess.institution.application.HierarchyService;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.exception.NotInitializedException;
+import com.dess.platform.web.view.AvailabilityNavigation;
 import com.dess.platform.web.view.BookingRow;
 import com.dess.platform.web.view.OfferingRow;
 import com.dess.platform.web.view.RoomCalendarBlock;
@@ -27,6 +28,7 @@ import com.dess.platform.web.view.TimetableBlock;
 import com.dess.platform.web.view.TimetableDay;
 import com.dess.platform.web.view.TreeHtml;
 import com.dess.platform.web.view.TreeNode;
+import com.dess.platform.web.view.UpcomingBooking;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
@@ -44,6 +46,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -328,17 +332,13 @@ public class SchedulingServlet extends HttpServlet {
             throws ServletException, IOException {
         var allRooms = roomService.findAll();
 
-        List<RoomRow> rooms = allRooms.stream()
-                .map(room -> new RoomRow(room.id().toString(), room.code(), room.name(),
-                        room.capacity(), room.active()))
-                .toList();
-
         Map<UUID, String> roomCodes = allRooms.stream()
                 .collect(Collectors.toMap(Room::id, Room::code));
 
         // The service has no bulk slot query yet. The list is small, so one
         // lookup per booking keeps the resource labels accurate for now.
-        List<BookingRow> bookings = bookingService.findAll().stream()
+        var allBookings = bookingService.findAll();
+        List<BookingRow> bookings = allBookings.stream()
                 .map(booking -> new BookingRow(
                         booking.id().toString(),
                         BookingPresentation.ownerLabel(booking.ownerType()),
@@ -347,6 +347,70 @@ public class SchedulingServlet extends HttpServlet {
                         Web.moment(booking.startsAt()),
                         Web.moment(booking.endsAt()),
                         booking.status() == BookingStatus.ACTIVE))
+                .toList();
+
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        DateTimeFormatter upcomingDayFormat =
+                DateTimeFormatter.ofPattern("EEE dd MMM", Messages.current());
+        DateTimeFormatter upcomingTimeFormat = DateTimeFormatter.ofPattern("HH:mm");
+        Map<UUID, String> courseCache = new HashMap<>();
+        Map<UUID, List<UpcomingBooking>> upcomingByRoom = new HashMap<>();
+        allBookings.stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .filter(booking -> booking.endsAt().isAfter(now))
+                .sorted(java.util.Comparator.comparing(Booking::startsAt))
+                .forEach(booking ->
+                {
+                    var slots = bookingService.findSlotsByBookingId(booking.id());
+                    UUID roomSlot = null;
+                    String groupLabel = null;
+                    for (var slot : slots)
+                    {
+                        if ("ROOM".equals(slot.resourceType()))
+                        {
+                            roomSlot = slot.resourceId();
+                        }
+                        if ("STUDENT_GROUP".equals(slot.resourceType()))
+                        {
+                            groupLabel = studentGroupRepository.findById(slot.resourceId())
+                                    .map(group -> group.code() + " - " + group.name())
+                                    .orElse(null);
+                        }
+                    }
+                    if (roomSlot == null)
+                    {
+                        return;
+                    }
+                    List<UpcomingBooking> roomUpcoming = upcomingByRoom.computeIfAbsent(
+                            roomSlot, key -> new ArrayList<>());
+                    if (roomUpcoming.size() >= 3)
+                    {
+                        return;
+                    }
+                    OffsetDateTime start = booking.startsAt()
+                            .withOffsetSameInstant(ZoneOffset.UTC);
+                    OffsetDateTime end = booking.endsAt()
+                            .withOffsetSameInstant(ZoneOffset.UTC);
+                    String detail = groupLabel != null
+                            ? groupLabel
+                            : BookingPresentation.ownerLabel(booking.ownerType());
+                    String course = courseLabel(booking, courseCache);
+                    if (!course.isBlank())
+                    {
+                        detail = course + " — " + detail;
+                    }
+                    roomUpcoming.add(new UpcomingBooking(
+                            start.format(upcomingDayFormat) + " "
+                                    + start.format(upcomingTimeFormat) + "-"
+                                    + end.format(upcomingTimeFormat),
+                            detail,
+                            !start.isAfter(now)));
+                });
+
+        List<RoomRow> rooms = allRooms.stream()
+                .map(room -> new RoomRow(room.id().toString(), room.code(), room.name(),
+                        room.capacity(), room.active(),
+                        upcomingByRoom.getOrDefault(room.id(), List.of())))
                 .toList();
 
         List<TreeNode> tree = new ArrayList<>();
@@ -422,8 +486,19 @@ public class SchedulingServlet extends HttpServlet {
         String selectedRoomId = "";
         String selectedRoomLabel = "";
         List<RoomCalendarDay> roomCalendar = new ArrayList<>();
+        AvailabilityNavigation availabilityNavigation =
+                new AvailabilityNavigation("", "", "", "", "");
         if ("availability".equals(section)) {
-            LocalDate monday = LocalDate.now(ZoneOffset.UTC).with(DayOfWeek.MONDAY);
+            LocalDate selectedDay = LocalDate.now(ZoneOffset.UTC);
+            String dayParam = Web.param(request, "day");
+            if (dayParam != null && !dayParam.isBlank()) {
+                try {
+                    selectedDay = LocalDate.parse(dayParam);
+                } catch (DateTimeParseException ignored) {
+                    selectedDay = LocalDate.now(ZoneOffset.UTC);
+                }
+            }
+            LocalDate monday = selectedDay.with(DayOfWeek.MONDAY);
             DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Messages.current());
             DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -483,7 +558,6 @@ public class SchedulingServlet extends HttpServlet {
             noRoomAvailable = rangeStart != null && visibleRooms.isEmpty();
 
             Map<LocalDate, List<RoomCalendarBlock>> byDay = new HashMap<>();
-            Map<UUID, String> courseCache = new HashMap<>();
             var sortedBookings = bookingService.findAll().stream()
                     .filter(booking -> booking.status() == BookingStatus.ACTIVE)
                     .sorted(java.util.Comparator.comparing(booking -> booking.startsAt()))
@@ -534,8 +608,15 @@ public class SchedulingServlet extends HttpServlet {
             for (int i = 0; i < 6; i++) {
                 LocalDate day = monday.plusDays(i);
                 roomCalendar.add(new RoomCalendarDay(day.format(dayFormat),
-                        byDay.getOrDefault(day, List.of()), day.toString()));
+                        byDay.getOrDefault(day, List.of()), day.toString(),
+                        day.equals(selectedDay)));
             }
+            availabilityNavigation = new AvailabilityNavigation(
+                    selectedDay.toString(),
+                    selectedDay.format(dayFormat),
+                    monday.format(dayFormat) + " - " + monday.plusDays(5).format(dayFormat),
+                    availabilityUrl(selectedRoomId, selectedDay.minusDays(1)),
+                    availabilityUrl(selectedRoomId, selectedDay.plusDays(1)));
         }
 
         String selectionTitle = "";
@@ -582,10 +663,19 @@ public class SchedulingServlet extends HttpServlet {
                 Web.canWrite(request, authorizationService, RoleCatalog.SCHEDULING_WRITE),
                 roomForm, roomErrors, section, tree, selectedGroup, timetableDays,
                 treeHtml, selectionTitle, selection, roomCalendar, availabilityRange,
-                noRoomAvailable, selectedRoomId, selectedRoomLabel, offerings);
+                noRoomAvailable, selectedRoomId, selectedRoomLabel, offerings,
+                availabilityNavigation);
 
         Views.render(request, response, view);
 
+    }
+
+    static String availabilityUrl(String roomId, LocalDate day) {
+        String url = "?section=availability&day=" + day;
+        if (roomId != null && !roomId.isBlank()) {
+            url += "&room=" + URLEncoder.encode(roomId, StandardCharsets.UTF_8);
+        }
+        return url;
     }
 
     private String courseLabel(Booking booking, Map<UUID, String> cache) {
