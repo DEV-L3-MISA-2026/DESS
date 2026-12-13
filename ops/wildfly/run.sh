@@ -225,6 +225,7 @@ migrate_database
 "$SCRIPT_DIR/install-postgresql-driver.sh"
 start_server
 "$SCRIPT_DIR/configure-datasource.sh"
+"$SCRIPT_DIR/configure-logging.sh"
 deploy_war
 
 echo
