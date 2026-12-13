@@ -23,5 +23,9 @@ public interface AssessmentService
 
     List<Assessment> listByCourse(UUID courseId);
 
+    Assessment update(UpdateAssessmentCommand command);
+
     Assessment deactivate(UUID id);
+
+    Assessment reactivate(UUID id);
 }

@@ -1,0 +1,10 @@
+# One availability probe of every deployed environment. Started by dess-monitor.timer.
+[Unit]
+Description=Probe the DESS environments through the tailnet
+After=tailscaled.service
+
+[Service]
+Type=oneshot
+User=deploy
+ExecStart=/usr/local/bin/dess-monitor
+TimeoutStartSec=120

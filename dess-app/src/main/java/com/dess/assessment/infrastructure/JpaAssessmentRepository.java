@@ -64,14 +64,16 @@ public class JpaAssessmentRepository implements AssessmentRepository
 
     private AssessmentEntity toEntity(Assessment assessment)
     {
-        return new AssessmentEntity(assessment.id(), assessment.courseId(), assessment.title(),
+        return new AssessmentEntity(assessment.id(), assessment.courseId(),
+                assessment.studentGroupId(), assessment.title(),
                 assessment.type().name(), assessment.maximumScore(),
                 assessment.durationMinutes(), assessment.active(), assessment.createdAt());
     }
 
     private Assessment toDomain(AssessmentEntity entity)
     {
-        return new Assessment(entity.getId(), entity.getCourseId(), entity.getTitle(),
+        return new Assessment(entity.getId(), entity.getCourseId(),
+                entity.getStudentGroupId(), entity.getTitle(),
                 AssessmentType.valueOf(entity.getType()), entity.getMaximumScore(),
                 entity.getDurationMinutes(), entity.isActive(), entity.getCreatedAt());
     }

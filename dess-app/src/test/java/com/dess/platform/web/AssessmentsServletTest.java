@@ -21,12 +21,18 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.academic.application.CreateCourseCommand;
 import com.dess.academic.domain.Course;
 import com.dess.academic.exception.CourseNotFoundException;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
+import com.dess.assessment.application.UpdateAssessmentCommand;
 import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.exception.AssessmentNotFoundException;
+import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.assessment.domain.AssessmentType;
 import com.dess.platform.web.view.AssessmentsView;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
@@ -46,6 +52,7 @@ class AssessmentsServletTest
     private FakeAssessmentService assessmentService;
     private FakeCourseService courseService;
     private Course course;
+    private StudentGroup studentGroup;
 
     @BeforeEach
     void setUp() throws Exception
@@ -55,13 +62,31 @@ class AssessmentsServletTest
         course = Course.create("CS101", "Algorithms");
         courseService = new FakeCourseService(List.of(course));
 
+        studentGroup = new StudentGroup("L3-A", "Licence 3 A", "unit-1", 1L);
+        assessmentService.knownGroupId = studentGroup.id();
         setField(servlet, "assessmentService", assessmentService);
         setField(servlet, "courseService", courseService);
+        setField(servlet, "studentGroupService", new StudentGroupService(
+                new StudentGroupRepository()
+                {
+                    @Override
+                    public java.util.List<StudentGroup> findAll()
+                    {
+                        return List.of(studentGroup);
+                    }
+
+                    @Override
+                    public Optional<StudentGroup> findById(UUID id)
+                    {
+                        return studentGroup.id().equals(id)
+                                ? Optional.of(studentGroup) : Optional.empty();
+                    }
+                }));
         setField(servlet, "authorizationService", new AuthorizationServiceImpl());
     }
 
     @Test
-    void teacherSeesTheListWithoutTheCreateForm() throws Exception
+    void teacherSeesTheListWithoutTheCreateButtonOrDialog() throws Exception
     {
         Map<String, Object> attributes = new HashMap<>();
         AtomicReference<String> forward = new AtomicReference<>();
@@ -76,6 +101,7 @@ class AssessmentsServletTest
         assertNotNull(view);
         assertFalse(view.getChrome().writable());
         assertFalse(view.isCanWrite());
+        assertFalse(view.isCreateDialogOpen());
         assertEquals(Boolean.FALSE, attributes.get("canWrite"));
     }
 
@@ -115,6 +141,7 @@ class AssessmentsServletTest
         assertEquals("Final exam", view.getForm().get("title"));
         assertEquals("not-a-number", view.getForm().get("maximumScore"));
         assertEquals("0", view.getForm().get("durationMinutes"));
+        assertTrue(view.isCreateDialogOpen());
         assertTrue(view.getErrors().containsKey("maximumScore"));
         assertTrue(view.getErrors().containsKey("durationMinutes"));
         assertEquals(0, assessmentService.createCalls);
@@ -154,6 +181,192 @@ class AssessmentsServletTest
     }
 
     @Test
+    void listFiltersByTypeAndCourseFromTheUrl() throws Exception
+    {
+        seedAssessment("Final exam", AssessmentType.EXAM);
+        seedAssessment("Quiz", AssessmentType.TEST);
+
+        AssessmentsView byType = getView(Map.of("type", "TEST"));
+        assertEquals(1, byType.getAssessments().size());
+        assertEquals("Quiz", byType.getAssessments().get(0).getTitle());
+        assertTrue(byType.isFiltersActive());
+
+        AssessmentsView byCourse = getView(Map.of("course", course.id().toString()));
+        assertEquals(2, byCourse.getAssessments().size());
+        assertTrue(byCourse.isFiltersActive());
+
+        AssessmentsView both = getView(Map.of("type", "EXAM",
+                "course", course.id().toString()));
+        assertEquals(1, both.getAssessments().size());
+        assertEquals("Final exam", both.getAssessments().get(0).getTitle());
+    }
+
+    @Test
+    void unknownFilterValuesMatchNothing() throws Exception
+    {
+        seedAssessment("Final exam", AssessmentType.EXAM);
+
+        assertEquals(0, getView(Map.of("type", "BANANA")).getAssessments().size());
+        assertEquals(0, getView(Map.of("course", "not-a-uuid")).getAssessments().size());
+        assertEquals(0, getView(Map.of("course", UUID.randomUUID().toString()))
+                .getAssessments().size());
+    }
+
+    @Test
+    void teacherCannotUpdateDeactivateOrReactivate() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        for (String action : List.of("updateAssessment", "deactivateAssessment",
+                "reactivateAssessment"))
+        {
+            Map<String, String> form = validForm();
+            form.put("action", action);
+            form.put("assessmentId", id.toString());
+            FakeResponse response = new FakeResponse();
+
+            servlet.doPost(request(teacher(), form, new HashMap<>(), new HashMap<>(),
+                    new AtomicReference<>()), response.proxy());
+
+            assertEquals(403, response.status, action);
+        }
+        assertEquals(0, assessmentService.updateCalls);
+        assertEquals(0, assessmentService.deactivateCalls);
+        assertEquals(0, assessmentService.reactivateCalls);
+    }
+
+    @Test
+    void validEditUpdatesAndKeepsTheFilters() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        Map<String, String> form = validForm();
+        form.put("action", "updateAssessment");
+        form.put("assessmentId", id.toString());
+        form.put("title", "Final exam, corrected");
+        form.put("maximumScore", "25.00");
+        form.put("returnType", "EXAM");
+        form.put("returnCourse", course.id().toString());
+        Map<String, Object> session = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), form, new HashMap<>(), session,
+                new AtomicReference<>()), response.proxy());
+
+        assertEquals(1, assessmentService.updateCalls);
+        assertEquals("/dess/app/assessments?type=EXAM&course=" + course.id(),
+                response.redirect);
+        assertEquals("success", session.get("flashKind"));
+        AssessmentsView view = getView(Map.of());
+        assertEquals("Final exam, corrected", view.getAssessments().get(0).getTitle());
+        assertEquals("25.00", view.getAssessments().get(0).getMaximumScore());
+        assertEquals(id.toString(), view.getAssessments().get(0).getId());
+    }
+
+    @Test
+    void invalidEditReturns400AndReopensTheEditDialog() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        Map<String, String> form = validForm();
+        form.put("action", "updateAssessment");
+        form.put("assessmentId", id.toString());
+        form.put("maximumScore", "not-a-number");
+        form.put("returnType", "EXAM");
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), form, attributes, new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+
+        assertEquals(400, response.status);
+        AssessmentsView view = (AssessmentsView) attributes.get("page");
+        assertNotNull(view);
+        assertTrue(view.isEditDialogOpen());
+        assertFalse(view.isCreateDialogOpen());
+        assertEquals(id.toString(), view.getEditForm().get("assessmentId"));
+        assertEquals("not-a-number", view.getEditForm().get("maximumScore"));
+        assertTrue(view.getEditErrors().containsKey("editMaximumScore"));
+        assertEquals("EXAM", view.getFilterType());
+        assertEquals(0, assessmentService.updateCalls);
+    }
+
+    @Test
+    void editBelowExistingResultShowsTheMaximumScoreError() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        assessmentService.updateFailure = new InvalidAssessmentException(
+                "The maximum score cannot be lower than the highest existing "
+                        + "result (18.50).");
+        Map<String, String> form = validForm();
+        form.put("action", "updateAssessment");
+        form.put("assessmentId", id.toString());
+        form.put("maximumScore", "18.00");
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), form, attributes, new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+
+        assertEquals(400, response.status);
+        AssessmentsView view = (AssessmentsView) attributes.get("page");
+        assertNotNull(view);
+        assertTrue(view.isEditDialogOpen());
+        assertTrue(view.getEditErrors().get("editMaximumScore").contains("18.50"));
+    }
+
+    @Test
+    void deactivateAndReactivateRedirectKeepingTheFilters() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+
+        Map<String, String> deactivate = new HashMap<>();
+        deactivate.put("action", "deactivateAssessment");
+        deactivate.put("assessmentId", id.toString());
+        deactivate.put("returnType", "EXAM");
+        FakeResponse deactivated = new FakeResponse();
+        servlet.doPost(request(admin(), deactivate, new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), deactivated.proxy());
+
+        assertEquals(1, assessmentService.deactivateCalls);
+        assertEquals("/dess/app/assessments?type=EXAM", deactivated.redirect);
+        assertEquals("Inactive",
+                getView(Map.of()).getAssessments().get(0).getStatus().getLabel());
+        assertFalse(getView(Map.of()).getAssessments().get(0).isActive());
+
+        Map<String, String> reactivate = new HashMap<>();
+        reactivate.put("action", "reactivateAssessment");
+        reactivate.put("assessmentId", id.toString());
+        FakeResponse reactivated = new FakeResponse();
+        servlet.doPost(request(admin(), reactivate, new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), reactivated.proxy());
+
+        assertEquals(1, assessmentService.reactivateCalls);
+        assertEquals("/dess/app/assessments", reactivated.redirect);
+        assertTrue(getView(Map.of()).getAssessments().get(0).isActive());
+    }
+
+    @Test
+    void unknownAssessmentIdReturns404() throws Exception
+    {
+        Map<String, String> form = validForm();
+        form.put("action", "deactivateAssessment");
+        form.put("assessmentId", UUID.randomUUID().toString());
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), form, new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+
+        assertEquals(404, response.status);
+    }
+
+    @Test
+    void noManageExamSessionsHeaderAction() throws Exception
+    {
+        AssessmentsView view = getView(Map.of());
+
+        assertEquals("", view.getChrome().headerActionLabel());
+        assertEquals("", view.getChrome().headerActionHref());
+    }
+
+    @Test
     void unknownActionReturns400() throws Exception
     {
         Map<String, String> form = validForm();
@@ -167,6 +380,111 @@ class AssessmentsServletTest
         assertEquals(400, response.status);
         assertEquals("Unknown action.", response.error);
         assertEquals(0, assessmentService.createCalls);
+    }
+
+    @Test
+    void createWithClassGroupShowsItInTheListAndFiltersByIt() throws Exception
+    {
+        Map<String, String> form = validForm();
+        form.put("studentGroupId", studentGroup.id().toString());
+        FakeResponse response = new FakeResponse();
+        servlet.doPost(request(admin(), form, new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+        assertEquals("/dess/app/assessments", response.redirect);
+
+        AssessmentsView view = getView(Map.of());
+        assertEquals("L3-A - Licence 3 A",
+                view.getAssessments().get(0).getStudentGroup());
+        assertEquals(studentGroup.id().toString(),
+                view.getAssessments().get(0).getStudentGroupId());
+        assertEquals(1, view.getGroupOptions().size());
+        assertEquals(1, getView(Map.of("group", studentGroup.id().toString()))
+                .getAssessments().size());
+        assertEquals(0, getView(Map.of("group", UUID.randomUUID().toString()))
+                .getAssessments().size());
+    }
+
+    @Test
+    void createWithoutClassGroupStillWorks() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+        servlet.doPost(request(admin(), validForm(), new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+        assertEquals("/dess/app/assessments", response.redirect);
+        assertEquals("No group",
+                getView(Map.of()).getAssessments().get(0).getStudentGroup());
+    }
+
+    @Test
+    void unknownClassGroupReturns400WithTheFieldError() throws Exception
+    {
+        Map<String, String> form = validForm();
+        form.put("studentGroupId", UUID.randomUUID().toString());
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+        servlet.doPost(request(admin(), form, attributes, new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+        assertEquals(400, response.status);
+        AssessmentsView view = (AssessmentsView) attributes.get("page");
+        assertNotNull(view);
+        assertTrue(view.isCreateDialogOpen());
+        assertEquals(form.get("studentGroupId"), view.getForm().get("studentGroupId"));
+        assertTrue(view.getErrors().containsKey("studentGroupId"));
+
+        Map<String, String> malformed = validForm();
+        malformed.put("studentGroupId", "not-a-uuid");
+        Map<String, Object> malformedAttributes = new HashMap<>();
+        FakeResponse malformedResponse = new FakeResponse();
+        servlet.doPost(request(admin(), malformed, malformedAttributes,
+                new HashMap<>(), new AtomicReference<>()),
+                malformedResponse.proxy());
+        assertEquals(400, malformedResponse.status);
+        AssessmentsView malformedView =
+                (AssessmentsView) malformedAttributes.get("page");
+        assertTrue(malformedView.getErrors().containsKey("studentGroupId"));
+    }
+
+    @Test
+    void editCanSetAndClearTheClassGroup() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        Map<String, String> form = validForm();
+        form.put("action", "updateAssessment");
+        form.put("assessmentId", id.toString());
+        form.put("studentGroupId", studentGroup.id().toString());
+        FakeResponse response = new FakeResponse();
+        servlet.doPost(request(admin(), form, new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+        assertEquals("/dess/app/assessments", response.redirect);
+        assertEquals("L3-A - Licence 3 A",
+                getView(Map.of()).getAssessments().get(0).getStudentGroup());
+
+        form.put("studentGroupId", "");
+        FakeResponse cleared = new FakeResponse();
+        servlet.doPost(request(admin(), form, new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), cleared.proxy());
+        assertEquals("No group",
+                getView(Map.of()).getAssessments().get(0).getStudentGroup());
+    }
+
+    private UUID seedAssessment(String title, AssessmentType type)
+    {
+        return assessmentService.create(new CreateAssessmentCommand(course.id(), title,
+                type, new BigDecimal("20.00"), 90)).id();
+    }
+
+    private AssessmentsView getView(Map<String, String> params) throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doGet(request(admin(), params, attributes, new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+
+        assertEquals(200, response.status);
+        AssessmentsView view = (AssessmentsView) attributes.get("page");
+        assertNotNull(view);
+        return view;
     }
 
     private static Map<String, String> validForm()
@@ -292,13 +610,25 @@ class AssessmentsServletTest
     {
         private final Map<UUID, Assessment> assessments = new LinkedHashMap<>();
         private int createCalls;
+        private int updateCalls;
+        private int deactivateCalls;
+        private int reactivateCalls;
+        private RuntimeException updateFailure;
+        private UUID knownGroupId;
 
         @Override
         public Assessment create(CreateAssessmentCommand command)
         {
             createCalls++;
-            Assessment assessment = Assessment.create(command.courseId(), command.title(),
-                    command.type(), command.maximumScore(), command.durationMinutes());
+            if (command.studentGroupId() != null
+                    && !command.studentGroupId().equals(knownGroupId))
+            {
+                throw new InvalidAssessmentException(
+                        "student group not found: " + command.studentGroupId());
+            }
+            Assessment assessment = Assessment.create(command.courseId(),
+                    command.studentGroupId(), command.title(), command.type(),
+                    command.maximumScore(), command.durationMinutes());
             assessments.put(assessment.id(), assessment);
             return assessment;
         }
@@ -324,9 +654,58 @@ class AssessmentsServletTest
         }
 
         @Override
+        public Assessment update(UpdateAssessmentCommand command)
+        {
+            updateCalls++;
+            if (command.studentGroupId() != null
+                    && !command.studentGroupId().equals(knownGroupId))
+            {
+                throw new InvalidAssessmentException(
+                        "student group not found: " + command.studentGroupId());
+            }
+            if (updateFailure != null)
+            {
+                throw updateFailure;
+            }
+            Assessment existing = assessments.get(command.id());
+            if (existing == null)
+            {
+                throw new AssessmentNotFoundException(
+                        "assessment not found: " + command.id());
+            }
+            Assessment updated = existing.updated(command.courseId(),
+                    command.studentGroupId(), command.title(), command.type(),
+                    command.maximumScore(), command.durationMinutes());
+            assessments.put(updated.id(), updated);
+            return updated;
+        }
+
+        @Override
         public Assessment deactivate(UUID id)
         {
-            throw new UnsupportedOperationException("not used by this test");
+            deactivateCalls++;
+            Assessment existing = assessments.get(id);
+            if (existing == null)
+            {
+                throw new AssessmentNotFoundException("assessment not found: " + id);
+            }
+            Assessment deactivated = existing.deactivated();
+            assessments.put(id, deactivated);
+            return deactivated;
+        }
+
+        @Override
+        public Assessment reactivate(UUID id)
+        {
+            reactivateCalls++;
+            Assessment existing = assessments.get(id);
+            if (existing == null)
+            {
+                throw new AssessmentNotFoundException("assessment not found: " + id);
+            }
+            Assessment reactivated = existing.reactivated();
+            assessments.put(id, reactivated);
+            return reactivated;
         }
     }
 

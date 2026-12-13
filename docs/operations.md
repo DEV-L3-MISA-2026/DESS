@@ -2,7 +2,8 @@
 
 This runbook covers the local runtime used for development and release rehearsal. It does not
 describe a production deployment: the application has no TLS, no credential store and no
-production hardening.
+production hardening. The shared dev, test and prod environments on the team server are
+described in [deployment.md](deployment.md).
 
 All commands run from the repository root and load `.env` through `ops/lib/env.sh`.
 
@@ -78,8 +79,22 @@ Exit codes: `0` all checks pass, `1` a check failed, `64` usage error.
   logs; the script says so instead of inventing a path.
 - `--follow` keeps reading. Without `--app` or `--db`, both sources are labelled `[app]` and
   `[db]`.
+- The WildFly part first lists `server.log` and its rotated files with their size and date.
 
 Exit codes: `0` success, `1` missing log or runtime error, `64` usage error.
+
+### Rotation and retention
+
+| Log | Rotation | Retention |
+| --- | --- | --- |
+| WildFly `server.log` | At 10 MB, while the server runs | 5 old files: `server.log.1` (newest) to `server.log.5`. The next rotation deletes the oldest. |
+| Containers (dev, test, prod) | Docker `local` driver, at 20 MB | 5 files per container |
+
+So WildFly keeps at most 60 MB of log. How many days that covers depends on the traffic.
+[ops/wildfly/logging.cli](../ops/wildfly/logging.cli) defines the policy for both the native
+server and the container image. `run.sh` applies it at every start through
+`ops/wildfly/configure-logging.sh`. Run that script by hand to apply it to a server that is
+already running; no restart is needed.
 
 ## Backup and restore
 
@@ -141,6 +156,28 @@ before release.
 
 Attach the evidence block to the release task or pull request. A release is not rehearsed until
 the block shows a green health check and the redirect.
+
+## Clean merged branches
+
+Branches that are already merged stay on GitHub and hide the active ones. List them first:
+
+```bash
+./ops/dev/prune-branches.sh
+```
+
+This is a simulation: it changes nothing. A branch is listed for deletion when every commit is
+already in `dev` or `main`, as the same commit or as an equivalent patch. `main`, `dev` and the
+bases are never deleted. Check the list, then delete those branches on GitHub:
+
+```bash
+./ops/dev/prune-branches.sh --apply
+```
+
+A branch merged with "squash and merge" still has its own commits for Git, so the script keeps it
+in the active list. Delete it by hand after checking it. `--base BRANCH` changes the bases and
+`--remote NAME` the remote.
+
+Exit codes: `0` success, `1` a deletion or a Git command failed, `64` usage error.
 
 ## Troubleshooting
 

@@ -14,7 +14,8 @@ import com.dess.assessment.domain.AssessmentType;
  * record. Both failures are {@link IllegalArgumentException}, which
  * the API error mapper turns into HTTP 400, never 500.</p>
  */
-public record CreateAssessmentCommand(UUID courseId, String title, AssessmentType type,
+public record CreateAssessmentCommand(UUID courseId, UUID studentGroupId, String title,
+                                      AssessmentType type,
                                       BigDecimal maximumScore, Integer durationMinutes)
 {
     public CreateAssessmentCommand
@@ -39,5 +40,12 @@ public record CreateAssessmentCommand(UUID courseId, String title, AssessmentTyp
         {
             throw new IllegalArgumentException("durationMinutes is required");
         }
+    }
+
+    /** Creation without a class group. */
+    public CreateAssessmentCommand(UUID courseId, String title, AssessmentType type,
+                                   BigDecimal maximumScore, Integer durationMinutes)
+    {
+        this(courseId, null, title, type, maximumScore, durationMinutes);
     }
 }
