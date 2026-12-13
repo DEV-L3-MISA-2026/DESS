@@ -129,14 +129,156 @@
 </section>
 
 <c:if test="${not empty page.selectedVersion}">
+    <section class="panel" aria-labelledby="program-curriculum-title">
+        <div class="panel-head">
+            <div>
+                <h2 class="section-title" id="program-curriculum-title"><c:out value="${page.curriculumTitle}"/></h2>
+                <p class="panel-note">
+                    <c:out value="${page.totalCreditsLabel}"/> ·
+                    <c:out value="${page.moduleCountLabel}"/>
+                </p>
+                <p class="panel-note"><c:out value="${page.declaredRangeLabel}"/></p>
+            </div>
+        </div>
+
+        <c:choose>
+            <c:when test="${empty page.modules}">
+                <c:set var="emptyState" value="${page.modulesEmpty}"/>
+                <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
+            </c:when>
+            <c:otherwise>
+                <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.curriculumLabel'/>">
+                    <table>
+                        <thead>
+                        <tr>
+                            <th scope="col"><fmt:message key="academic.code"/></th>
+                            <th scope="col"><fmt:message key="academic.course"/></th>
+                            <th scope="col"><fmt:message key="academic.credits"/></th>
+                            <th scope="col"><fmt:message key="academic.prerequisites"/></th>
+                            <c:if test="${page.canManageCurriculum}">
+                                <th scope="col"><fmt:message key="people.actions"/></th>
+                            </c:if>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <c:forEach var="module" items="${page.modules}">
+                            <tr>
+                                <td class="mono"><c:out value="${module.courseCode}"/></td>
+                                <td><c:out value="${module.courseTitle}"/></td>
+                                <td class="mono"><c:out value="${module.credits}"/></td>
+                                <td>
+                                    <c:choose>
+                                        <c:when test="${module.hasPrerequisites}">
+                                            <c:forEach var="prerequisite" items="${module.prerequisites}" varStatus="status"><c:out value="${prerequisite}"/><c:if test="${not status.last}">; </c:if></c:forEach>
+                                        </c:when>
+                                        <c:otherwise><fmt:message key="common.none"/></c:otherwise>
+                                    </c:choose>
+                                </td>
+                                <c:if test="${page.canManageCurriculum}">
+                                    <td>
+                                        <fmt:message key="academic.confirmRemoveModule" var="removeConfirm"/>
+                                        <form method="post" action="${ctx}/app/academic/programs" class="inline"
+                                              data-confirm="<c:out value='${removeConfirm}'/>">
+                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                            <input type="hidden" name="programId" value="${page.programId}">
+                                            <input type="hidden" name="versionId" value="${page.selectedVersion.id}">
+                                            <input type="hidden" name="action" value="removeModule">
+                                            <input type="hidden" name="courseId" value="${module.courseId}">
+                                            <button class="btn btn-ghost btn-sm" type="submit"><fmt:message key="academic.removeModule"/></button>
+                                        </form>
+                                    </td>
+                                </c:if>
+                            </tr>
+                        </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </c:otherwise>
+        </c:choose>
+
+        <c:if test="${page.canManageCurriculum}">
+            <h3 class="form-section-title" id="credit-range-title"><fmt:message key="academic.creditRangeTitle"/></h3>
+            <c:if test="${not empty page.creditErrors.form}">
+                <div class="flash error" role="alert"><c:out value="${page.creditErrors.form}"/></div>
+            </c:if>
+            <c:set var="validationErrors" value="${page.creditErrors}"/>
+            <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
+            <form method="post" action="${ctx}/app/academic/programs" class="form-row">
+                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="programId" value="${page.programId}">
+                <input type="hidden" name="versionId" value="${page.selectedVersion.id}">
+                <input type="hidden" name="action" value="setCreditRange">
+                <div class="field">
+                    <label for="minCredits"><fmt:message key="academic.minCredits"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                    <input id="minCredits" name="minCredits" type="number" min="0" step="1" required
+                           value="<c:out value='${page.creditMinValue}'/>"
+                           <c:if test="${not empty page.creditErrors.minCredits}">aria-invalid="true" aria-describedby="minCredits-error"</c:if>>
+                    <c:if test="${not empty page.creditErrors.minCredits}">
+                        <p class="field-error" id="minCredits-error"><c:out value="${page.creditErrors.minCredits}"/></p>
+                    </c:if>
+                </div>
+                <div class="field">
+                    <label for="maxCredits"><fmt:message key="academic.maxCredits"/></label>
+                    <input id="maxCredits" name="maxCredits" type="number" min="0" step="1"
+                           value="<c:out value='${page.creditMaxValue}'/>"
+                           <c:if test="${not empty page.creditErrors.maxCredits}">aria-invalid="true" aria-describedby="maxCredits-error"</c:if>>
+                    <c:if test="${not empty page.creditErrors.maxCredits}">
+                        <p class="field-error" id="maxCredits-error"><c:out value="${page.creditErrors.maxCredits}"/></p>
+                    </c:if>
+                </div>
+                <div class="form-actions compact">
+                    <button class="btn" type="submit"><fmt:message key="academic.saveCreditRange"/></button>
+                </div>
+            </form>
+
+            <c:if test="${not empty page.courseOptions}">
+                <h3 class="form-section-title" id="add-module-title"><fmt:message key="academic.addModuleTitle"/></h3>
+                <c:if test="${not empty page.moduleErrors.form}">
+                    <div class="flash error" role="alert"><c:out value="${page.moduleErrors.form}"/></div>
+                </c:if>
+                <c:set var="validationErrors" value="${page.moduleErrors}"/>
+                <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
+                <form method="post" action="${ctx}/app/academic/programs" class="form-row">
+                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                    <input type="hidden" name="programId" value="${page.programId}">
+                    <input type="hidden" name="versionId" value="${page.selectedVersion.id}">
+                    <input type="hidden" name="action" value="addModule">
+                    <div class="field">
+                        <label for="moduleCourseId"><fmt:message key="academic.course"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                        <select id="moduleCourseId" name="courseId" required
+                                <c:if test="${not empty page.moduleErrors.courseId}">aria-invalid="true" aria-describedby="moduleCourseId-error"</c:if>>
+                            <option value=""><fmt:message key="academic.chooseCourse"/></option>
+                            <c:forEach var="option" items="${page.courseOptions}">
+                                <option value="${option.value}" <c:out value="${option.selectedAttribute}"/>><c:out value="${option.label}"/></option>
+                            </c:forEach>
+                        </select>
+                        <c:if test="${not empty page.moduleErrors.courseId}">
+                            <p class="field-error" id="moduleCourseId-error"><c:out value="${page.moduleErrors.courseId}"/></p>
+                        </c:if>
+                    </div>
+                    <div class="field">
+                        <label for="moduleCredits"><fmt:message key="academic.credits"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                        <input id="moduleCredits" name="credits" type="number" min="1" step="1" required
+                               value="<c:out value='${page.moduleForm.credits}'/>"
+                               <c:if test="${not empty page.moduleErrors.credits}">aria-invalid="true" aria-describedby="moduleCredits-error"</c:if>>
+                        <c:if test="${not empty page.moduleErrors.credits}">
+                            <p class="field-error" id="moduleCredits-error"><c:out value="${page.moduleErrors.credits}"/></p>
+                        </c:if>
+                    </div>
+                    <div class="form-actions compact">
+                        <button class="btn" type="submit"><fmt:message key="academic.addModuleAction"/></button>
+                    </div>
+                </form>
+            </c:if>
+        </c:if>
+    </section>
+</c:if>
+
+<c:if test="${not empty page.selectedVersion}">
     <section class="panel" aria-labelledby="program-enrollments-title">
         <div class="panel-head">
             <div>
-                <h2 class="section-title" id="program-enrollments-title">
-                    <fmt:message key="academic.programEnrollments">
-                        <fmt:param value="${page.selectedVersion.code}"/>
-                    </fmt:message>
-                </h2>
+                <h2 class="section-title" id="program-enrollments-title"><c:out value="${page.enrollmentsTitle}"/></h2>
                 <p class="panel-note"><c:out value="${page.enrollmentCountLabel}"/></p>
             </div>
         </div>

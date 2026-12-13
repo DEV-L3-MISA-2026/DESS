@@ -1,15 +1,26 @@
 package com.dess.platform.web;
 
+import com.dess.academic.application.AddCoursePrerequisiteCommand;
+import com.dess.academic.application.AddProgramVersionModuleCommand;
+import com.dess.academic.application.CoursePrerequisiteService;
+import com.dess.academic.application.CoursePrerequisiteView;
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.CreateCourseCommand;
 import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.CreateProgramVersionCommand;
 import com.dess.academic.application.EnrollStudentCommand;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.application.ProgramService;
+import com.dess.academic.application.ProgramVersionCurriculumService;
+import com.dess.academic.application.ProgramVersionModuleView;
+import com.dess.academic.application.SetProgramVersionCreditRangeCommand;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
+import com.dess.academic.domain.Course;
 import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.ProgramVersionStatus;
+import com.dess.academic.exception.InvalidProgramVersionCreditsException;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
 import com.dess.people.application.PeopleService;
@@ -36,6 +47,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -46,14 +58,19 @@ class ProgramServletTest
 {
     private ProgramServlet servlet;
     private FakeProgramService programService;
+    private FakeCurriculumService curriculumService;
 
     @BeforeEach
     void setUp() throws Exception
     {
         servlet = new ProgramServlet();
         programService = new FakeProgramService();
+        curriculumService = new FakeCurriculumService();
         setField(servlet, "programService", programService);
         setField(servlet, "enrollmentService", new FakeEnrollmentService());
+        setField(servlet, "curriculumService", curriculumService);
+        setField(servlet, "courseService", new FakeCourseService());
+        setField(servlet, "prerequisiteService", new FakePrerequisiteService());
         setField(servlet, "peopleService", new FakePeopleService());
         setField(servlet, "authorizationService", new AuthorizationServiceImpl());
     }
@@ -111,10 +128,72 @@ class ProgramServletTest
         assertNull(response.redirect);
     }
 
+    @Test
+    void anAdministratorAddsAModuleAndIsRedirectedToTheVersion() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+        String courseId = UUID.randomUUID().toString();
+
+        servlet.doPost(request(admin(), Map.of(
+                "programId", "10",
+                "versionId", "7",
+                "action", "addModule",
+                "courseId", courseId,
+                "credits", "6")), response.proxy());
+
+        assertEquals(1, curriculumService.addModuleCalls);
+        assertEquals("/dess/app/academic/programs?programId=10&versionId=7",
+                response.redirect);
+    }
+
+    @Test
+    void aCreditRangeBelowTheMinimumIsRejectedWith400() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "programId", "10",
+                "versionId", "7",
+                "action", "setCreditRange",
+                "minCredits", "60",
+                "maxCredits", "30"), attributes, response), response.proxy());
+
+        assertEquals(400, response.status);
+        ProgramDetailView view = (ProgramDetailView) attributes.get("page");
+        assertNotNull(view);
+        assertEquals("60", view.getCreditMinValue());
+        assertEquals("30", view.getCreditMaxValue());
+        assertNotNull(view.getCreditErrors().get("maxCredits"));
+        assertEquals(0, curriculumService.setCreditRangeCalls);
+    }
+
+    @Test
+    void aRejectedModuleKeepsTheFormAndShowsTheReason() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+        curriculumService.addModuleFailure = new InvalidProgramVersionCreditsException(7L, 200L, 0, 120);
+
+        servlet.doPost(request(admin(), Map.of(
+                "programId", "10",
+                "versionId", "7",
+                "action", "addModule",
+                "courseId", UUID.randomUUID().toString(),
+                "credits", "6"), attributes, response), response.proxy());
+
+        assertEquals(400, response.status);
+        ProgramDetailView view = (ProgramDetailView) attributes.get("page");
+        assertNotNull(view);
+        assertEquals("6", view.getModuleForm().get("credits"));
+        assertNotNull(view.getModuleErrors().get("form"));
+    }
+
     private HttpServletRequest request(SessionUser user, Map<String, String> params)
     {
         return request(user, params, new HashMap<>(), new FakeResponse());
     }
+
     private HttpServletRequest request(SessionUser user, Map<String, String> params,
                                        Map<String, Object> attributes,
                                        FakeResponse response)
@@ -221,7 +300,8 @@ class ProgramServletTest
         @Override
         public List<ProgramVersion> listVersions(long programId)
         {
-            return List.of();
+            return List.of(new ProgramVersion(7L, programId, "2026",
+                    LocalDate.of(2026, 9, 1), null, ProgramVersionStatus.DRAFT));
         }
 
         @Override
@@ -345,6 +425,91 @@ class ProgramServletTest
         public boolean studentExists(long id)
         {
             return false;
+        }
+    }
+
+    private static final class FakeCurriculumService implements ProgramVersionCurriculumService
+    {
+        private int addModuleCalls;
+        private int setCreditRangeCalls;
+        private RuntimeException addModuleFailure;
+
+        @Override
+        public void setCreditRange(SetProgramVersionCreditRangeCommand command)
+        {
+            setCreditRangeCalls++;
+        }
+
+        @Override
+        public ProgramVersionModuleView addModule(AddProgramVersionModuleCommand command)
+        {
+            addModuleCalls++;
+            if (addModuleFailure != null)
+            {
+                throw addModuleFailure;
+            }
+            return new ProgramVersionModuleView(command.programVersionId(), command.courseId(),
+                    "CS101", "Algorithms", command.credits());
+        }
+
+        @Override
+        public void removeModule(long programVersionId, UUID courseId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public List<ProgramVersionModuleView> listModules(long programVersionId)
+        {
+            return List.of();
+        }
+
+        @Override
+        public long totalCredits(long programVersionId)
+        {
+            return 0;
+        }
+    }
+
+    private static final class FakeCourseService implements CourseService
+    {
+        @Override
+        public Course create(CreateCourseCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Course get(UUID id)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public List<Course> list()
+        {
+            return List.of();
+        }
+    }
+
+    private static final class FakePrerequisiteService implements CoursePrerequisiteService
+    {
+        @Override
+        public CoursePrerequisiteView add(AddCoursePrerequisiteCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public void remove(UUID courseId, UUID requiredCourseId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public List<CoursePrerequisiteView> listForCourse(UUID courseId)
+        {
+            return List.of();
         }
     }
 }

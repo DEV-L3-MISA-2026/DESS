@@ -73,6 +73,16 @@ public final class ProgramVersionRow
                 maxCredits == null ? Messages.get("academic.noMaximum") : maxCredits);
     }
 
+    public int getMinCredits()
+    {
+        return minCredits;
+    }
+
+    public Integer getMaxCredits()
+    {
+        return maxCredits;
+    }
+
     public String getStatus()
     {
         return status;
@@ -91,6 +101,11 @@ public final class ProgramVersionRow
     public boolean isArchivable()
     {
         return !"ARCHIVED".equals(status);
+    }
+
+    public boolean isArchived()
+    {
+        return "ARCHIVED".equals(status);
     }
 
     public boolean isActive()
