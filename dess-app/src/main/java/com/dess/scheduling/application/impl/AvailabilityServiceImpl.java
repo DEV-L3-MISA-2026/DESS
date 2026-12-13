@@ -3,6 +3,7 @@ package com.dess.scheduling.application.impl;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.List;
 import java.util.Objects;
 
 import jakarta.enterprise.context.ApplicationScoped;
@@ -41,5 +42,20 @@ public class AvailabilityServiceImpl implements AvailabilityService
         OffsetDateTime to = from.plusDays(1);
         return DayAvailability.of(day, slots.findByResource(resource.typeName(),
                 resource.id(), from, to));
+    }
+
+    @Override
+    public List<DayAvailability.Interval> findTaken(ResourceRef resource,
+                                                    OffsetDateTime from, OffsetDateTime to)
+    {
+        Objects.requireNonNull(resource, "resource is required");
+        Objects.requireNonNull(from, "from is required");
+        Objects.requireNonNull(to, "to is required");
+        if (!from.isBefore(to))
+        {
+            throw new IllegalArgumentException("from must be before to");
+        }
+        return DayAvailability.takenBetween(from, to, slots.findByResource(
+                resource.typeName(), resource.id(), from, to));
     }
 }

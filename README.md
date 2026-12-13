@@ -41,6 +41,7 @@ baseline is in [docs/design/](docs/design/).
 | [docs/PMP.md](docs/PMP.md) | Two-week MVP plan. |
 | [docs/architecture_farany.md](docs/architecture_farany.md) | Architecture summary. |
 | [docs/teaching-path.md](docs/teaching-path.md) | Course offerings, teaching assignments, weekly teaching patterns and teaching sessions. |
+| [docs/timetable-constraints.md](docs/timetable-constraints.md) | Versioned JSON export of rooms, teachers and groups with their busy intervals. |
 | [docs/operations.md](docs/operations.md) | Local bootstrap, health, logs, backup and release rehearsal. |
 | [docs/design/](docs/design/) | UI/UX design system, tokens, components, page specifications and UX rules. |
 
