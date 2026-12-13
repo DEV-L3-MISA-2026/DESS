@@ -2,7 +2,6 @@ package com.dess.security.web.servlet;
 
 import com.dess.security.application.AuthenticationService;
 import com.dess.security.application.LoginResult;
-import com.dess.security.application.UserManagementService;
 import com.dess.security.web.SessionUser;
 import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
@@ -30,9 +29,6 @@ public class LoginServlet extends HttpServlet
     @Inject
     private AuthenticationService authenticationService;
 
-    @Inject
-    private UserManagementService userManagementService;
-
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -47,7 +43,6 @@ public class LoginServlet extends HttpServlet
         request.setAttribute("username", trim(request.getParameter("username")));
         request.setAttribute("joined", "1".equals(request.getParameter("joined")));
         request.setAttribute("logout", request.getParameter("logout") != null);
-        request.setAttribute("noAccounts", userManagementService.findAll().isEmpty());
         request.getRequestDispatcher(LOGIN_VIEW).forward(request, response);
     }
 

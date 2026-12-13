@@ -4,6 +4,7 @@ import com.dess.institution.domain.ConfigurationDiff;
 import com.dess.institution.domain.InstitutionConfig;
 
 import java.util.List;
+import java.util.Optional;
 
 /**
  * @brief Provides the institution information and the lifecycle of its configuration.
@@ -24,6 +25,17 @@ public interface InstitutionService
      * @return {@link ConfigurationStatus#READY} when a configuration is loaded
      */
     ConfigurationStatus getStatus();
+
+    /**
+     * Returns the reason the stored configuration could not be read when the module runs in
+     * degraded mode.
+     *
+     * @return the load failure message, or empty when the configuration loaded
+     */
+    default Optional<String> getLoadFailure()
+    {
+        return Optional.empty();
+    }
 
     /**
      * Explicitly creates the institution, without unit types or organizational units, when no

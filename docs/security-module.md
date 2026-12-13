@@ -39,7 +39,6 @@ com.dess.security/
 │   │   ├── SecurityAccountEntity.java
 │   │   ├── JpaAccountInvitationRepository.java
 │   │   ├── SecurityAccountInvitationEntity.java
-│   │   ├── AccountBootstrap.java           # first-start seeding
 │   │   └── InMemoryUserAccountRepository.java  # CDI alternative
 │   └── session/
 └── web/
@@ -71,7 +70,7 @@ com.dess.security/
 | Area | Behaviour |
 | --- | --- |
 | Passwords | PBKDF2-HMAC-SHA256, 210 000 iterations, 16-byte random salt per account, 256-bit hash, constant-time comparison. Encoded as `pbkdf2-sha256$iterations$salt$hash`. |
-| Accounts | Stored in `security_account`. `admin` and `professor` are seeded only on first start, when the table is empty, and only when `DESS_ADMIN_PASSWORD` and `DESS_PROFESSOR_PASSWORD` are set. A restart never resets a stored password. No password ships in the code. `ops/dev/seed-accounts.sh` writes local test values to `.env` for both roles. |
+| Accounts | Stored in `security_account`. No account is created at startup. On a fresh database every browser request is sent to the first-start page `/setup`, which creates the first `ADMIN` account; the application then continues to the institution setup page. A restart never resets a stored password. No password ships in the code. |
 | Login | `POST /login` with a CSRF token. Success sends the browser to `next` when that path is local, otherwise to `/app`. |
 | Session | Stores `SessionUser` (id, username, display name, roles). The session id changes after sign-in. The cookie is HTTP-only and the session expires after 30 minutes. |
 | Logout | `POST /logout` with a CSRF token; it invalidates the session. |
@@ -83,7 +82,7 @@ com.dess.security/
 | Invitations | `POST /app/security` with `action=invite` stores an address, a role and a 64-character hex token valid for seven days. The page shows the join link; the application does not send email. One open invitation is allowed per address. Accepting, revoking or expiring a link keeps the row for history. |
 | Join | `GET /join?token=…` is public and shows the invited address and role. `POST /join` with a CSRF token creates the account, whose username is the invited address, and sends the browser to the login page. A used, revoked or expired link returns `410`; an unknown token returns `404`. |
 
-Public paths: `/login`, `/join`, `/api/auth/login`, `/api/health`, `/assets/` and
+Public paths: `/login`, `/join`, `/setup`, `/api/auth/login`, `/api/health`, `/assets/` and
 `/favicon.ico`. Everything else requires a session. Error pages are rendered by internal
 forwards, not by public URLs.
 

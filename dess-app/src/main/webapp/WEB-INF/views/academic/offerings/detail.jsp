@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
@@ -45,8 +46,14 @@
                             <td class="mono"><c:out value="${session.endsAt}"/></td>
                             <td><c:out value="${session.roomLabel}"/></td>
                             <td>
-                                <c:set var="badge" value="${session.cancelled ? 'CANCELLED' : 'ACTIVE'}"/>
-                                <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                                <c:choose>
+                                    <c:when test="${session.cancelled}">
+                                        <span class="badge off"><fmt:message key="badge.bookingCancelled"/></span>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <span class="badge ok"><fmt:message key="badge.bookingActive"/></span>
+                                    </c:otherwise>
+                                </c:choose>
                             </td>
                         </tr>
                     </c:forEach>
@@ -56,7 +63,7 @@
         </c:otherwise>
     </c:choose>
 
-    <p class="hint"><a href="${ctx}/app/academic/offerings">Back to offerings</a></p>
+    <p class="hint"><a href="${ctx}/app/academic/groups?action=offers">Back to group programs</a></p>
 </section>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

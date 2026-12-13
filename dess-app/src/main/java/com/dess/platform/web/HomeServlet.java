@@ -3,6 +3,9 @@ package com.dess.platform.web;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.ProgramService;
+import com.dess.institution.application.ConfigurationStatus;
+import com.dess.institution.application.InstitutionInfo;
+import com.dess.institution.application.InstitutionService;
 import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.BookingRow;
 import com.dess.platform.web.view.DashboardView;
@@ -11,6 +14,7 @@ import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.security.application.UserManagementService;
+import com.dess.security.domain.RoleCatalog;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -56,11 +60,25 @@ public class HomeServlet extends HttpServlet
     @Inject
     private UserManagementService userManagementService;
 
+    @Inject
+    private InstitutionService institutionService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
         Web.exposeFlash(request);
+
+        var user = Web.currentUser(request);
+
+        // First run: an administrator who has not finished the institution setup
+        // lands there instead of an empty overview.
+        if (user != null && user.isPermitted(RoleCatalog.INSTITUTION_WRITE)
+                && institutionService.getStatus() != ConfigurationStatus.READY)
+        {
+            Web.redirect(request, response, "/app/institution/setup");
+            return;
+        }
 
         var allBookings = bookingService.findAll();
         Map<UUID, String> roomCodes = roomService.findAll().stream()
@@ -77,8 +95,6 @@ public class HomeServlet extends HttpServlet
                         booking.status() == BookingStatus.ACTIVE))
                 .toList();
 
-        var user = Web.currentUser(request);
-
         DashboardView view = new DashboardView(
                 user != null && user.isAdmin(),
                 peopleService.listStudents().size(),
@@ -88,8 +104,35 @@ public class HomeServlet extends HttpServlet
                 roomService.findAll().size(),
                 allBookings.size(),
                 userManagementService.findAll().size(),
-                upcoming);
+                upcoming,
+                institutionIdentity());
 
         Views.render(request, response, view);
+    }
+
+    /**
+     * Reads the stored institution identity for the overview banner.
+     *
+     * <p>The overview must still render when the configuration is missing or
+     * degraded, so a failed read hides the banner instead of the page.</p>
+     *
+     * @return identity, or {@code null} when no configuration is loaded
+     */
+    private DashboardView.Identity institutionIdentity()
+    {
+        if (institutionService.getStatus() != ConfigurationStatus.READY)
+        {
+            return null;
+        }
+
+        try
+        {
+            InstitutionInfo info = institutionService.getInfo();
+            return new DashboardView.Identity(info.name(), info.code(), info.description());
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
+        }
     }
 }

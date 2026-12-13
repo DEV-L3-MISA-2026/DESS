@@ -1,22 +1,37 @@
 package com.dess.platform.web;
 
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.CreateCourseOfferingCommand;
 import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.application.TeachingAssignmentService;
+import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.domain.TeachingAssignment;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.DuplicateStudentGroupException;
-import com.dess.academic.exception.EnrollmentNotFoundException;
 import com.dess.academic.exception.InvalidEnrollmentException;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.GroupMemberRow;
+import com.dess.platform.web.view.GroupOfferTeacherRow;
+import com.dess.platform.web.view.GroupOfferingRow;
+import com.dess.platform.web.view.GroupOffersView;
 import com.dess.platform.web.view.GroupRow;
 import com.dess.platform.web.view.GroupsView;
 import com.dess.platform.web.view.GroupMembersView;
-import com.dess.platform.web.view.PageView;
+import com.dess.platform.web.view.Option;
+import com.dess.platform.web.view.PeriodRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -26,6 +41,7 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -34,10 +50,15 @@ import java.util.UUID;
  * Student groups and group membership page.
  *
  * <p>Lists student groups with creation and enrollment. Teachers may read only.</p>
+ *
+ * <p>The {@code offers} action shows the academic view of one group: the
+ * courses offered to it and the teachers assigned to each offering.</p>
  */
 @WebServlet("/app/academic/groups")
 public class StudentGroupsServlet extends HttpServlet
 {
+    private static final String PATH = "/app/academic/groups";
+
     @Inject
     private StudentGroupService groupService;
 
@@ -46,6 +67,21 @@ public class StudentGroupsServlet extends HttpServlet
 
     @Inject
     private PeriodService periodService;
+
+    @Inject
+    private CourseService courseService;
+
+    @Inject
+    private CourseOfferingService offeringService;
+
+    @Inject
+    private TeachingAssignmentService assignmentService;
+
+    @Inject
+    private TeachingSessionService sessionService;
+
+    @Inject
+    private PeopleService peopleService;
 
     @Inject
     private AuthorizationService authorizationService;
@@ -63,13 +99,12 @@ public class StudentGroupsServlet extends HttpServlet
         Web.exposeFlash(request);
         String action = Web.param(request, "action");
 
-        if ("members".equals(action))
+        switch (action)
         {
-            renderMembers(request, response);
-        }
-        else
-        {
-            renderGroups(request, response);
+            case "members" -> renderMembers(request, response);
+            case "offers" -> renderOffers(request, response, Web.form(), Web.errors(),
+                    Web.form(), Web.errors());
+            default -> renderGroups(request, response);
         }
     }
 
@@ -92,8 +127,11 @@ public class StudentGroupsServlet extends HttpServlet
             case "createGroup" -> createGroup(request, response);
             case "enroll" -> enroll(request, response);
             case "leave" -> leave(request, response);
+            case "createOffering" -> createOffering(request, response);
+            case "assignTeacher" -> assignTeacher(request, response);
+            case "removeTeacher" -> removeTeacher(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "Unknown action.");
+                    Messages.get("error.unknownAction"));
         }
     }
 
@@ -157,6 +195,110 @@ public class StudentGroupsServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * Renders the academic view of one group.
+     *
+     * <p>The selected group fixes the period. The form still posts the period so
+     * the page can come back to the same selection after an error, but the group
+     * is the source of truth.</p>
+     */
+    private void renderOffers(HttpServletRequest request, HttpServletResponse response,
+                              Map<String, String> offeringForm,
+                              Map<String, String> offeringErrors,
+                              Map<String, String> assignmentForm,
+                              Map<String, String> assignmentErrors)
+            throws ServletException, IOException
+    {
+        UUID groupId = parseOptionalUuid(request, response, "groupId");
+        if (groupId == null && !Web.param(request, "groupId").isBlank())
+        {
+            return;
+        }
+
+        long requestedPeriodId = parseOptionalLong(request, response, "periodId");
+        if (requestedPeriodId < 0)
+        {
+            return;
+        }
+
+        StudentGroup group = null;
+
+        if (groupId != null)
+        {
+            group = groupService.findById(groupId).orElse(null);
+            if (group == null)
+            {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND, "Group not found.");
+                return;
+            }
+        }
+
+        long periodId = group == null ? requestedPeriodId : group.academicPeriodId();
+        List<AcademicPeriod> periods = periodService.listAll();
+        String periodLabel = periods.stream()
+                .filter(period -> period.id() == periodId)
+                .findFirst()
+                .map(period -> period.academicYear() + " · "
+                        + PeriodRow.termLabel(period.type(), period.term(), period.label()))
+                .orElse("");
+
+        List<StudentGroup> groups = periodId > 0
+                ? groupService.listByPeriod(periodId)
+                : groupService.listAll();
+
+        List<Option> periodOptions = periodOptions(periods, periodId);
+        List<Option> groupOptions = groupOptions(groups, periods, groupId);
+        List<Course> courses = courseService.list();
+        List<Option> courseOptions = courseOptions(courses,
+                offeringForm.get("courseId"));
+
+        List<GroupOfferingRow> offerings = new ArrayList<>();
+        List<Option> offeringOptions = new ArrayList<>();
+        Map<Long, TeacherProfile> teacherProfiles = teacherProfiles();
+        Map<UUID, Course> courseCache = new HashMap<>();
+
+        if (group != null)
+        {
+            for (CourseOffering offering : offeringService.findByPeriod(periodId))
+            {
+                if (!offering.groupIds().contains(group.id()))
+                {
+                    continue;
+                }
+
+                Course course = courseCache.computeIfAbsent(offering.courseId(),
+                        courseService::get);
+                List<GroupOfferTeacherRow> teachers = assignmentService
+                        .findByOffering(offering.id())
+                        .stream()
+                        .map(assignment -> teacherRow(assignment, teacherProfiles))
+                        .toList();
+                int sessionCount = sessionService.findByOffering(offering.id()).size();
+
+                offerings.add(new GroupOfferingRow(offering.id(), course.code(),
+                        course.title(), teachers, sessionCount));
+                offeringOptions.add(Option.of(offering.id().toString(),
+                        course.code() + " — " + course.title(),
+                        offering.id().toString().equals(assignmentForm.get("offeringId"))));
+            }
+        }
+
+        String selectedTeacher = offeringForm.get("teacherId") != null
+                ? offeringForm.get("teacherId") : assignmentForm.get("teacherId");
+        List<Option> teacherOptions = teacherOptions(teacherProfiles, selectedTeacher);
+
+        GroupOffersView view = new GroupOffersView(
+                group == null ? null : group.id(),
+                group == null ? "" : group.code(),
+                group == null ? "" : group.name(),
+                periodId, periodLabel, offerings,
+                periodOptions, groupOptions, courseOptions, offeringOptions, teacherOptions,
+                Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
+                offeringForm, offeringErrors, assignmentForm, assignmentErrors);
+
+        Views.render(request, response, view);
+    }
+
     private void createGroup(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -170,8 +312,8 @@ public class StudentGroupsServlet extends HttpServlet
         }
         catch (NumberFormatException exception)
         {
-            errors.put("periodId", "Choose a period.");
-            renderError(request, response, "group", form, errors);
+            errors.put("periodId", Messages.get("academic.choosePeriod"));
+            renderGroupError(request, response, form, errors);
             return;
         }
 
@@ -179,30 +321,30 @@ public class StudentGroupsServlet extends HttpServlet
         {
             StudentGroup group = groupService.create(
                     form.get("code"), form.get("name"), form.get("owningUnitId"), periodId);
-            Web.flash(request, "success", "Group " + group.code() + " was created.");
-            Web.redirect(request, response, "/app/academic/groups");
+            Web.flash(request, "success", Messages.get("academic.groupCreated", group.code()));
+            Web.redirect(request, response, PATH + "#groups");
         }
         catch (DuplicateStudentGroupException exception)
         {
-            errors.put("groupCode", "This group code already exists in this period.");
-            renderError(request, response, "group", form, errors);
+            errors.put("groupCode", Messages.get("academic.duplicateGroup"));
+            renderGroupError(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
         {
             if (form.get("code").isBlank())
             {
-                errors.put("groupCode", "Enter a group code.");
+                errors.put("groupCode", Messages.get("academic.enterGroupCode"));
             }
             if (form.get("name").isBlank())
             {
-                errors.put("groupName", "Enter a group name.");
+                errors.put("groupName", Messages.get("academic.enterGroupName"));
             }
             if (form.get("owningUnitId").isBlank())
             {
-                errors.put("owningUnitId", "Enter an owning unit id.");
+                errors.put("owningUnitId", Messages.get("academic.enterOwningUnit"));
             }
             errors.putIfAbsent("form", ErrorMessages.of(exception));
-            renderError(request, response, "group", form, errors);
+            renderGroupError(request, response, form, errors);
         }
     }
 
@@ -223,22 +365,23 @@ public class StudentGroupsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("form", "Invalid student id, group id or period.");
-            renderError(request, response, "enroll", form, errors);
+            errors.put("form", Messages.get("academic.invalidEnrollment"));
+            renderMemberError(request, response, groupIdOrNull(form), periodIdOrZero(form),
+                    form, errors);
             return;
         }
 
         try
         {
             enrollmentService.enroll(studentId, groupId, periodId);
-            Web.flash(request, "success", "Student enrolled in the group.");
-            Web.redirect(request, response, "/app/academic/groups?action=members&groupId="
-                    + groupId + "&periodId=" + periodId);
+            Web.flash(request, "success", Messages.get("academic.studentEnrolled"));
+            Web.redirect(request, response, PATH + "?action=members&groupId="
+                    + groupId + "&periodId=" + periodId + "#members");
         }
         catch (InvalidEnrollmentException | DuplicateEnrollmentException exception)
         {
             errors.put("form", ErrorMessages.of(exception));
-            renderError(request, response, "enroll", form, errors);
+            renderMemberError(request, response, groupId, periodId, form, errors);
         }
     }
 
@@ -259,53 +402,224 @@ public class StudentGroupsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("form", "Invalid enrollment id, group id or period.");
-            renderError(request, response, "leave", form, errors);
+            errors.put("form", Messages.get("academic.invalidEnrollment"));
+            renderMemberError(request, response, groupIdOrNull(form), periodIdOrZero(form),
+                    form, errors);
             return;
         }
 
         try
         {
             enrollmentService.leave(enrollmentId);
-            Web.flash(request, "success", "Student left the group.");
+            Web.flash(request, "success", Messages.get("academic.studentLeft"));
         }
         catch (Exception exception)
         {
             errors.put("form", ErrorMessages.of(exception));
-            renderError(request, response, "leave", form, errors);
+            renderMemberError(request, response, groupId, periodId, form, errors);
             return;
         }
-        Web.redirect(request, response, "/app/academic/groups?action=members&groupId="
-                + groupId + "&periodId=" + periodId);
+        Web.redirect(request, response, PATH + "?action=members&groupId="
+                + groupId + "&periodId=" + periodId + "#members");
     }
 
-    private void renderError(HttpServletRequest request, HttpServletResponse response,
-                             String formName, Map<String, String> form,
-                             Map<String, String> errors)
+    private void createOffering(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "courseId", "teacherId", "groupId",
+                "periodId");
+        Map<String, String> errors = Web.errors();
+
+        UUID groupId;
+        UUID courseId;
+        long teacherId;
+        try
+        {
+            groupId = UUID.fromString(form.get("groupId"));
+            courseId = UUID.fromString(form.get("courseId"));
+            teacherId = Long.parseLong(form.get("teacherId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("form", Messages.get("academic.invalidOffering"));
+            renderOfferingError(request, response, form, errors);
+            return;
+        }
+
+        if (teacherId <= 0)
+        {
+            errors.put("teacherId", Messages.get("academic.chooseTeacher"));
+            renderOfferingError(request, response, form, errors);
+            return;
+        }
+
+        StudentGroup group = groupService.findById(groupId).orElse(null);
+        if (group == null)
+        {
+            errors.put("form", Messages.get("error.groupNotFound"));
+            renderOfferingError(request, response, form, errors);
+            return;
+        }
+
+        try
+        {
+            CourseOffering offering = offeringService.createWithTeacher(
+                    new CreateCourseOfferingCommand(courseId, group.academicPeriodId(),
+                            List.of(groupId)), teacherId);
+            Course course = courseService.get(offering.courseId());
+            Web.flash(request, "success",
+                    Messages.get("academic.offeringCreatedWithTeacher", course.code(),
+                            group.code(), teacherLabel(teacherId)));
+            Web.redirect(request, response, offersPath(group) + "#offers");
+        }
+        catch (RuntimeException exception)
+        {
+            errors.put("form", ErrorMessages.of(exception));
+            renderOfferingError(request, response, form, errors);
+        }
+    }
+
+    private void assignTeacher(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "offeringId", "teacherId", "groupId");
+        Map<String, String> errors = Web.errors();
+
+        UUID offeringId;
+        UUID groupId;
+        long teacherId;
+        try
+        {
+            offeringId = UUID.fromString(form.get("offeringId"));
+            groupId = UUID.fromString(form.get("groupId"));
+            teacherId = Long.parseLong(form.get("teacherId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("form", Messages.get("academic.invalidAssignment"));
+            renderAssignmentError(request, response, form, errors);
+            return;
+        }
+
+        StudentGroup group = groupService.findById(groupId).orElse(null);
+        if (group == null)
+        {
+            errors.put("form", Messages.get("error.groupNotFound"));
+            renderAssignmentError(request, response, form, errors);
+            return;
+        }
+
+        try
+        {
+            assignmentService.assign(offeringId, teacherId);
+            Web.flash(request, "success",
+                    Messages.get("academic.teacherAssigned", teacherLabel(teacherId)));
+            Web.redirect(request, response, offersPath(group) + "#offers");
+        }
+        catch (RuntimeException exception)
+        {
+            errors.put("form", ErrorMessages.of(exception));
+            renderAssignmentError(request, response, form, errors);
+        }
+    }
+
+    private void removeTeacher(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "offeringId", "teacherId", "groupId");
+        Map<String, String> errors = Web.errors();
+
+        UUID offeringId;
+        UUID groupId;
+        long teacherId;
+        try
+        {
+            offeringId = UUID.fromString(form.get("offeringId"));
+            groupId = UUID.fromString(form.get("groupId"));
+            teacherId = Long.parseLong(form.get("teacherId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("form", Messages.get("academic.invalidAssignment"));
+            renderAssignmentError(request, response, form, errors);
+            return;
+        }
+
+        StudentGroup group = groupService.findById(groupId).orElse(null);
+        if (group == null)
+        {
+            errors.put("form", Messages.get("error.groupNotFound"));
+            renderAssignmentError(request, response, form, errors);
+            return;
+        }
+
+        try
+        {
+            assignmentService.remove(offeringId, teacherId);
+            Web.flash(request, "success",
+                    Messages.get("academic.teacherRemoved", teacherLabel(teacherId)));
+            Web.redirect(request, response, offersPath(group) + "#offers");
+        }
+        catch (RuntimeException exception)
+        {
+            errors.put("form", ErrorMessages.of(exception));
+            renderAssignmentError(request, response, form, errors);
+        }
+    }
+
+    private void renderGroupError(HttpServletRequest request, HttpServletResponse response,
+                                  Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 
-        Map<String, String> empty = Map.of();
-        Map<String, String> groupForm = "group".equals(formName) ? form : empty;
-        Map<String, String> groupErrors = "group".equals(formName) ? errors : empty;
-        Map<String, String> enrollForm = "enroll".equals(formName) ? form : empty;
-        Map<String, String> enrollErrors = "enroll".equals(formName) ? errors : empty;
-        Map<String, String> leaveForm = "leave".equals(formName) ? form : empty;
-        Map<String, String> leaveErrors = "leave".equals(formName) ? errors : empty;
-
-        List<GroupRow> groups = loadGroups();
-        boolean canWrite = Web.canWrite(request, authorizationService,
-                RoleCatalog.ACADEMIC_WRITE);
-
-        GroupsView view = new GroupsView(
-                groups, canWrite,
-                groupForm, groupErrors,
-                enrollForm, enrollErrors,
-                leaveForm, leaveErrors
-        );
-
+        GroupsView view = new GroupsView(loadGroups(),
+                Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
+                form, errors, Web.form(), Web.errors(), Web.form(), Web.errors());
         Views.render(request, response, view);
+    }
+
+    private void renderMemberError(HttpServletRequest request, HttpServletResponse response,
+                                   UUID groupId, long periodId,
+                                   Map<String, String> form, Map<String, String> errors)
+            throws ServletException, IOException
+    {
+        if (groupId == null || periodId <= 0)
+        {
+            renderGroups(request, response);
+            return;
+        }
+
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+
+        List<GroupMemberRow> members = enrollmentService.listByGroupAndPeriod(groupId, periodId)
+                .stream()
+                .map(enrollment -> new GroupMemberRow(
+                        enrollment.id(), enrollment.studentId(),
+                        enrollment.enrolledAt(), enrollment.leftAt(),
+                        enrollment.isCurrent()))
+                .toList();
+
+        GroupMembersView view = new GroupMembersView(groupId, periodId, members,
+                Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
+                form, errors, Web.form(), Web.errors());
+        Views.render(request, response, view);
+    }
+
+    private void renderOfferingError(HttpServletRequest request, HttpServletResponse response,
+                                     Map<String, String> form, Map<String, String> errors)
+            throws ServletException, IOException
+    {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        renderOffers(request, response, form, errors, Web.form(), Web.errors());
+    }
+
+    private void renderAssignmentError(HttpServletRequest request, HttpServletResponse response,
+                                       Map<String, String> form, Map<String, String> errors)
+            throws ServletException, IOException
+    {
+        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+        renderOffers(request, response, Web.form(), Web.errors(), form, errors);
     }
 
     private List<GroupRow> loadGroups()
@@ -321,10 +635,210 @@ public class StudentGroupsServlet extends HttpServlet
                         group.name(),
                         group.owningUnitId(),
                         group.academicPeriodId(),
+                        period.academicYear() + " · "
+                                + PeriodRow.termLabel(period.type(), period.term()),
                         group.active()
                 ));
             }
         }
         return rows;
+    }
+
+    private Map<Long, TeacherProfile> teacherProfiles()
+    {
+        Map<Long, TeacherProfile> profiles = new HashMap<>();
+
+        for (TeacherProfile profile : peopleService.listTeachersIncludingInactive())
+        {
+            profiles.put(profile.personId(), profile);
+        }
+
+        return profiles;
+    }
+
+    private GroupOfferTeacherRow teacherRow(TeachingAssignment assignment,
+                                            Map<Long, TeacherProfile> profiles)
+    {
+        Person person = peopleService.findById(assignment.teacherPersonId()).orElse(null);
+        String name = person == null
+                ? "#" + assignment.teacherPersonId()
+                : person.firstName() + " " + person.lastName();
+        TeacherProfile profile = profiles.get(assignment.teacherPersonId());
+
+        return new GroupOfferTeacherRow(assignment.teacherPersonId(), name,
+                profile == null ? "" : profile.academicRank());
+    }
+
+    private String teacherLabel(long teacherId)
+    {
+        return peopleService.findById(teacherId)
+                .map(person -> person.firstName() + " " + person.lastName())
+                .orElse("#" + teacherId);
+    }
+
+    private static List<Option> periodOptions(List<AcademicPeriod> periods, long selected)
+    {
+        List<Option> options = new ArrayList<>();
+        options.add(Option.of("", Messages.get("academic.choosePeriod"), selected <= 0));
+
+        for (AcademicPeriod period : periods)
+        {
+            options.add(Option.of(String.valueOf(period.id()),
+                    period.academicYear() + " · "
+                            + PeriodRow.termLabel(period.type(), period.term(), period.label()),
+                    period.id() == selected));
+        }
+
+        return options;
+    }
+
+    private static List<Option> groupOptions(List<StudentGroup> groups,
+                                             List<AcademicPeriod> periods, UUID selected)
+    {
+        List<Option> options = new ArrayList<>();
+        options.add(Option.of("", Messages.get("academic.chooseGroup"), selected == null));
+
+        Map<Long, AcademicPeriod> byId = new HashMap<>();
+        for (AcademicPeriod period : periods)
+        {
+            byId.put(period.id(), period);
+        }
+
+        for (StudentGroup group : groups)
+        {
+            AcademicPeriod period = byId.get(group.academicPeriodId());
+            String periodLabel = period == null ? ""
+                    : " · " + period.academicYear() + " "
+                    + PeriodRow.termLabel(period.type(), period.term(), period.label());
+            options.add(Option.of(group.id().toString(),
+                    group.code() + " — " + group.name() + periodLabel,
+                    group.id().equals(selected)));
+        }
+
+        return options;
+    }
+
+    private static List<Option> courseOptions(List<Course> courses, String selected)
+    {
+        List<Option> options = new ArrayList<>();
+        options.add(Option.of("", Messages.get("academic.chooseCourse"),
+                selected == null || selected.isBlank()));
+
+        for (Course course : courses)
+        {
+            if (!course.active())
+            {
+                continue;
+            }
+            options.add(Option.of(course.id().toString(),
+                    course.code() + " — " + course.title(),
+                    course.id().toString().equals(selected)));
+        }
+
+        return options;
+    }
+
+    private List<Option> teacherOptions(Map<Long, TeacherProfile> profiles, String selected)
+    {
+        List<Option> options = new ArrayList<>();
+        options.add(Option.of("", Messages.get("academic.chooseTeacher"),
+                selected == null || selected.isBlank()));
+        List<Person> people = new ArrayList<>();
+
+        for (TeacherProfile profile : profiles.values())
+        {
+            peopleService.findById(profile.personId())
+                    .filter(Person::active)
+                    .ifPresent(people::add);
+        }
+
+        people.sort((left, right) -> (left.lastName() + left.firstName())
+                .compareToIgnoreCase(right.lastName() + right.firstName()));
+
+        for (Person person : people)
+        {
+            TeacherProfile profile = profiles.get(person.id());
+            String label = person.firstName() + " " + person.lastName()
+                    + (profile == null || profile.academicRank().isBlank()
+                    ? "" : " — " + profile.academicRank());
+            options.add(Option.of(String.valueOf(person.id()), label,
+                    String.valueOf(person.id()).equals(selected)));
+        }
+
+        return options;
+    }
+
+    private static String offersPath(StudentGroup group)
+    {
+        return PATH + "?action=offers&groupId=" + group.id()
+                + "&periodId=" + group.academicPeriodId();
+    }
+
+    private static UUID parseOptionalUuid(HttpServletRequest request,
+                                          HttpServletResponse response, String name)
+            throws IOException
+    {
+        String value = Web.param(request, name);
+
+        if (value.isBlank())
+        {
+            return null;
+        }
+
+        try
+        {
+            return UUID.fromString(value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid id.");
+            return null;
+        }
+    }
+
+    private static long parseOptionalLong(HttpServletRequest request,
+                                          HttpServletResponse response, String name)
+            throws IOException
+    {
+        String value = Web.param(request, name);
+
+        if (value.isBlank())
+        {
+            return 0;
+        }
+
+        try
+        {
+            return Long.parseLong(value);
+        }
+        catch (NumberFormatException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid period.");
+            return -1;
+        }
+    }
+
+    private static UUID groupIdOrNull(Map<String, String> form)
+    {
+        try
+        {
+            return UUID.fromString(form.get("groupId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+    }
+
+    private static long periodIdOrZero(Map<String, String> form)
+    {
+        try
+        {
+            return Long.parseLong(form.get("periodId"));
+        }
+        catch (NumberFormatException exception)
+        {
+            return 0;
+        }
     }
 }

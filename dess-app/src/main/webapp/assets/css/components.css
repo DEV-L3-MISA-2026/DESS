@@ -13,7 +13,7 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: var(--dess-space-4);
-    margin-bottom: var(--dess-space-5);
+    margin-bottom: var(--dess-space-6);
 }
 
 .dess-page-heading {
@@ -48,16 +48,16 @@
 
 .dess-breadcrumb [aria-current="page"] {
     color: var(--dess-text);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
 }
 
 .dess-page-title {
     margin: 0;
-    color: var(--dess-primary);
+    color: var(--dess-text);
     font-size: var(--dess-font-size-page-title);
-    font-weight: 700;
+    font-weight: var(--dess-font-weight-bold);
     letter-spacing: -0.015em;
-    line-height: 1.2;
+    line-height: var(--dess-line-height-heading);
 }
 
 .dess-page-description {
@@ -74,33 +74,12 @@
     gap: var(--dess-space-2);
 }
 
-.dess-context-bar {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--dess-space-2) var(--dess-space-5);
-    margin-bottom: var(--dess-space-4);
-    padding: var(--dess-space-3) var(--dess-space-4);
-    border: var(--dess-border-width) solid var(--dess-border);
-    border-radius: var(--dess-radius-md);
-    background: var(--dess-surface);
-}
-
-.dess-context-item {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--dess-space-2);
-    min-width: 0;
-}
-
 /* Panels and sections.
 
-   .panel is the shared surface for grouping page content. .card is the older
-   name kept by the institution editor; both render the same surface so the
-   two pages sets cannot drift apart. Only their stacking margin differs. */
+   .panel is the shared surface for grouping page content. */
 
-.panel,
-.card {
+.panel {
+    margin-top: var(--dess-space-5);
     padding: var(--dess-space-5);
     border: var(--dess-border-width) solid var(--dess-border);
     border-radius: var(--dess-radius-md);
@@ -108,50 +87,15 @@
     box-shadow: var(--dess-shadow-panel);
 }
 
-.panel {
-    margin-top: var(--dess-space-5);
-}
-
-.card {
-    margin-bottom: var(--dess-space-4);
-}
-
-.section-title,
-.card h2 {
-    color: var(--dess-text);
-    font-size: var(--dess-font-size-section-title);
-    font-weight: 600;
-    line-height: 1.3;
-}
-
 .section-title {
     margin: 0;
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-section-title);
+    font-weight: var(--dess-font-weight-semibold);
+    line-height: var(--dess-line-height-heading);
 }
 
-.card h2 {
-    margin: 0 0 var(--dess-space-3);
-}
-
-.card h3 {
-    margin: var(--dess-space-4) 0 var(--dess-space-2);
-    color: var(--dess-primary);
-    font-size: var(--dess-font-size-component-title);
-    line-height: 1.35;
-}
-
-.card ol,
-.card ul {
-    margin: var(--dess-space-2) 0 0;
-    padding-left: var(--dess-space-5);
-}
-
-.card ol li + li,
-.card ul li + li {
-    margin-top: var(--dess-space-1);
-}
-
-.panel-head,
-.card-head {
+.panel-head {
     display: flex;
     flex-wrap: wrap;
     align-items: flex-start;
@@ -160,21 +104,11 @@
     margin-bottom: var(--dess-space-4);
 }
 
-/* The institution editor head sits tighter than a full panel head. */
-.card-head {
-    align-items: baseline;
-    gap: var(--dess-space-2);
-    margin-bottom: var(--dess-space-3);
-}
-
-.card-head h2 {
-    margin: 0;
-}
-
 .panel-note {
     margin: var(--dess-space-1) 0 0;
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-label);
+    line-height: var(--dess-line-height-body);
 }
 
 .panel .table-wrap {
@@ -182,12 +116,12 @@
 }
 
 .form-section-title {
-    margin: var(--dess-space-5) 0 var(--dess-space-3);
+    margin: var(--dess-space-6) 0 var(--dess-space-3);
     padding-top: var(--dess-space-4);
     border-top: var(--dess-border-width) solid var(--dess-border);
     color: var(--dess-text);
     font-size: var(--dess-font-size-component-title);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
 }
 
 hr {
@@ -203,14 +137,14 @@ hr {
 /* Content links must not fall back to the browser default blue. :where()
    keeps zero specificity so button-styled links keep their own colors. */
 .dess-content :where(a) {
-    color: var(--dess-accent-strong);
+    color: var(--dess-primary);
     text-decoration: underline;
     text-decoration-thickness: 1px;
     text-underline-offset: 2px;
 }
 
 .dess-content :where(a:hover) {
-    color: var(--dess-primary);
+    color: color-mix(in srgb, var(--dess-primary) 82%, var(--dess-text));
     text-decoration-thickness: 2px;
 }
 
@@ -239,30 +173,6 @@ hr {
     font-size: 0.9em;
 }
 
-.code {
-    padding: 1px 6px;
-    border-radius: var(--dess-radius-sm);
-    background: var(--dess-background);
-    color: var(--dess-text);
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    font-size: var(--dess-font-size-label);
-}
-
-.kv {
-    display: inline-block;
-    margin: 1px 0;
-    padding: 1px 6px;
-    border: var(--dess-border-width) solid var(--dess-border);
-    border-radius: var(--dess-radius-sm);
-    background: var(--dess-background);
-    font-size: var(--dess-font-size-label);
-}
-
-.type {
-    color: var(--dess-text-muted);
-    font-size: var(--dess-font-size-label);
-}
-
 /* Buttons */
 
 .btn {
@@ -271,14 +181,14 @@ hr {
     justify-content: center;
     gap: var(--dess-space-1);
     min-height: var(--dess-control-height);
-    padding: 8px 14px;
-    border: var(--dess-border-width) solid var(--dess-accent);
+    padding: var(--dess-space-2) var(--dess-space-4);
+    border: var(--dess-border-width) solid var(--dess-primary);
     border-radius: var(--dess-radius-sm);
-    background: var(--dess-accent);
-    color: var(--dess-surface);
+    background: var(--dess-primary);
+    color: var(--dess-text-on-primary);
     font-size: var(--dess-font-size-body);
-    font-weight: 600;
-    line-height: 1.2;
+    font-weight: var(--dess-font-weight-semibold);
+    line-height: var(--dess-line-height-compact);
     text-align: center;
     text-decoration: none;
     cursor: pointer;
@@ -289,15 +199,15 @@ hr {
 }
 
 .btn:hover {
-    border-color: var(--dess-accent-strong);
-    background: var(--dess-accent-strong);
-    color: var(--dess-surface);
+    border-color: color-mix(in srgb, var(--dess-primary) 82%, var(--dess-text));
+    background: color-mix(in srgb, var(--dess-primary) 82%, var(--dess-text));
+    color: var(--dess-text-on-primary);
     text-decoration: none;
 }
 
 .btn:active {
-    background: var(--dess-primary);
-    border-color: var(--dess-primary);
+    border-color: color-mix(in srgb, var(--dess-primary) 70%, var(--dess-text));
+    background: color-mix(in srgb, var(--dess-primary) 70%, var(--dess-text));
 }
 
 .btn:focus-visible {
@@ -313,7 +223,7 @@ hr {
 
 .btn-sm {
     min-height: var(--dess-control-height-sm);
-    padding: 4px 10px;
+    padding: var(--dess-space-1) var(--dess-space-3);
     font-size: var(--dess-font-size-label);
 }
 
@@ -330,15 +240,15 @@ hr {
 }
 
 .btn-ghost:active {
-    border-color: var(--dess-accent);
-    background: var(--dess-accent-soft);
+    border-color: var(--dess-primary);
+    background: var(--dess-blue-soft);
     color: var(--dess-text);
 }
 
 .btn-danger {
     border-color: var(--dess-danger);
     background: var(--dess-danger);
-    color: var(--dess-surface);
+    color: var(--dess-text-on-primary);
 }
 
 .btn-danger:hover {
@@ -355,8 +265,8 @@ hr {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
+    width: var(--dess-touch-target);
+    height: var(--dess-touch-target);
     padding: 0;
     border: var(--dess-border-width) solid transparent;
     border-radius: var(--dess-radius-sm);
@@ -376,7 +286,12 @@ hr {
 }
 
 .icon-btn:active {
-    background: var(--dess-accent-soft);
+    background: var(--dess-blue-soft);
+}
+
+.icon-btn:focus-visible {
+    outline: none;
+    box-shadow: var(--dess-focus-ring);
 }
 
 /* Badges */
@@ -391,9 +306,9 @@ hr {
     background: var(--dess-surface);
     color: var(--dess-text);
     font-size: var(--dess-font-size-label);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
     letter-spacing: 0.01em;
-    line-height: 1.5;
+    line-height: var(--dess-line-height-body);
     white-space: nowrap;
 }
 
@@ -406,7 +321,7 @@ hr {
 }
 
 .badge.ok {
-    border-left-color: var(--dess-success);
+    border-color: var(--dess-success-soft);
     background: var(--dess-success-soft);
     color: var(--dess-success);
 }
@@ -428,9 +343,9 @@ hr {
 }
 
 .badge.warn {
-    border-left-color: var(--dess-warning);
+    border-color: var(--dess-warning-soft);
     background: var(--dess-warning-soft);
-    color: var(--dess-text);
+    color: var(--dess-warning-strong);
 }
 
 .badge.warn::before {
@@ -438,7 +353,7 @@ hr {
 }
 
 .badge.info {
-    border-left-color: var(--dess-info);
+    border-color: var(--dess-info-soft);
     background: var(--dess-info-soft);
     color: var(--dess-info-strong);
 }
@@ -448,7 +363,7 @@ hr {
 }
 
 .badge.danger {
-    border-left-color: var(--dess-danger);
+    border-color: var(--dess-danger-soft);
     background: var(--dess-danger-soft);
     color: var(--dess-danger-strong);
 }
@@ -468,7 +383,15 @@ hr {
     background: var(--dess-surface);
     color: var(--dess-text);
     font-size: var(--dess-font-size-body);
-    line-height: 1.5;
+    line-height: var(--dess-line-height-body);
+}
+
+.flash p {
+    margin: 0;
+}
+
+.flash p + p {
+    margin-top: var(--dess-space-2);
 }
 
 .flash.ok {
@@ -531,6 +454,7 @@ hr {
     border-collapse: collapse;
     background: var(--dess-surface);
     font-size: var(--dess-font-size-table);
+    line-height: var(--dess-line-height-compact);
 }
 
 .dess-content th {
@@ -539,7 +463,7 @@ hr {
     background: var(--dess-background);
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-label);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
     letter-spacing: 0.01em;
     text-align: left;
     white-space: nowrap;
@@ -573,7 +497,7 @@ hr {
     display: block;
     color: var(--dess-text);
     font-size: var(--dess-font-size-label);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
 }
 
 /* Text-like controls share one visual definition. `.field` and `.toolbar`
@@ -591,13 +515,13 @@ hr {
     width: 100%;
     min-height: var(--dess-control-height);
     margin-top: var(--dess-space-1);
-    padding: 8px 10px;
+    padding: var(--dess-space-2) var(--dess-space-3);
     border: var(--dess-border-width) solid var(--dess-border-control);
     border-radius: var(--dess-radius-sm);
     background: var(--dess-surface);
     color: var(--dess-text);
     font-size: var(--dess-font-size-body);
-    font-weight: 400;
+    font-weight: var(--dess-font-weight-regular);
 }
 
 /* `.field` already spaces its children, so its control adds no margin. */
@@ -610,7 +534,7 @@ hr {
 
 .dess-content label textarea,
 .dess-content .field > textarea {
-    min-height: 84px;
+    min-height: 96px;
     resize: vertical;
 }
 
@@ -623,7 +547,7 @@ hr {
 .dess-content input:focus-visible,
 .dess-content select:focus-visible,
 .dess-content textarea:focus-visible {
-    border-color: var(--dess-accent);
+    border-color: var(--dess-primary);
     outline: none;
     box-shadow: var(--dess-focus-ring);
 }
@@ -649,8 +573,8 @@ hr {
     margin-top: var(--dess-space-1);
     color: var(--dess-danger-strong);
     font-size: var(--dess-font-size-label);
-    font-weight: 400;
-    line-height: 1.45;
+    font-weight: var(--dess-font-weight-regular);
+    line-height: var(--dess-line-height-compact);
 }
 
 .dess-content label.checkbox {
@@ -658,16 +582,16 @@ hr {
     grid-template-columns: auto minmax(0, 1fr);
     align-items: start;
     column-gap: var(--dess-space-2);
-    font-weight: 400;
+    font-weight: var(--dess-font-weight-regular);
 }
 
 .dess-content label.checkbox input[type="checkbox"] {
     grid-row: 1 / span 2;
-    width: 16px;
-    height: 16px;
+    width: 18px;
+    height: 18px;
     min-height: 0;
-    margin: 3px 0 0;
-    accent-color: var(--dess-accent);
+    margin: 2px 0 0;
+    accent-color: var(--dess-primary);
 }
 
 .dess-content label.checkbox .hint {
@@ -675,7 +599,7 @@ hr {
 }
 
 .dess-content input[type="checkbox"] {
-    accent-color: var(--dess-accent);
+    accent-color: var(--dess-primary);
 }
 
 form.grid,
@@ -722,15 +646,73 @@ form.row > label {
     margin-top: var(--dess-space-1);
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-label);
-    font-weight: 400;
-    line-height: 1.45;
+    font-weight: var(--dess-font-weight-regular);
+    line-height: var(--dess-line-height-compact);
+}
+
+/* Small help marker next to a label. The description appears on hover and on
+   keyboard focus, so it is not hover-only. */
+.info-tip {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    margin-left: var(--dess-space-1);
+    border: var(--dess-border-width) solid var(--dess-border-control);
+    border-radius: 50%;
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-meta);
+    font-weight: var(--dess-font-weight-bold);
+    line-height: 1;
+    cursor: help;
+    vertical-align: middle;
+}
+
+.info-tip-text {
+    position: absolute;
+    z-index: 20;
+    bottom: calc(100% + var(--dess-space-2));
+    left: 50%;
+    width: max-content;
+    max-width: 280px;
+    padding: var(--dess-space-2) var(--dess-space-3);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-text);
+    color: var(--dess-surface);
+    font-size: var(--dess-font-size-label);
+    font-weight: var(--dess-font-weight-regular);
+    line-height: var(--dess-line-height-compact);
+    text-align: left;
+    transform: translateX(-50%);
+    box-shadow: var(--dess-shadow-dialog);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity var(--dess-transition-fast),
+        visibility var(--dess-transition-fast);
+}
+
+.info-tip:hover .info-tip-text,
+.info-tip:focus-visible .info-tip-text,
+.info-tip:focus-within .info-tip-text {
+    opacity: 1;
+    visibility: visible;
+}
+
+@media (max-width: 640px) {
+    .info-tip-text {
+        right: 0;
+        left: auto;
+        transform: none;
+    }
 }
 
 /* Visible marker for required fields. The input also carries the native
    "required" attribute, so this is a visual cue, not the only signal. */
 .req {
     color: var(--dess-danger);
-    font-weight: 700;
+    font-weight: var(--dess-font-weight-bold);
 }
 
 fieldset {
@@ -744,46 +726,7 @@ fieldset legend {
     padding: 0 var(--dess-space-1);
     color: var(--dess-text);
     font-size: var(--dess-font-size-label);
-    font-weight: 600;
-}
-
-/* Detail sections */
-
-details.card {
-    padding: 0;
-}
-
-details.card > summary {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--dess-space-2);
-    padding: var(--dess-space-4) var(--dess-space-5);
-    list-style: none;
-    cursor: pointer;
-}
-
-details.card > summary::-webkit-details-marker {
-    display: none;
-}
-
-details.card > summary::before {
-    content: "\25B8";
-    color: var(--dess-text-muted);
-    font-size: 0.75rem;
-}
-
-details.card[open] > summary::before {
-    content: "\25BE";
-}
-
-details.card[open] > summary {
-    border-bottom: var(--dess-border-width) solid var(--dess-border);
-}
-
-details.card > summary:focus-visible {
-    outline: none;
-    box-shadow: var(--dess-focus-ring);
+    font-weight: var(--dess-font-weight-semibold);
 }
 
 /* Dialogs */
@@ -827,9 +770,9 @@ dialog::backdrop {
 
 .dialog-head h2 {
     margin: 0;
-    color: var(--dess-primary);
+    color: var(--dess-text);
     font-size: var(--dess-font-size-section-title);
-    line-height: 1.3;
+    line-height: var(--dess-line-height-heading);
 }
 
 .dialog-head p {
@@ -855,8 +798,8 @@ dialog::backdrop {
 
 .empty {
     padding: var(--dess-space-8) var(--dess-space-4);
-    border: var(--dess-border-width) dashed var(--dess-border);
-    border-radius: var(--dess-radius-sm);
+    border: var(--dess-border-width) dashed var(--dess-border-strong);
+    border-radius: var(--dess-radius-md);
     background: var(--dess-background);
     color: var(--dess-text-muted);
     text-align: center;
@@ -872,42 +815,6 @@ dialog::backdrop {
 
 .empty .btn {
     margin-top: var(--dess-space-2);
-}
-
-.danger-zone {
-    margin-top: var(--dess-space-4);
-    padding-top: var(--dess-space-3);
-    border-top: var(--dess-border-width) solid var(--dess-border);
-}
-
-.path {
-    margin: 0 0 var(--dess-space-3);
-    padding: var(--dess-space-2) var(--dess-space-3);
-    border: var(--dess-border-width) solid var(--dess-border);
-    border-radius: var(--dess-radius-sm);
-    background: var(--dess-background);
-    color: var(--dess-text);
-    font-size: var(--dess-font-size-label);
-    overflow-wrap: anywhere;
-}
-
-.path-trail {
-    margin: 0 0 var(--dess-space-3);
-    color: var(--dess-text-muted);
-    font-size: var(--dess-font-size-label);
-    overflow-wrap: anywhere;
-}
-
-.flush {
-    margin: 0;
-}
-
-.flush-top {
-    margin-top: 0;
-}
-
-.dialog-fieldset {
-    margin-top: var(--dess-space-3);
 }
 
 @media (max-width: 720px) {
@@ -935,7 +842,6 @@ dialog::backdrop {
         padding-right: var(--dess-space-4);
     }
 
-    .card,
     .panel {
         padding: var(--dess-space-4);
     }
@@ -962,8 +868,8 @@ dialog::backdrop {
     }
 
     .dess-content label.checkbox input[type="checkbox"] {
-        width: 20px;
-        height: 20px;
+        width: 22px;
+        height: 22px;
     }
 }
 
@@ -986,20 +892,19 @@ dialog::backdrop {
     border-radius: var(--dess-radius-sm);
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-label);
-    font-weight: 700;
+    font-weight: var(--dess-font-weight-bold);
     letter-spacing: 0.04em;
     text-decoration: none;
 }
 
 .dess-lang-switch a:hover {
-    background: var(--dess-surface);
+    background: var(--dess-background);
     color: var(--dess-text);
 }
 
 .dess-lang-switch a[aria-current="true"] {
-    background: var(--dess-surface);
-    color: var(--dess-text);
-    box-shadow: var(--dess-shadow-panel);
+    background: var(--dess-blue-soft);
+    color: var(--dess-primary);
 }
 
 .dess-lang-switch a:focus-visible {
@@ -1029,10 +934,10 @@ dialog::backdrop {
     width: 32px;
     height: 32px;
     border-radius: 50%;
-    background: var(--dess-accent-soft);
-    color: var(--dess-accent-strong);
+    background: var(--dess-blue-soft);
+    color: var(--dess-primary);
     font-size: var(--dess-font-size-label);
-    font-weight: 700;
+    font-weight: var(--dess-font-weight-bold);
 }
 
 .dess-user-copy {
@@ -1046,7 +951,7 @@ dialog::backdrop {
     max-width: 180px;
     color: var(--dess-text);
     font-size: var(--dess-font-size-label);
-    font-weight: 600;
+    font-weight: var(--dess-font-weight-semibold);
     text-overflow: ellipsis;
     white-space: nowrap;
 }

@@ -34,12 +34,18 @@
                             <td class="mono"><c:out value="${member.enrolledAt}"/></td>
                             <td class="mono"><c:out value="${member.leftAtLabel}"/></td>
                             <td>
-                                <c:set var="badge" value="${member.current ? 'ACTIVE' : 'INACTIVE'}"/>
-                                <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                                <c:choose>
+                                    <c:when test="${member.current}">
+                                        <span class="badge ok"><fmt:message key="badge.active"/></span>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <span class="badge off"><fmt:message key="badge.inactive"/></span>
+                                    </c:otherwise>
+                                </c:choose>
                             </td>
                             <td>
                                 <c:if test="${page.canWrite and member.current}">
-                                    <form method="post" action="${ctx}/app/academic/groups" style="display:inline">
+                                    <form method="post" action="${ctx}/app/academic/groups" class="inline" autocomplete="off" data-soft>
                                         <input type="hidden" name="csrfToken" value="${csrfToken}">
                                         <input type="hidden" name="action" value="leave">
                                         <input type="hidden" name="enrollmentId" value="<c:out value='${member.enrollmentId}'/>">
@@ -64,7 +70,7 @@
         </c:if>
         <c:set var="validationErrors" value="${page.enrollErrors}"/>
         <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
-        <form method="post" action="${ctx}/app/academic/groups" class="form-row">
+        <form method="post" action="${ctx}/app/academic/groups" class="form-row" autocomplete="off" data-soft data-soft-anchor="#members">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="enroll">
             <input type="hidden" name="groupId" value="<c:out value='${page.groupId}'/>">

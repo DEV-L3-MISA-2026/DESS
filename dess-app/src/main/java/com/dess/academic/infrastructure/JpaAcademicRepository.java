@@ -27,10 +27,12 @@ public class JpaAcademicRepository implements AcademicRepository {
     @Override
     public AcademicPeriod createPeriod(CreatePeriodCommand command) {
         try {
-            PeriodEntity entity = new PeriodEntity(command.academicYear(), command.term());
+            PeriodEntity entity = new PeriodEntity(command.academicYear(), command.term(),
+                    command.type(), command.periodCount(), command.label());
             entityManager.persist(entity);
             entityManager.flush();
-            return new AcademicPeriod(entity.getId(), entity.getAcademicYear(), entity.getTerm());
+            return new AcademicPeriod(entity.getId(), entity.getAcademicYear(), entity.getTerm(),
+                    entity.getPeriodType(), entity.getPeriodCount(), entity.getLabel());
         } catch (PersistenceException e) {
             throw new DuplicatePeriodException("Cette période académique existe déjà", e);
         }
@@ -39,7 +41,8 @@ public class JpaAcademicRepository implements AcademicRepository {
     @Override
     public List<AcademicPeriod> listPeriods() {
         return entityManager.createQuery("select p from PeriodEntity p", PeriodEntity.class).getResultStream()
-                .map(p -> new AcademicPeriod(p.getId(), p.getAcademicYear(), p.getTerm())).toList();
+                .map(p -> new AcademicPeriod(p.getId(), p.getAcademicYear(), p.getTerm(),
+                        p.getPeriodType(), p.getPeriodCount(), p.getLabel())).toList();
     }
 
     @Override

@@ -27,5 +27,6 @@ frontend/dist/
 AGENTS.md
 .agents/skills/
 .opencode/agents/
+.opencode/skills/
 
 .run/

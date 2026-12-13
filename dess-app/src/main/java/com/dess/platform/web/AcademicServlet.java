@@ -3,17 +3,13 @@ package com.dess.platform.web;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.CreateCourseCommand;
 import com.dess.academic.application.CreatePeriodCommand;
-import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.PeriodService;
-import com.dess.academic.application.ProgramService;
-import com.dess.academic.domain.AcademicProgramStatus;
-import com.dess.academic.exception.AcademicException;
+import com.dess.academic.domain.PeriodType;
 import com.dess.academic.exception.DuplicateCourseCodeException;
 import com.dess.academic.exception.DuplicatePeriodException;
 import com.dess.platform.web.view.AcademicView;
 import com.dess.platform.web.view.CourseRow;
 import com.dess.platform.web.view.PeriodRow;
-import com.dess.platform.web.view.ProgramRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
@@ -30,10 +26,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Academic catalog page: periods, programs and courses.
+ * Academic catalogue page: periods and courses.
  *
- * <p>The page separates the three concepts and keeps each creation form next to its
- * list. A course is the catalogue entry; offerings are not implemented yet.</p>
+ * <p>Each creation form sits next to its list. A group's program is not a catalogue entry:
+ * it is identified by the group, the academic year and the period.</p>
  */
 @WebServlet("/app/academic")
 public class AcademicServlet extends HttpServlet
@@ -42,9 +38,6 @@ public class AcademicServlet extends HttpServlet
 
     @Inject
     private PeriodService periodService;
-
-    @Inject
-    private ProgramService programService;
 
     @Inject
     private CourseService courseService;
@@ -64,7 +57,6 @@ public class AcademicServlet extends HttpServlet
 
         Web.exposeFlash(request);
         render(request, response,
-                Web.form(), Map.of(),
                 Web.form(), Map.of(),
                 Web.form(), Map.of());
     }
@@ -87,7 +79,6 @@ public class AcademicServlet extends HttpServlet
         {
             case "createCourse" -> createCourse(request, response);
             case "createPeriod" -> createPeriod(request, response);
-            case "createProgram" -> createProgram(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     Messages.get("error.unknownAction"));
         }
@@ -104,7 +95,7 @@ public class AcademicServlet extends HttpServlet
             courseService.create(new CreateCourseCommand(form.get("code"), form.get("title")));
             Web.flash(request, "success",
                     Messages.get("academic.courseAdded", form.get("code").toUpperCase()));
-            Web.redirect(request, response, LIST_PATH);
+            Web.redirect(request, response, LIST_PATH + "#courses");
         }
         catch (DuplicateCourseCodeException exception)
         {
@@ -129,21 +120,69 @@ public class AcademicServlet extends HttpServlet
     private void createPeriod(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "academicYear", "term");
+        Map<String, String> form = Web.form(request, "academicYear", "term", "type",
+                "periodCount", "label");
         Map<String, String> errors = Web.errors();
+
+        PeriodType type;
 
         try
         {
-            int term = Integer.parseInt(form.get("term"));
-            periodService.create(new CreatePeriodCommand(form.get("academicYear"), term));
-            Web.flash(request, "success", Messages.get("academic.periodCreated",
-                    form.get("academicYear"), term));
-            Web.redirect(request, response, LIST_PATH);
+            type = PeriodType.fromCode(form.get("type"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            errors.put("type", Messages.get("academic.choosePeriodType"));
+            renderError(request, response, "period", form, errors);
+            return;
+        }
+
+        int periodCount = type.defaultPeriodCount();
+
+        if (type.hasCustomPeriodCount())
+        {
+            try
+            {
+                periodCount = Integer.parseInt(form.get("periodCount"));
+            }
+            catch (NumberFormatException exception)
+            {
+                errors.put("periodCount", Messages.get("academic.enterPeriodCount"));
+                renderError(request, response, "period", form, errors);
+                return;
+            }
+
+            if (periodCount < 1 || periodCount > PeriodType.MAX_PERIOD_COUNT)
+            {
+                errors.put("periodCount", Messages.get("academic.periodCountOutOfRange",
+                        PeriodType.MAX_PERIOD_COUNT));
+                renderError(request, response, "period", form, errors);
+                return;
+            }
+        }
+
+        int term;
+
+        try
+        {
+            term = Integer.parseInt(form.get("term"));
         }
         catch (NumberFormatException exception)
         {
             errors.put("term", Messages.get("academic.chooseTerm"));
             renderError(request, response, "period", form, errors);
+            return;
+        }
+
+        String label = form.get("label");
+
+        try
+        {
+            periodService.create(new CreatePeriodCommand(form.get("academicYear"), term, type,
+                    periodCount, label));
+            Web.flash(request, "success", Messages.get("academic.periodCreated",
+                    form.get("academicYear"), PeriodRow.termLabel(type, term, label)));
+            Web.redirect(request, response, LIST_PATH + "#periods");
         }
         catch (DuplicatePeriodException exception)
         {
@@ -152,62 +191,43 @@ public class AcademicServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put("form", Messages.get("error.invalidInput"));
+            if (!form.get("academicYear").matches("[0-9]{4}-[0-9]{4}"))
+            {
+                errors.put("academicYear", Messages.get("academic.enterAcademicYear"));
+            }
+            else if (label != null && label.trim().length() > 100)
+            {
+                errors.put("label", Messages.get("academic.periodNameTooLong"));
+            }
+            else if (term < 1 || term > periodCount)
+            {
+                errors.put("term", Messages.get("academic.termOutOfRange", periodCount));
+            }
+            else
+            {
+                errors.put("academicYear", Messages.get("academic.yearNotConsecutive"));
+            }
             renderError(request, response, "period", form, errors);
-        }
-    }
-
-    private void createProgram(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException
-    {
-        Map<String, String> form = Web.form(request, "code", "name");
-        Map<String, String> errors = Web.errors();
-
-        try
-        {
-            programService.create(new CreateProgramCommand(form.get("code"), form.get("name")));
-            Web.flash(request, "success",
-                    Messages.get("academic.programCreated", form.get("code").toUpperCase()));
-            Web.redirect(request, response, LIST_PATH);
-        }
-        catch (AcademicException | IllegalArgumentException exception)
-        {
-            if (form.get("code").isBlank())
-            {
-                errors.put("programCode", Messages.get("academic.enterProgramCode"));
-            }
-            if (form.get("name").isBlank())
-            {
-                errors.put("programName", Messages.get("academic.enterProgramName"));
-            }
-            errors.putIfAbsent("form", Messages.get("error.invalidInput"));
-            renderError(request, response, "program", form, errors);
         }
     }
 
     private void render(HttpServletRequest request, HttpServletResponse response,
                         Map<String, String> periodForm, Map<String, String> periodErrors,
-                        Map<String, String> programForm, Map<String, String> programErrors,
                         Map<String, String> courseForm, Map<String, String> courseErrors)
             throws ServletException, IOException
     {
         List<PeriodRow> periods = periodService.listAll().stream()
-                .map(period -> new PeriodRow(period.academicYear(), period.term()))
-                .toList();
-
-        List<ProgramRow> programs = programService.listAll().stream()
-                .map(program -> new ProgramRow(program.code(), program.name(),
-                        program.status() == AcademicProgramStatus.ACTIVE))
+                .map(period -> new PeriodRow(period.academicYear(), period.term(), period.type(),
+                        period.periodCount(), period.label()))
                 .toList();
 
         List<CourseRow> courses = courseService.list().stream()
                 .map(course -> new CourseRow(course.id(), course.code(), course.title(), course.active()))
                 .toList();
 
-        AcademicView view = new AcademicView(periods, programs, courses,
+        AcademicView view = new AcademicView(periods, courses,
                 Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
                 periodForm, periodErrors,
-                programForm, programErrors,
                 courseForm, courseErrors);
 
         Views.render(request, response, view);
@@ -223,14 +243,11 @@ public class AcademicServlet extends HttpServlet
         Map<String, String> empty = Map.of();
         Map<String, String> periodForm = "period".equals(formName) ? form : Web.form();
         Map<String, String> periodErrors = "period".equals(formName) ? errors : empty;
-        Map<String, String> programForm = "program".equals(formName) ? form : Web.form();
-        Map<String, String> programErrors = "program".equals(formName) ? errors : empty;
         Map<String, String> courseForm = "course".equals(formName) ? form : Web.form();
         Map<String, String> courseErrors = "course".equals(formName) ? errors : empty;
 
         render(request, response,
                 periodForm, periodErrors,
-                programForm, programErrors,
                 courseForm, courseErrors);
     }
 }

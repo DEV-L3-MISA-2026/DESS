@@ -83,6 +83,37 @@ public final class InstitutionModule
     }
 
     /**
+     * Opens the module without failing when the stored configuration cannot be read.
+     *
+     * <p>The module reports {@link com.dess.institution.application.ConfigurationStatus#LOAD_FAILED}
+     * and keeps the failure message, so the web layer can show a readable page. It behaves like
+     * an uninitialized module: no configuration is loaded and later operations that need one
+     * still fail.</p>
+     *
+     * @param persistence persistence port to use
+     * @return a module, ready or degraded
+     */
+    public static InstitutionModule openQuietly(ConfigPersistence persistence)
+    {
+        ConfigurationHolder holder = new ConfigurationHolder(persistence);
+        holder.loadQuietly();
+
+        return new InstitutionModule(holder);
+    }
+
+    /**
+     * Opens the module on an XML file without failing when it cannot be read.
+     *
+     * @param xmlFile configuration file path
+     * @return a module, ready or degraded
+     * @see #openQuietly(ConfigPersistence)
+     */
+    public static InstitutionModule openQuietly(Path xmlFile)
+    {
+        return openQuietly(new InstitutionConfigRepository(xmlFile));
+    }
+
+    /**
      * Returns the institution service.
      *
      * @return the institution information and configuration lifecycle service

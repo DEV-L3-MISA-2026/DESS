@@ -8,13 +8,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><fmt:message key="auth.joinDocumentTitle"/> · DESS</title>
-    <link rel="icon" href="${ctx}/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" href="${ctx}/assets/img/app-icon-192.png">
-    <link rel="apple-touch-icon" href="${ctx}/assets/img/app-icon-192.png">
-    <link rel="stylesheet" href="${ctx}/assets/css/tokens.css">
-    <link rel="stylesheet" href="${ctx}/assets/css/layout.css">
-    <link rel="stylesheet" href="${ctx}/assets/css/components.css">
-    <link rel="stylesheet" href="${ctx}/assets/css/pages.css">
+    <link rel="icon" href="${ctx}/favicon.ico?v=${applicationScope.assetVersion}" sizes="any">
+    <link rel="icon" type="image/png" href="${ctx}/assets/img/app-icon-192.png?v=${applicationScope.assetVersion}">
+    <link rel="apple-touch-icon" href="${ctx}/assets/img/app-icon-192.png?v=${applicationScope.assetVersion}">
+    <link rel="stylesheet" href="${ctx}/assets/css/tokens.css?v=${applicationScope.assetVersion}">
+    <link rel="stylesheet" href="${ctx}/assets/css/layout.css?v=${applicationScope.assetVersion}">
+    <link rel="stylesheet" href="${ctx}/assets/css/components.css?v=${applicationScope.assetVersion}">
+    <link rel="stylesheet" href="${ctx}/assets/css/pages.css?v=${applicationScope.assetVersion}">
 </head>
 <body class="auth-body">
 <main class="auth-main" id="main-content">

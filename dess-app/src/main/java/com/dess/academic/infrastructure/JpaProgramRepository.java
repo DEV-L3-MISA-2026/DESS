@@ -57,7 +57,8 @@ public class JpaProgramRepository implements ProgramRepository {
     @Override
     public List<AcademicProgram> findAll() {
         return entityManager.createQuery("select p from AcademicProgramEntity p", AcademicProgramEntity.class)
-                .getResultStream().map(this::toDomain).toList();
+                .setHint("org.hibernate.cacheable", true)
+                .getResultList().stream().map(this::toDomain).toList();
     }
 
     private AcademicProgram toDomain(AcademicProgramEntity entity) {

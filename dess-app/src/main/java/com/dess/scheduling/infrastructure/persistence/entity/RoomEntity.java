@@ -1,5 +1,6 @@
 package com.dess.scheduling.infrastructure.persistence.entity;
 
+import jakarta.persistence.Cacheable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -7,6 +8,7 @@ import jakarta.persistence.Table;
 
 import java.util.UUID;
 
+@Cacheable
 @Entity
 @Table(name = "room")
 public class RoomEntity

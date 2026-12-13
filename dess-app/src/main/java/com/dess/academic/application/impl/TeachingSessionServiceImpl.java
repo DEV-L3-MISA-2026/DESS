@@ -53,7 +53,7 @@ import com.dess.scheduling.domain.Room;
 @Transactional
 public class TeachingSessionServiceImpl implements TeachingSessionService
 {
-    private static final DateTimeFormatter MOMENT =
+    private static final DateTimeFormatter NOW =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final TeachingSessionRepository repository;
@@ -300,9 +300,9 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
         if (conflict != null)
         {
             throw new TeachingSessionConflictException(label + " is already booked from "
-                    + MOMENT.format(conflict.startsAt().withOffsetSameInstant(ZoneOffset.UTC))
+                    + NOW.format(conflict.startsAt().withOffsetSameInstant(ZoneOffset.UTC))
                     + " to "
-                    + MOMENT.format(conflict.endsAt().withOffsetSameInstant(ZoneOffset.UTC))
+                    + NOW.format(conflict.endsAt().withOffsetSameInstant(ZoneOffset.UTC))
                     + " UTC by " + conflict.ownerType() + ".");
         }
     }

@@ -81,7 +81,16 @@
                                     <td>
                                         <c:out value="${room.capacity}" />
                                     </td>
-                                    <td>${room.active ? 'Active' : 'Inactive'}</td>
+                                    <td>
+                                        <c:choose>
+                                            <c:when test="${room.active}">
+                                                <span class="badge ok"><fmt:message key="badge.active"/></span>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <span class="badge off"><fmt:message key="badge.inactive"/></span>
+                                            </c:otherwise>
+                                        </c:choose>
+                                    </td>
                                     <c:if test="${canWrite}">
                                         <td>
                                             <c:if test="${room.active}">
@@ -97,7 +106,7 @@
                                                     <input type="number" name="capacity"
                                                         value="${room.capacity}" min="1"
                                                         aria-label="<fmt:message key='scheduling.roomCapacityLabel'/>">
-                                                    <button type="submit"><fmt:message key="scheduling.update"/></button>
+                                                    <button type="submit" class="btn btn-sm"><fmt:message key="scheduling.update"/></button>
                                                 </form>
                                                 <form method="post" action="${ctx}/app/scheduling"
                                                     class="inline-form">
@@ -106,7 +115,7 @@
                                                     <input type="hidden" name="action"
                                                         value="deactivateRoom">
                                                     <input type="hidden" name="roomId" value="${room.id}">
-                                                    <button type="submit"><fmt:message key="scheduling.deactivate"/></button>
+                                                    <button type="submit" class="btn btn-danger btn-sm"><fmt:message key="scheduling.deactivate"/></button>
                                                 </form>
                                             </c:if>
                                         </td>
@@ -359,7 +368,7 @@
                         classes exist.</p>
                 </c:when>
                 <c:otherwise>
-                    <div class="org-wrap">${page.treeHtml}</div>
+                    <div>${page.treeHtml}</div>
                 </c:otherwise>
             </c:choose>
         </section>

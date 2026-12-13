@@ -5,7 +5,9 @@ import com.dess.academic.exception.AlreadyLeftEnrollmentException;
 import com.dess.academic.exception.CourseOfferingNotFoundException;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.DuplicateStudentGroupException;
+import com.dess.academic.exception.DuplicateTeachingAssignmentException;
 import com.dess.academic.exception.InvalidEnrollmentException;
+import com.dess.academic.exception.TeachingAssignmentNotFoundException;
 import com.dess.academic.exception.TeachingSessionConflictException;
 import com.dess.academic.exception.TeachingSessionNotFoundException;
 import com.dess.assessment.domain.ExamSessionConflictException;
@@ -58,6 +60,10 @@ public final class ErrorMessages
             Map.entry(TeachingSessionNotFoundException.class, "error.teachingSessionNotFound"),
             Map.entry(CourseOfferingNotFoundException.class, "error.offeringNotFound"),
             Map.entry(DuplicateStudentGroupException.class, "error.duplicateGroup"),
+            Map.entry(DuplicateTeachingAssignmentException.class,
+                    "error.duplicateTeachingAssignment"),
+            Map.entry(TeachingAssignmentNotFoundException.class,
+                    "error.teachingAssignmentNotFound"),
             Map.entry(InvalidEnrollmentException.class, "error.invalidEnrollment"),
             Map.entry(DuplicateEnrollmentException.class, "error.duplicateEnrollment"),
             Map.entry(AlreadyLeftEnrollmentException.class, "error.alreadyLeft"),

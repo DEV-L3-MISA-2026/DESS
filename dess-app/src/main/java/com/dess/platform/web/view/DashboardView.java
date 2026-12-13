@@ -14,6 +14,47 @@ public final class DashboardView implements PageView
     private final List<StatCard> stats;
     private final List<BookingRow> bookings;
     private final EmptyState bookingsEmpty;
+    private final Identity institution;
+
+    /**
+     * Institution details available to the overview banner.
+     *
+     * <p>Only stored values are exposed. The banner hides the gold region when the
+     * configuration has no code, so the page never shows placeholder identity.</p>
+     */
+    public static final class Identity
+    {
+        private final String name;
+        private final String code;
+        private final String description;
+
+        /**
+         * @param name        institution display name
+         * @param code        institution business code, may be empty
+         * @param description institution description, may be empty
+         */
+        public Identity(String name, String code, String description)
+        {
+            this.name = name == null ? "" : name;
+            this.code = code == null ? "" : code;
+            this.description = description == null ? "" : description;
+        }
+
+        public String getName()
+        {
+            return name;
+        }
+
+        public String getCode()
+        {
+            return code;
+        }
+
+        public String getDescription()
+        {
+            return description;
+        }
+    }
 
     /**
      * @param admin whether the signed-in account may see the account figure
@@ -29,6 +70,26 @@ public final class DashboardView implements PageView
     public DashboardView(boolean admin, int studentCount, int courseCount, int periodCount,
                          int programCount, int roomCount, int bookingCount, int accountCount,
                          List<BookingRow> bookings)
+    {
+        this(admin, studentCount, courseCount, periodCount, programCount, roomCount,
+                bookingCount, accountCount, bookings, null);
+    }
+
+    /**
+     * @param admin whether the signed-in account may see the account figure
+     * @param studentCount number of students
+     * @param courseCount number of courses
+     * @param periodCount number of academic periods
+     * @param programCount number of programs
+     * @param roomCount number of rooms
+     * @param bookingCount number of bookings
+     * @param accountCount number of sign-in accounts
+     * @param bookings next active bookings
+     * @param institution stored institution identity, or {@code null} when unavailable
+     */
+    public DashboardView(boolean admin, int studentCount, int courseCount, int periodCount,
+                         int programCount, int roomCount, int bookingCount, int accountCount,
+                         List<BookingRow> bookings, Identity institution)
     {
         this.chrome = PageChrome.builder(Messages.get("overview.title"),
                         Messages.get("overview.context"), "overview",
@@ -60,6 +121,7 @@ public final class DashboardView implements PageView
         this.bookings = List.copyOf(bookings);
         this.bookingsEmpty = EmptyState.of(Messages.get("empty.bookings.title"),
                 Messages.get("empty.bookings.message"));
+        this.institution = institution;
     }
 
     @Override
@@ -81,5 +143,13 @@ public final class DashboardView implements PageView
     public EmptyState getBookingsEmpty()
     {
         return bookingsEmpty;
+    }
+
+    /**
+     * @return stored institution identity, or {@code null} when it is unavailable
+     */
+    public Identity getInstitution()
+    {
+        return institution;
     }
 }

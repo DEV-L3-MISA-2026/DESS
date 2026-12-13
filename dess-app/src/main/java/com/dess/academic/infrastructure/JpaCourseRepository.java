@@ -54,6 +54,7 @@ public class JpaCourseRepository implements CourseRepository {
     public List<Course> findAll() {
         return entityManager.createQuery(
                         "select c from CourseEntity c order by c.code", CourseEntity.class)
+                .setHint("org.hibernate.cacheable", true)
                 .getResultList()
                 .stream()
                 .map(this::toCourse)

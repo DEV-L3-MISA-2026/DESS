@@ -48,7 +48,8 @@ public class JpaAssessmentRepository implements AssessmentRepository
         return entityManager.createQuery(
                         "select a from AssessmentEntity a order by a.createdAt desc",
                         AssessmentEntity.class)
-                .getResultStream().map(this::toDomain).toList();
+                .setHint("org.hibernate.cacheable", true)
+                .getResultList().stream().map(this::toDomain).toList();
     }
 
     @Override

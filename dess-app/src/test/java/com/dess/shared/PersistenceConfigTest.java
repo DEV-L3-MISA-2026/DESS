@@ -5,10 +5,20 @@ import org.w3c.dom.Document;
 import org.w3c.dom.Element;
 import org.w3c.dom.NodeList;
 
+import com.dess.academic.infrastructure.AcademicProgramEntity;
+import com.dess.academic.infrastructure.CourseEntity;
+import com.dess.academic.infrastructure.PeriodEntity;
+import com.dess.academic.infrastructure.StudentGroupEntity;
+import com.dess.assessment.infrastructure.AssessmentEntity;
+import com.dess.scheduling.infrastructure.persistence.entity.RoomEntity;
+import jakarta.persistence.Cacheable;
+
 import javax.xml.parsers.DocumentBuilderFactory;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @brief Verifies the Jakarta Persistence configuration of the application.
@@ -40,6 +50,31 @@ class PersistenceConfigTest
         assertEquals("org.hibernate.jpa.HibernatePersistenceProvider", textOf(unit, "provider"));
         assertEquals("none", propertyValue(unit, "hibernate.hbm2ddl.auto"));
         assertEquals("none", propertyValue(unit, "jakarta.persistence.schema-generation.database.action"));
+        assertEquals("ENABLE_SELECTIVE", textOf(unit, "shared-cache-mode"));
+        assertEquals("true", propertyValue(unit, "hibernate.cache.use_second_level_cache"));
+        assertEquals("true", propertyValue(unit, "hibernate.cache.use_query_cache"));
+        assertEquals("java:jboss/infinispan/container/hibernate",
+                propertyValue(unit, "hibernate.cache.infinispan.cachemanager"));
+        assertEquals("read-write",
+                propertyValue(unit, "hibernate.cache.default_cache_concurrency_strategy"));
+    }
+
+    @Test
+    void referenceEntitiesOptIntoTheSecondLevelCache()
+    {
+        List<Class<?>> entities = List.of(
+                PeriodEntity.class,
+                CourseEntity.class,
+                AcademicProgramEntity.class,
+                StudentGroupEntity.class,
+                AssessmentEntity.class,
+                RoomEntity.class);
+
+        for (Class<?> entity : entities)
+        {
+            assertTrue(entity.isAnnotationPresent(Cacheable.class),
+                    entity.getName() + " must be @Cacheable");
+        }
     }
 
     private static String textOf(Element parent, String localName)

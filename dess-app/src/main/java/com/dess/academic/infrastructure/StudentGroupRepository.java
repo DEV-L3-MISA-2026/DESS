@@ -42,7 +42,8 @@ public class StudentGroupRepository implements StudentGroupLookup
         return entityManager.createQuery(
                         "select g from StudentGroupEntity g order by g.code, g.name",
                         StudentGroupEntity.class)
-                .getResultStream().map(this::toGroup).toList();
+                .setHint("org.hibernate.cacheable", true)
+                .getResultList().stream().map(this::toGroup).toList();
     }
 
     public boolean existsByCodeAndPeriod(String code, long periodId)
@@ -60,8 +61,9 @@ public class StudentGroupRepository implements StudentGroupLookup
         TypedQuery<StudentGroupEntity> query = entityManager.createQuery(
                 "select g from StudentGroupEntity g where g.academicPeriodId = :periodId order by g.code",
                 StudentGroupEntity.class);
+        query.setHint("org.hibernate.cacheable", true);
         query.setParameter("periodId", periodId);
-        return query.getResultStream().map(this::toGroup).toList();
+        return query.getResultList().stream().map(this::toGroup).toList();
     }
 
     private StudentGroupEntity toEntity(StudentGroup group)
