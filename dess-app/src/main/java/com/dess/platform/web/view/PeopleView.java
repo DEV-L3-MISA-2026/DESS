@@ -20,6 +20,8 @@ public final class PeopleView implements PageView
     private final String countLabel;
     private final EmptyState studentsEmpty;
     private final EmptyState teachersEmpty;
+    private final Map<Long, String> studentGroups;
+    private final List<Option> groupOptions;
 
     public PeopleView(List<PersonRow> students, String query, boolean canWrite,
                       Map<String, String> form, Map<String, String> errors)
@@ -40,6 +42,27 @@ public final class PeopleView implements PageView
     public PeopleView(List<PersonRow> students, List<TeacherRow> teachers, String query,
                       String section, boolean includeInactive, boolean canWrite,
                       Map<String, String> form, Map<String, String> errors)
+    {
+        this(students, teachers, query, section, includeInactive, canWrite, form, errors,
+                Map.of(), List.of());
+    }
+
+    /**
+     * @param students visible student rows
+     * @param teachers visible teacher rows
+     * @param query current search text
+     * @param section active people section
+     * @param includeInactive whether inactive records are displayed
+     * @param canWrite whether the account may create or modify people
+     * @param form submitted values, empty on a first visit
+     * @param errors field errors, empty when the request succeeded
+     * @param studentGroups class group codes of each student, by person id
+     * @param groupOptions class groups an administrator may enroll a student in
+     */
+    public PeopleView(List<PersonRow> students, List<TeacherRow> teachers, String query,
+                      String section, boolean includeInactive, boolean canWrite,
+                      Map<String, String> form, Map<String, String> errors,
+                      Map<Long, String> studentGroups, List<Option> groupOptions)
     {
         PageChrome.Builder chrome = PageChrome.builder(Messages.get("people.title"),
                         Messages.get("people.context"), "people",
@@ -65,6 +88,8 @@ public final class PeopleView implements PageView
         this.includeInactive = includeInactive;
         this.form = Map.copyOf(form);
         this.errors = Map.copyOf(errors);
+        this.studentGroups = Map.copyOf(studentGroups);
+        this.groupOptions = List.copyOf(groupOptions);
         this.countLabel = Messages.count(
                 "teachers".equals(section) ? teachers.size() : students.size(),
                 "people.count.one", "people.count.many");
@@ -149,5 +174,15 @@ public final class PeopleView implements PageView
     public EmptyState getTeachersEmpty()
     {
         return teachersEmpty;
+    }
+
+    public Map<Long, String> getStudentGroups()
+    {
+        return studentGroups;
+    }
+
+    public List<Option> getGroupOptions()
+    {
+        return groupOptions;
     }
 }

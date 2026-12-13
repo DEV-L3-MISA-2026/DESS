@@ -57,4 +57,16 @@ class PeopleViewTest
         assertEquals("Try a shorter search or clear the filter.",
                 view.getStudentsEmpty().getMessage());
     }
+
+    @Test
+    void classGroupsAndEnrollmentOptionsAreExposed()
+    {
+        PeopleView view = new PeopleView(List.of(), List.of(), "", "students", false, true,
+                Map.of(), Map.of(), Map.of(1L, "GL-L1-G1, GL-L1-G2"),
+                List.of(Option.of("group-1", "GL-L1-G1 - Licence 1")));
+
+        assertEquals("GL-L1-G1, GL-L1-G2", view.getStudentGroups().get(1L));
+        assertEquals(1, view.getGroupOptions().size());
+        assertEquals("GL-L1-G1 - Licence 1", view.getGroupOptions().get(0).getLabel());
+    }
 }
