@@ -68,6 +68,7 @@ Find and manage students, professors, and staff.
 ### Main view
 - Search by name or institutional identifier.
 - Filters appropriate to the selected person type.
+- 25 rows per page; paging keeps the active search and inactive filter.
 - Table columns should include identifier, name, relevant academic/organizational context, and status.
 - Profile/detail page for a selected person.
 

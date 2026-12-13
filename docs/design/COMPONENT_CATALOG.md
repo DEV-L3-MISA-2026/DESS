@@ -89,7 +89,7 @@ Required capabilities depend on the page:
 Wrap the table in `.table-wrap`. Give the wrapper `tabindex="0"` and an accessible name so keyboard users can scroll it horizontally on narrow screens. Do not use a checkbox column unless bulk actions are actually supported.
 
 ### Pagination
-Show current page, total pages or result count, previous/next controls, and page size only when useful.
+Show current page, total pages or result count, previous/next controls, and page size only when useful. Implemented as `pagination.jspf`: the page model exposes `hasPrevious`, `pageLabel`, `hasNext`, `previousUrl` and `nextUrl`. Pagination links keep the active search and filters.
 
 ### Empty state
 Explain what data is absent and provide a relevant next action when the user has permission to create it. Avoid decorative illustrations that consume space.
@@ -159,6 +159,7 @@ WEB-INF/views/components/
 ├── flash.jsp
 ├── status-badge.jspf
 ├── empty-state.jspf
+├── pagination.jspf
 └── validation-summary.jspf
 ```
 
