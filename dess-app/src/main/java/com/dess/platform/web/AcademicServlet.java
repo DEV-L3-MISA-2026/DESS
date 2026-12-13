@@ -196,7 +196,7 @@ public class AcademicServlet extends HttpServlet
                 .toList();
 
         List<ProgramRow> programs = programService.listAll().stream()
-                .map(program -> new ProgramRow(program.code(), program.name(),
+                .map(program -> new ProgramRow(program.id(), program.code(), program.name(),
                         program.status() == AcademicProgramStatus.ACTIVE))
                 .toList();
 

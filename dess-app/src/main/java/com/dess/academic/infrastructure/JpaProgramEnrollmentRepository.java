@@ -74,6 +74,17 @@ public class JpaProgramEnrollmentRepository implements ProgramEnrollmentReposito
     }
 
     @Override
+    public List<ProgramEnrollment> findByProgramVersionId(long programVersionId) {
+        return entityManager.createQuery(
+                        "select e from ProgramEnrollmentEntity e "
+                                + "where e.programVersionId = :programVersionId "
+                                + "order by e.startDate, e.id",
+                        ProgramEnrollmentEntity.class)
+                .setParameter("programVersionId", programVersionId)
+                .getResultStream().map(this::toDomain).toList();
+    }
+
+    @Override
     public boolean hasActiveEnrollment(long studentId, long programVersionId) {
         Long count = entityManager.createQuery(
                         "select count(e) from ProgramEnrollmentEntity e "
