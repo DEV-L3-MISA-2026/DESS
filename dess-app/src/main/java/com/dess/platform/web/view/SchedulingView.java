@@ -5,7 +5,6 @@ import com.dess.shared.i18n.Messages;
 import java.util.List;
 import java.util.Map;
 
-/** Rooms and bookings on the scheduling page. */
 public final class SchedulingView implements PageView {
     private final PageChrome chrome;
     private final List<RoomRow> rooms;
@@ -25,6 +24,9 @@ public final class SchedulingView implements PageView {
     private final List<RoomCalendarDay> roomCalendar;
     private final String availabilityRange;
     private final boolean noRoomAvailable;
+    private final String selectedRoomId;
+    private final String selectedRoomLabel;
+    private final List<OfferingRow> offerings;
 
     /**
      * @param rooms      rooms
@@ -37,7 +39,8 @@ public final class SchedulingView implements PageView {
             Map<String, String> roomForm, Map<String, String> roomErrors,
             String section, List<TreeNode> classes, String selectedGroup, List<TimetableDay> timetableDays,
             String treeHtml, String selectionTitle, List<TreeNode> selection,
-            List<RoomCalendarDay> roomCalendar, String availabilityRange, boolean noRoomAvailable) {
+            List<RoomCalendarDay> roomCalendar, String availabilityRange, boolean noRoomAvailable,
+            String selectedRoomId, String selectedRoomLabel, List<OfferingRow> offerings) {
         this.chrome = PageChrome.builder(Messages.get("scheduling.title"),
                         Messages.get("scheduling.context"), "scheduling",
                         "/WEB-INF/views/scheduling/index.jsp")
@@ -65,6 +68,9 @@ public final class SchedulingView implements PageView {
         this.roomCalendar = List.copyOf(roomCalendar);
         this.availabilityRange = availabilityRange;
         this.noRoomAvailable = noRoomAvailable;
+        this.selectedRoomId = selectedRoomId;
+        this.selectedRoomLabel = selectedRoomLabel;
+        this.offerings = List.copyOf(offerings);
     }
 
     @Override
@@ -142,5 +148,17 @@ public final class SchedulingView implements PageView {
 
     public boolean isNoRoomAvailable() {
         return noRoomAvailable;
+    }
+
+    public String getSelectedRoomId() {
+        return selectedRoomId;
+    }
+
+    public String getSelectedRoomLabel() {
+        return selectedRoomLabel;
+    }
+
+    public List<OfferingRow> getOfferings() {
+        return offerings;
     }
 }

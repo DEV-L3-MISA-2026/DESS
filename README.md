@@ -220,6 +220,24 @@ Omit `--with-db` when PostgreSQL is external.
 WildFly runs in the background. Its console output goes to `.run/wildfly.out`; the server log
 stays in `$WILDFLY_HOME/standalone/log/server.log`.
 
+### Option: the whole stack in Docker Compose
+
+The native path above stays the default. To run PostgreSQL, Flyway and WildFly in containers
+instead, with no local WildFly installation:
+
+```bash
+mvn -B -ntp -pl dess-app -am package -DskipTests   # build dess-app/target/dess-app.war
+docker compose up -d --build                        # http://localhost:8080/dess-app/
+```
+
+[compose.yaml](compose.yaml) reads `.env`; set `DESS_DB_PASSWORD` and the two account passwords.
+It mounts the WAR into WildFly and reads the migrations from the working tree. After a new build,
+run `docker compose restart app`. `DESS_HTTP_PORT` changes the published port. The database is
+separate from the native one, and `docker compose down -v` deletes it.
+
+Build the WAR before the first `up`: without it, Docker mounts an empty folder and WildFly
+deploys nothing.
+
 ## Application pages and access control
 
 Every page except the login page, the join page, the error pages and `/api/health` requires a

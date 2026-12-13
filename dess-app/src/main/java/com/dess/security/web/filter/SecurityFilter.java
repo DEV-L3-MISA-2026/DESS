@@ -1,8 +1,13 @@
 package com.dess.security.web.filter;
 
+import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.web.RequestPaths;
 import com.dess.security.web.SessionUser;
+
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -12,16 +17,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
-import java.io.IOException;
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-
 /**
- * Requires a signed-in user for application pages and the REST API.
+ * Exige un utilisateur connecté pour les pages de l'application et l'API REST.
  *
- * <p>API callers receive JSON errors; browser requests are redirected to the login page
- * with a safe return path. The security area also requires the administrator role, and
- * changing the institution structure requires the {@code institution:write} permission.</p>
+ * <p>Les appels API reçoivent des erreurs JSON ; les requêtes du navigateur sont redirigées vers
+ * la page de connexion avec un chemin de retour sécurisé. La zone de sécurité exige également le
+ * rôle administrateur, et toute modification de la structure de l'établissement nécessite la
+ * permission {@code institution:write}.</p>
  */
 public class SecurityFilter implements Filter
 {
@@ -47,8 +49,8 @@ public class SecurityFilter implements Filter
 
         addSecurityHeaders(response);
 
-        // Authenticated pages must not come back from the browser cache after
-        // sign-out. Static assets keep their normal caching.
+        // Les pages authentifiées ne doivent pas être récupérées depuis le cache du navigateur
+        // après une déconnexion. Les ressources statiques conservent leur mise en cache normale.
         if (!path.startsWith("/assets/") && !path.equals("/favicon.ico"))
         {
             response.setHeader("Cache-Control", "no-store");
@@ -78,8 +80,9 @@ public class SecurityFilter implements Filter
             return;
         }
 
-        // The raw URI can hide the target behind encoded or dot segments, so the decoded servlet
-        // path is checked as well. Either one naming the editor is enough to require the permission.
+        // L'URI brute peut dissimuler la cible derrière des segments encodés ou avec des points,
+        // donc le chemin servlet décodé est aussi vérifié. Chaque chemin nommant l'éditeur exige
+        // la permission correspondante.
         if ((estEcritureInstitution(path, request.getMethod())
                 || estEcritureInstitution(servletPath(request), request.getMethod()))
                 && !user.isPermitted(RoleCatalog.INSTITUTION_WRITE))
@@ -92,12 +95,12 @@ public class SecurityFilter implements Filter
     }
 
     /**
-     * Returns the permission code required for a request path and HTTP method,
-     * or {@code null} when only authentication is required.
+     * Retourne le code de permission requis pour un chemin de requête et une méthode HTTP,
+     * ou {@code null} lorsque seule l'authentification est requise.
      *
-     * @param path normalized path inside the context
-     * @param method HTTP method
-     * @return required permission code, or {@code null}
+     * @param path chemin normalisé à l'intérieur du contexte
+     * @param method méthode HTTP
+     * @return code de permission requis, ou {@code null}
      */
     public String requiredPermission(String path, String method)
     {
@@ -162,7 +165,7 @@ public class SecurityFilter implements Filter
     }
 
     /**
-     * Checks whether a request tries to change the institution structure.
+     * Vérifie si une requête tente de modifier la structure de l'établissement.
      */
     public boolean estEcritureInstitution(String path, String method)
     {
@@ -186,7 +189,7 @@ public class SecurityFilter implements Filter
     }
 
     /**
-     * Checks whether a path is available without a session.
+     * Vérifie si un chemin est accessible sans session.
      */
     public boolean estRoutePublique(String path)
     {
@@ -204,17 +207,11 @@ public class SecurityFilter implements Filter
                 || path.equals("/favicon.ico");
     }
 
-    /** Alias for compatibility with existing tests. */
-    public boolean isRoutePublic(String chemin)
-    {
-        return estRoutePublique(chemin);
-    }
-
     /**
-     * Returns the decoded and normalized path that the container resolved for the request.
+     * Retourne le chemin décodé et normalisé résolu par le conteneur pour la requête.
      *
-     * @param request current request
-     * @return the servlet path followed by the path info, or {@code null} when both are absent
+     * @param request requête actuelle
+     * @return le chemin servlet suivi des informations de chemin, ou {@code null} si les deux sont absents
      */
     private static String servletPath(HttpServletRequest request)
     {

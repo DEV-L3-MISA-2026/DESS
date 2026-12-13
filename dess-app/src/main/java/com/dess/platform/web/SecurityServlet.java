@@ -15,14 +15,16 @@ import com.dess.platform.web.view.SecurityView;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.application.InvitationService;
+import com.dess.security.application.SendMailService;
 import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.AccountInvitation;
 import com.dess.security.domain.EmailAddress;
+import com.dess.security.domain.EmailMessage;
 import com.dess.security.domain.InvitationStatus;
 import com.dess.security.domain.PasswordPolicy;
 import com.dess.security.domain.Role;
-import com.dess.security.domain.UserAccount;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.domain.UserAccount;
 import com.dess.shared.i18n.Messages;
 
 import jakarta.inject.Inject;
@@ -43,6 +45,9 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SecurityServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/security";
+
+    @Inject
+    private SendMailService sendMailService;
 
     @Inject
     private UserManagementService userManagementService;
@@ -121,8 +126,22 @@ public class SecurityServlet extends HttpServlet
             AccountInvitation invitation = invitationService.invite(
                     form.get("email"), form.get("role"),
                     Web.currentUser(request).getUsername());
-            Web.flash(request, "success",
-                    Messages.get("security.inviteCreated", invitation.email()));
+            String link = joinUrl(request, invitation.token());
+
+            EmailMessage message = new EmailMessage(
+                    invitation.email(),
+                    Messages.get("security.inviteMailSubject"),
+                    Messages.get("security.inviteMailBody", link));
+
+            if (sendMailService.sendEmail(message))
+            {
+                Web.flash(request, "success",
+                        Messages.get("security.mailSent", invitation.email()));
+            }
+            else
+            {
+                Web.flash(request, "warning", Messages.get("security.mailFailed"));
+            }
             Web.redirect(request, response, LIST_PATH + "?invite=" + invitation.id());
         }
         catch (IllegalArgumentException exception)

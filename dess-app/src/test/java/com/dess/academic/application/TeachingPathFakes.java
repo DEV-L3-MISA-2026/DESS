@@ -214,8 +214,7 @@ final class TeachingPathFakes
         public List<TeachingAssignment> findByOffering(UUID courseOfferingId)
         {
             return values.values().stream()
-                    .filter(assignment -> assignment.courseOfferingId()
-                            .equals(courseOfferingId))
+                    .filter(assignment -> assignment.courseOfferingId().equals(courseOfferingId))
                     .sorted(Comparator.comparing(TeachingAssignment::assignedAt)
                             .thenComparing(TeachingAssignment::id))
                     .toList();
@@ -451,6 +450,15 @@ final class TeachingPathFakes
             Room deactivated = current.deactivate();
             rooms.put(id, deactivated);
             return deactivated;
+        }
+
+        @Override
+        public Room activate(UUID id)
+        {
+            Room current = rooms.get(id);
+            Room activated = current.activate();
+            rooms.put(id, activated);
+            return activated;
         }
 
         @Override

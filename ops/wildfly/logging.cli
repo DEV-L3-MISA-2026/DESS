@@ -1,0 +1,17 @@
+# Size-based rotation for server.log, shared by the native server and the container image.
+# server.log rotates at 10 MB without a restart. WildFly keeps 5 old files (server.log.1 is the
+# newest, server.log.5 the oldest) and deletes the oldest one at the next rotation. Retention is
+# therefore the last 60 MB of log at most; see docs/operations.md.
+#
+# The default configuration uses a daily handler that never deletes old files. This replaces it
+# with a size handler of the same name. Running the file again only updates the limits.
+
+if (outcome != success) of /subsystem=logging/size-rotating-file-handler=FILE:read-resource
+    /subsystem=logging/root-logger=ROOT:remove-handler(name=FILE)
+    /subsystem=logging/periodic-rotating-file-handler=FILE:remove
+    /subsystem=logging/size-rotating-file-handler=FILE:add(file={relative-to=jboss.server.log.dir, path=server.log}, rotate-size=10m, max-backup-index=5, append=true, autoflush=true, named-formatter=PATTERN)
+    /subsystem=logging/root-logger=ROOT:add-handler(name=FILE)
+else
+    /subsystem=logging/size-rotating-file-handler=FILE:write-attribute(name=rotate-size, value=10m)
+    /subsystem=logging/size-rotating-file-handler=FILE:write-attribute(name=max-backup-index, value=5)
+end-if
