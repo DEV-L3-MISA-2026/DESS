@@ -42,7 +42,7 @@
                 </table>
             </div>
             <p class="hint">Link students from
-                <a href="${ctx}/app/exam-sessions">the management page</a>.</p>
+                <a href="${ctx}/app/exam-sessions/sessions">the management page</a>.</p>
         </c:otherwise>
     </c:choose>
 </section>

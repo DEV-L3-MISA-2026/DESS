@@ -4,7 +4,7 @@
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
-<nav aria-label="Scheduling steps">
+<nav aria-label="<fmt:message key='examSessions.wizardSteps'/>">
     <ol class="setup-steps">
         <c:forEach var="item" items="${[1, 2, 3, 4, 5]}">
             <li class="${item == page.step ? 'current' : item < page.step ? 'done' : ''}">
@@ -50,71 +50,158 @@
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="action" value="next1">
                 <div class="field">
-                    <label for="wizardAssessmentFilter">Filter assessments</label>
-                    <input id="wizardAssessmentFilter" type="text" data-filters="wizardAssessmentId"
-                           autocomplete="off" placeholder="Type to narrow the list">
-                    <p class="hint" data-filter-count-for="wizardAssessmentId"></p>
-                    <label for="wizardAssessmentId">Assessment <span class="req" aria-hidden="true">*</span></label>
-                    <select id="wizardAssessmentId" name="assessmentId" required
-                            <c:if test="${not empty page.errors.assessmentId}">aria-invalid="true" aria-describedby="wizardAssessmentId-error"</c:if>>
-                        <option value="">Choose an assessment</option>
-                        <c:forEach var="assessment" items="${page.options}">
-                            <option value="${assessment.value}" ${assessment.selectedAttribute}><c:out value="${assessment.label}"/></option>
-                        </c:forEach>
-                    </select>
-                    <c:if test="${not empty page.errors.assessmentId}">
-                        <p class="field-error" id="wizardAssessmentId-error"><c:out value="${page.errors.assessmentId}"/></p>
-                    </c:if>
+                    <c:set var="searchId" value="wizardAssessmentId"/>
+                    <c:set var="searchName" value="assessmentId"/>
+                    <c:set var="searchScope" value="assessments"/>
+                    <c:set var="searchBase" value="${ctx}/api/search"/>
+                    <c:set var="searchLabel"><fmt:message key="examSessions.wizardAssessment"/></c:set>
+                    <c:set var="searchRequired" value="true"/>
+                    <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+                    <c:set var="searchValue" value="${page.form.assessmentId}"/>
+                    <c:set var="searchValueLabel" value="${page.selectedAssessmentLabel}"/>
+                    <c:set var="searchError" value="${page.errors.assessmentId}"/>
+                    <c:set var="searchHint" value=""/>
+                    <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                    <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                    <c:remove var="searchId"/>
+                    <c:remove var="searchName"/>
+                    <c:remove var="searchScope"/>
+                    <c:remove var="searchBase"/>
+                    <c:remove var="searchLabel"/>
+                    <c:remove var="searchRequired"/>
+                    <c:remove var="searchPlaceholder"/>
+                    <c:remove var="searchValue"/>
+                    <c:remove var="searchValueLabel"/>
+                    <c:remove var="searchError"/>
+                    <c:remove var="searchHint"/>
+                    <c:remove var="searchClearLabel"/>
                 </div>
                 <div class="form-actions span-2">
-                    <button class="btn" type="submit">Continue to room and time</button>
+                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueRoom"/></button>
                 </div>
             </form>
         </c:when>
 
-        <%-- Step 2: room and time --%>
+        <%-- Step 2: date first, then the room and the times --%>
         <c:when test="${page.step == 2}">
-            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid">
+            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid"
+                  data-wizard-slot
+                  data-end-before-start="<fmt:message key='examSessions.endAfterStart'/>">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="action" value="next2">
                 <div class="field">
-                    <label for="wizardRoomFilter">Filter rooms</label>
-                    <input id="wizardRoomFilter" type="text" data-filters="wizardRoomId"
-                           autocomplete="off" placeholder="Type to narrow the list">
-                    <p class="hint" data-filter-count-for="wizardRoomId"></p>
-                    <label for="wizardRoomId">Room <span class="req" aria-hidden="true">*</span></label>
-                    <select id="wizardRoomId" name="roomId" required
-                            <c:if test="${not empty page.errors.roomId}">aria-invalid="true" aria-describedby="wizardRoomId-error"</c:if>>
-                        <option value="">Choose a room</option>
-                        <c:forEach var="room" items="${page.options}">
-                            <option value="${room.value}" ${room.selectedAttribute}><c:out value="${room.label}"/></option>
-                        </c:forEach>
-                    </select>
-                    <c:if test="${not empty page.errors.roomId}">
-                        <p class="field-error" id="wizardRoomId-error"><c:out value="${page.errors.roomId}"/></p>
-                    </c:if>
-                </div>
-                <div class="field">
-                    <label for="wizardStartsAt">Starts (UTC) <span class="req" aria-hidden="true">*</span></label>
-                    <input id="wizardStartsAt" name="startsAt" type="datetime-local" required
-                           value="<c:out value='${page.form.startsAt}'/>"
-                           <c:if test="${not empty page.errors.startsAt}">aria-invalid="true" aria-describedby="wizardStartsAt-error"</c:if>>
+                    <label for="wizardDateText"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                    <div class="date-picker" data-date-picker hidden>
+                        <input id="wizardDateText" type="text" readonly autocomplete="off"
+                               aria-labelledby="wizardDateLabel"
+                               placeholder="<fmt:message key='examSessions.wizardPickDate'/>">
+                        <button type="button" class="btn btn-ghost btn-sm" data-open-calendar
+                                aria-label="<fmt:message key='examSessions.wizardPickDate'/>"
+                                aria-expanded="false" aria-controls="wizardCalendar">
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                 stroke-linejoin="round" aria-hidden="true">
+                                <rect x="3" y="4" width="18" height="17" rx="2"/>
+                                <path d="M8 2v4M16 2v4M3 9h18"/>
+                            </svg>
+                        </button>
+                        <button type="button" class="btn btn-ghost btn-sm" data-clear-date hidden><fmt:message key="examSessions.wizardClearDate"/></button>
+                        <div class="calendar-pop" id="wizardCalendar" hidden>
+                            <div class="calendar-nav">
+                                <button type="button" class="btn btn-ghost btn-sm" data-prev-month
+                                        aria-label="<fmt:message key='examSessions.wizardPrevMonth'/>">&larr;</button>
+                                <p class="calendar-title" data-month-label role="status"></p>
+                                <button type="button" class="btn btn-ghost btn-sm" data-next-month
+                                        aria-label="<fmt:message key='examSessions.wizardNextMonth'/>">&rarr;</button>
+                            </div>
+                            <div class="cal-grid" data-cal-grid role="group"
+                                 aria-label="<fmt:message key='examSessions.wizardDate'/>"></div>
+                        </div>
+                    </div>
+                    <noscript>
+                        <p class="hint"><fmt:message key="examSessions.noJsDate"/></p>
+                        <input name="startsAt" type="datetime-local" required
+                               value="<c:out value='${page.form.startsAt}'/>">
+                        <input name="endsAt" type="datetime-local" required
+                               value="<c:out value='${page.form.endsAt}'/>">
+                    </noscript>
+                    <input type="hidden" id="wizardStartsAt" name="startsAt"
+                           value="<c:out value='${page.form.startsAt}'/>">
+                    <input type="hidden" id="wizardEndsAt" name="endsAt"
+                           value="<c:out value='${page.form.endsAt}'/>">
                     <c:if test="${not empty page.errors.startsAt}">
                         <p class="field-error" id="wizardStartsAt-error"><c:out value="${page.errors.startsAt}"/></p>
                     </c:if>
-                </div>
-                <div class="field">
-                    <label for="wizardEndsAt">Ends (UTC) <span class="req" aria-hidden="true">*</span></label>
-                    <input id="wizardEndsAt" name="endsAt" type="datetime-local" required
-                           value="<c:out value='${page.form.endsAt}'/>"
-                           <c:if test="${not empty page.errors.endsAt}">aria-invalid="true" aria-describedby="wizardEndsAt-error"</c:if>>
                     <c:if test="${not empty page.errors.endsAt}">
                         <p class="field-error" id="wizardEndsAt-error"><c:out value="${page.errors.endsAt}"/></p>
                     </c:if>
                 </div>
+                <div class="field">
+                    <span id="wizardStartLabel"><fmt:message key="examSessions.wizardStartTime"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></span>
+                    <div class="time-row" role="group" aria-labelledby="wizardStartLabel">
+                        <label class="visually-hidden" for="wizardStartHour"><fmt:message key="examSessions.wizardHour"/></label>
+                        <select id="wizardStartHour" data-start-hour>
+                            <c:forEach var="h" begin="0" end="23">
+                                <option value="${h < 10 ? '0' : ''}${h}">${h < 10 ? '0' : ''}${h}</option>
+                            </c:forEach>
+                        </select>
+                        <span aria-hidden="true">:</span>
+                        <label class="visually-hidden" for="wizardStartMinute"><fmt:message key="examSessions.wizardMinute"/></label>
+                        <select id="wizardStartMinute" data-start-minute>
+                            <c:forEach var="m" begin="0" end="59">
+                                <option value="${m < 10 ? '0' : ''}${m}">${m < 10 ? '0' : ''}${m}</option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                </div>
+                <div class="field">
+                    <span id="wizardEndLabel"><fmt:message key="examSessions.wizardEndTime"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></span>
+                    <div class="time-row" role="group" aria-labelledby="wizardEndLabel">
+                        <label class="visually-hidden" for="wizardEndHour"><fmt:message key="examSessions.wizardHour"/></label>
+                        <select id="wizardEndHour" data-end-hour>
+                            <c:forEach var="h" begin="0" end="23">
+                                <option value="${h < 10 ? '0' : ''}${h}">${h < 10 ? '0' : ''}${h}</option>
+                            </c:forEach>
+                        </select>
+                        <span aria-hidden="true">:</span>
+                        <label class="visually-hidden" for="wizardEndMinute"><fmt:message key="examSessions.wizardMinute"/></label>
+                        <select id="wizardEndMinute" data-end-minute>
+                            <c:forEach var="m" begin="0" end="59">
+                                <option value="${m < 10 ? '0' : ''}${m}">${m < 10 ? '0' : ''}${m}</option>
+                            </c:forEach>
+                        </select>
+                    </div>
+                </div>
+                <div class="field">
+                    <c:set var="searchId" value="wizardRoomId"/>
+                    <c:set var="searchName" value="roomId"/>
+                    <c:set var="searchScope" value="rooms"/>
+                    <c:set var="searchBase" value="${ctx}/api/search"/>
+                    <c:set var="searchLabel"><fmt:message key="examSessions.wizardRoom"/></c:set>
+                    <c:set var="searchRequired" value="true"/>
+                    <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+                    <c:set var="searchValue" value="${page.form.roomId}"/>
+                    <c:set var="searchValueLabel" value="${page.selectedRoomLabel}"/>
+                    <c:set var="searchError" value="${page.errors.roomId}"/>
+                    <c:set var="searchHint" value=""/>
+                    <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                    <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                    <c:remove var="searchId"/>
+                    <c:remove var="searchName"/>
+                    <c:remove var="searchScope"/>
+                    <c:remove var="searchBase"/>
+                    <c:remove var="searchLabel"/>
+                    <c:remove var="searchRequired"/>
+                    <c:remove var="searchPlaceholder"/>
+                    <c:remove var="searchValue"/>
+                    <c:remove var="searchValueLabel"/>
+                    <c:remove var="searchError"/>
+                    <c:remove var="searchHint"/>
+                    <c:remove var="searchClearLabel"/>
+                </div>
                 <div class="form-actions span-2">
-                    <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=1">Back</a>
-                    <button class="btn" type="submit">Continue to candidates</button>
+                    <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=1"><fmt:message key="examSessions.wizardBack"/></a>
+                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueCandidates"/></button>
                 </div>
             </form>
         </c:when>
@@ -124,14 +211,13 @@
             <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="action" value="next3">
-                <p class="hint">Only eligible students are listed. Tick everyone who sits
-                this session, or nobody for a session without candidates yet.</p>
+                <p class="hint"><fmt:message key="examSessions.wizardCandidatesHint"/></p>
                 <c:if test="${not empty page.errors.candidates}">
                     <p class="field-error"><c:out value="${page.errors.candidates}"/></p>
                 </c:if>
                 <c:choose>
                     <c:when test="${empty page.options}">
-                        <p class="hint">No eligible student for this assessment.</p>
+                        <p class="hint"><fmt:message key="examSessions.wizardNoEligible"/></p>
                     </c:when>
                     <c:otherwise>
                         <ul class="checkbox-list">
@@ -148,8 +234,8 @@
                     </c:otherwise>
                 </c:choose>
                 <div class="form-actions">
-                    <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=2">Back</a>
-                    <button class="btn" type="submit">Continue to invigilators</button>
+                    <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=2"><fmt:message key="examSessions.wizardBack"/></a>
+                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueInvigilators"/></button>
                 </div>
             </form>
         </c:when>
@@ -159,7 +245,7 @@
             <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="action" value="next4">
-                <p class="hint">Only teachers can invigilate.</p>
+                <p class="hint"><fmt:message key="examSessions.wizardInvigilatorsHint"/></p>
                 <c:if test="${not empty page.errors.invigilators}">
                     <p class="field-error"><c:out value="${page.errors.invigilators}"/></p>
                 </c:if>
@@ -175,8 +261,8 @@
                     </c:forEach>
                 </ul>
                 <div class="form-actions">
-                    <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=3">Back</a>
-                    <button class="btn" type="submit">Continue to review</button>
+                    <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=3"><fmt:message key="examSessions.wizardBack"/></a>
+                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueReview"/></button>
                 </div>
             </form>
         </c:when>
@@ -189,16 +275,16 @@
                 </c:forEach>
             </ul>
             <div class="form-actions">
-                <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=4">Back</a>
+                <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=4"><fmt:message key="examSessions.wizardBack"/></a>
                 <form method="post" action="${ctx}/app/exam-sessions/schedule" class="inline">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="cancel">
-                    <button class="btn btn-ghost" type="submit">Discard</button>
+                    <button class="btn btn-ghost" type="submit"><fmt:message key="examSessions.wizardDiscard"/></button>
                 </form>
                 <form method="post" action="${ctx}/app/exam-sessions/schedule" class="inline">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="create">
-                    <button class="btn" type="submit">Schedule session</button>
+                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardSchedule"/></button>
                 </form>
             </div>
         </c:otherwise>
@@ -206,4 +292,320 @@
 </section>
 
 <%@ include file="/WEB-INF/views/components/filter-select.jspf" %>
+
+<script>
+(function () {
+    "use strict";
+
+    var form = document.querySelector("[data-wizard-slot]");
+
+    if (!form) {
+        return;
+    }
+
+    var picker = form.querySelector("[data-date-picker]");
+
+    if (!picker) {
+        return;
+    }
+
+    picker.hidden = false;
+
+    var dateText = picker.querySelector("#wizardDateText");
+    var openButton = picker.querySelector("[data-open-calendar]");
+    var clearButton = picker.querySelector("[data-clear-date]");
+    var popup = picker.querySelector("#wizardCalendar");
+    var monthLabel = picker.querySelector("[data-month-label]");
+    var grid = picker.querySelector("[data-cal-grid]");
+    var prevButton = picker.querySelector("[data-prev-month]");
+    var nextButton = picker.querySelector("[data-next-month]");
+    var startsAt = form.querySelector("#wizardStartsAt");
+    var endsAt = form.querySelector("#wizardEndsAt");
+    var startHour = form.querySelector("[data-start-hour]");
+    var startMinute = form.querySelector("[data-start-minute]");
+    var endHour = form.querySelector("[data-end-hour]");
+    var endMinute = form.querySelector("[data-end-minute]");
+    var lang = document.documentElement.lang || "fr";
+    var now = new Date();
+    var todayY = now.getUTCFullYear();
+    var todayM = now.getUTCMonth();
+    var todayD = now.getUTCDate();
+    var viewY = todayY;
+    var viewM = todayM;
+    var selected = null;
+
+    function pad(value) {
+        return (value < 10 ? "0" : "") + value;
+    }
+
+    function isoDay(year, month, day) {
+        return year + "-" + pad(month + 1) + "-" + pad(day);
+    }
+
+    function parseMoment(text) {
+        var match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/.exec(text || "");
+
+        if (!match) {
+            return null;
+        }
+
+        return {
+            date: match[1] + "-" + match[2] + "-" + match[3],
+            hour: match[4],
+            minute: match[5]
+        };
+    }
+
+    function setSelect(select, value) {
+        if (!select) {
+            return;
+        }
+
+        for (var i = 0; i < select.options.length; i++) {
+            if (select.options[i].value === value) {
+                select.selectedIndex = i;
+                return;
+            }
+        }
+    }
+
+    function syncHidden() {
+        if (!selected) {
+            startsAt.value = "";
+            endsAt.value = "";
+            return;
+        }
+
+        startsAt.value = selected + "T" + startHour.value + ":" + startMinute.value;
+        endsAt.value = selected + "T" + endHour.value + ":" + endMinute.value;
+    }
+
+    function fullDateLabel(iso) {
+        var parts = iso.split("-");
+        var date = new Date(Date.UTC(+parts[0], +parts[1] - 1, +parts[2]));
+
+        return new Intl.DateTimeFormat(lang, {
+            weekday: "long",
+            day: "numeric",
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC"
+        }).format(date);
+    }
+
+    function refreshText() {
+        if (selected) {
+            dateText.value = fullDateLabel(selected);
+            clearButton.hidden = false;
+        } else {
+            dateText.value = "";
+            clearButton.hidden = true;
+        }
+    }
+
+    function isDisabled(year, month, day) {
+        if (year < todayY
+                || (year === todayY && month < todayM)
+                || (year === todayY && month === todayM && day < todayD)) {
+            return true;
+        }
+
+        var weekday = new Date(Date.UTC(year, month, day)).getUTCDay();
+
+        return weekday === 0 || weekday === 6;
+    }
+
+    function render() {
+        monthLabel.textContent = new Intl.DateTimeFormat(lang, {
+            month: "long",
+            year: "numeric",
+            timeZone: "UTC"
+        }).format(new Date(Date.UTC(viewY, viewM, 1)));
+
+        prevButton.disabled = viewY < todayY
+            || (viewY === todayY && viewM <= todayM);
+
+        while (grid.firstChild) {
+            grid.removeChild(grid.firstChild);
+        }
+
+        var monday = new Date(Date.UTC(2026, 11, 14));
+
+        for (var d = 0; d < 7; d++) {
+            var head = document.createElement("span");
+            head.className = "cal-dow";
+            head.setAttribute("aria-hidden", "true");
+            head.textContent = new Intl.DateTimeFormat(lang, {
+                weekday: "short",
+                timeZone: "UTC"
+            }).format(new Date(monday.getTime() + d * 86400000));
+            grid.appendChild(head);
+        }
+
+        var first = (new Date(Date.UTC(viewY, viewM, 1)).getUTCDay() + 6) % 7;
+        var days = new Date(Date.UTC(viewY, viewM + 1, 0)).getUTCDate();
+
+        for (var blank = 0; blank < first; blank++) {
+            grid.appendChild(document.createElement("span"));
+        }
+
+        for (var day = 1; day <= days; day++) {
+            var button = document.createElement("button");
+            button.type = "button";
+            button.className = "cal-day";
+            button.textContent = String(day);
+            button.setAttribute("aria-label", fullDateLabel(isoDay(viewY, viewM, day)));
+
+            if (isDisabled(viewY, viewM, day)) {
+                button.disabled = true;
+            } else {
+                (function (picked) {
+                    button.addEventListener("click", function () {
+                        selected = picked;
+                        refreshText();
+                        syncHidden();
+                        close();
+                    });
+                })(isoDay(viewY, viewM, day));
+            }
+
+            if (selected === isoDay(viewY, viewM, day)) {
+                button.classList.add("selected");
+                button.setAttribute("aria-current", "date");
+            }
+
+            if (viewY === todayY && viewM === todayM && day === todayD) {
+                button.classList.add("today");
+            }
+
+            grid.appendChild(button);
+        }
+    }
+
+    function open() {
+        popup.hidden = false;
+        openButton.setAttribute("aria-expanded", "true");
+        render();
+    }
+
+    function close() {
+        popup.hidden = true;
+        openButton.setAttribute("aria-expanded", "false");
+    }
+
+    openButton.addEventListener("click", function () {
+        if (popup.hidden) {
+            open();
+        } else {
+            close();
+        }
+    });
+
+    clearButton.addEventListener("click", function () {
+        selected = null;
+        refreshText();
+        syncHidden();
+        dateText.focus();
+    });
+
+    prevButton.addEventListener("click", function () {
+        viewM -= 1;
+
+        if (viewM < 0) {
+            viewM = 11;
+            viewY -= 1;
+        }
+
+        render();
+    });
+
+    nextButton.addEventListener("click", function () {
+        viewM += 1;
+
+        if (viewM > 11) {
+            viewM = 0;
+            viewY += 1;
+        }
+
+        render();
+    });
+
+    [startHour, startMinute, endHour, endMinute].forEach(function (select) {
+        select.addEventListener("change", syncHidden);
+    });
+
+    document.addEventListener("click", function (event) {
+        if (!popup.hidden && !picker.contains(event.target)) {
+            close();
+        }
+    });
+
+    document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape" && !popup.hidden) {
+            close();
+            dateText.focus();
+        }
+    });
+
+    form.addEventListener("submit", function (event) {
+        if (startsAt.value && endsAt.value && endsAt.value <= startsAt.value) {
+            event.preventDefault();
+
+            var message = form.getAttribute("data-end-before-start") || "Invalid range.";
+            var error = form.querySelector("#wizardEndsAt-error");
+
+            if (!error) {
+                error = document.createElement("p");
+                error.className = "field-error";
+                error.id = "wizardEndsAt-error";
+                error.setAttribute("data-generated", "1");
+                endsAtFieldParent().appendChild(error);
+            }
+
+            error.textContent = message;
+            error.scrollIntoView();
+        }
+    });
+
+    function endsAtFieldParent() {
+        var endField = endHour;
+
+        while (endField && !endField.classList.contains("field")) {
+            endField = endField.parentNode;
+        }
+
+        return endField || form;
+    }
+
+    (function init() {
+        var start = parseMoment(startsAt.value);
+        var end = parseMoment(endsAt.value);
+
+        if (start) {
+            selected = start.date;
+            setSelect(startHour, start.hour);
+            setSelect(startMinute, start.minute);
+        } else {
+            setSelect(startHour, "09");
+            setSelect(startMinute, "00");
+        }
+
+        if (end) {
+            if (!selected) {
+                selected = end.date;
+            }
+
+            setSelect(endHour, end.hour);
+            setSelect(endMinute, end.minute);
+        } else {
+            setSelect(endHour, "11");
+            setSelect(endMinute, "00");
+        }
+
+        refreshText();
+        syncHidden();
+    })();
+})();
+</script>
+
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

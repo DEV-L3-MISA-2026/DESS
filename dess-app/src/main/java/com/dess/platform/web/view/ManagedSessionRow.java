@@ -24,8 +24,8 @@ public final class ManagedSessionRow
      * @param endsAt formatted UTC end
      * @param room room label
      * @param candidateCount linked candidates
-     * @param invigilators comma-separated invigilator ids
-     * @param createdBy the account that created the session
+     * @param invigilators comma-separated invigilator display names
+     * @param createdBy the account that created the session with its UTC moment
      * @param cancelledLabel who cancelled the session and when, empty when active
      * @param cancelled whether the session was cancelled
      */

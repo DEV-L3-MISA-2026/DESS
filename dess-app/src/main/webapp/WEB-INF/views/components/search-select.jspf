@@ -1,0 +1,284 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Search-as-you-type select, shared by every form that picks a catalogue
+     entry (courses today, rooms and assessments next). The page never
+     preloads the catalogue: each keystroke queries
+     `${searchBase}/${searchScope}?q=...&limit=...` and the element shows a
+     listbox with at most the requested rows. Choosing a row writes the
+     hidden input that the form posts; clearing empties both fields.
+     Contract: set these EL variables before including, then include once
+     per field (ids must stay unique on the page):
+       searchId          - DOM id base, e.g. "courseId"
+       searchName        - posted field name, e.g. "courseId"
+       searchScope       - suggestion scope, e.g. "courses"
+       searchBase        - suggestions base URL, e.g. "${ctx}/api/search"
+       searchLabel       - localized label text
+       searchRequired    - "true" when required, anything else when optional
+       searchPlaceholder - localized placeholder
+       searchValue       - selected id or ""
+       searchValueLabel  - selected label or ""
+       searchError       - field error or ""
+       searchHint        - optional hint text or ""
+       searchClearLabel  - localized "Clear selection"
+     Nothing is rendered when JavaScript is off except a note; the posted
+     value keeps the same name and format as the native select it replaces,
+     so server-side validation is unchanged. --%>
+<fmt:message key="searchSelect.searching" var="searchSearching"/>
+<fmt:message key="searchSelect.noMatch" var="searchNoMatch"/>
+<fmt:message key="searchSelect.typeMore" var="searchTypeMore"/>
+<fmt:message key="searchSelect.failed" var="searchFailed"/>
+<fmt:message key="searchSelect.noJs" var="searchNoJs"/>
+
+<div class="field search-select" data-search-select="${searchScope}"
+     data-search-base="<c:out value='${searchBase}'/>"
+     data-search-minlength="1" data-search-limit="20">
+    <label for="${searchId}-input"><c:out value="${searchLabel}"/><c:if test="${searchRequired == 'true'}"> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></c:if></label>
+    <div class="search-select-combo">
+        <input id="${searchId}-input" type="text" role="combobox"
+               aria-expanded="false" aria-autocomplete="list"
+               aria-controls="${searchId}-list"
+               autocomplete="off" placeholder="<c:out value='${searchPlaceholder}'/>"
+               value="<c:out value='${searchValueLabel}'/>"
+               data-search-text-searching="<c:out value='${searchSearching}'/>"
+               data-search-text-nomatch="<c:out value='${searchNoMatch}'/>"
+               data-search-text-typemore="<c:out value='${searchTypeMore}'/>"
+               data-search-text-failed="<c:out value='${searchFailed}'/>"
+               <c:if test="${not empty searchError}">aria-invalid="true" aria-describedby="${searchId}-error"</c:if>>
+        <button type="button" class="btn btn-ghost btn-sm" data-search-clear hidden
+                aria-label="<c:out value='${searchClearLabel}'/>">&times;</button>
+    </div>
+    <ul class="search-select-list" id="${searchId}-list" role="listbox"
+        aria-label="<c:out value='${searchLabel}'/>" hidden></ul>
+    <p class="hint" data-search-status role="status"></p>
+    <input type="hidden" name="${searchName}" value="<c:out value='${searchValue}'/>"
+           data-search-value>
+    <c:if test="${not empty searchHint}">
+        <p class="hint"><c:out value="${searchHint}"/></p>
+    </c:if>
+    <c:if test="${not empty searchError}">
+        <p class="field-error" id="${searchId}-error"><c:out value="${searchError}"/></p>
+    </c:if>
+    <noscript><p class="hint"><c:out value="${searchNoJs}"/></p></noscript>
+</div>
+<script>
+(function () {
+    "use strict";
+
+    function wire(root) {
+        if (!root || root.dataset.wired) {
+            return;
+        }
+
+        root.dataset.wired = "1";
+
+        var scope = root.getAttribute("data-search-select");
+        var base = root.getAttribute("data-search-base");
+        var input = root.querySelector('[role="combobox"]');
+        var list = root.querySelector('[role="listbox"]');
+        var value = root.querySelector('[data-search-value]');
+        var clear = root.querySelector('[data-search-clear]');
+        var status = root.querySelector('[data-search-status]');
+        var min = parseInt(root.getAttribute("data-search-minlength") || "1", 10) || 1;
+        var limit = parseInt(root.getAttribute("data-search-limit") || "20", 10) || 20;
+        var timer = null;
+        var current = null;
+        var rows = [];
+        var active = -1;
+
+        function syncClear() {
+            clear.hidden = !value.value;
+        }
+
+        function close() {
+            list.hidden = true;
+            list.innerHTML = "";
+            rows = [];
+            active = -1;
+            input.removeAttribute("aria-activedescendant");
+            input.setAttribute("aria-expanded", "false");
+        }
+
+        function announce(text) {
+            status.textContent = text || "";
+        }
+
+        function highlight() {
+            rows.forEach(function (row, index) {
+                if (index === active) {
+                    row.setAttribute("aria-selected", "true");
+                    input.setAttribute("aria-activedescendant", row.id);
+                    row.scrollIntoView({ block: "nearest" });
+                } else {
+                    row.removeAttribute("aria-selected");
+                }
+            });
+        }
+
+        function choose(row) {
+            if (!row) {
+                return;
+            }
+
+            value.value = row.getAttribute("data-search-id");
+            input.value = row.textContent;
+            syncClear();
+            close();
+            announce("");
+            input.focus();
+        }
+
+        function render(items) {
+            list.innerHTML = "";
+            rows = [];
+            active = -1;
+            input.removeAttribute("aria-activedescendant");
+
+            if (!items.length) {
+                var empty = document.createElement("li");
+                empty.className = "search-select-empty";
+                empty.textContent = input.getAttribute("data-search-text-nomatch");
+                empty.setAttribute("aria-disabled", "true");
+                list.appendChild(empty);
+            } else {
+                items.forEach(function (item, index) {
+                    var row = document.createElement("li");
+                    row.className = "search-select-option";
+                    row.id = input.id + "-opt-" + index;
+                    row.setAttribute("role", "option");
+                    row.setAttribute("data-search-id", item.id);
+                    row.textContent = item.label;
+                    row.addEventListener("mousedown", function (event) {
+                        event.preventDefault();
+                        choose(row);
+                    });
+                    list.appendChild(row);
+                    rows.push(row);
+                });
+            }
+
+            list.hidden = false;
+            input.setAttribute("aria-expanded", "true");
+        }
+
+        function search(text) {
+            if (current) {
+                current.abort();
+                current = null;
+            }
+
+            if (timer) {
+                clearTimeout(timer);
+                timer = null;
+            }
+
+            timer = setTimeout(function () {
+                if (!base || !scope) {
+                    return;
+                }
+
+                current = new AbortController();
+
+                announce(input.getAttribute("data-search-text-searching"));
+
+                fetch(base + "/" + scope + "?q=" + encodeURIComponent(text)
+                        + "&limit=" + limit,
+                        { headers: { "Accept": "application/json" },
+                          signal: current.signal })
+                    .then(function (response) {
+                        if (!response.ok) {
+                            throw new Error("search failed: " + response.status);
+                        }
+
+                        return response.json();
+                    })
+                    .then(function (items) {
+                        render(Array.isArray(items) ? items : []);
+                        announce("");
+                    })
+                    .catch(function (error) {
+                        if (error && error.name === "AbortError") {
+                            return;
+                        }
+
+                        close();
+                        announce(input.getAttribute("data-search-text-failed"));
+                    })
+                    .finally(function () {
+                        current = null;
+                    });
+            }, 200);
+        }
+
+        input.addEventListener("input", function () {
+            value.value = "";
+            syncClear();
+
+            var text = (input.value || "").trim();
+
+            if (text.length < min) {
+                close();
+                announce(input.getAttribute("data-search-text-typemore"));
+                return;
+            }
+
+            search(text);
+        });
+
+        input.addEventListener("keydown", function (event) {
+            if (list.hidden && (event.key === "ArrowDown" || event.key === "ArrowUp")) {
+                search((input.value || "").trim());
+                event.preventDefault();
+                return;
+            }
+
+            if (event.key === "ArrowDown") {
+                event.preventDefault();
+                active = Math.min(active + 1, rows.length - 1);
+                highlight();
+            } else if (event.key === "ArrowUp") {
+                event.preventDefault();
+                active = Math.max(active - 1, 0);
+                highlight();
+            } else if (event.key === "Enter") {
+                if (!list.hidden && rows[active]) {
+                    event.preventDefault();
+                    choose(rows[active]);
+                }
+            } else if (event.key === "Escape") {
+                close();
+                announce("");
+            }
+        });
+
+        input.addEventListener("blur", function () {
+            setTimeout(close, 150);
+        });
+
+        clear.addEventListener("click", function () {
+            value.value = "";
+            input.value = "";
+            syncClear();
+            close();
+            announce(input.getAttribute("data-search-text-typemore"));
+            input.focus();
+        });
+
+        document.addEventListener("click", function (event) {
+            if (!root.contains(event.target)) {
+                close();
+            }
+        });
+
+        syncClear();
+    }
+
+    function wireAll() {
+        document.querySelectorAll("[data-search-select]").forEach(wire);
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", wireAll);
+    } else {
+        wireAll();
+    }
+})();
+</script>

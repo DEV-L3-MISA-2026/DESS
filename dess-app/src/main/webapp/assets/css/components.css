@@ -666,6 +666,78 @@ hr {
     line-height: 1.45;
 }
 
+/* Search-select: the combobox input matches the shared text-control look
+   even though it is wrapped for the dropdown and the clear button. */
+.dess-content .search-select-combo > input {
+    display: block;
+    width: 100%;
+    min-height: var(--dess-control-height);
+    padding: 8px 10px;
+    border: var(--dess-border-width) solid var(--dess-border-control);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-surface);
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-body);
+    font-weight: 400;
+}
+
+.dess-content .search-select-combo > input:hover {
+    border-color: var(--dess-text-muted);
+}
+
+.dess-content .search-select-combo > input:focus-visible {
+    border-color: var(--dess-accent);
+    outline: none;
+    box-shadow: var(--dess-focus-ring);
+}
+
+.search-select {
+    position: relative;
+}
+
+.search-select-combo {
+    display: flex;
+    gap: var(--dess-space-2);
+    align-items: center;
+}
+
+.search-select-list {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 40;
+    margin: var(--dess-space-1) 0 0;
+    padding: var(--dess-space-1);
+    list-style: none;
+    background: var(--dess-surface);
+    border: var(--dess-border-width) solid var(--dess-border-control);
+    border-radius: var(--dess-radius-sm);
+    box-shadow: var(--dess-shadow-panel);
+    max-height: 240px;
+    overflow-y: auto;
+}
+
+.search-select-option {
+    padding: 8px 10px;
+    border-radius: var(--dess-radius-sm);
+    cursor: pointer;
+}
+
+.search-select-option:hover {
+    background: var(--dess-accent-soft);
+}
+
+.search-select-option[aria-selected="true"] {
+    background: var(--dess-accent-soft);
+    box-shadow: inset 3px 0 0 var(--dess-accent);
+}
+
+.search-select-empty {
+    padding: 8px 10px;
+    color: var(--dess-text-muted);
+}
+
 .dess-content label.checkbox {
     display: grid;
     grid-template-columns: auto minmax(0, 1fr);

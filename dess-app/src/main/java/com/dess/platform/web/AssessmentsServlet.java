@@ -482,18 +482,16 @@ public class AssessmentsServlet extends HttpServlet
     {
         List<Course> courses = courseService.list();
         Map<UUID, String> courseLabels = new LinkedHashMap<>();
-        List<Option> courseOptions = new ArrayList<>();
-        List<Option> courseFilterOptions = new ArrayList<>();
 
         for (Course course : courses)
         {
-            String label = courseLabel(course);
-            courseLabels.put(course.id(), label);
-            courseOptions.add(Option.of(course.id().toString(), label,
-                    course.id().toString().equals(form.get("courseId"))));
-            courseFilterOptions.add(Option.of(course.id().toString(), label,
-                    course.id().toString().equals(filterCourse)));
+            courseLabels.put(course.id(), courseLabel(course));
         }
+
+        boolean hasCourses = !courses.isEmpty();
+        String filterCourseLabel = labelFor(courseLabels, filterCourse);
+        String selectedCourseLabel = labelFor(courseLabels, form.get("courseId"));
+        String selectedEditCourseLabel = labelFor(courseLabels, editForm.get("courseId"));
 
         List<StudentGroup> groups = studentGroupService == null
                 ? List.of() : studentGroupService.listAll();
@@ -549,8 +547,9 @@ public class AssessmentsServlet extends HttpServlet
                         eligibilityHref(assessment.id(), filterType, filterCourse, filterGroup)))
                 .toList();
 
-        AssessmentsView view = new AssessmentsView(assessments, courseOptions,
-                courseFilterOptions, groupOptions, groupFilterOptions, filterType,
+        AssessmentsView view = new AssessmentsView(assessments, hasCourses,
+                filterCourseLabel, selectedCourseLabel, selectedEditCourseLabel,
+                groupOptions, groupFilterOptions, filterType,
                 filterCourse, filterGroup, form, errors,
                 editForm, editErrors,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
@@ -613,6 +612,23 @@ public class AssessmentsServlet extends HttpServlet
         catch (IllegalArgumentException exception)
         {
             return null;
+        }
+    }
+
+    private static String labelFor(Map<UUID, String> labels, String rawId)
+    {
+        if (rawId == null || rawId.isBlank())
+        {
+            return "";
+        }
+
+        try
+        {
+            return labels.getOrDefault(UUID.fromString(rawId.trim()), "");
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return "";
         }
     }
 

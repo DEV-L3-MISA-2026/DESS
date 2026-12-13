@@ -15,7 +15,7 @@ class ScheduleWizardViewTest
     void countLabelNamesTheStep()
     {
         ScheduleWizardView view = new ScheduleWizardView(3, "3. Candidates",
-                List.of(), Map.of(), Map.of(), List.of(), List.of());
+                List.of(), Map.of(), Map.of(), List.of(), List.of(), "", "");
 
         assertEquals("Step 3 of 5.", view.getCountLabel());
         assertEquals(3, view.getStep());
@@ -25,7 +25,7 @@ class ScheduleWizardViewTest
     void recapIsEmptyOnFirstStep()
     {
         ScheduleWizardView view = new ScheduleWizardView(1, "1. Assessment",
-                List.of(), Map.of(), Map.of(), List.of(), List.of());
+                List.of(), Map.of(), Map.of(), List.of(), List.of(), "", "");
 
         assertTrue(view.getRecap().isEmpty());
         assertTrue(view.getReview().isEmpty());
@@ -36,9 +36,9 @@ class ScheduleWizardViewTest
     {
         assertThrows(IllegalArgumentException.class,
                 () -> new ScheduleWizardView(0, "0. Nowhere",
-                        List.of(), Map.of(), Map.of(), List.of(), List.of()));
+                        List.of(), Map.of(), Map.of(), List.of(), List.of(), "", ""));
         assertThrows(IllegalArgumentException.class,
                 () -> new ScheduleWizardView(6, "6. Nowhere",
-                        List.of(), Map.of(), Map.of(), List.of(), List.of()));
+                        List.of(), Map.of(), Map.of(), List.of(), List.of(), "", ""));
     }
 }

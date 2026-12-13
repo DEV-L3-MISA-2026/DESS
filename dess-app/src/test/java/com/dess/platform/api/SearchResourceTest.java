@@ -1,0 +1,309 @@
+package com.dess.platform.api;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.CreateCourseCommand;
+import com.dess.academic.domain.Course;
+import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.CreateAssessmentCommand;
+import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.AssessmentType;
+import com.dess.platform.api.SearchResource.SearchOutcome;
+import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.Room;
+import com.dess.security.domain.RoleCatalog;
+import com.dess.security.domain.UserAccount;
+import com.dess.security.web.SessionUser;
+
+class SearchResourceTest
+{
+    private FakeCourseService courses;
+    private FakeAssessmentService assessments;
+    private FakeRoomService rooms;
+    private SearchResource resource;
+
+    @BeforeEach
+    void setUp()
+    {
+        courses = new FakeCourseService();
+        assessments = new FakeAssessmentService();
+        rooms = new FakeRoomService();
+        resource = new SearchResource(courses, assessments, rooms, null);
+    }
+
+    @Test
+    void emptyQueryReturnsNoRow()
+    {
+        SearchOutcome outcome = resource.searchCourses("   ", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertTrue(outcome.suggestions().isEmpty());
+    }
+
+    @Test
+    void matchesCodeAndTitleCaseInsensitively()
+    {
+        SearchOutcome outcome = resource.searchCourses("algo", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(2, outcome.suggestions().size());
+        assertEquals("CS101 - Algorithms", outcome.suggestions().get(0).label());
+    }
+
+    @Test
+    void limitIsCapped()
+    {
+        SearchOutcome outcome = resource.searchCourses("course", 500, professor());
+
+        assertEquals(200, outcome.status());
+        assertTrue(outcome.suggestions().size() <= SearchResource.MAX_LIMIT);
+    }
+
+    @Test
+    void limitBelowOneReturnsOneRow()
+    {
+        SearchOutcome outcome = resource.searchCourses("algo", 0, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(1, outcome.suggestions().size());
+    }
+
+    @Test
+    void academicReaderIsAcceptedForCourses()
+    {
+        SessionUser reader = SessionUser.from(new UserAccount("u-2", "reader",
+                "Reader", "hash", true,
+                Set.of(RoleCatalog.forModule("academic", false))));
+
+        assertEquals(200, resource.searchCourses("algo", 20, reader).status());
+    }
+
+    @Test
+    void accountWithoutReadPermissionIsRefused()
+    {
+        SessionUser guard = SessionUser.from(new UserAccount("u-3", "guard",
+                "Guard", "hash", true,
+                Set.of(RoleCatalog.forModule("security", false))));
+
+        SearchOutcome outcome = resource.searchCourses("algo", 20, guard);
+
+        assertEquals(403, outcome.status());
+        assertEquals("FORBIDDEN", outcome.error().code());
+    }
+
+    @Test
+    void missingSessionIsUnauthorized()
+    {
+        SearchOutcome outcome = resource.searchCourses("algo", 20, null);
+
+        assertEquals(401, outcome.status());
+        assertEquals("UNAUTHORIZED", outcome.error().code());
+    }
+
+    @Test
+    void assessmentsMatchTitleAndSkipInactive()
+    {
+        SearchOutcome outcome = resource.searchAssessments("algo", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(1, outcome.suggestions().size());
+        assertEquals("Examen Algorithmique", outcome.suggestions().get(0).label());
+    }
+
+    @Test
+    void assessmentsNeedAssessmentRead()
+    {
+        SessionUser academicOnly = SessionUser.from(new UserAccount("u-4", "acad",
+                "Acad", "hash", true,
+                Set.of(RoleCatalog.forModule("academic", false))));
+
+        assertEquals(403, resource.searchAssessments("algo", 20, academicOnly).status());
+    }
+
+    @Test
+    void roomsMatchCodeAndName()
+    {
+        SearchOutcome outcome = resource.searchRooms("exam", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(2, outcome.suggestions().size());
+        assertEquals("UA-EXAM-01 - Salle examen 01",
+                outcome.suggestions().get(0).label());
+    }
+
+    @Test
+    void roomsAcceptSchedulingRead()
+    {
+        SessionUser scheduler = SessionUser.from(new UserAccount("u-5", "sched",
+                "Sched", "hash", true,
+                Set.of(RoleCatalog.forModule("scheduling", false))));
+
+        assertEquals(200, resource.searchRooms("exam", 20, scheduler).status());
+    }
+
+    private static SessionUser professor()
+    {
+        return SessionUser.from(new UserAccount("u-1", "prof", "Prof",
+                "hash", true, Set.of(RoleCatalog.professor())));
+    }
+
+    private static final class FakeCourseService implements CourseService
+    {
+        private final List<Course> courses = new ArrayList<>(List.of(
+                new Course(UUID.randomUUID(), "CS101", "Algorithms", true,
+                        Instant.parse("2026-01-01T00:00:00Z")),
+                new Course(UUID.randomUUID(), "CS102", "Algorithmics Lab", true,
+                        Instant.parse("2026-01-01T00:00:00Z")),
+                new Course(UUID.randomUUID(), "MA201", "Linear Algebra", true,
+                        Instant.parse("2026-01-01T00:00:00Z"))));
+
+        FakeCourseService()
+        {
+            for (int index = 0; index < 60; index++)
+            {
+                courses.add(new Course(UUID.randomUUID(), "C" + index,
+                        "Extra course " + index, true,
+                        Instant.parse("2026-01-01T00:00:00Z")));
+            }
+        }
+
+        @Override
+        public Course create(CreateCourseCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Course get(UUID id)
+        {
+            return courses.stream().filter(course -> course.id().equals(id))
+                    .findFirst().orElseThrow();
+        }
+
+        @Override
+        public List<Course> list()
+        {
+            return courses;
+        }
+    }
+
+    private static final class FakeAssessmentService implements AssessmentService
+    {
+        private final List<Assessment> assessments = List.of(
+                Assessment.create(UUID.randomUUID(), "Examen Algorithmique",
+                        AssessmentType.EXAM, new BigDecimal("20"),
+                        120),
+                Assessment.create(UUID.randomUUID(), "Ancien partiel",
+                        AssessmentType.TEST, new BigDecimal("20"),
+                        90).deactivated());
+
+        @Override
+        public Assessment create(CreateAssessmentCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Assessment get(UUID id)
+        {
+            return assessments.stream().filter(a -> a.id().equals(id))
+                    .findFirst().orElseThrow();
+        }
+
+        @Override
+        public List<Assessment> list()
+        {
+            return assessments;
+        }
+
+        @Override
+        public List<Assessment> listByCourse(UUID courseId)
+        {
+            return assessments.stream()
+                    .filter(a -> a.courseId().equals(courseId)).toList();
+        }
+
+        @Override
+        public Assessment update(com.dess.assessment.application.UpdateAssessmentCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Assessment deactivate(UUID id)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Assessment reactivate(UUID id)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+    }
+
+    private static final class FakeRoomService implements RoomService
+    {
+        private final List<Room> rooms = List.of(
+                new Room(UUID.randomUUID(), "UA-EXAM-01", "Salle examen 01", 30),
+                new Room(UUID.randomUUID(), "UA-EXAM-02", "Salle examen 02", 30),
+                new Room(UUID.randomUUID(), "UA-SC101", "Salle Sciences 101", 120));
+
+        @Override
+        public Room create(String code, String name, int capacity)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Room update(UUID id, String name, int capacity)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Room deactivate(UUID id)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Room activate(UUID id)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Optional<Room> findById(UUID id)
+        {
+            return rooms.stream().filter(room -> room.id().equals(id)).findFirst();
+        }
+
+        @Override
+        public Optional<Room> findByCode(String code)
+        {
+            return rooms.stream().filter(room -> room.code().equals(code)).findFirst();
+        }
+
+        @Override
+        public List<Room> findAll()
+        {
+            return rooms;
+        }
+    }
+}

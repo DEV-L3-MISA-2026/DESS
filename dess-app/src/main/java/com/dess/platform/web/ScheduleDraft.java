@@ -1,12 +1,19 @@
 package com.dess.platform.web;
 
+import java.time.Clock;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+
+import com.dess.shared.i18n.Messages;
 
 /**
  * @brief Session-scoped draft of the step-by-step exam scheduling wizard.
@@ -23,6 +30,14 @@ public final class ScheduleDraft
     private String endsAt;
     private final Set<Long> candidateIds = new LinkedHashSet<>();
     private final Set<Long> invigilatorIds = new LinkedHashSet<>();
+    private Clock clock = Clock.systemUTC();
+
+    /** Test seam that pins "today" for the past-date rule. */
+    ScheduleDraft withClock(Clock clock)
+    {
+        this.clock = Objects.requireNonNull(clock, "clock is required");
+        return this;
+    }
 
     public String getAssessmentId()
     {
@@ -79,7 +94,7 @@ public final class ScheduleDraft
     {
         if (value == null || value.isBlank() || !knownIds.contains(value))
         {
-            errors.put("assessmentId", "Choose an assessment from the list.");
+            errors.put("assessmentId", Messages.get("examSessions.chooseAssessmentList"));
             return false;
         }
 
@@ -102,17 +117,25 @@ public final class ScheduleDraft
     {
         if (room == null || room.isBlank() || !knownRoomIds.contains(room))
         {
-            errors.put("roomId", "Choose a room from the list.");
+            errors.put("roomId", Messages.get("examSessions.chooseRoomList"));
         }
 
         LocalDateTime startTime = parseMoment(start, "startsAt",
-                "Enter the start date and time.", errors);
+                Messages.get("examSessions.startRequired"), errors);
         LocalDateTime endTime = parseMoment(end, "endsAt",
-                "Enter the end date and time.", errors);
+                Messages.get("examSessions.endRequired"), errors);
 
         if (startTime != null && endTime != null && !startTime.isBefore(endTime))
         {
-            errors.put("endsAt", "The end must be after the start.");
+            errors.put("endsAt", Messages.get("examSessions.endAfterStart"));
+        }
+
+        if (startTime != null && endTime != null && errors.isEmpty())
+        {
+            requireWeekday(startTime.toLocalDate(), "startsAt", errors);
+            requireWeekday(endTime.toLocalDate(), "endsAt", errors);
+            requireNotPast(startTime.toLocalDate(), "startsAt", errors);
+            requireNotPast(endTime.toLocalDate(), "endsAt", errors);
         }
 
         if (!errors.isEmpty())
@@ -141,8 +164,25 @@ public final class ScheduleDraft
         }
         catch (DateTimeParseException exception)
         {
-            errors.put(field, "Use the format yyyy-MM-ddTHH:mm.");
+            errors.put(field, Messages.get("examSessions.dateFormat"));
             return null;
+        }
+    }
+
+    private void requireWeekday(LocalDate day, String field, Map<String, String> errors)
+    {
+        if (day.getDayOfWeek() == DayOfWeek.SATURDAY
+                || day.getDayOfWeek() == DayOfWeek.SUNDAY)
+        {
+            errors.put(field, Messages.get("examSessions.weekendDate"));
+        }
+    }
+
+    private void requireNotPast(LocalDate day, String field, Map<String, String> errors)
+    {
+        if (day.isBefore(LocalDate.now(clock.withZone(ZoneOffset.UTC))))
+        {
+            errors.put(field, Messages.get("examSessions.pastDate"));
         }
     }
 
@@ -168,8 +208,8 @@ public final class ScheduleDraft
         {
             if (!eligibleIds.contains(personId))
             {
-                errors.put("candidates",
-                        "Person " + personId + " is not eligible for this assessment.");
+                errors.put("candidates", Messages.get("examSessions.personNotEligible",
+                        personId));
                 return false;
             }
         }
@@ -201,8 +241,8 @@ public final class ScheduleDraft
         {
             if (!teacherIds.contains(personId))
             {
-                errors.put("invigilators",
-                        "Person " + personId + " is not a teacher.");
+                errors.put("invigilators", Messages.get("examSessions.personNotTeacher",
+                        personId));
                 return false;
             }
         }
@@ -243,13 +283,13 @@ public final class ScheduleDraft
             }
             catch (NumberFormatException exception)
             {
-                errors.put(field, "Choose people from the list.");
+                errors.put(field, Messages.get("examSessions.choosePeopleList"));
                 return null;
             }
 
             if (!seen.add(personId))
             {
-                errors.put(field, "A person cannot appear twice.");
+                errors.put(field, Messages.get("examSessions.personDuplicate"));
                 return null;
             }
 

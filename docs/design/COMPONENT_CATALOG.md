@@ -105,6 +105,12 @@ Label, optional required indicator, input, hint, and field-level error. Use `.hi
 ### Select field
 Use for a bounded set of known choices. For large datasets, use searchable selection rather than a very long native select.
 
+### Search select
+A combobox that loads its options from the server as the user types (`GET /api/search/<scope>?q=...&limit=...`), implemented once in `WEB-INF/views/components/search-select.jspf` with page-scoped vanilla JavaScript. The page never preloads the catalogue: an empty query returns no row, results are capped, and choosing a row writes a hidden input that the form posts, so server-side validation is unchanged. States: typing hint, searching, no match, failure, and clear. Keyboard: arrows move, Enter chooses, Escape closes. Always pair the icon-free listbox with a visible label; never use the typed text as the only value.
+
+### Date picker
+Date first, times second. The exam scheduling wizard picks one UTC day in a month grid (past days and weekends disabled, today ringed, chosen day accented and bold), then the start and end times from labelled hour and minute selects. The visible controls write the canonical `yyyy-MM-ddTHH:mm` hidden inputs the server already validates, and the server re-checks the past, weekend and ordering rules. Native `datetime-local` inputs stay in a `noscript` block so the form still works without JavaScript.
+
 ### Date/time fields
 Use explicit labels and unambiguous date/time formats. State the timezone if the deployment context makes it necessary.
 

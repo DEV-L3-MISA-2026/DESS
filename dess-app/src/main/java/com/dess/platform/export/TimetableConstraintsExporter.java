@@ -56,6 +56,12 @@ public class TimetableConstraintsExporter
     private final AvailabilityService availability;
     private final Clock clock;
 
+    /** No-arg constructor required by CDI for client proxies. */
+    protected TimetableConstraintsExporter()
+    {
+        this(null, null, null, null, null, null);
+    }
+
     @Inject
     public TimetableConstraintsExporter(RoomService rooms, PeopleService people,
                                         StudentGroupService groups,

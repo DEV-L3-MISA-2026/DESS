@@ -1,0 +1,406 @@
+package com.dess.platform.api;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+import jakarta.enterprise.context.RequestScoped;
+import jakarta.inject.Inject;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpSession;
+import jakarta.ws.rs.DefaultValue;
+import jakarta.ws.rs.GET;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.QueryParam;
+import jakarta.ws.rs.core.CacheControl;
+import jakarta.ws.rs.core.Context;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
+import org.eclipse.microprofile.openapi.annotations.Operation;
+import org.eclipse.microprofile.openapi.annotations.media.Content;
+import org.eclipse.microprofile.openapi.annotations.media.Schema;
+import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
+import org.eclipse.microprofile.openapi.annotations.tags.Tag;
+
+import com.dess.academic.application.CourseService;
+import com.dess.academic.domain.Course;
+import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.domain.Assessment;
+import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.Room;
+import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.SessionUser;
+import com.dess.shared.ApiError;
+import com.dess.shared.i18n.Messages;
+
+/**
+ * @brief Suggestion lists for the reusable search-select form element.
+ *
+ * <p>A search-select shows nothing until the user types: the page never
+ * preloads the catalogue. Each keystroke queries one scope here and the
+ * element shows at most {@value #MAX_LIMIT} rows. Every scope is read-only
+ * and requires a read permission; suggestions carry no operational data
+ * beyond the id and the display label.</p>
+ */
+@Path("/search")
+@Tag(name = "Search", description = "Suggestions de saisie pour les listes de sélection")
+@RequestScoped
+@Produces(MediaType.APPLICATION_JSON)
+public class SearchResource
+{
+    /** Default row count, small enough for a dropdown. */
+    static final int DEFAULT_LIMIT = 20;
+
+    /** Upper bound that keeps one response small and predictable. */
+    static final int MAX_LIMIT = 50;
+
+    @Inject
+    private CourseService courseService;
+
+    @Inject
+    private AssessmentService assessmentService;
+
+    @Inject
+    private RoomService roomService;
+
+    @Context
+    private HttpServletRequest httpRequest;
+
+    /** No-arg constructor required by CDI and JAX-RS. */
+    public SearchResource()
+    {
+    }
+
+    /** Constructor for unit tests without a container. */
+    SearchResource(CourseService courseService, AssessmentService assessmentService,
+                   RoomService roomService, HttpServletRequest httpRequest)
+    {
+        this.courseService = courseService;
+        this.assessmentService = assessmentService;
+        this.roomService = roomService;
+        this.httpRequest = httpRequest;
+    }
+
+    /** One selectable suggestion: the posted id and its display label. */
+    @Schema(description = "Une suggestion sélectionnable : identifiant posté et libellé affiché")
+    public record Suggestion(
+            @Schema(description = "Identifiant posté par le formulaire", example = "00000000-0000-4000-8000-00000000e001")
+            String id,
+            @Schema(description = "Libellé affiché dans la liste", example = "CS101 - Algorithms")
+            String label)
+    {
+    }
+
+    /** Result of a suggestion search, before JAX-RS wrapping. */
+    record SearchOutcome(int status, List<Suggestion> suggestions, ApiError error)
+    {
+    }
+
+    /**
+     * @param query typed text, matched against the code and the title
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @return up to {@code limit} courses, empty when nothing was typed
+     */
+    @GET
+    @Path("/courses")
+    @Operation(
+        summary = "Suggest courses",
+        description = "Returns the courses whose code or title contains the typed text. "
+                + "An empty query returns no row so the page never preloads the catalogue."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Matching courses, at most the requested limit",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "No signed-in user",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "403",
+        description = "The account may neither read academic data nor assessments",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    public Response courses(@QueryParam("q") @DefaultValue("") String query,
+                            @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchCourses(query, limit, currentUser()));
+    }
+
+    /**
+     * @param query typed text, matched against the assessment title
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @return up to {@code limit} active assessments, empty when nothing was typed
+     */
+    @GET
+    @Path("/assessments")
+    @Operation(
+        summary = "Suggest assessments",
+        description = "Returns the active assessments whose title contains the typed text. "
+                + "An empty query returns no row so the page never preloads the catalogue."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Matching assessments, at most the requested limit",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "No signed-in user",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "403",
+        description = "The account may not read assessments",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    public Response assessments(@QueryParam("q") @DefaultValue("") String query,
+                                @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchAssessments(query, limit, currentUser()));
+    }
+
+    /**
+     * @param query typed text, matched against the code and the name
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @return up to {@code limit} rooms, empty when nothing was typed
+     */
+    @GET
+    @Path("/rooms")
+    @Operation(
+        summary = "Suggest rooms",
+        description = "Returns the rooms whose code or name contains the typed text. "
+                + "An empty query returns no row so the page never preloads the catalogue."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Matching rooms, at most the requested limit",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "No signed-in user",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "403",
+        description = "The account may neither read scheduling data nor assessments",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    public Response rooms(@QueryParam("q") @DefaultValue("") String query,
+                          @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchRooms(query, limit, currentUser()));
+    }
+
+    /**
+     * Runs the course search without touching JAX-RS, so unit tests cover
+     * the matching, the limit and the permission rules.
+     *
+     * @param query typed text, matched against the code and the title
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @param user signed-in user, or {@code null} without a session
+     * @return the status, the matches and the error when rejected
+     */
+    SearchOutcome searchCourses(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.ACADEMIC_READ, RoleCatalog.ASSESSMENT_READ);
+
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        String text = needle(query);
+
+        if (text == null)
+        {
+            return ok();
+        }
+
+        int capped = cap(limit);
+        List<Suggestion> matches = courseService.list().stream()
+                .filter(course -> contains(course.code(), text)
+                        || contains(course.title(), text))
+                .sorted(Comparator.comparing(Course::code, String.CASE_INSENSITIVE_ORDER))
+                .limit(capped)
+                .map(course -> new Suggestion(course.id().toString(), courseLabel(course)))
+                .toList();
+
+        return ok(matches);
+    }
+
+    /**
+     * Runs the assessment search without touching JAX-RS, so unit tests
+     * cover the matching, the limit and the permission rules.
+     *
+     * @param query typed text, matched against the assessment title
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @param user signed-in user, or {@code null} without a session
+     * @return the status, the matches and the error when rejected
+     */
+    SearchOutcome searchAssessments(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user, RoleCatalog.ASSESSMENT_READ);
+
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        String text = needle(query);
+
+        if (text == null)
+        {
+            return ok();
+        }
+
+        int capped = cap(limit);
+        List<Suggestion> matches = assessmentService.list().stream()
+                .filter(Assessment::active)
+                .filter(assessment -> contains(assessment.title(), text))
+                .limit(capped)
+                .map(assessment -> new Suggestion(assessment.id().toString(),
+                        assessment.title()))
+                .toList();
+
+        return ok(matches);
+    }
+
+    /**
+     * Runs the room search without touching JAX-RS, so unit tests cover the
+     * matching, the limit and the permission rules.
+     *
+     * @param query typed text, matched against the code and the name
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @param user signed-in user, or {@code null} without a session
+     * @return the status, the matches and the error when rejected
+     */
+    SearchOutcome searchRooms(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.SCHEDULING_READ, RoleCatalog.ASSESSMENT_READ);
+
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        String text = needle(query);
+
+        if (text == null)
+        {
+            return ok();
+        }
+
+        int capped = cap(limit);
+        List<Suggestion> matches = roomService.findAll().stream()
+                .filter(room -> contains(room.code(), text)
+                        || contains(room.name(), text))
+                .sorted(Comparator.comparing(Room::code, String.CASE_INSENSITIVE_ORDER))
+                .limit(capped)
+                .map(room -> new Suggestion(room.id().toString(),
+                        room.code() + " - " + room.name()))
+                .toList();
+
+        return ok(matches);
+    }
+
+    /**
+     * @param user signed-in user, or {@code null} without a session
+     * @param permissions accepted read permissions, at least one
+     * @return the rejection outcome, or {@code null} when allowed
+     */
+    private static SearchOutcome rejectUnless(SessionUser user, String... permissions)
+    {
+        if (user == null)
+        {
+            return new SearchOutcome(Response.Status.UNAUTHORIZED.getStatusCode(),
+                    List.of(), new ApiError("UNAUTHORIZED",
+                            Messages.get("login.required")));
+        }
+
+        for (String permission : permissions)
+        {
+            if (user.isPermitted(permission))
+            {
+                return null;
+            }
+        }
+
+        return new SearchOutcome(Response.Status.FORBIDDEN.getStatusCode(),
+                List.of(), new ApiError("FORBIDDEN",
+                        Messages.get("error.forbiddenAction")));
+    }
+
+    /**
+     * @param query raw typed text
+     * @return the trimmed needle, or {@code null} when nothing was typed
+     */
+    private static String needle(String query)
+    {
+        String text = query == null ? "" : query.trim();
+
+        return text.isEmpty() ? null : text;
+    }
+
+    private static int cap(int limit)
+    {
+        return Math.min(Math.max(limit, 1), MAX_LIMIT);
+    }
+
+    private static boolean contains(String value, String needle)
+    {
+        return value != null
+                && value.toLowerCase(Locale.ROOT).contains(needle.toLowerCase(Locale.ROOT));
+    }
+
+    private static SearchOutcome ok()
+    {
+        return new SearchOutcome(Response.Status.OK.getStatusCode(), List.of(), null);
+    }
+
+    private static SearchOutcome ok(List<Suggestion> matches)
+    {
+        return new SearchOutcome(Response.Status.OK.getStatusCode(), matches, null);
+    }
+
+    private static Response answer(SearchOutcome outcome)
+    {
+        if (outcome.status() != Response.Status.OK.getStatusCode())
+        {
+            return Response.status(outcome.status()).entity(outcome.error()).build();
+        }
+
+        CacheControl noStore = new CacheControl();
+        noStore.setNoStore(true);
+
+        return Response.ok(outcome.suggestions()).cacheControl(noStore).build();
+    }
+
+    private static String courseLabel(Course course)
+    {
+        String label = course.code() + " - " + course.title();
+
+        return course.active() ? label : label + " (inactive)";
+    }
+
+    private SessionUser currentUser()
+    {
+        if (httpRequest == null)
+        {
+            return null;
+        }
+
+        HttpSession session = httpRequest.getSession(false);
+
+        return session == null
+                ? null
+                : (SessionUser) session.getAttribute(SessionUser.SESSION_ATTRIBUTE);
+    }
+}

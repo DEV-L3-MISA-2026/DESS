@@ -16,6 +16,7 @@ import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
+import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.SeatingRow;
 import com.dess.platform.web.view.SeatingView;
@@ -42,6 +43,9 @@ public class SeatingServlet extends HttpServlet
 
     @Inject
     private RoomService roomService;
+
+    @Inject
+    private PeopleService peopleService;
 
     @Inject
     private AuthorizationService authorizationService;
@@ -148,12 +152,13 @@ public class SeatingServlet extends HttpServlet
 
         List<Option> candidates = session.candidatePersonIds().stream()
                 .map(personId -> Option.of(String.valueOf(personId),
-                        Messages.get("seating.candidate", personId),
+                        personName(personId),
                         String.valueOf(personId).equals(seatForm.get("personId"))))
                 .toList();
 
         List<SeatingRow> seats = examSessionService.seatingList(sessionId).stream()
-                .map(seat -> new SeatingRow(seat.seatNumber(), seat.personId()))
+                .map(seat -> new SeatingRow(seat.seatNumber(), seat.personId(),
+                        personName(seat.personId())))
                 .toList();
 
         SeatingView view = new SeatingView(sessionId.toString(), sessionLabel, candidates,
@@ -225,6 +230,18 @@ public class SeatingServlet extends HttpServlet
             errors.put(field, Messages.get("seating.enterSeatNumber"));
             return null;
         }
+    }
+
+    private String personName(long personId)
+    {
+        if (peopleService == null)
+        {
+            return Messages.get("seating.candidate", personId);
+        }
+        return peopleService.findById(personId)
+                .map(person -> person.firstName() + " " + person.lastName()
+                        + " (" + personId + ")")
+                .orElse(Messages.get("seating.candidate", personId));
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,

@@ -28,7 +28,8 @@ import org.eclipse.microprofile.openapi.annotations.tags.Tag;
     },
     tags = {
         @Tag(name = "Health", description = "Vérification de l'état de fonctionnement du serveur"),
-        @Tag(name = "Auth", description = "Authentification et gestion de session utilisateur")
+        @Tag(name = "Auth", description = "Authentification et gestion de session utilisateur"),
+        @Tag(name = "Search", description = "Suggestions de saisie pour les listes de sélection")
     }
 )
 @ApplicationPath("/api")
