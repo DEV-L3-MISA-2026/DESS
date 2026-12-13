@@ -1,69 +1,113 @@
 # DESS Page Specifications
 
-These are functional UI specifications for the first release. They define expected user-facing behavior, not database schemas or final backend contracts.
+This document defines user-facing behavior. It is not a database schema,
+server contract, or implementation inventory. Target behavior does not imply
+that a feature is already available. Current-boundary notes were carried
+forward from the previous version and were not independently verified during
+this design refactor.
 
-## 1. Overview dashboard
+## Specification coverage
+
+| Area | Specification depth |
+|---|---|
+| Overview | Defined at a high level |
+| Institution structure and setup | Detailed |
+| People | Outline; workflows need decisions |
+| Academic management | Outline; page-level behavior needs decisions |
+| Teaching schedule | Target behavior defined; current page is limited |
+| Assessments, exams, and eligibility | Mixed: current behavior and target gaps |
+| Results | Current workflow defined; future result states excluded |
+| Security | Outline |
+
+When a page is not specified, do not fill the gap with a familiar dashboard
+pattern. Record the decision needed and resolve it with the product owner.
+
+## 1. Overview
 
 ### Purpose
-Give staff a concise view of the current academic context and actions requiring attention.
 
-### Content
-- Current academic year/period.
-- Upcoming teaching sessions or examinations.
-- Pending tasks relevant to the current user's permissions.
-- Scheduling conflicts requiring attention.
-- Useful counts only when they help a decision.
+Give staff a clear view of the institution and academic work that needs
+attention.
 
-### Behavior
-- Each summary links to the corresponding filtered list.
-- Do not show fabricated metrics or placeholder charts in production.
-- Empty states explain when no upcoming events or pending actions exist.
+### Layout and content
 
-### Implementation status
-The page shows the counts the module services can provide and the next six
-active bookings, earliest first, with UTC times and the resources each booking
-reserves. The counts use linked summary tiles with a decorative icon; a
-permission-aware quick-actions panel links to the create forms the account may
-use. The current period, pending tasks and scheduling conflicts remain
-roadmap items: the academic module has no notion of a current period, and no
-task or conflict query exists. Do not fake those blocks.
+- Start with an institution banner showing the institution name and available
+  context. Keep it compact enough to leave room for useful analytics.
+- Use a collapsible sidebar: expanded with labels on wide screens, a compact
+  icon rail when collapsed, and an off-canvas drawer on phones. Keep the
+  show/hide control visible and accessible.
+- Follow with a row of useful service counts. Each card has an icon, a strong
+  count, a direct label, and a link when a relevant list exists.
+- Show period-over-period changes only when the data source has comparable
+  values. Label the comparison period; omit the delta when history is not
+  available.
+- Place analytical panels below the count row: a trend or distribution chart
+  beside an operational list or table when both fit. Stack them on narrow
+  screens and include text summaries for charts.
+- Keep the navigation rail light, with a blue active state and a clear
+  selected label.
+- Do not copy sample figures, billing tables, or contact details from the
+  reference. Do not show fabricated metrics or placeholder charts.
+
+### Data behavior
+
+- Show upcoming teaching or exam sessions, the current academic period,
+  pending actions, or conflict summaries only when DESS can supply that data.
+- Each real summary links to the relevant list or filter.
+- Explain when there are no upcoming events or pending actions.
+
+### Current boundary
+
+The previous document records available service counts and the next six active
+bookings with their time and reserved resources. It does not record a current
+period, task list, or conflict summary. Recheck this snapshot before treating
+it as current.
+
+The previous specification does not define historical snapshots for trends.
+Do not show percentage changes until comparable history is available.
 
 ## 2. Institution structure
 
 ### Purpose
-Show the institution's unit tree and let authorized users change its units.
 
-### Institution page (`/app/institution`)
-- Before setup: one button, "Set up the institution". Readers see one line saying
-  it is not set up.
-- After setup: the unit tree only. Each line shows the unit name and its type.
-- Selecting a unit opens a side panel: edit name, code, description and attribute
-  values, add a child unit, or delete the unit (refused while it has children).
-- "Add unit" adds a root unit. The type list only offers types the parent allows.
-- "Edit structure" opens the setup pages. "Reset institution" deletes the whole
-  configuration after a confirmation; the file is kept as `institution.xml.bak`.
-- No help paragraphs, no footer notes, no history.
+Help authorized staff understand and maintain the institution's unit tree.
 
-### Setup pages (`/app/institution/setup`)
-Three steps, used for the first setup and for "Edit structure":
+### Structure page
 
-1. Institution: name, code, description. On first setup only, an XML file can be
-   imported instead; every problem is listed and nothing is saved if one exists.
-   In edit mode the step offers "Download XML".
-2. Unit types: add or remove types (a type used by units cannot be removed), and
-   the attributes of each type (name, key, value type, required). A template can
-   fill the types and relations on first setup.
-3. Relations: one checkbox per parent and child type, never on the diagonal.
-   Ticking `A contains B` disables `B contains A`. A relation used by units stays
-   ticked and disabled. The final button saves the whole draft after full
-   validation; problems are listed on this step.
+- Before setup, explain that the institution is not configured and offer
+  setup to authorized users.
+- After setup, make the unit tree the primary content. Each unit identifies
+  its name and type.
+- Selecting a unit shows its details and available actions: edit fields, add
+  a child, or delete it when deletion is allowed.
+- Adding a root unit is distinct from adding a child. Offer only valid unit
+  types for the selected parent.
+- Confirm a reset and explain its effect.
+- Add help text only when it helps users complete or understand the task.
 
-Nothing is saved before the final button. The pages need `institution:write`.
+### Setup
+
+Use three steps for first setup and later structure changes:
+
+1. **Institution:** name, code, and description. First setup may import XML;
+   list all import problems and save nothing when validation fails. In edit
+   mode, offer XML export.
+2. **Unit types:** add or remove types, define their attributes, and prevent
+   removal of a type that is in use. A starter template may fill types and
+   relations during first setup.
+3. **Relations:** show permitted parent/child type pairs. Do not offer
+   self-relations or reverse pairs that create a cycle. Keep relations used by
+   existing units selected and explain why they cannot be removed.
+
+Keep the draft until final save. Validate the complete structure before
+persisting it and show problems on the relevant step. A failed save must leave
+the existing configuration intact.
 
 ## 3. People
 
 ### Purpose
-Find and manage students, professors, and staff.
+
+Help staff find and manage students, professors, and other staff.
 
 ### Main view
 - Search by name or institutional identifier.
@@ -72,28 +116,36 @@ Find and manage students, professors, and staff.
 - Table columns should include identifier, name, relevant academic/organizational context, and status.
 - Profile/detail page for a selected person.
 
-### Behavior
-- Make the distinction between a Person record and a login UserAccount clear.
-- Do not imply that every person has a login account.
-- Account management actions belong to authorized security workflows.
+### Current outline
 
-## 4. Academic
+- Support search by name or institutional identifier.
+- Show relevant academic or organizational context and status.
+- Make clear that a person record and a login account are different.
+- Keep account actions in the security workflow.
+
+### Decisions still needed
+
+Page-level flows, profile details, create/edit/deactivation behavior, filters,
+empty states, and validation outcomes are not specified here. Do not invent
+them.
+
+## 4. Academic management
 
 ### Purpose
-Manage academic periods, groups, courses, programs, program versions, and enrollments.
 
-### Main pages
-- Academic periods.
-- Student groups.
-- Courses.
-- Course offerings.
-- Academic programs and program versions.
-- Program enrollments.
+Manage academic periods, groups, courses, offerings, programs, program
+versions, and enrollments.
 
-### Behavior
-- Clearly distinguish a Course (catalog concept) from a CourseOffering (a course delivered in a particular academic context).
-- Show relationships and status without requiring users to infer them from IDs.
-- Avoid presenting future roadmap features as available in the MVP.
+### Current outline
+
+- Distinguish a Course, which describes a reusable subject, from a
+  CourseOffering, which describes that course delivered in an academic
+  context.
+- Show relationships and status in words; do not make users infer them from
+  identifiers.
+- Keep management pages table-first, with filters and summary cards only when
+  they support a real decision.
+- Do not present roadmap capabilities as available.
 
 ### Implementation status
 `/app/academic` lists periods, programs and courses, and each program links to
@@ -109,29 +161,27 @@ declared minimum and maximum. An administrator can add or remove a module and
 change the credit range. The academic service refuses a change that would move
 the total outside the declared range and the page shows the localized reason.
 
-## 5. Scheduling — teaching timetable
+### Decisions still needed
+
+Page-level content and workflows for periods, groups, courses, offerings,
+programs, versions, and enrollments need separate product decisions. Specify
+their empty, error, and success states before redesigning them.
+
+## 5. Teaching schedule
 
 ### Purpose
-Schedule regular teaching sessions and detect resource conflicts.
 
-### Main view
-- Weekly or daily calendar on desktop.
-- Group, teacher, and room perspectives.
-- Filters for academic period, course, group, teacher, and room as applicable.
-- List alternative on mobile.
+Schedule teaching sessions and detect room, teacher, and group conflicts.
 
-### Create/edit session
-Fields:
-- Course offering.
-- Group.
-- Teacher.
-- Room.
-- Date.
-- Start time.
-- End time.
+### Target behavior
 
-### Validation
-Check room, teacher, and group overlap. Explain each conflict clearly. A failed validation must not create a confirmed booking.
+- Offer group, teacher, and room perspectives where relevant.
+- Provide weekly or daily desktop views and a chronological list on phones.
+- Make the selected perspective, date range, and filters obvious.
+- Show the course offering, group, teacher, room, date, and time that apply.
+- Validate resource availability and time range before saving.
+- Explain each conflict and offer a correction path when one is clear.
+- Never show a failed or unvalidated booking as confirmed.
 
 ### Implementation status
 The rooms list shows each room with its next active bookings (time, course or
@@ -147,126 +197,102 @@ rooms, teachers and groups with their busy intervals for a future solver; the
 format is documented in `docs/timetable-constraints.md`. Exam sessions continue
 to reserve rooms through the scheduling service.
 
-## 6. Examinations
+## 6. Assessments and exam sessions
 
 ### Purpose
-Create assessments, manage exam sessions, and identify eligible candidates.
 
-### Main pages
-- Assessment list.
-- Assessment detail.
-- Exam session list/calendar.
-- Candidate/eligibility view.
+Define assessments, schedule exam sessions, and make candidate eligibility
+understandable.
 
-### Exam session
-Capture the assessment, date, start/end time, room, supervisors, and candidate scope as required by the domain model.
+### Assessment list
 
-### Behavior
-- Reuse the same scheduling concepts and conflict feedback used by teaching timetable.
-- Make candidate eligibility visible before finalizing the session.
-- Do not silently include ineligible candidates.
+- Show the course, optional group, assessment type, maximum score, duration,
+  and status.
+- Support the documented filters for type, course, and group. An unknown
+  filter must not silently behave as no filter.
+- Create and edit assessments in a clear form. Preserve entered values and
+  explain field errors after a failed submission.
+- Confirm deactivation and reactivation. Do not imply an assessment can be
+  deleted.
+- Keep existing results valid when an assessment is deactivated. Do not allow
+  the maximum score to be lowered below an existing result.
 
-### Implementation status
-Exam sessions persist and `/app/exam-sessions` can schedule, search, replace
-invigilators and cancel them. The schedule form offers the known assessment
-definitions and the list resolves each stored id to its title, marking an id
-with no definition as unknown. `/app/examinations` is a read-only session list
-with UTC times.
+### Exam sessions
 
-The assessment list is at `/app/assessments`. It lists each definition with
-its course, class group, type, maximum score, duration and status, and
-filters by type, course and class group through the URL
-(`?type=EXAM&course=<id>&group=<id>`), so reloading the URL
-restores the filters; an unknown filter value matches nothing, and a filtered
-empty list offers to clear the filters. There is no period filter: an
-assessment has no period link. Creation happens in a dialog opened by the
-Create assessment button, not in an inline form. The dialog offers an
-optional class group selection ("No class group" is the explicit empty
-choice, so creation works before any group exists); the edit dialog offers
-the same selection prefilled. An unknown group is a field error and the
-dialog reopens with the entered values. Each row offers Edit, in a
-prefilled dialog, plus Deactivate or Reactivate behind a confirmation
-dialog; an assessment is never deleted, deactivation keeps existing results
-and stops new ones, and the maximum score cannot be lowered below the
-highest existing result. A failed creation or edit returns HTTP 400 and
-reopens the dialog with the entered values and a field-error summary.
-Successful actions redirect back to the list, keeping the filters. Accounts
-with only the read permission see the list and the filters without the
-write buttons or the dialogs, and the server refuses their POST. Each row
-also links to the candidate/eligibility view,
-`/app/eligibility?assessment=<id>`, readable with `assessment:read`. It
-shows the assessment context, including its class group when one is named
-and whether each student is a current member of that group, and checks
-every student through the eligibility service. Group membership is shown
-as information only; it does not change the eligibility outcome. — the candidate source is all students, not a session
-candidate list, because sessions usually have no linked candidates yet.
-Eligible and ineligible students appear in separate tables with counts; an
-ineligible student carries the reason sentence from the single presenter,
-and no student is shown eligible unless the service declares it. An
-inactive assessment makes every student ineligible, with that reason shown.
-Prerequisites of the course are listed as information only; eligibility
-does not reject on them yet. With no students, the page explains to add
-students in People first. The assessment detail page and a session calendar
-remain roadmap items.
+- Identify the assessment, date, start and end time, room, supervisors, and
+  candidate scope.
+- Support scheduling, search, invigilator changes, and cancellation.
+- Show an unknown assessment reference clearly instead of presenting a
+  misleading title.
+- A session calendar and an assessment detail page remain unspecified.
+
+### Eligibility
+
+- Explain which assessment is being checked and show eligible and ineligible
+  students separately, with counts.
+- Use the eligibility decision as the source of the result. Show a reason for
+  each ineligible student.
+- When an assessment names a group, show membership as context; membership
+  does not itself change eligibility.
+- Course prerequisites are informational unless eligibility rules are
+  explicitly changed.
+- An inactive assessment makes all students ineligible. An empty student list
+  should explain where staff can add students.
+
+### Current boundary
+
+The previous document records eligibility over all students rather than a
+session-specific candidate list. The assessment detail page and session
+calendar are not available. Recheck these details against the approved release
+scope before implementation.
 
 ## 7. Results
 
 ### Purpose
-Record, validate, and consult assessment results.
 
-### Main view
-- Assessment and session context.
-- Candidate list.
-- Mark/result entry where permitted.
-- Draft/submitted/validated state as supported by backend workflow.
+Record, correct, and consult final assessment results.
 
-### Behavior
-- Clearly identify the assessment, course, period, and candidate.
-- Validate input on the server.
-- Make the difference between saving a draft and validating/publishing results explicit.
-- Do not introduce averages, weighting, ranking, or retake workflows unless they are explicitly included in the release scope.
+### Current workflow
 
-### Implementation status
-`/app/results` lists each exam session with the number of results recorded for
-its assessment, using `ResultService`. The page never shows a mark that was not
-stored.
+- The results list identifies each exam session and the number of recorded
+  results. Never show a mark that was not stored.
+- Bulk entry shows each session candidate, the maximum score, and any existing
+  result. Keep an ineligible candidate visible with the reason, but do not
+  offer an input for that candidate.
+- Show each row's save result or error beside that candidate. A rejected row
+  must not hide successful saves on other rows. Skip unchanged and unentered
+  values.
+- A result detail view is read-only and shows the assessment, candidate,
+  status, score, maximum, last editor, update time, and correction history.
 
-`/app/results/entry?sessionId=…` is the bulk entry page. It lists every
-candidate linked to the session, the assessment maximum score and the existing
-result if there is one. A candidate who is no longer eligible stays visible with
-the reason and has no inputs. The form saves all rows in one request; each row
-is saved on its own, so a rejected row keeps the rows already saved. Rows left
-as "Not entered" are skipped, unchanged rows are not sent again, and each row
-shows its outcome or error beside the candidate. Entry and correction require
-`assessment:write`, and a cancelled session cannot receive results.
+### Release boundary
 
-`/app/results/detail?id=…` shows one stored result read-only: the assessment,
-candidate, status, score and maximum, who entered it and when it was last
-updated, followed by the correction trail oldest first. The first previous
-value is the mark entered before any correction. Entry and correction remain on
-the session entry page; the detail page never edits.
-
-The model stores final results only: there is no draft, submitted or validated
-state to display. Those states, averages, weighting and ranking stay out of the
-release until they are explicitly added. A candidate-level result list has no
-page yet.
+The model stores final results only. Do not show draft, submitted, or validated
+states. A candidate-level result list, averages, weighting, ranking, and
+retakes are outside the specified release.
 
 ## 8. Security
 
 ### Purpose
-Manage login accounts, roles, and permissions.
 
-### Behavior
-- Separate person identity from login account.
-- Show role assignments and account status.
-- Never display password values or password hashes.
-- Enforce all authorization on the server.
-- Navigation visibility is only a usability aid, not a security boundary.
+Let administrators manage accounts, roles, and invitations without confusing
+accounts with person records.
 
-### Implementation status
-The page leads with the invitation workflow: an email address and a role produce a link the
-administrator copies and sends, because the application has no mail server. Accounts are listed
-with display name, username, roles and status. Invitations are listed with the invited address,
-role, inviter, dates, status, and copy and revoke actions. Creating an account with a password
-directly stays available in a collapsed secondary section. The public join page explains an
-expired, revoked or already used link instead of showing the form.
+### Current outline
+
+- Show account display name, username, roles, and status.
+- Lead with the invitation flow: an administrator enters an email and role,
+  then copies and sends the generated link because the application has no mail
+  server.
+- Show invitation address, role, inviter, dates, and status, with copy and
+  revoke actions.
+- Keep direct account creation secondary.
+- Explain an expired, revoked, or used invitation link instead of showing the
+  join form.
+- Do not expose passwords or password hashes.
+
+## Coverage gaps
+
+Authentication pages, person details and editing, and page-level academic
+workflows do not yet have complete specifications. Resolve their user-facing
+requirements before treating this document as complete application coverage.

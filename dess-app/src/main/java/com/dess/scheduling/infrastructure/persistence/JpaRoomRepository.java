@@ -55,7 +55,8 @@ public class JpaRoomRepository implements RoomRepository
     public List<Room> findAll()
     {
         return entityManager.createQuery("select r from RoomEntity r", RoomEntity.class)
-                .getResultStream().map(this::toDomain).toList();
+                .setHint("org.hibernate.cacheable", true)
+                .getResultList().stream().map(this::toDomain).toList();
     }
 
     private Room toDomain(RoomEntity entity)

@@ -11,6 +11,12 @@ public enum ConfigurationStatus
     NOT_INITIALIZED,
 
     /**
+     * A configuration file exists but could not be read or parsed. The application keeps
+     * running without institution data until an administrator fixes the file.
+     */
+    LOAD_FAILED,
+
+    /**
      * A valid configuration is loaded and ready to use.
      */
     READY

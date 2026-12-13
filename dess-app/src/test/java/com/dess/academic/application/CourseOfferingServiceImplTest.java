@@ -8,12 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.impl.CourseOfferingServiceImpl;
+import com.dess.academic.application.impl.TeachingAssignmentServiceImpl;
 import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
@@ -27,6 +29,7 @@ class CourseOfferingServiceImplTest
     private TeachingPathFakes.InMemoryPeriodRepository periods;
     private TeachingPathFakes.InMemoryStudentGroupLookup groups;
     private TeachingPathFakes.InMemoryCourseOfferingRepository offerings;
+    private TeachingPathFakes.InMemoryTeachingAssignmentRepository assignments;
     private StubGroupEnrollmentService enrollments;
     private CourseOfferingServiceImpl service;
 
@@ -42,9 +45,13 @@ class CourseOfferingServiceImplTest
         periods = new TeachingPathFakes.InMemoryPeriodRepository();
         groups = new TeachingPathFakes.InMemoryStudentGroupLookup();
         offerings = new TeachingPathFakes.InMemoryCourseOfferingRepository();
+        assignments = new TeachingPathFakes.InMemoryTeachingAssignmentRepository();
+        TeachingAssignmentServiceImpl assignmentService = new TeachingAssignmentServiceImpl(
+                assignments, offerings,
+                new TeachingPathFakes.FakeTeachingPeopleService(Set.of(7L), Set.of(7L)));
         enrollments = new StubGroupEnrollmentService();
         service = new CourseOfferingServiceImpl(offerings, courses, periods, groups,
-                enrollments);
+                assignmentService, enrollments);
 
         course = courses.save(Course.create("CS101", "Computer Science"));
         period = new AcademicPeriod(7L, "2026-2027", 1);
@@ -62,6 +69,26 @@ class CourseOfferingServiceImplTest
         assertEquals(offering, service.findById(offering.id()).orElseThrow());
         assertEquals(List.of(offering), service.findByPeriod(period.id()));
         assertEquals(course.id(), offering.courseId());
+    }
+
+    @Test
+    void createsAnOfferingWithItsTeacher()
+    {
+        CourseOffering offering = service.createWithTeacher(
+                new CreateCourseOfferingCommand(course.id(), period.id(),
+                        List.of(firstGroup.id())), 7L);
+
+        assertEquals(offering.id(),
+                assignments.findByOfferingAndTeacher(offering.id(), 7L).orElseThrow()
+                        .courseOfferingId());
+    }
+
+    @Test
+    void rejectsATeacherWhoDoesNotExist()
+    {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createWithTeacher(new CreateCourseOfferingCommand(course.id(),
+                        period.id(), List.of(firstGroup.id())), 99L));
     }
 
     @Test

@@ -6,6 +6,7 @@ import com.dess.institution.domain.AttributeValue;
 import com.dess.institution.domain.InstitutionConfig;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.domain.UnitTypeDefinition;
+import com.dess.shared.i18n.Messages;
 
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -98,9 +99,11 @@ public final class InstitutionView implements PageView
     private final boolean unitMissing;
     private final Map<String, String> form;
     private final String error;
+    private final String loadFailure;
 
     private InstitutionView(PageChrome chrome, boolean ready, boolean writable, String code, List<TreeRow> tree,
-                            Unit unit, Add add, boolean unitMissing, Map<String, String> form, String error)
+                            Unit unit, Add add, boolean unitMissing, Map<String, String> form, String error,
+                            String loadFailure)
     {
         this.chrome = chrome;
         this.ready = ready;
@@ -112,6 +115,7 @@ public final class InstitutionView implements PageView
         this.unitMissing = unitMissing;
         this.form = Map.copyOf(form);
         this.error = error;
+        this.loadFailure = loadFailure == null ? "" : loadFailure;
     }
 
     /**
@@ -122,12 +126,26 @@ public final class InstitutionView implements PageView
      */
     public static InstitutionView notReady(boolean writable)
     {
-        PageChrome chrome = PageChrome.builder("Institution", "Institution", "institution",
+        return notReady(writable, null);
+    }
+
+    /**
+     * Builds the page shown before the institution is set up or when its file cannot be read.
+     *
+     * @param writable    {@code true} when the user may set it up
+     * @param loadFailure reason the configuration could not be read, or {@code null}
+     * @return the page model
+     */
+    public static InstitutionView notReady(boolean writable, String loadFailure)
+    {
+        PageChrome chrome = PageChrome.builder(Messages.get("institution.page.title"), "Institution",
+                                               "institution",
                                                "/WEB-INF/views/institution/institution.jsp")
                                       .writable(writable)
                                       .build();
 
-        return new InstitutionView(chrome, false, writable, "", List.of(), null, null, false, Map.of(), null);
+        return new InstitutionView(chrome, false, writable, "", List.of(), null, null, false,
+                Map.of(), null, loadFailure);
     }
 
     /**
@@ -150,7 +168,8 @@ public final class InstitutionView implements PageView
 
         if (writable)
         {
-            builder.headerAction("Edit structure", "/app/institution/setup?restart=1");
+            builder.headerAction(Messages.get("institution.page.editStructure"),
+                    "/app/institution/setup?restart=1");
         }
 
         List<TreeRow> rows = new ArrayList<>();
@@ -166,7 +185,7 @@ public final class InstitutionView implements PageView
         Add add = writable && addParent != null ? add(config, addParent, form) : null;
 
         return new InstitutionView(builder.build(), true, writable, config.code(), rows, add == null ? unit : null,
-                                   add, selectedId != null && selected == null && add == null, form, error);
+                                   add, selectedId != null && selected == null && add == null, form, error, null);
     }
 
     private static void collect(InstitutionConfig config, OrganizationalUnit unit, int depth, String selectedId,
@@ -318,5 +337,13 @@ public final class InstitutionView implements PageView
     public String getError()
     {
         return error;
+    }
+
+    /**
+     * @return the reason the configuration file could not be read, or an empty string
+     */
+    public String getLoadFailure()
+    {
+        return loadFailure;
     }
 }

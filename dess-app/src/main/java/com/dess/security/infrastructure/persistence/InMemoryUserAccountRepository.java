@@ -6,7 +6,6 @@ import com.dess.security.domain.UserAccount;
 import com.dess.security.domain.UserAccountRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
-
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -34,13 +33,22 @@ public class InMemoryUserAccountRepository implements UserAccountRepository
      * @param adminPassword administrator password, or {@code null} to skip the account
      * @param professorPassword professor password, or {@code null} to skip the account
      */
-    public InMemoryUserAccountRepository(PasswordEncoder encoder, String adminPassword,
-                                         String professorPassword)
-    {
-        if (adminPassword != null && !adminPassword.isBlank())
-        {
-            save(new UserAccount("usr-admin", "admin", "System Administrator",
-                    encoder.encode(adminPassword), true, Set.of(RoleCatalog.admin())));
+    public InMemoryUserAccountRepository(
+        PasswordEncoder encoder,
+        String adminPassword,
+        String professorPassword
+    ) {
+        if (adminPassword != null && !adminPassword.isBlank()) {
+            save(
+                new UserAccount(
+                    "usr-admin",
+                    "admin",
+                    "System Administrator",
+                    encoder.encode(adminPassword),
+                    true,
+                    Set.of(RoleCatalog.admin())
+                )
+            );
         }
 
         if (professorPassword != null && !professorPassword.isBlank())
@@ -51,45 +59,35 @@ public class InMemoryUserAccountRepository implements UserAccountRepository
     }
 
     @Override
-    public Optional<UserAccount> findByUsername(String username)
-    {
-        if (username == null)
-        {
-            return Optional.empty();
-        }
-        return Optional.ofNullable(usersByUsername.get(normalize(username)));
+    public Optional<UserAccount> findByUsername(String username) {
+        return Optional.ofNullable(username)
+            .map(this::normalize)
+            .map(usersByUsername::get);
     }
 
     @Override
-    public List<UserAccount> findAll()
-    {
-        return usersByUsername.values().stream()
-                .sorted(Comparator.comparing(UserAccount::username))
-                .toList();
+    public List<UserAccount> findAll() {
+        return usersByUsername
+            .values()
+            .stream()
+            .sorted(Comparator.comparing(UserAccount::username))
+            .toList();
     }
 
     @Override
-    public void save(UserAccount account)
-    {
-        if (account == null || account.username() == null)
-        {
+    public void save(UserAccount account) {
+        if (account == null || account.username() == null) {
             return;
         }
         usersByUsername.put(normalize(account.username()), account);
     }
 
     @Override
-    public void delete(String id)
-    {
-        if (id == null)
-        {
-            return;
-        }
-        usersByUsername.values().removeIf(account -> id.equals(account.id()));
+    public void delete(String id) {
+        usersByUsername.values().removeIf(account -> account.id().equals(id));
     }
 
-    private static String normalize(String username)
-    {
+    private String normalize(String username) {
         return username.trim().toLowerCase();
     }
 }

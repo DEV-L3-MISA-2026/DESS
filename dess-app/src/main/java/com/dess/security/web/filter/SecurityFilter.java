@@ -57,7 +57,7 @@ public class SecurityFilter implements Filter
 
         // Les pages authentifiées ne doivent pas être récupérées depuis le cache du navigateur
         // après une déconnexion. Les ressources statiques conservent leur mise en cache normale.
-        if (!path.startsWith("/assets/") && !path.equals("/favicon.ico"))
+        if (!RequestPaths.isStaticAsset(path))
         {
             response.setHeader("Cache-Control", "no-store");
         }

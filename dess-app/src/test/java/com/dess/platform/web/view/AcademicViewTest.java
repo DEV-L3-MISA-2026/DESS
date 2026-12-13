@@ -49,7 +49,7 @@ class AcademicViewTest
         AcademicView view = new AcademicView(List.of(), List.of(), List.of(), false,
                 Map.of(), Map.of(), Map.of(), Map.of(), Map.of(), Map.of());
 
-        assertTrue(view.getPeriodsEmpty().getMessage().contains("year and term"));
+        assertTrue(view.getPeriodsEmpty().getMessage().contains("year, type and number"));
         assertTrue(view.getCoursesEmpty().getMessage().contains("first course"));
     }
 

@@ -8,11 +8,18 @@
 <c:choose>
 <c:when test="${not page.ready}">
     <c:choose>
+        <c:when test="${not empty page.loadFailure}">
+            <div class="flash error" role="alert">
+                <p><strong><fmt:message key="institution.page.loadFailureTitle"/></strong></p>
+                <p><c:out value="${page.loadFailure}"/></p>
+                <p><fmt:message key="institution.page.loadFailureHelp"/></p>
+            </div>
+        </c:when>
         <c:when test="${page.writable}">
-            <p><a class="btn" href="${ctx}/app/institution/setup?restart=1">Set up the institution</a></p>
+            <p><a class="btn" href="${ctx}/app/institution/setup?restart=1"><fmt:message key="institution.page.setUp"/></a></p>
         </c:when>
         <c:otherwise>
-            <p class="muted">The institution is not set up yet.</p>
+            <p class="muted"><fmt:message key="institution.page.notSetUp"/></p>
         </c:otherwise>
     </c:choose>
 </c:when>
@@ -21,14 +28,14 @@
 <div class="inst-layout${hasSide ? ' with-side' : ''}">
     <section class="panel" aria-labelledby="tree-title">
         <div class="panel-head">
-            <h2 class="section-title" id="tree-title">Units</h2>
+            <h2 class="section-title" id="tree-title"><fmt:message key="institution.page.units"/></h2>
             <c:if test="${page.writable}">
-                <a class="btn btn-sm btn-ghost" href="${ctx}/app/institution?add=root">Add unit</a>
+                <a class="btn btn-sm btn-ghost" href="${ctx}/app/institution?add=root"><fmt:message key="institution.page.addUnit"/></a>
             </c:if>
         </div>
         <c:choose>
             <c:when test="${empty page.tree}">
-                <p class="muted">No units yet.</p>
+                <p class="muted"><fmt:message key="institution.page.noUnits"/></p>
             </c:when>
             <c:otherwise>
                 <ul class="inst-tree">
@@ -57,34 +64,37 @@
             <c:when test="${not empty page.add}">
                 <div class="panel-head">
                     <h2 class="section-title" id="side-title">
-                        Add unit<c:if test="${not empty page.add.parentName()}"> under <c:out value="${page.add.parentName()}"/></c:if>
+                        <fmt:message key="institution.page.addUnit"/>
+                        <c:if test="${not empty page.add.parentName()}">
+                            <fmt:message key="institution.page.under"/> <c:out value="${page.add.parentName()}"/>
+                        </c:if>
                     </h2>
                 </div>
                 <c:choose>
                     <c:when test="${empty page.add.types()}">
-                        <p class="muted">No unit type can be placed here.</p>
+                        <p class="muted"><fmt:message key="institution.page.noTypeAvailable"/></p>
                     </c:when>
                     <c:otherwise>
                         <form method="post" action="${ctx}/app/institution" class="stack" id="add-form">
                             <input type="hidden" name="csrfToken" value="${csrfToken}">
                             <input type="hidden" name="action" value="addUnit">
                             <input type="hidden" name="parentId" value="<c:out value='${page.add.parentId()}'/>">
-                            <label for="add-type">Type
+                            <label for="add-type"><fmt:message key="institution.page.type"/>
                                 <select id="add-type" name="typeCode">
                                     <c:forEach var="option" items="${page.add.types()}">
                                         <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
                                     </c:forEach>
                                 </select>
                             </label>
-                            <label for="add-name">Name
+                            <label for="add-name"><fmt:message key="institution.page.name"/>
                                 <input id="add-name" name="name" required maxlength="120"
                                        value="<c:out value='${page.form.name}'/>">
                             </label>
-                            <label for="add-code">Code
+                            <label for="add-code"><fmt:message key="institution.page.code"/>
                                 <input id="add-code" name="code" required maxlength="64"
                                        pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*" value="<c:out value='${page.form.code}'/>">
                             </label>
-                            <label for="add-description">Description (optional)
+                            <label for="add-description"><fmt:message key="institution.page.description"/>
                                 <input id="add-description" name="description" maxlength="255"
                                        value="<c:out value='${page.form.description}'/>">
                             </label>
@@ -97,9 +107,9 @@
                                 </c:if>
                             </c:forEach>
                             <div class="form-actions">
-                                <button class="btn" type="submit">Add</button>
+                                <button class="btn" type="submit"><fmt:message key="institution.page.add"/></button>
                                 <a class="btn btn-ghost"
-                                   href="${ctx}/app/institution${empty page.add.parentId() ? '' : '?unit='}${fn:escapeXml(page.add.parentId())}">Cancel</a>
+                                   href="${ctx}/app/institution${empty page.add.parentId() ? '' : '?unit='}${fn:escapeXml(page.add.parentId())}"><fmt:message key="institution.page.cancel"/></a>
                             </div>
                         </form>
                         <script>
@@ -131,7 +141,7 @@
                 <c:set var="unit" value="${page.unit}"/>
                 <div class="panel-head">
                     <h2 class="section-title" id="side-title"><c:out value="${unit.name()}"/></h2>
-                    <a href="${ctx}/app/institution">Close</a>
+                    <a href="${ctx}/app/institution"><fmt:message key="institution.page.close"/></a>
                 </div>
                 <p class="muted inst-path"><c:out value="${unit.typeLabel()}"/> · <c:out value="${unit.path()}"/></p>
 
@@ -141,25 +151,25 @@
                             <input type="hidden" name="csrfToken" value="${csrfToken}">
                             <input type="hidden" name="action" value="updateUnit">
                             <input type="hidden" name="id" value="<c:out value='${unit.id()}'/>">
-                            <label for="unit-name">Name
+                            <label for="unit-name"><fmt:message key="institution.page.name"/>
                                 <input id="unit-name" name="name" required maxlength="120"
                                        value="<c:out value='${empty page.form.name ? unit.name() : page.form.name}'/>">
                             </label>
-                            <label for="unit-code">Code
+                            <label for="unit-code"><fmt:message key="institution.page.code"/>
                                 <input id="unit-code" name="code" required maxlength="64"
                                        pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*"
                                        value="<c:out value='${empty page.form.code ? unit.code() : page.form.code}'/>">
                             </label>
-                            <label for="unit-description">Description (optional)
+                            <label for="unit-description"><fmt:message key="institution.page.description"/>
                                 <input id="unit-description" name="description" maxlength="255"
                                        value="<c:out value='${empty page.form.description ? unit.description() : page.form.description}'/>">
                             </label>
                             <c:set var="fields" value="${unit.fields()}"/>
                             <%@ include file="/WEB-INF/views/institution/attribute-fields.jspf" %>
                             <div class="form-actions">
-                                <button class="btn" type="submit">Save</button>
+                                <button class="btn" type="submit"><fmt:message key="institution.page.save"/></button>
                                 <c:if test="${unit.canAddChild()}">
-                                    <a class="btn btn-ghost" href="${ctx}/app/institution?add=${fn:escapeXml(unit.id())}">Add child unit</a>
+                                    <a class="btn btn-ghost" href="${ctx}/app/institution?add=${fn:escapeXml(unit.id())}"><fmt:message key="institution.page.addChild"/></a>
                                 </c:if>
                             </div>
                         </form>
@@ -167,15 +177,16 @@
                         <div class="inst-delete">
                             <c:choose>
                                 <c:when test="${unit.hasChildren()}">
-                                    <p class="hint">Delete its child units first to delete this unit.</p>
+                                    <p class="hint"><fmt:message key="institution.page.deleteChildren"/></p>
                                 </c:when>
                                 <c:otherwise>
+                                    <c:set var="deleteConfirm"><fmt:message key="institution.page.deleteUnitConfirm"/></c:set>
                                     <form method="post" action="${ctx}/app/institution"
-                                          data-confirm="Delete <c:out value='${unit.name()}'/>?">
+                                          data-confirm="${fn:escapeXml(deleteConfirm)}">
                                         <input type="hidden" name="csrfToken" value="${csrfToken}">
                                         <input type="hidden" name="action" value="deleteUnit">
                                         <input type="hidden" name="id" value="<c:out value='${unit.id()}'/>">
-                                        <button class="btn btn-sm btn-danger" type="submit">Delete unit</button>
+                                        <button class="btn btn-sm btn-danger" type="submit"><fmt:message key="institution.page.deleteUnit"/></button>
                                     </form>
                                 </c:otherwise>
                             </c:choose>
@@ -183,10 +194,10 @@
                     </c:when>
                     <c:otherwise>
                         <dl class="inst-details">
-                            <dt>Code</dt>
+                            <dt><fmt:message key="institution.page.code"/></dt>
                             <dd class="mono"><c:out value="${unit.code()}"/></dd>
                             <c:if test="${not empty unit.description()}">
-                                <dt>Description</dt>
+                                <dt><fmt:message key="institution.page.descriptionLabel"/></dt>
                                 <dd><c:out value="${unit.description()}"/></dd>
                             </c:if>
                             <c:forEach var="field" items="${unit.fields()}">
@@ -199,8 +210,8 @@
             </c:when>
 
             <c:otherwise>
-                <h2 class="section-title" id="side-title">Unit not found</h2>
-                <p><a href="${ctx}/app/institution">Back to the tree</a></p>
+                <h2 class="section-title" id="side-title"><fmt:message key="institution.page.notFound"/></h2>
+                <p><a href="${ctx}/app/institution"><fmt:message key="institution.page.backToTree"/></a></p>
             </c:otherwise>
         </c:choose>
     </aside>
@@ -208,11 +219,12 @@
 </div>
 
 <c:if test="${page.writable}">
+    <c:set var="resetConfirm"><fmt:message key="institution.page.resetConfirm"/></c:set>
     <form method="post" action="${ctx}/app/institution" class="inst-reset"
-          data-confirm="Reset the institution? All unit types and units will be deleted.">
+          data-confirm="${fn:escapeXml(resetConfirm)}">
         <input type="hidden" name="csrfToken" value="${csrfToken}">
         <input type="hidden" name="action" value="reset">
-        <button class="btn btn-sm btn-danger" type="submit">Reset institution</button>
+        <button class="btn btn-sm btn-danger" type="submit"><fmt:message key="institution.page.reset"/></button>
     </form>
 </c:if>
 </c:otherwise>

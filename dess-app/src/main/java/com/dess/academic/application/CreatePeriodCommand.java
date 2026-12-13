@@ -1,17 +1,49 @@
 package com.dess.academic.application;
 
-/** Données de création d'une période académique. */
-public record CreatePeriodCommand(String academicYear, int term) {
-    public CreatePeriodCommand {
-        if (academicYear == null || !academicYear.matches("[0-9]{4}-[0-9]{4}")) {
-            throw new IllegalArgumentException("L'année universitaire doit être au format 2026-2027");
-        }
-        String[] years = academicYear.split("-");
-        if (Integer.parseInt(years[1]) != Integer.parseInt(years[0]) + 1) {
-            throw new IllegalArgumentException("L'année universitaire doit couvrir deux années consécutives");
-        }
-        if (term < 1 || term > 3) {
-            throw new IllegalArgumentException("Le trimestre doit être compris entre 1 et 3");
-        }
+import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.PeriodType;
+
+/**
+ * Données de création d'une période académique.
+ *
+ * @param academicYear academic year label
+ * @param term period number
+ * @param type period type
+ * @param periodCount number of periods in the year
+ * @param label optional custom label
+ */
+public record CreatePeriodCommand(String academicYear, int term, PeriodType type,
+                                  int periodCount, String label)
+{
+    public CreatePeriodCommand
+    {
+        AcademicPeriod period = new AcademicPeriod(null, academicYear, term, type,
+                periodCount, label);
+        academicYear = period.academicYear();
+        label = period.label();
+    }
+
+    /**
+     * Creates a period with the default count of its type.
+     *
+     * @param academicYear academic year
+     * @param term period number
+     * @param type period type
+     */
+    public CreatePeriodCommand(String academicYear, int term, PeriodType type)
+    {
+        this(academicYear, term, type,
+                type == null ? 0 : type.defaultPeriodCount(), null);
+    }
+
+    /**
+     * Creates a three-term period for callers that predate period types.
+     *
+     * @param academicYear academic year
+     * @param term period number
+     */
+    public CreatePeriodCommand(String academicYear, int term)
+    {
+        this(academicYear, term, PeriodType.TRIMESTER);
     }
 }

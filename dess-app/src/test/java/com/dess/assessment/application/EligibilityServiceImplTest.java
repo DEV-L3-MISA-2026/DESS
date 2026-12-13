@@ -253,6 +253,13 @@ new StubCourseOfferingService(List.of(offering(assessment.courseId(), GROUP_ID))
         }
 
         @Override
+        public CourseOffering createWithTeacher(CreateCourseOfferingCommand command,
+                                                long teacherPersonId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
         public Optional<CourseOffering> findById(UUID id)
         {
             return values.stream().filter(value -> value.id().equals(id)).findFirst();

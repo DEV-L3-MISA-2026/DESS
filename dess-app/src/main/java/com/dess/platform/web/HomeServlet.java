@@ -4,6 +4,7 @@ import com.dess.academic.application.CourseService;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.ProgramService;
 import com.dess.institution.application.ConfigurationStatus;
+import com.dess.institution.application.InstitutionInfo;
 import com.dess.institution.application.InstitutionService;
 import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.BookingRow;
@@ -103,8 +104,35 @@ public class HomeServlet extends HttpServlet
                 roomService.findAll().size(),
                 allBookings.size(),
                 userManagementService.findAll().size(),
-                upcoming);
+                upcoming,
+                institutionIdentity());
 
         Views.render(request, response, view);
+    }
+
+    /**
+     * Reads the stored institution identity for the overview banner.
+     *
+     * <p>The overview must still render when the configuration is missing or
+     * degraded, so a failed read hides the banner instead of the page.</p>
+     *
+     * @return identity, or {@code null} when no configuration is loaded
+     */
+    private DashboardView.Identity institutionIdentity()
+    {
+        if (institutionService.getStatus() != ConfigurationStatus.READY)
+        {
+            return null;
+        }
+
+        try
+        {
+            InstitutionInfo info = institutionService.getInfo();
+            return new DashboardView.Identity(info.name(), info.code(), info.description());
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
+        }
     }
 }

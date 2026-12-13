@@ -1,5 +1,6 @@
 package com.dess.academic.infrastructure;
 
+import jakarta.persistence.Cacheable;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
@@ -9,6 +10,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /** Entité JPA de la table student_group. */
+@Cacheable
 @Entity
 @Table(name = "student_group")
 public class StudentGroupEntity

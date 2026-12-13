@@ -3,21 +3,95 @@ package com.dess.academic.domain;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/** Période académique immuable. */
-public record AcademicPeriod(Long id, String academicYear, int term) {
+/**
+ * @brief Period of an academic year.
+ *
+ * <p>The type decides how many periods the year has. The term is the position
+ * of this period inside that year, starting at 1. A custom type also stores
+ * the chosen count; the other types always use the count of their type.</p>
+ *
+ * @param id period identifier, or {@code null} before persistence
+ * @param academicYear academic year label, for example {@code 2026-2027}
+ * @param term period number, starting at 1
+ * @param type period type
+ * @param periodCount number of periods in the year
+ * @param label optional custom label, used by custom and untyped periods
+ */
+public record AcademicPeriod(Long id, String academicYear, int term, PeriodType type,
+                             int periodCount, String label)
+{
     private static final Pattern YEAR_PATTERN = Pattern.compile("[0-9]{4}-[0-9]{4}");
+    private static final int MAX_LABEL_LENGTH = 100;
 
-    public AcademicPeriod {
+    public AcademicPeriod
+    {
         Objects.requireNonNull(academicYear, "academicYear");
-        if (!YEAR_PATTERN.matcher(academicYear).matches()) {
+        if (!YEAR_PATTERN.matcher(academicYear).matches())
+        {
             throw new IllegalArgumentException("L'année universitaire doit être au format 2026-2027");
         }
         String[] years = academicYear.split("-");
-        if (Integer.parseInt(years[1]) != Integer.parseInt(years[0]) + 1) {
+        if (Integer.parseInt(years[1]) != Integer.parseInt(years[0]) + 1)
+        {
             throw new IllegalArgumentException("L'année universitaire doit couvrir deux années consécutives");
         }
-        if (term < 1 || term > 3) {
-            throw new IllegalArgumentException("Le trimestre doit être compris entre 1 et 3");
+        Objects.requireNonNull(type, "type");
+
+        if (type.hasCustomPeriodCount())
+        {
+            if (periodCount < 1 || periodCount > PeriodType.MAX_PERIOD_COUNT)
+            {
+                throw new IllegalArgumentException("Le nombre de périodes doit être compris entre 1 et "
+                        + PeriodType.MAX_PERIOD_COUNT);
+            }
         }
+        else if (periodCount != type.periodCount())
+        {
+            throw new IllegalArgumentException("Le type " + type.name()
+                    + " impose " + type.periodCount() + " période(s)");
+        }
+
+        if (term < 1 || term > periodCount)
+        {
+            throw new IllegalArgumentException("Le numéro de période doit être compris entre 1 et "
+                    + periodCount);
+        }
+
+        label = label == null ? null : label.trim();
+        if (label != null && label.isEmpty())
+        {
+            label = null;
+        }
+        if (label != null && label.length() > MAX_LABEL_LENGTH)
+        {
+            throw new IllegalArgumentException("Le nom de la période ne doit pas dépasser "
+                    + MAX_LABEL_LENGTH + " caractères");
+        }
+    }
+
+    /**
+     * Builds a period with the default count of its type.
+     *
+     * @param id period identifier, or {@code null}
+     * @param academicYear academic year label
+     * @param term period number
+     * @param type period type
+     */
+    public AcademicPeriod(Long id, String academicYear, int term, PeriodType type)
+    {
+        this(id, academicYear, term, type, type.defaultPeriodCount(), null);
+    }
+
+    /**
+     * Keeps the historical three-term behaviour for callers that do not know
+     * the type yet, such as old tests and the legacy repository.
+     *
+     * @param id period id
+     * @param academicYear academic year
+     * @param term period number
+     */
+    public AcademicPeriod(Long id, String academicYear, int term)
+    {
+        this(id, academicYear, term, PeriodType.TRIMESTER);
     }
 }

@@ -8,15 +8,31 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><c:out value="${pageTitle}"/> · DESS</title>
-    <link rel="icon" href="${ctx}/favicon.ico" sizes="any">
-    <link rel="icon" type="image/png" href="${ctx}/assets/img/app-icon-192.png">
-    <link rel="apple-touch-icon" href="${ctx}/assets/img/app-icon-192.png">
-    <script>document.documentElement.classList.add('js');</script>
-    <link rel="stylesheet" href="${ctx}/assets/css/tokens.css">
-    <link rel="stylesheet" href="${ctx}/assets/css/layout.css">
-    <link rel="stylesheet" href="${ctx}/assets/css/components.css">
-    <link rel="stylesheet" href="${ctx}/assets/css/pages.css">
-    <script src="${ctx}/assets/js/shell.js" defer></script>
+    <link rel="icon" href="${ctx}/favicon.ico?v=${applicationScope.assetVersion}" sizes="any">
+    <link rel="icon" type="image/png" href="${ctx}/assets/img/app-icon-192.png?v=${applicationScope.assetVersion}">
+    <link rel="apple-touch-icon" href="${ctx}/assets/img/app-icon-192.png?v=${applicationScope.assetVersion}">
+    <script>
+        (function () {
+            document.documentElement.classList.add('js');
+
+            // Restore the compact rail before the first paint, so the sidebar
+            // does not jump from expanded to compact after the page appears.
+            try {
+                if (window.matchMedia('(min-width: 768px)').matches
+                        && window.localStorage.getItem('dess.nav.rail') === 'true') {
+                    document.documentElement.setAttribute('data-nav-rail', '');
+                }
+            } catch (error) {
+                // Private mode or blocked storage: keep the sidebar expanded.
+            }
+        })();
+    </script>
+    <link rel="stylesheet" href="${ctx}/assets/css/tokens.css?v=${applicationScope.assetVersion}">
+    <link rel="stylesheet" href="${ctx}/assets/css/layout.css?v=${applicationScope.assetVersion}">
+    <link rel="stylesheet" href="${ctx}/assets/css/components.css?v=${applicationScope.assetVersion}">
+    <link rel="stylesheet" href="${ctx}/assets/css/pages.css?v=${applicationScope.assetVersion}">
+    <script src="${ctx}/assets/js/shell.js?v=${applicationScope.assetVersion}" defer></script>
+    <script src="${ctx}/assets/js/forms.js?v=${applicationScope.assetVersion}" defer></script>
 </head>
 <body>
 <a class="dess-skip-link" href="#main-content"><fmt:message key="shell.skipToContent"/></a>

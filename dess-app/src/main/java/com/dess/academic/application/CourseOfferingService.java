@@ -26,6 +26,18 @@ public interface CourseOfferingService
     CourseOffering create(CreateCourseOfferingCommand command);
 
     /**
+     * @brief Creates an offering and assigns its first teacher in one transaction.
+     *
+     * <p>A course delivered to a group always has at least one teacher. If the
+     * assignment fails, the whole operation is rolled back.</p>
+     *
+     * @param command course, period and group ids
+     * @param teacherPersonId numeric Person id of a professor
+     * @return the persisted offering
+     */
+    CourseOffering createWithTeacher(CreateCourseOfferingCommand command, long teacherPersonId);
+
+    /**
      * @param id offering id
      * @return the stored offering, or an empty result
      */

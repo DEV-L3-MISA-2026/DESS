@@ -294,10 +294,10 @@ class MvpJourneyIntegrationTest
                     new JpaBookingSlotRepository(entityManager), roomRepository);
             coursePrerequisites = new CoursePrerequisiteServiceImpl(
                     new JpaCoursePrerequisiteRepository(entityManager), courseRepository);
-            offerings = new CourseOfferingServiceImpl(offeringRepository, courseRepository,
-                    periodRepository, studentGroups, groupEnrollments);
             assignments = new TeachingAssignmentServiceImpl(assignmentRepository,
                     offeringRepository, people);
+            offerings = new CourseOfferingServiceImpl(offeringRepository, courseRepository,
+                    periodRepository, studentGroups, assignments, groupEnrollments);
             sessions = new TeachingSessionServiceImpl(
                     new JpaTeachingSessionRepository(entityManager), offeringRepository,
                     assignmentRepository, studentGroups, bookings, rooms);

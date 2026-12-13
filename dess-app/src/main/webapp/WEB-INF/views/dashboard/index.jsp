@@ -1,7 +1,32 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
+
+<c:if test="${not empty page.institution}">
+    <c:set var="institutionInitial"
+           value="${fn:toUpperCase(fn:substring(page.institution.name, 0, 1))}"/>
+    <section class="dess-banner ${empty page.institution.code ? 'is-single' : ''}"
+             aria-labelledby="institution-name">
+        <div class="dess-banner-identity">
+            <span class="dess-banner-mark" aria-hidden="true"><c:out value="${institutionInitial}"/></span>
+            <div class="dess-banner-copy">
+                <p class="dess-banner-eyebrow"><fmt:message key="overview.institutionEyebrow"/></p>
+                <h2 class="dess-banner-title" id="institution-name"><c:out value="${page.institution.name}"/></h2>
+                <c:if test="${not empty page.institution.description}">
+                    <p class="dess-banner-note"><c:out value="${page.institution.description}"/></p>
+                </c:if>
+            </div>
+        </div>
+        <c:if test="${not empty page.institution.code}">
+            <div class="dess-banner-context">
+                <p><fmt:message key="overview.institutionCode"/>
+                    <strong><c:out value="${page.institution.code}"/></strong></p>
+            </div>
+        </c:if>
+    </section>
+</c:if>
 
 <fmt:message key="overview.upcomingBookingsLabel" var="bookingsLabel"/>
 <fmt:message key="overview.shortcuts" var="shortcutsLabel"/>
@@ -19,6 +44,11 @@
         <c:forEach var="card" items="${page.stats}">
             <li class="stat-card">
                 <a class="stat-link" href="${ctx}${card.href}">
+                    <span class="stat-copy">
+                        <span class="stat-value"><c:out value="${card.value}"/></span>
+                        <span class="stat-label"><c:out value="${card.label}"/></span>
+                        <span class="stat-note"><c:out value="${card.note}"/></span>
+                    </span>
                     <span class="stat-icon" aria-hidden="true">
                         <c:choose>
                             <c:when test="${card.icon == 'students'}">
@@ -84,11 +114,6 @@
                                 </svg>
                             </c:otherwise>
                         </c:choose>
-                    </span>
-                    <span class="stat-copy">
-                        <span class="stat-label"><c:out value="${card.label}"/></span>
-                        <span class="stat-value"><c:out value="${card.value}"/></span>
-                        <span class="stat-note"><c:out value="${card.note}"/></span>
                     </span>
                 </a>
             </li>

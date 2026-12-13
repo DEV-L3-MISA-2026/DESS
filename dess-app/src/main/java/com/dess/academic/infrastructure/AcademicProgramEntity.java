@@ -3,6 +3,7 @@ package com.dess.academic.infrastructure;
 import jakarta.persistence.*;
 
 /** Entité JPA de academic_program. */
+@Cacheable
 @Entity
 @Table(name = "academic_program")
 public class AcademicProgramEntity {

@@ -452,7 +452,7 @@
         for (var day = 1; day <= days; day++) {
             var button = document.createElement("button");
             button.type = "button";
-            button.className = "cal-day";
+            button.className = "dp-day";
             button.textContent = String(day);
             button.setAttribute("aria-label", fullDateLabel(isoDay(viewY, viewM, day)));
 

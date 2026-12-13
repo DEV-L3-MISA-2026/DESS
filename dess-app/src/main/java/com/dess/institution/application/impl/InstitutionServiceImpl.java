@@ -21,6 +21,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -52,9 +53,20 @@ public final class InstitutionServiceImpl implements InstitutionService
     @Override
     public ConfigurationStatus getStatus()
     {
+        if (holder.loadFailure().isPresent())
+        {
+            return ConfigurationStatus.LOAD_FAILED;
+        }
+
         return holder.isInitialized()
             ? ConfigurationStatus.READY
             : ConfigurationStatus.NOT_INITIALIZED;
+    }
+
+    @Override
+    public Optional<String> getLoadFailure()
+    {
+        return holder.loadFailure();
     }
 
     @Override

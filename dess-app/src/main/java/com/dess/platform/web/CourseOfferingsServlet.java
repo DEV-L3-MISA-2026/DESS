@@ -2,18 +2,11 @@ package com.dess.platform.web;
 
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
-import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.TeachingSessionService;
-import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
-import com.dess.academic.domain.TeachingSession;
 import com.dess.scheduling.application.RoomService;
-import com.dess.scheduling.domain.Room;
 import com.dess.platform.web.view.CourseOfferingDetailView;
-import com.dess.platform.web.view.CourseOfferingRow;
-import com.dess.platform.web.view.OfferingsView;
-import com.dess.platform.web.view.PageView;
 import com.dess.platform.web.view.TeachingSessionRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
@@ -26,16 +19,16 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Course offerings page: list offerings and create new ones.
+ * Course offering detail: one course, its groups and its teaching sessions.
  *
- * <p>Teachers may read only.</p>
+ * <p>The offering list lives with the group program page. This servlet only keeps the
+ * detail view that the group program links to. Teachers may read only.</p>
  */
 @WebServlet("/app/academic/offerings")
 public class CourseOfferingsServlet extends HttpServlet
@@ -45,9 +38,6 @@ public class CourseOfferingsServlet extends HttpServlet
 
     @Inject
     private CourseService courseService;
-
-    @Inject
-    private PeriodService periodService;
 
     @Inject
     private TeachingSessionService sessionService;
@@ -77,45 +67,8 @@ public class CourseOfferingsServlet extends HttpServlet
         }
         else
         {
-            renderList(request, response);
+            Web.redirect(request, response, "/app/academic/groups?action=offers");
         }
-    }
-
-    @Override
-    protected void doPost(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException
-    {
-        request.setCharacterEncoding("UTF-8");
-
-        if (!Web.requirePermission(request, response, authorizationService,
-                RoleCatalog.ACADEMIC_WRITE))
-        {
-            return;
-        }
-
-        String action = Web.param(request, "action");
-
-        switch (action)
-        {
-            case "createOffering" -> createOffering(request, response);
-            default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "Unknown action.");
-        }
-    }
-
-    private void renderList(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException
-    {
-        List<CourseOfferingRow> offerings = loadOfferings();
-        boolean canWrite = Web.canWrite(request, authorizationService,
-                RoleCatalog.ACADEMIC_WRITE);
-
-        OfferingsView view = new OfferingsView(
-                offerings, canWrite,
-                Web.form(), Web.errors()
-        );
-
-        Views.render(request, response, view);
     }
 
     private void renderDetail(HttpServletRequest request, HttpServletResponse response)
@@ -175,111 +128,6 @@ public class CourseOfferingsServlet extends HttpServlet
         );
 
         Views.render(request, response, view);
-    }
-
-    private void createOffering(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException
-    {
-        Map<String, String> form = Web.form(request, "courseId", "periodId", "groupIds");
-        Map<String, String> errors = Web.errors();
-
-        UUID courseId;
-        long periodId;
-        List<UUID> groupIds = new ArrayList<>();
-
-        try
-        {
-            courseId = UUID.fromString(form.get("courseId"));
-            periodId = Long.parseLong(form.get("periodId"));
-        }
-        catch (IllegalArgumentException exception)
-        {
-            errors.put("form", "Invalid course id or period.");
-            renderError(request, response, form, errors);
-            return;
-        }
-
-        String[] groupIdArray = form.get("groupIds").split(",");
-        for (String gid : groupIdArray)
-        {
-            gid = gid.trim();
-            if (!gid.isBlank())
-            {
-                try
-                {
-                    groupIds.add(UUID.fromString(gid));
-                }
-                catch (IllegalArgumentException exception)
-                {
-                    errors.put("groupIds", "Invalid group id: " + gid);
-                    renderError(request, response, form, errors);
-                    return;
-                }
-            }
-        }
-
-        if (groupIds.isEmpty())
-        {
-            errors.put("groupIds", "At least one group is required.");
-            renderError(request, response, form, errors);
-            return;
-        }
-
-        try
-        {
-            CourseOffering offering = offeringService.create(
-                    new com.dess.academic.application.CreateCourseOfferingCommand(
-                            courseId, periodId, groupIds));
-            Web.flash(request, "success", "Course offering was created.");
-            Web.redirect(request, response, "/app/academic/offerings?action=detail&offeringId="
-                    + offering.id());
-        }
-        catch (IllegalArgumentException exception)
-        {
-            errors.put("form", ErrorMessages.of(exception));
-            renderError(request, response, form, errors);
-        }
-    }
-
-    private void renderError(HttpServletRequest request, HttpServletResponse response,
-                             Map<String, String> form, Map<String, String> errors)
-            throws ServletException, IOException
-    {
-        response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-
-        List<CourseOfferingRow> offerings = loadOfferings();
-        boolean canWrite = Web.canWrite(request, authorizationService,
-                RoleCatalog.ACADEMIC_WRITE);
-
-        OfferingsView view = new OfferingsView(
-                offerings, canWrite, form, errors
-        );
-
-        Views.render(request, response, view);
-    }
-
-    private List<CourseOfferingRow> loadOfferings()
-    {
-        List<CourseOfferingRow> rows = new ArrayList<>();
-        Map<UUID, Course> courseCache = new HashMap<>();
-        for (AcademicPeriod period : periodService.listAll())
-        {
-            for (CourseOffering offering : offeringService.findByPeriod(period.id()))
-            {
-                Course course = courseCache.computeIfAbsent(offering.courseId(),
-                        courseService::get);
-                int sessionCount = sessionService.findByOffering(offering.id()).size();
-                rows.add(new CourseOfferingRow(
-                        offering.id(),
-                        course.code(),
-                        course.title(),
-                        offering.academicPeriodId(),
-                        offering.groupIds().size(),
-                        sessionCount
-                ));
-            }
-        }
-        return rows;
     }
 
     private String resolveRoomLabel(UUID roomId)
