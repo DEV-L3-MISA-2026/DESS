@@ -1,12 +1,13 @@
 <%@ page contentType="text/html; charset=UTF-8" pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <!DOCTYPE html>
-<html lang="en">
+<html lang="${empty uiLocale ? 'fr' : uiLocale.language}">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sign in · DESS</title>
+    <title><fmt:message key="auth.loginDocumentTitle"/> · DESS</title>
     <link rel="icon" href="${ctx}/favicon.ico" sizes="any">
     <link rel="icon" type="image/png" href="${ctx}/assets/img/app-icon-192.png">
     <link rel="apple-touch-icon" href="${ctx}/assets/img/app-icon-192.png">
@@ -22,23 +23,23 @@
             <span class="dess-brand-mark" aria-hidden="true">D</span>
             <div>
                 <p class="auth-brand-name">DESS</p>
-                <p class="auth-brand-sub">Department Exam and Schedule System</p>
+                <p class="auth-brand-sub"><fmt:message key="shell.brandSub"/></p>
             </div>
         </div>
 
-        <h1 class="auth-title" id="login-title">Sign in</h1>
+        <h1 class="auth-title" id="login-title"><fmt:message key="auth.signInTitle"/></h1>
         <p class="auth-description">
-            Use the account provided by your administrator.
+            <fmt:message key="auth.description"/>
         </p>
 
         <c:if test="${joined}">
             <div class="flash ok" role="status">
-                Your account is ready. Sign in with the email address and the password you chose.
+                <fmt:message key="auth.joined"/>
             </div>
         </c:if>
 
         <c:if test="${logout}">
-            <div class="flash info" role="status">You have been signed out.</div>
+            <div class="flash info" role="status"><fmt:message key="auth.loggedOut"/></div>
         </c:if>
 
         <c:if test="${not empty error}">
@@ -47,8 +48,7 @@
 
         <c:if test="${noAccounts}">
             <div class="flash warn" role="status">
-                No account exists yet. Set <span class="mono">DESS_ADMIN_PASSWORD</span>
-                in the server environment and restart the application.
+                <fmt:message key="auth.noAccounts"/>
             </div>
         </c:if>
 
@@ -57,25 +57,29 @@
             <input type="hidden" name="next" value="<c:out value='${next}'/>">
 
             <div class="field">
-                <label for="username">Username</label>
+                <label for="username"><fmt:message key="auth.username"/></label>
                 <input id="username" name="username" type="text" required autofocus
                        autocomplete="username" value="<c:out value='${username}'/>">
             </div>
 
             <div class="field">
-                <label for="password">Password</label>
+                <label for="password"><fmt:message key="auth.password"/></label>
                 <input id="password" name="password" type="password" required
                        autocomplete="current-password">
             </div>
 
             <div class="form-actions">
-                <button class="btn auth-submit" type="submit">Sign in</button>
+                <button class="btn auth-submit" type="submit"><fmt:message key="auth.signInAction"/></button>
             </div>
         </form>
 
         <p class="auth-note">
-            Sessions expire after 30 minutes. Repeated failures lock the account for five minutes.
+            <fmt:message key="auth.sessionNote"/>
         </p>
+
+        <div class="auth-lang">
+            <%@ include file="/WEB-INF/views/components/language-switch.jspf" %>
+        </div>
     </section>
 </main>
 </body>

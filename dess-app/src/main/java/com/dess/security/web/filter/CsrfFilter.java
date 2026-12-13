@@ -2,6 +2,7 @@ package com.dess.security.web.filter;
 
 import com.dess.security.web.CsrfTokens;
 import com.dess.security.web.RequestPaths;
+import com.dess.shared.i18n.Messages;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -116,7 +117,7 @@ public class CsrfFilter implements Filter
         else
         {
             response.sendError(HttpServletResponse.SC_FORBIDDEN,
-                    "The form expired or was not sent by this application. Reload the page and try again.");
+                    Messages.get("csrf.expired"));
         }
     }
 }

@@ -8,6 +8,12 @@
 (function () {
     'use strict';
 
+    var i18n = document.getElementById('security-i18n');
+
+    function message(name, fallback) {
+        return i18n && i18n.getAttribute('data-' + name) || fallback;
+    }
+
     function feedbackFor(button) {
         var control = button.closest('.copy-control');
         return control ? control.querySelector('.copy-feedback') : null;
@@ -60,12 +66,14 @@
             var text = target ? target.value : button.getAttribute('data-copy-text');
 
             if (!text) {
-                announce(button, 'Nothing to copy.');
+                announce(button, message('nothing-to-copy', 'Nothing to copy.'));
                 return;
             }
 
             copyText(text).then(function (copied) {
-                announce(button, copied ? 'Copied.' : 'Copy failed. Select the link and copy it.');
+                announce(button, copied
+                    ? message('copied', 'Copied.')
+                    : message('copy-failed', 'Copy failed. Select the link and copy it.'));
             });
         });
     });
@@ -93,7 +101,8 @@
                 return;
             }
 
-            if (window.confirm('Revoke this invitation? The link will stop working.')) {
+            if (window.confirm(message('revoke-confirm',
+                    'Revoke this invitation? The link will stop working.'))) {
                 revokeForm.requestSubmit();
             }
         });

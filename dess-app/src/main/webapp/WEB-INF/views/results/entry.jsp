@@ -3,10 +3,16 @@
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
+<fmt:message key="results.entry.tableLabel" var="entryTableLabel"/>
+<fmt:message key="results.candidate" var="candidateLabel"/>
+<fmt:message key="results.status" var="statusLabel"/>
+<fmt:message key="results.entry.score" var="scoreLabel"/>
+<fmt:message key="results.entry.outcome" var="outcomeLabel"/>
+
 <section class="panel" aria-labelledby="session-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="session-title">Exam session</h2>
+            <h2 class="section-title" id="session-title"><fmt:message key="results.entry.sessionTitle"/></h2>
             <p class="panel-note"><c:out value="${page.sessionLabel}"/></p>
             <p class="panel-note"><c:out value="${page.countLabel}"/></p>
         </div>
@@ -16,9 +22,8 @@
 <section class="panel" aria-labelledby="entry-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="entry-title">Candidates</h2>
-            <p class="panel-note">Rows left as "Not entered" are skipped. Leave the score
-            empty for an absent or excused result.</p>
+            <h2 class="section-title" id="entry-title"><fmt:message key="examSessions.candidates"/></h2>
+            <p class="panel-note"><fmt:message key="results.entry.candidatesNote"/></p>
         </div>
     </div>
 
@@ -31,7 +36,7 @@
             <c:if test="${page.errorCount > 0}">
                 <div class="flash error" role="alert">
                     <strong><c:out value="${page.errorSummary}"/></strong>
-                    <p>Rows that were saved keep their stored value.</p>
+                    <p><fmt:message key="results.entry.savedRowsNote"/></p>
                 </div>
             </c:if>
 
@@ -39,31 +44,31 @@
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="sessionId" value="${page.sessionId}">
 
-                <div class="table-wrap" tabindex="0" role="region" aria-label="Candidate results">
+                <div class="table-wrap" tabindex="0" role="region" aria-label="${entryTableLabel}">
                     <table class="result-entry-table">
                         <thead>
                         <tr>
-                            <th scope="col">Candidate</th>
-                            <th scope="col">Status</th>
-                            <th scope="col">Score (max <c:out value="${page.maximumScore}"/>)</th>
-                            <th scope="col">Outcome</th>
+                            <th scope="col"><fmt:message key="results.candidate"/></th>
+                            <th scope="col"><fmt:message key="results.status"/></th>
+                            <th scope="col"><fmt:message key="results.entry.scoreMax"><fmt:param value="${page.maximumScore}"/></fmt:message></th>
+                            <th scope="col"><fmt:message key="results.entry.outcome"/></th>
                         </tr>
                         </thead>
                         <tbody>
                         <c:forEach var="row" items="${page.rows}">
                             <tr id="row-${row.studentPersonId}"<c:if test="${row.invalid}"> class="row-invalid"</c:if>>
-                                <td data-label="Candidate">
+                                <td data-label="${candidateLabel}">
                                     <span class="identity">
                                         <strong><c:out value="${row.studentName}"/></strong>
-                                        <span>Person <c:out value="${row.studentPersonId}"/></span>
+                                        <span><fmt:message key="results.entry.personLabel"/> <c:out value="${row.studentPersonId}"/></span>
                                     </span>
                                 </td>
                                 <c:choose>
                                     <c:when test="${row.eligible}">
-                                        <td data-label="Status">
+                                        <td data-label="${statusLabel}">
                                             <div class="field">
                                                 <label class="visually-hidden"
-                                                       for="status-${row.studentPersonId}">Status for <c:out value="${row.studentName}"/></label>
+                                                       for="status-${row.studentPersonId}"><fmt:message key="results.entry.statusFor"/> <c:out value="${row.studentName}"/></label>
                                                 <select id="status-${row.studentPersonId}"
                                                         name="status-${row.studentPersonId}"
                                                         data-result-status
@@ -77,10 +82,10 @@
                                                 </c:if>
                                             </div>
                                         </td>
-                                        <td data-label="Score">
+                                        <td data-label="${scoreLabel}">
                                             <div class="field">
                                                 <label class="visually-hidden"
-                                                       for="score-${row.studentPersonId}">Score for <c:out value="${row.studentName}"/></label>
+                                                       for="score-${row.studentPersonId}"><fmt:message key="results.entry.scoreFor"/> <c:out value="${row.studentName}"/></label>
                                                 <input id="score-${row.studentPersonId}"
                                                        name="score-${row.studentPersonId}"
                                                        data-result-score
@@ -96,11 +101,11 @@
                                         </td>
                                     </c:when>
                                     <c:otherwise>
-                                        <td data-label="Status">Not eligible</td>
-                                        <td data-label="Score">&mdash;</td>
+                                        <td data-label="${statusLabel}"><fmt:message key="results.entry.notEligibleShort"/></td>
+                                        <td data-label="${scoreLabel}">&mdash;</td>
                                     </c:otherwise>
                                 </c:choose>
-                                <td data-label="Outcome">
+                                <td data-label="${outcomeLabel}">
                                     <c:if test="${not empty row.error}">
                                         <p class="field-error"><c:out value="${row.error}"/></p>
                                     </c:if>
@@ -108,8 +113,7 @@
                                         <span class="hint"><c:out value="${row.note}"/></span>
                                     </c:if>
                                     <c:if test="${not empty row.resultId}">
-                                        <p class="hint"><a href="${ctx}/app/results/detail?id=${row.resultId}">View
-                                            stored result for <c:out value="${row.studentName}"/></a></p>
+                                        <p class="hint"><a href="${ctx}/app/results/detail?id=${row.resultId}"><fmt:message key="results.entry.viewStored"/> <c:out value="${row.studentName}"/></a></p>
                                     </c:if>
                                     <c:if test="${not row.eligible}">
                                         <span class="hint"><c:out value="${row.ineligibilityReason}"/></span>
@@ -122,8 +126,8 @@
                 </div>
 
                 <div class="form-actions">
-                    <button class="btn" type="submit">Save results</button>
-                    <a class="btn btn-ghost" href="${ctx}/app/results">Cancel</a>
+                    <button class="btn" type="submit"><fmt:message key="results.entry.save"/></button>
+                    <a class="btn btn-ghost" href="${ctx}/app/results"><fmt:message key="common.cancel"/></a>
                 </div>
             </form>
         </c:otherwise>

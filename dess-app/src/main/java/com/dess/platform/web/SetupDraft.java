@@ -1,11 +1,15 @@
 package com.dess.platform.web;
 
 import com.dess.institution.domain.AllowedParentChildPair;
+import com.dess.institution.domain.AttributeDefinition;
+import com.dess.institution.domain.AttributeType;
+import com.dess.institution.domain.AttributeValue;
 import com.dess.institution.domain.InstitutionConfig;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.domain.UnitTypeDefinition;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -16,17 +20,22 @@ import java.util.UUID;
 import java.util.regex.Pattern;
 
 /**
- * @brief Architecture being prepared in the setup assistant, before it is applied.
+ * @brief Institution structure being prepared in the setup pages, before it is saved.
  *
- * <p>It holds the institution details, the unit types, the allowed relations and the new root
- * units. In edit mode it starts from the current configuration and keeps its existing units, so
- * applying it changes only the architecture. Nothing is saved until {@link #toConfig()} is passed
- * to the institution service.</p>
+ * <p>It holds the institution details, the unit types with their attributes and the allowed
+ * relations. In edit mode it starts from the current configuration and keeps its units, so
+ * saving it changes only the structure. Nothing is saved until {@link #toConfig()} is passed to
+ * the institution service.</p>
  */
 public final class SetupDraft
 {
     /** Same pattern as the institution schema and validator. */
     static final Pattern CODE = Pattern.compile("[A-Za-z0-9][A-Za-z0-9_.\\-]*");
+
+    /** Same pattern as the {@code Key} type of the schema. */
+    static final Pattern KEY = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
+
+    private static final String CODE_HELP = "Use letters, digits, _, . or -, starting with a letter or digit.";
 
     private final InstitutionConfig base;
     private final String id;
@@ -35,7 +44,6 @@ public final class SetupDraft
     private String description;
     private final List<UnitTypeDefinition> types = new ArrayList<>();
     private final Set<AllowedParentChildPair> pairs = new LinkedHashSet<>();
-    private final List<OrganizationalUnit> newRoots = new ArrayList<>();
 
     private SetupDraft(InstitutionConfig base)
     {
@@ -63,7 +71,7 @@ public final class SetupDraft
     }
 
     /**
-     * Starts a draft that edits the current architecture.
+     * Starts a draft that edits the current structure.
      *
      * @param current configuration in use
      * @return a draft holding the current details, types and relations
@@ -93,16 +101,16 @@ public final class SetupDraft
      */
     public Map<String, String> setInfo(String newCode, String newName, String newDescription)
     {
-        Map<String, String> errors = new java.util.LinkedHashMap<>();
-
-        if (newCode == null || !CODE.matcher(newCode).matches())
-        {
-            errors.put("setup-code", "Enter a code: a letter or digit, then letters, digits, _, . or -.");
-        }
+        Map<String, String> errors = new LinkedHashMap<>();
 
         if (newName == null || newName.isBlank())
         {
             errors.put("setup-name", "Enter the institution name.");
+        }
+
+        if (newCode == null || !CODE.matcher(newCode).matches())
+        {
+            errors.put("setup-code", CODE_HELP);
         }
 
         if (errors.isEmpty())
@@ -126,7 +134,6 @@ public final class SetupDraft
         types.addAll(template.unitTypes());
         pairs.clear();
         pairs.addAll(template.allowedPairs());
-        newRoots.clear();
     }
 
     /**
@@ -138,21 +145,20 @@ public final class SetupDraft
      */
     public Map<String, String> addType(String typeCode, String typeLabel)
     {
-        Map<String, String> errors = new java.util.LinkedHashMap<>();
-
-        if (typeCode == null || !CODE.matcher(typeCode).matches())
-        {
-            errors.put("type-code", "Enter a code: a letter or digit, then letters, digits, _, . or -.");
-        }
-        else if (findType(typeCode) != null)
-        {
-            errors.put("type-code", "The key '" + typeCode + "' is already used by type '"
-                                    + findType(typeCode).code() + "'.");
-        }
+        Map<String, String> errors = new LinkedHashMap<>();
 
         if (typeLabel == null || typeLabel.isBlank())
         {
-            errors.put("type-label", "Enter a label.");
+            errors.put("type-label", "Enter a name.");
+        }
+
+        if (typeCode == null || !CODE.matcher(typeCode).matches())
+        {
+            errors.put("type-code", CODE_HELP);
+        }
+        else if (findType(typeCode) != null)
+        {
+            errors.put("type-code", "The code '" + typeCode + "' is already used.");
         }
 
         if (errors.isEmpty())
@@ -164,7 +170,7 @@ public final class SetupDraft
     }
 
     /**
-     * Removes a unit type, the relations that name it and the new root units that use it.
+     * Removes a unit type and the relations that name it.
      *
      * @param typeCode type key
      */
@@ -172,27 +178,94 @@ public final class SetupDraft
     {
         types.removeIf(type -> type.code().equals(typeCode));
         pairs.removeIf(pair -> pair.parent().equals(typeCode) || pair.child().equals(typeCode));
-        newRoots.removeIf(unit -> unit.typeCode().equals(typeCode));
+    }
+
+    /**
+     * Adds an attribute to a unit type.
+     *
+     * @param typeCode  type key
+     * @param key       attribute key
+     * @param label     attribute label
+     * @param dataType  name of an {@link AttributeType}
+     * @param required  {@code true} when every unit of the type must have a value
+     * @return field errors keyed by field id; empty when the attribute was added
+     */
+    public Map<String, String> addAttribute(String typeCode, String key, String label, String dataType,
+                                            boolean required)
+    {
+        Map<String, String> errors = new LinkedHashMap<>();
+        UnitTypeDefinition type = exactType(typeCode);
+
+        if (type == null)
+        {
+            errors.put("form", "This unit type no longer exists.");
+            return errors;
+        }
+
+        if (label == null || label.isBlank())
+        {
+            errors.put("attr-label", "Enter a name.");
+        }
+
+        if (key == null || !KEY.matcher(key).matches())
+        {
+            errors.put("attr-key", "Use letters, digits or _, starting with a letter.");
+        }
+        else if (type.attributes().stream().anyMatch(a -> a.key().equalsIgnoreCase(key)))
+        {
+            errors.put("attr-key", "The key '" + key + "' is already used by this type.");
+        }
+
+        AttributeType attributeType = attributeType(dataType);
+
+        if (attributeType == null)
+        {
+            errors.put("attr-type", "Choose a value type.");
+        }
+
+        if (errors.isEmpty())
+        {
+            List<AttributeDefinition> attributes = new ArrayList<>(type.attributes());
+            attributes.add(AttributeDefinition.of(key, label.strip(), attributeType, required));
+            replaceType(type.withAttributes(attributes));
+        }
+
+        return errors;
+    }
+
+    /**
+     * Removes an attribute from a unit type. In edit mode the values of existing units are dropped
+     * when the draft is saved.
+     *
+     * @param typeCode type key
+     * @param key      attribute key
+     */
+    public void removeAttribute(String typeCode, String key)
+    {
+        UnitTypeDefinition type = exactType(typeCode);
+
+        if (type != null)
+        {
+            replaceType(type.withAttributes(type.attributes().stream()
+                                                .filter(attribute -> !attribute.key().equals(key))
+                                                .toList()));
+        }
     }
 
     /**
      * Replaces the allowed relations with the checked cells of the matrix.
      *
      * <p>Values are {@code PARENT>CHILD}. Unknown types and self pairs are ignored, so a forged form
-     * cannot add them.</p>
+     * cannot add them. When both directions of one pair are checked, the relations are not changed.</p>
      *
      * @param checked checked cell values, or {@code null} when none is checked
+     * @return form errors; empty when the relations were replaced
      */
-    public void setPairs(List<String> checked)
+    public Map<String, String> setPairs(List<String> checked)
     {
-        pairs.clear();
+        Set<AllowedParentChildPair> next = new LinkedHashSet<>();
 
-        if (checked == null)
-        {
-            return;
-        }
-
-        for (String value : checked)
+        for (String value : checked == null ? List.<String>of() : checked)
         {
             int separator = value == null ? -1 : value.indexOf('>');
 
@@ -204,75 +277,54 @@ public final class SetupDraft
             String parent = value.substring(0, separator);
             String child = value.substring(separator + 1);
 
-            if (!parent.equals(child) && hasType(parent) && hasType(child))
+            if (!parent.equals(child) && exactType(parent) != null && exactType(child) != null)
             {
-                pairs.add(new AllowedParentChildPair(parent, child));
+                next.add(new AllowedParentChildPair(parent, child));
             }
         }
+
+        for (AllowedParentChildPair pair : next)
+        {
+            if (next.contains(new AllowedParentChildPair(pair.child(), pair.parent())))
+            {
+                return Map.of("form", label(pair.parent()) + " and " + label(pair.child())
+                                      + " cannot contain each other. Keep one direction only.");
+            }
+        }
+
+        pairs.clear();
+        pairs.addAll(next);
+
+        return Map.of();
     }
 
     /**
-     * Adds a new root unit.
+     * Builds the configuration to save.
      *
-     * @param unitCode unit code
-     * @param unitName unit name
-     * @param typeCode type key
-     * @return field errors keyed by field id; empty when the unit was added
-     */
-    public Map<String, String> addRoot(String unitCode, String unitName, String typeCode)
-    {
-        Map<String, String> errors = new java.util.LinkedHashMap<>();
-
-        if (unitName == null || unitName.isBlank())
-        {
-            errors.put("root-name", "Enter a name.");
-        }
-
-        if (unitCode == null || !CODE.matcher(unitCode).matches())
-        {
-            errors.put("root-code", "Enter a code: a letter or digit, then letters, digits, _, . or -.");
-        }
-        else if (rootCodeTaken(unitCode))
-        {
-            errors.put("root-code", "A root unit already uses the code '" + unitCode + "'.");
-        }
-
-        if (!hasType(typeCode))
-        {
-            errors.put("root-type", "Choose a unit type.");
-        }
-
-        if (errors.isEmpty())
-        {
-            newRoots.add(new OrganizationalUnit(UUID.randomUUID().toString(), unitCode, unitName.strip(), null,
-                                                typeCode, null, true, Map.of()));
-        }
-
-        return errors;
-    }
-
-    /**
-     * Removes a new root unit.
-     *
-     * @param unitId identifier of the new unit
-     */
-    public void removeRoot(String unitId)
-    {
-        newRoots.removeIf(unit -> unit.id().equals(unitId));
-    }
-
-    /**
-     * Builds the configuration to apply.
-     *
-     * <p>In edit mode the existing units are kept unchanged; the service rejects the result if a
-     * removed type or relation is still used.</p>
+     * <p>In edit mode the existing units are kept. Values of removed attributes are dropped; the
+     * service rejects the result if a removed type or relation is still used.</p>
      *
      * @return the candidate configuration
      */
     public InstitutionConfig toConfig()
     {
-        List<OrganizationalUnit> units = new ArrayList<>(base == null ? List.of() : base.units());
-        units.addAll(newRoots);
+        List<OrganizationalUnit> units = new ArrayList<>();
+
+        if (base != null)
+        {
+            for (OrganizationalUnit unit : base.units())
+            {
+                UnitTypeDefinition type = exactType(unit.typeCode());
+                Map<String, AttributeValue> values = new LinkedHashMap<>(unit.values());
+
+                if (type != null)
+                {
+                    values.keySet().removeIf(key -> type.findAttribute(key).isEmpty());
+                }
+
+                units.add(unit.withValues(values));
+            }
+        }
 
         return new InstitutionConfig(id, code, name, description, types, new ArrayList<>(pairs), units);
     }
@@ -312,11 +364,6 @@ public final class SetupDraft
         return Set.copyOf(pairs);
     }
 
-    public List<OrganizationalUnit> getNewRoots()
-    {
-        return List.copyOf(newRoots);
-    }
-
     /**
      * Indicates whether the details step is complete.
      *
@@ -327,9 +374,14 @@ public final class SetupDraft
         return code != null && name != null;
     }
 
-    private boolean hasType(String typeCode)
+    private void replaceType(UnitTypeDefinition updated)
     {
-        return types.stream().anyMatch(type -> type.code().equals(typeCode));
+        types.replaceAll(type -> type.code().equals(updated.code()) ? updated : type);
+    }
+
+    private UnitTypeDefinition exactType(String typeCode)
+    {
+        return types.stream().filter(type -> type.code().equals(typeCode)).findFirst().orElse(null);
     }
 
     private UnitTypeDefinition findType(String typeCode)
@@ -339,16 +391,23 @@ public final class SetupDraft
         return types.stream().filter(type -> type.code().toLowerCase(Locale.ROOT).equals(key)).findFirst().orElse(null);
     }
 
-    private boolean rootCodeTaken(String unitCode)
+    private String label(String typeCode)
     {
-        String key = unitCode.toLowerCase(Locale.ROOT);
-        List<OrganizationalUnit> roots = new ArrayList<>(newRoots);
+        UnitTypeDefinition type = exactType(typeCode);
 
-        if (base != null)
+        return type == null ? typeCode : type.label();
+    }
+
+    private static AttributeType attributeType(String name)
+    {
+        for (AttributeType type : AttributeType.values())
         {
-            base.units().stream().filter(OrganizationalUnit::isRoot).forEach(roots::add);
+            if (type.name().equals(name))
+            {
+                return type;
+            }
         }
 
-        return roots.stream().anyMatch(unit -> unit.code().toLowerCase(Locale.ROOT).equals(key));
+        return null;
     }
 }

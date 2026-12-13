@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -28,33 +30,36 @@ public final class DashboardView implements PageView
                          int programCount, int roomCount, int bookingCount, int accountCount,
                          List<BookingRow> bookings)
     {
-        this.chrome = PageChrome.builder("Overview", "Academic operations", "overview",
+        this.chrome = PageChrome.builder(Messages.get("overview.title"),
+                        Messages.get("overview.context"), "overview",
                         "/WEB-INF/views/dashboard/index.jsp")
-                .description("Current counts and the next active bookings. Each figure "
-                        + "links to the list it summarises.")
+                .description(Messages.get("overview.description"))
                 .build();
 
         List<StatCard> cards = new ArrayList<>();
-        cards.add(new StatCard("Students", studentCount, "People directory", "/app/people"));
-        cards.add(new StatCard("Courses", courseCount, "Course catalogue", "/app/academic"));
-        cards.add(new StatCard("Periods", periodCount, "Academic calendar", "/app/academic"));
-        cards.add(new StatCard("Programs", programCount, "Programmes and versions",
-                "/app/academic"));
-        cards.add(new StatCard("Rooms", roomCount, "Schedulable spaces", "/app/scheduling"));
-        cards.add(new StatCard("Bookings", bookingCount, "Active and cancelled",
-                "/app/scheduling"));
+        cards.add(new StatCard(Messages.get("overview.students"), studentCount,
+                Messages.get("overview.studentsNote"), "/app/people", "students"));
+        cards.add(new StatCard(Messages.get("overview.courses"), courseCount,
+                Messages.get("overview.coursesNote"), "/app/academic", "courses"));
+        cards.add(new StatCard(Messages.get("overview.periods"), periodCount,
+                Messages.get("overview.periodsNote"), "/app/academic", "periods"));
+        cards.add(new StatCard(Messages.get("overview.programs"), programCount,
+                Messages.get("overview.programsNote"), "/app/academic", "programs"));
+        cards.add(new StatCard(Messages.get("overview.rooms"), roomCount,
+                Messages.get("overview.roomsNote"), "/app/scheduling", "rooms"));
+        cards.add(new StatCard(Messages.get("overview.bookings"), bookingCount,
+                Messages.get("overview.bookingsNoteShort"), "/app/scheduling", "bookings"));
 
         if (admin)
         {
-            cards.add(new StatCard("Accounts", accountCount, "Sign-in accounts",
-                    "/app/security"));
+            cards.add(new StatCard(Messages.get("overview.accounts"), accountCount,
+                    Messages.get("overview.accountsNote"), "/app/security", "accounts"));
         }
 
         this.stats = List.copyOf(cards);
         this.bookings = List.copyOf(bookings);
-        this.bookingsEmpty = EmptyState.of("No upcoming booking.",
-                "Active bookings that start from now on appear here once the scheduling "
-                        + "service stores them.");
+        this.bookingsEmpty = EmptyState.of(Messages.get("empty.bookings.title"),
+                Messages.get("empty.bookings.message"));
     }
 
     @Override

@@ -18,6 +18,12 @@ import java.util.UUID;
  * through the academic application interface. When a course offering
  * lands, this link should move to the offering id.</p>
  *
+ * <p>An assessment may also name the class (student group) it is for,
+ * chosen in the creation dialog. The group link is optional: assessments
+ * created before it existed carry no group, and creation is not blocked
+ * when no group exists yet. Naming a group does not by itself change
+ * eligibility; that rule still comes from the eligibility service.</p>
+ *
  * <p>Rules of the model:</p>
  * <ul>
  *   <li>The title is required and has at most 200 characters.</li>
@@ -33,7 +39,8 @@ import java.util.UUID;
  *       must no longer accept new results.</li>
  * </ul>
  */
-public record Assessment(UUID id, UUID courseId, String title, AssessmentType type,
+public record Assessment(UUID id, UUID courseId, UUID studentGroupId, String title,
+                         AssessmentType type,
                          BigDecimal maximumScore, int durationMinutes, boolean active,
                          OffsetDateTime createdAt)
 {
@@ -82,11 +89,38 @@ public record Assessment(UUID id, UUID courseId, String title, AssessmentType ty
      * @param durationMinutes the duration of the assessment, in minutes, greater than zero
      * @return the new assessment
      */
+    public Assessment(UUID id, UUID courseId, String title, AssessmentType type,
+                      BigDecimal maximumScore, int durationMinutes, boolean active,
+                      OffsetDateTime createdAt)
+    {
+        this(id, courseId, null, title, type, maximumScore, durationMinutes,
+                active, createdAt);
+    }
+
     public static Assessment create(UUID courseId, String title, AssessmentType type,
                                     BigDecimal maximumScore, int durationMinutes)
     {
-        return new Assessment(UUID.randomUUID(), courseId, title, type, maximumScore,
-                durationMinutes, true, OffsetDateTime.now(ZoneOffset.UTC));
+        return create(courseId, null, title, type, maximumScore, durationMinutes);
+    }
+
+    /**
+     * @brief Creates an active assessment for a class group.
+     *
+     * @param courseId the course this assessment evaluates
+     * @param studentGroupId the class group it is for, or null for no group
+     * @param title the title shown to teachers and students
+     * @param type the kind of evaluation
+     * @param maximumScore the highest score a result can carry
+     * @param durationMinutes the duration of the assessment, in minutes, greater than zero
+     * @return the new assessment
+     */
+    public static Assessment create(UUID courseId, UUID studentGroupId, String title,
+                                    AssessmentType type, BigDecimal maximumScore,
+                                    int durationMinutes)
+    {
+        return new Assessment(UUID.randomUUID(), courseId, studentGroupId, title, type,
+                maximumScore, durationMinutes, true,
+                OffsetDateTime.now(ZoneOffset.UTC));
     }
 
     /**
@@ -98,7 +132,60 @@ public record Assessment(UUID id, UUID courseId, String title, AssessmentType ty
      */
     public Assessment deactivated()
     {
-        return new Assessment(id, courseId, title, type, maximumScore, durationMinutes,
-                false, createdAt);
+        return new Assessment(id, courseId, studentGroupId, title, type, maximumScore,
+                durationMinutes, false, createdAt);
+    }
+
+    /**
+     * @brief Returns a copy of this assessment that accepts new results again.
+     *
+     * <p>Only the active flag changes. Existing results are kept.</p>
+     *
+     * @return the reactivated assessment
+     */
+    public Assessment reactivated()
+    {
+        return new Assessment(id, courseId, studentGroupId, title, type, maximumScore,
+                durationMinutes, true, createdAt);
+    }
+
+    /**
+     * @brief Returns a copy of this assessment with edited definition fields.
+     *
+     * <p>The id, the active flag and the creation time are preserved, so
+     * existing results and exam sessions keep pointing at the same
+     * definition. The same validation as creation applies.</p>
+     *
+     * @param courseId the course this assessment evaluates
+     * @param title the title shown to teachers and students
+     * @param type the kind of evaluation
+     * @param maximumScore the highest score a result can carry
+     * @param durationMinutes the duration of the assessment, in minutes, greater than zero
+     * @return the updated assessment
+     */
+    public Assessment updated(UUID courseId, String title, AssessmentType type,
+                              BigDecimal maximumScore, int durationMinutes)
+    {
+        return updated(courseId, studentGroupId, title, type, maximumScore,
+                durationMinutes);
+    }
+
+    /**
+     * @brief Returns a copy with edited fields, including the class group.
+     *
+     * @param courseId the course this assessment evaluates
+     * @param studentGroupId the class group it is for, or null for no group
+     * @param title the title shown to teachers and students
+     * @param type the kind of evaluation
+     * @param maximumScore the highest score a result can carry
+     * @param durationMinutes the duration of the assessment, in minutes, greater than zero
+     * @return the updated assessment
+     */
+    public Assessment updated(UUID courseId, UUID studentGroupId, String title,
+                              AssessmentType type, BigDecimal maximumScore,
+                              int durationMinutes)
+    {
+        return new Assessment(id, courseId, studentGroupId, title, type, maximumScore,
+                durationMinutes, active, createdAt);
     }
 }

@@ -156,7 +156,7 @@ class HierarchyServiceTest
     void keepsAnExplicitIdWhenProvided()
     {
         OrganizationalUnit unit = hierarchy.createUnit(new CreateUnitCommand(
-            "my-id", "UNIV_Z", "University Z", null, "UNIVERSITE", null, true, null));
+            "my-id", "UNIV_Z", "University Z", null, "UNIVERSITE", null, null));
 
         assertEquals("my-id", unit.id());
     }
@@ -184,21 +184,6 @@ class HierarchyServiceTest
             CreateUnitCommand.of("DROIT", "Duplicate", "FACULTE", "univ-x", Map.of("doyen", "A"))));
 
         assertEquals(11, hierarchy.getSubtree("univ-x").size());
-    }
-
-    @Test
-    void refusesActiveChildUnderInactiveParent()
-    {
-        hierarchy.deactivateUnit("faculte-droit", true);
-
-        assertThrows(ValidationException.class, () -> hierarchy.createUnit(
-            CreateUnitCommand.of("M_NEW", "New department", "MENTION", "faculte-droit", Map.of("chefMention", "A"))));
-
-        // An inactive unit under an inactive parent is consistent, however.
-        hierarchy.createUnit(new CreateUnitCommand(
-            null, "M_NEW", "New department", null, "MENTION", "faculte-droit", false, Map.of("chefMention", "A")));
-
-        assertTrue(hierarchy.getByCode("M_NEW").isPresent());
     }
 
     // ------------------------------------------------------------------ modification
@@ -259,13 +244,24 @@ class HierarchyServiceTest
     }
 
     @Test
+    void refusesTheReverseOfAnAllowedRelation()
+    {
+        ValidationException e = assertThrows(ValidationException.class,
+                                             () -> types.addAllowedPair("MENTION", "FACULTE"));
+
+        assertTrue(e.getMessage().contains("reverse relation FACULTE → MENTION"), e.getMessage());
+        assertFalse(types.isAllowed("MENTION", "FACULTE"));
+    }
+
+    @Test
     void refusesMoveUnderADescendantEvenWhenTheTypePairIsAllowed()
     {
-        // Allow MENTION -> FACULTE so that only the anti-cycle rule can reject the move.
-        types.addAllowedPair("MENTION", "FACULTE");
+        // Allow PARCOURS -> FACULTE so that only the anti-cycle rule can reject the move. The direct
+        // reverse pair MENTION -> FACULTE would be refused by the matrix rules.
+        types.addAllowedPair("PARCOURS", "FACULTE");
 
         ValidationException e = assertThrows(ValidationException.class,
-                                             () -> hierarchy.moveUnit("faculte-droit", "mention-droit"));
+                                             () -> hierarchy.moveUnit("faculte-droit", "parcours-droit-prive"));
 
         assertTrue(e.getMessage().contains("descendants"), e.getMessage());
         assertEquals("univ-x", hierarchy.getParent("faculte-droit").orElseThrow().id());
@@ -279,51 +275,6 @@ class HierarchyServiceTest
 
         assertTrue(hierarchy.getParent("faculte-sciences").isEmpty());
         assertEquals(2, hierarchy.getRoots().size());
-    }
-
-    @Test
-    void deactivationWithoutCascadeIsRefusedWhenChildrenAreActive()
-    {
-        ValidationException e = assertThrows(ValidationException.class,
-                                             () -> hierarchy.deactivateUnit("faculte-droit", false));
-
-        assertTrue(e.getMessage().contains("child"));
-        assertTrue(hierarchy.getById("faculte-droit").orElseThrow().active());
-    }
-
-    @Test
-    void cascadingDeactivationDisablesTheWholeBranchAndNothingElse()
-    {
-        hierarchy.deactivateUnit("faculte-droit", true);
-
-        assertTrue(hierarchy.getSubtree("faculte-droit").stream().noneMatch(OrganizationalUnit::active));
-        assertTrue(hierarchy.getById("faculte-sciences").orElseThrow().active());
-        assertTrue(hierarchy.getById("univ-x").orElseThrow().active());
-    }
-
-    @Test
-    void leafCanBeDeactivatedAndReactivated()
-    {
-        hierarchy.deactivateUnit("dev-l3", false);
-
-        assertFalse(hierarchy.getById("dev-l3").orElseThrow().active());
-
-        hierarchy.activateUnit("dev-l3");
-
-        assertTrue(hierarchy.getById("dev-l3").orElseThrow().active());
-    }
-
-    @Test
-    void cannotReactivateAChildWhileItsParentIsInactive()
-    {
-        hierarchy.deactivateUnit("faculte-droit", true);
-
-        assertThrows(ValidationException.class, () -> hierarchy.activateUnit("mention-droit"));
-
-        hierarchy.activateUnit("faculte-droit");
-        hierarchy.activateUnit("mention-droit");
-
-        assertTrue(hierarchy.getById("mention-droit").orElseThrow().active());
     }
 
     @Test

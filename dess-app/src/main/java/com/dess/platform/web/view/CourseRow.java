@@ -1,24 +1,32 @@
 package com.dess.platform.web.view;
 
 import java.util.Objects;
+import java.util.UUID;
 
 /** One course row on the academic page. */
 public final class CourseRow
 {
+    private final UUID id;
     private final String code;
     private final String title;
     private final Badge status;
 
-    /**
-     * @param code course code
-     * @param title course title
-     * @param active whether the course is active
-     */
-    public CourseRow(String code, String title, boolean active)
+    public CourseRow(UUID id, String code, String title, boolean active)
     {
+        this.id = id;
         this.code = Objects.requireNonNull(code, "code is required");
         this.title = Objects.requireNonNull(title, "title is required");
         this.status = Badge.active(active);
+    }
+
+    public CourseRow(String code, String title, boolean active)
+    {
+        this(null, code, title, active);
+    }
+
+    public UUID getId()
+    {
+        return id;
     }
 
     public String getCode()

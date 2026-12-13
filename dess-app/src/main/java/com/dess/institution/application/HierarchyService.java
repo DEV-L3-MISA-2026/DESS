@@ -90,7 +90,7 @@ public interface HierarchyService
     List<OrganizationalUnit> getPath(String id);
 
     /**
-     * Returns all units of a given type, whether active or inactive.
+     * Returns all units of a given type.
      *
      * @param typeCode code of the unit type
      * @return an immutable list of matching units
@@ -143,7 +143,7 @@ public interface HierarchyService
      *
      * @param command creation data
      * @return the created unit
-     * @throws com.dess.institution.exception.ValidationException if the type is unknown or inactive, the
+     * @throws com.dess.institution.exception.ValidationException if the type is unknown, the
      *                                                           parent-child relation is not allowed, a code is
      *                                                           duplicated, a value is invalid or a required
      *                                                           attribute is missing
@@ -173,29 +173,6 @@ public interface HierarchyService
      *                                                           its own parent or a child of its descendant
      */
     OrganizationalUnit moveUnit(String id, String newParentId);
-
-    /**
-     * Deactivates a unit.
-     *
-     * @param id      unit identifier
-     * @param cascade when {@code true}, all descendants are deactivated as well; when {@code false}, the
-     *                operation fails if the unit has active children
-     * @return the deactivated unit
-     * @throws com.dess.institution.exception.NotFoundException if the unit does not exist
-     * @throws com.dess.institution.exception.ValidationException if the unit has active children and
-     *                                                           {@code cascade} is {@code false}
-     */
-    OrganizationalUnit deactivateUnit(String id, boolean cascade);
-
-    /**
-     * Reactivates a unit.
-     *
-     * @param id unit identifier
-     * @return the reactivated unit
-     * @throws com.dess.institution.exception.NotFoundException if the unit does not exist
-     * @throws com.dess.institution.exception.ValidationException if the parent unit is inactive
-     */
-    OrganizationalUnit activateUnit(String id);
 
     /**
      * Deletes a unit that has no children.

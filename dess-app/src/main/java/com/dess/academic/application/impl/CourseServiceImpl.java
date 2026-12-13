@@ -17,16 +17,19 @@ import java.util.UUID;
 /** Implémentation applicative du catalogue des cours. */
 @ApplicationScoped
 @Transactional
-public class CourseServiceImpl implements CourseService {
+public class CourseServiceImpl implements CourseService 
+{
     private final CourseRepository repository;
 
     @Inject
-    public CourseServiceImpl(CourseRepository repository) {
+    public CourseServiceImpl(CourseRepository repository) 
+    {
         this.repository = repository;
     }
 
     @Override
-    public Course create(CreateCourseCommand command) {
+    public Course create(CreateCourseCommand command) 
+    {
         if (command == null) throw new IllegalArgumentException("La commande est obligatoire");
         String code = Course.normalizeCode(command.code());
         if (repository.existsByCode(code)) throw new DuplicateCourseCodeException(code);
@@ -34,14 +37,16 @@ public class CourseServiceImpl implements CourseService {
     }
 
     @Override
-    public Course get(UUID id) {
+    public Course get(UUID id) 
+    {
         if (id == null) throw new IllegalArgumentException("L'identifiant du cours est obligatoire");
         return repository.findById(id)
                 .orElseThrow(() -> new CourseNotFoundException("Cours introuvable : " + id));
     }
 
     @Override
-    public List<Course> list() {
+    public List<Course> list() 
+    {
         return repository.findAll();
     }
 }

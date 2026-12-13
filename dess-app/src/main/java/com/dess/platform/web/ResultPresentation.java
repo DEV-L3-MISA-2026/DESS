@@ -6,6 +6,7 @@ import java.util.Objects;
 import com.dess.assessment.domain.Result;
 import com.dess.assessment.domain.ResultStatus;
 import com.dess.platform.web.view.Badge;
+import com.dess.shared.i18n.Messages;
 
 /**
  * @brief The wording and badge tone of a stored result.
@@ -30,9 +31,9 @@ public final class ResultPresentation
 
         return switch (status)
         {
-            case SCORED -> "Scored";
-            case ABSENT -> "Absent";
-            case EXCUSED -> "Excused";
+            case SCORED -> Messages.get("results.status.scored");
+            case ABSENT -> Messages.get("results.status.absent");
+            case EXCUSED -> Messages.get("results.status.excused");
         };
     }
 
@@ -62,7 +63,7 @@ public final class ResultPresentation
         Objects.requireNonNull(status, "status is required");
 
         return status == ResultStatus.SCORED
-                ? statusLabel(status) + " " + plain(score)
+                ? Messages.get("results.value.scored", statusLabel(status), plain(score))
                 : statusLabel(status);
     }
 
@@ -78,10 +79,11 @@ public final class ResultPresentation
 
         if (result.status() != ResultStatus.SCORED)
         {
-            return "No score";
+            return Messages.get("results.noScore");
         }
 
-        return plain(result.score()) + " / " + plain(maximumScore);
+        return Messages.get("results.scoreValue", plain(result.score()),
+                plain(maximumScore));
     }
 
     /**

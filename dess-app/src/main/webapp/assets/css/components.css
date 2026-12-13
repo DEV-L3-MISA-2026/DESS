@@ -967,6 +967,52 @@ dialog::backdrop {
     }
 }
 
+/* ---------- Language switch (shared top bar and auth pages) ---------- */
+
+.dess-lang-switch {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 2px;
+}
+
+.dess-lang-switch a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    min-height: var(--dess-control-height-sm);
+    padding: 0 var(--dess-space-2);
+    border-radius: var(--dess-radius-sm);
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-decoration: none;
+}
+
+.dess-lang-switch a:hover {
+    background: var(--dess-surface);
+    color: var(--dess-text);
+}
+
+.dess-lang-switch a[aria-current="true"] {
+    background: var(--dess-surface);
+    color: var(--dess-text);
+    box-shadow: var(--dess-shadow-panel);
+}
+
+.dess-lang-switch a:focus-visible {
+    outline: none;
+    box-shadow: var(--dess-focus-ring);
+}
+
+@media (pointer: coarse) {
+    .dess-lang-switch a {
+        min-height: var(--dess-touch-target);
+    }
+}
+
 /* ---------- Account chip (shared top bar) ---------- */
 
 .dess-user-chip {

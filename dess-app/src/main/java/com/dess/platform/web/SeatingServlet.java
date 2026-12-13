@@ -23,6 +23,7 @@ import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 /**
  * @brief Seating list of one exam session.
@@ -79,7 +80,8 @@ public class SeatingServlet extends HttpServlet
             return;
         }
 
-        response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
+        response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                Messages.get("error.unknownAction"));
     }
 
     private void assignSeat(HttpServletRequest request, HttpServletResponse response)
@@ -101,18 +103,18 @@ public class SeatingServlet extends HttpServlet
         try
         {
             examSessionService.assignSeat(sessionId, personId, seatNumber);
-            Web.flash(request, "success", "Seat " + seatNumber + " was assigned.");
+            Web.flash(request, "success", Messages.get("seating.assigned", seatNumber));
             Web.redirect(request, response,
                     "/app/exam-sessions/seating?sessionId=" + sessionId);
         }
         catch (ExamSessionConflictException exception)
         {
-            errors.put("form", exception.getMessage());
+            errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
         {
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
         }
     }
@@ -130,7 +132,8 @@ public class SeatingServlet extends HttpServlet
         ExamSession session = examSessionService.findById(sessionId).orElse(null);
         if (session == null)
         {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Unknown session.");
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    Messages.get("results.entry.unknownSession"));
             return;
         }
 
@@ -138,15 +141,14 @@ public class SeatingServlet extends HttpServlet
                 AssessmentPresentation.labels(assessmentService.list());
         String roomLabel = roomService.findById(session.roomId())
                 .map(room -> room.code() + " - " + room.name())
-                .orElse("Unknown room");
-        String sessionLabel = AssessmentPresentation.label(session.assessmentId(),
-                assessmentLabels) + " - " + roomLabel + " - "
-                + Web.moment(session.startsAt()) + " to "
-                + Web.moment(session.endsAt()) + " UTC";
+                .orElse(Messages.get("seating.unknownRoom"));
+        String sessionLabel = Messages.get("results.entry.sessionLabel",
+                AssessmentPresentation.label(session.assessmentId(), assessmentLabels),
+                roomLabel, Web.moment(session.startsAt()), Web.moment(session.endsAt()));
 
         List<Option> candidates = session.candidatePersonIds().stream()
                 .map(personId -> Option.of(String.valueOf(personId),
-                        "Candidate " + personId,
+                        Messages.get("seating.candidate", personId),
                         String.valueOf(personId).equals(seatForm.get("personId"))))
                 .toList();
 
@@ -167,7 +169,8 @@ public class SeatingServlet extends HttpServlet
         String value = Web.param(request, "sessionId");
         if (value == null || value.isBlank())
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing session id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("results.entry.missingSession"));
             return null;
         }
         try
@@ -176,7 +179,8 @@ public class SeatingServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid session id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("results.entry.invalidSession"));
             return null;
         }
     }
@@ -185,7 +189,7 @@ public class SeatingServlet extends HttpServlet
     {
         if (value == null || value.isBlank())
         {
-            errors.put(field, "Choose a candidate.");
+            errors.put(field, Messages.get("seating.chooseCandidateError"));
             return null;
         }
         try
@@ -194,7 +198,7 @@ public class SeatingServlet extends HttpServlet
         }
         catch (NumberFormatException exception)
         {
-            errors.put(field, "Choose a candidate.");
+            errors.put(field, Messages.get("seating.chooseCandidateError"));
             return null;
         }
     }
@@ -203,7 +207,7 @@ public class SeatingServlet extends HttpServlet
     {
         if (value == null || value.isBlank())
         {
-            errors.put(field, "Enter a seat number.");
+            errors.put(field, Messages.get("seating.enterSeatNumber"));
             return null;
         }
         try
@@ -211,14 +215,14 @@ public class SeatingServlet extends HttpServlet
             int seatNumber = Integer.parseInt(value);
             if (seatNumber <= 0)
             {
-                errors.put(field, "Seat number must be positive.");
+                errors.put(field, Messages.get("seating.seatPositive"));
                 return null;
             }
             return seatNumber;
         }
         catch (NumberFormatException exception)
         {
-            errors.put(field, "Enter a seat number.");
+            errors.put(field, Messages.get("seating.enterSeatNumber"));
             return null;
         }
     }

@@ -123,7 +123,8 @@ class InstitutionConfigurationGuideTest
             change(lawYear, lawYear + "\n                        "
                             + "<unit id=\"law-l1b\" code=\"l1\" name=\"Law year 1 bis\" type=\"YEAR\"/>"),
             change("id=\"program-it\"", "id=\"program-law\""),
-            change("name=\"Law\" type=\"PROGRAM\"", "name=\"Law\" type=\"PROGRAM\" active=\"false\""),
+            change("<allow parent=\"PROGRAM\" child=\"YEAR\"/>",
+                   "<allow parent=\"PROGRAM\" child=\"YEAR\"/>\n        <allow parent=\"YEAR\" child=\"PROGRAM\"/>"),
             change(lawValues, ""),
             change(lawValues, lawValues + "<value key=\"phone\">123</value>"),
             change("law@example.org", "law-at-example"),

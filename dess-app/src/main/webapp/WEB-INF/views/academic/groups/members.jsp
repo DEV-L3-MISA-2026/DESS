@@ -1,6 +1,5 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
-
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
 <section class="panel" aria-labelledby="members-title">
@@ -71,13 +70,8 @@
             <input type="hidden" name="groupId" value="<c:out value='${page.groupId}'/>">
             <input type="hidden" name="periodId" value="<c:out value='${page.periodId}'/>">
             <div class="field">
-                <label for="studentId">Student id <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="studentId" name="studentId" type="number" required
-                       value="<c:out value='${page.enrollForm.studentId}'/>"
-                       <c:if test="${not empty page.enrollErrors.studentId}">aria-invalid="true" aria-describedby="studentId-error"</c:if>>
-                <c:if test="${not empty page.enrollErrors.studentId}">
-                    <p class="field-error" id="studentId-error"><c:out value="${page.enrollErrors.studentId}"/></p>
-                </c:if>
+                <label for="studentId">Student id *</label>
+                <input id="studentId" name="studentId" type="number" required value="<c:out value='${page.enrollForm.studentId}'/>">
             </div>
             <div class="form-actions compact">
                 <button class="btn" type="submit">Enroll</button>
@@ -85,9 +79,7 @@
         </form>
     </c:if>
 
-    <p class="hint">
-        <a href="${ctx}/app/academic/groups">Back to groups</a>
-    </p>
+    <p class="hint"><a href="${ctx}/app/academic/groups">Back to groups</a></p>
 </section>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

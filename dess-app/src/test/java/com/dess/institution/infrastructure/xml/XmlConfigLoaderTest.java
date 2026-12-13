@@ -87,7 +87,6 @@ class XmlConfigLoaderTest
         assertTrue(typeCodes.contains("ANNEXE"));
         assertTrue(InstitutionValidator.validate(config).isEmpty());
         assertEquals(2L, config.units().stream().filter(OrganizationalUnit::isRoot).count());
-        assertFalse(config.findUnit("pole-vents").orElseThrow().active());
     }
 
     /**

@@ -184,12 +184,6 @@ public final class HierarchyServiceImpl implements HierarchyService
                                                        "Unit type '" + command.typeCode() + "' does not exist"
                                                    ));
 
-            if (!type.active())
-            {
-                throw new ValidationException("Type '" + type.code() + "' is inactive: "
-                                              + "new units cannot be created under it");
-            }
-
             String id = Texts.isBlank(command.id()) ? UUID.randomUUID().toString() : command.id();
             OrganizationalUnit unit = new OrganizationalUnit(
                 id,
@@ -198,7 +192,6 @@ public final class HierarchyServiceImpl implements HierarchyService
                 command.description(),
                 type.code(),
                 command.parentId(),
-                command.active(),
                 UnitValues.build(type, command.values())
             );
 
@@ -269,79 +262,6 @@ public final class HierarchyServiceImpl implements HierarchyService
             OrganizationalUnit moved = unit.withParentId(targetId);
 
             return new ConfigurationHolder.Change<>(configuration.replaceUnit(moved), moved);
-        });
-    }
-
-    @Override
-    public OrganizationalUnit deactivateUnit(String id, boolean cascade)
-    {
-        return holder.update(configuration ->
-        {
-            OrganizationalUnit unit = require(configuration, id);
-            Set<String> targetIds = new HashSet<>();
-            targetIds.add(id);
-
-            if (cascade)
-            {
-                configuration.descendantsOf(id)
-                             .forEach(descendant -> targetIds.add(descendant.id()));
-            }
-            else
-            {
-                long activeChildren = configuration.childrenOf(id)
-                                                     .stream()
-                                                     .filter(OrganizationalUnit::active)
-                                                     .count();
-
-                if (activeChildren > 0)
-                {
-                    throw new ValidationException("Unit '" + unit.name() + "' has " + activeChildren
-                                                  + " active child(ren): deactivate them first or use "
-                                                  + "cascade deactivation");
-                }
-            }
-
-            List<OrganizationalUnit> units = new ArrayList<>();
-            OrganizationalUnit result = null;
-
-            for (OrganizationalUnit current : configuration.units())
-            {
-                if (targetIds.contains(current.id()))
-                {
-                    current = current.withActive(false);
-                }
-
-                if (current.id().equals(id))
-                {
-                    result = current;
-                }
-
-                units.add(current);
-            }
-
-            return new ConfigurationHolder.Change<>(configuration.withUnits(units), result);
-        });
-    }
-
-    @Override
-    public OrganizationalUnit activateUnit(String id)
-    {
-        return holder.update(configuration ->
-        {
-            OrganizationalUnit unit = require(configuration, id);
-            OrganizationalUnit parent = unit.parentId() == null
-                ? null
-                : configuration.findUnit(unit.parentId()).orElse(null);
-
-            if (parent != null && !parent.active())
-            {
-                throw new ValidationException("Unit '" + unit.name() + "' cannot be reactivated: "
-                                              + "its parent '" + parent.name() + "' is inactive");
-            }
-
-            OrganizationalUnit activated = unit.withActive(true);
-
-            return new ConfigurationHolder.Change<>(configuration.replaceUnit(activated), activated);
         });
     }
 

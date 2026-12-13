@@ -50,24 +50,6 @@ public interface UnitTypeService
     List<UnitTypeDefinition> getAll();
 
     /**
-     * Deactivates a unit type. Inactive types no longer accept new units; existing units are kept.
-     *
-     * @param code type code
-     * @return the deactivated type
-     * @throws com.dess.institution.exception.NotFoundException if the type does not exist
-     */
-    UnitTypeDefinition deactivate(String code);
-
-    /**
-     * Activates a unit type.
-     *
-     * @param code type code
-     * @return the activated type
-     * @throws com.dess.institution.exception.NotFoundException if the type does not exist
-     */
-    UnitTypeDefinition activate(String code);
-
-    /**
      * Deletes a unit type.
      *
      * @param code type code

@@ -30,6 +30,7 @@ import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 /**
  * Results by assessment.
@@ -96,7 +97,8 @@ public class ResultsServlet extends HttpServlet
             return;
         }
 
-        response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
+        response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                Messages.get("error.unknownAction"));
     }
 
     private void publishResults(HttpServletRequest request, HttpServletResponse response)
@@ -111,7 +113,7 @@ public class ResultsServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            Web.flash(request, "error", "Enter a valid assessment id.");
+            Web.flash(request, "error", Messages.get("validation.id.assessment.invalid"));
             Web.redirect(request, response, LIST_PATH);
             return;
         }
@@ -121,15 +123,13 @@ public class ResultsServlet extends HttpServlet
         try
         {
             resultService.publishResults(assessmentId, publishedBy);
-            Web.flash(request, "success",
-                    "Results were published for "
-                            + AssessmentPresentation.label(assessmentId,
-                                    AssessmentPresentation.labels(assessmentService.list()))
-                            + ".");
+            Web.flash(request, "success", Messages.get("results.published",
+                    AssessmentPresentation.label(assessmentId,
+                            AssessmentPresentation.labels(assessmentService.list()))));
         }
         catch (IllegalArgumentException | AssessmentNotFoundException exception)
         {
-            Web.flash(request, "error", exception.getMessage());
+            Web.flash(request, "error", ErrorMessages.of(exception));
         }
 
         Web.redirect(request, response, LIST_PATH);
@@ -160,7 +160,8 @@ public class ResultsServlet extends HttpServlet
                     return new ResultRow(
                             Web.moment(session.startsAt()),
                             Web.moment(session.endsAt()),
-                            roomLabels.getOrDefault(session.roomId(), "Unknown room"),
+                            roomLabels.getOrDefault(session.roomId(),
+                                    Messages.get("results.unknownRoom")),
                             session.candidatePersonIds().size(),
                             Badge.of(progress.tone(), progress.label()),
                             session.id().toString(),
@@ -192,10 +193,10 @@ public class ResultsServlet extends HttpServlet
         List<ResultDelivery> deliveries = resultService.deliveriesFor(assessmentId);
 
         Badge badge = publication == null
-                ? Badge.of("off", "Not published")
-                : Badge.of("ok", "Published on "
-                        + Web.moment(publication.publishedAt())
-                        + " UTC by " + publication.publishedBy());
+                ? Badge.of("off", Messages.get("results.notPublished"))
+                : Badge.of("ok", Messages.get("results.publishedBadge",
+                        Web.moment(publication.publishedAt()),
+                        publication.publishedBy()));
 
         long sent = deliveries.stream()
                 .filter(delivery -> delivery.status() == ResultDeliveryStatus.SENT).count();
@@ -212,19 +213,23 @@ public class ResultsServlet extends HttpServlet
                         delivery.failureReason() == null ? "" : delivery.failureReason()))
                 .toList();
 
+        String summary = Messages.get("results.deliverySummary",
+                Messages.count((int) sent, "results.sent.one", "results.sent.many"),
+                Messages.count((int) failed, "results.failed.one", "results.failed.many"),
+                Messages.count((int) pending, "results.pending.one", "results.pending.many"));
+
         return new PublicationRow(assessmentId.toString(),
                 AssessmentPresentation.label(assessmentId, assessmentLabels),
-                publication != null, badge, rows,
-                sent + " sent, " + failed + " failed, " + pending + " pending");
+                publication != null, badge, rows, summary);
     }
 
     private static String deliveryLabel(ResultDeliveryStatus status)
     {
         return switch (status)
         {
-            case PENDING -> "Pending";
-            case SENT -> "Sent";
-            case FAILED -> "Failed";
+            case PENDING -> Messages.get("results.delivery.pending");
+            case SENT -> Messages.get("results.delivery.sent");
+            case FAILED -> Messages.get("results.delivery.failed");
         };
     }
 }

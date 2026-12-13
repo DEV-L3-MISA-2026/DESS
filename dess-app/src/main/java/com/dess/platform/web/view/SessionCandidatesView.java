@@ -29,11 +29,12 @@ public final class SessionCandidatesView implements PageView
                 .build();
         this.group = Objects.requireNonNull(group, "group is required");
         this.ineligibleCount = ineligibleCount;
-        this.countLabel = Views.count(group.getCandidates().size(), "eligible student",
-                "eligible students") + "."
+        int eligible = group.getCandidates().size();
+        this.countLabel = eligible + (eligible == 1 ? " eligible student." : " eligible students.")
                 + (ineligibleCount > 0
-                        ? " " + Views.count(ineligibleCount, "student is",
-                                "students are") + " not eligible."
+                        ? " " + ineligibleCount
+                                + (ineligibleCount == 1 ? " student is" : " students are")
+                                + " not eligible."
                         : "");
         this.candidatesEmpty = EmptyState.of("No eligible student for this session.",
                 "Enroll students in a program so the eligibility check accepts them.");

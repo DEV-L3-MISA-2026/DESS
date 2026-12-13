@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.Objects;
 
 /** One academic period row. */
@@ -31,6 +33,6 @@ public final class PeriodRow
 
     public String getTermLabel()
     {
-        return "Term " + term;
+        return Messages.get("academic.termValue", term);
     }
 }

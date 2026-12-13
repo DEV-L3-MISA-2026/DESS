@@ -1,0 +1,20 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Attribute inputs. Set fields to a list of InstitutionView.Field. --%>
+<c:forEach var="field" items="${fields}">
+    <label for="<c:out value='${field.id()}'/>"><c:out value="${field.label()}"/><c:if test="${not field.required()}"> (optional)</c:if>
+        <c:choose>
+            <c:when test="${field.inputType() == 'boolean'}">
+                <select id="<c:out value='${field.id()}'/>" name="<c:out value='${field.name()}'/>" ${field.required() ? 'required' : ''}>
+                    <option value="">—</option>
+                    <option value="true" ${field.value() == 'true' ? 'selected' : ''}>Yes</option>
+                    <option value="false" ${field.value() == 'false' ? 'selected' : ''}>No</option>
+                </select>
+            </c:when>
+            <c:otherwise>
+                <input id="<c:out value='${field.id()}'/>" name="<c:out value='${field.name()}'/>"
+                       type="${field.inputType()}" ${field.inputType() == 'number' ? 'step="any"' : ''}
+                       value="<c:out value='${field.value()}'/>" ${field.required() ? 'required' : ''}>
+            </c:otherwise>
+        </c:choose>
+    </label>
+</c:forEach>

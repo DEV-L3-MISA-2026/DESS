@@ -14,14 +14,10 @@ import java.io.IOException;
 import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
-import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -32,14 +28,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * @brief Holds the read-only rule of the institution editor in place (issue #145).
  *
  * <p>The tests run the real {@link SecurityFilter#doFilter} with a signed-in session. A professor
- * may read the editor and download the XML, but every write is refused with 403. The routes and
- * the editor actions are read from the webapp sources, so a new page or a new action is covered
- * without editing this test.</p>
+ * may read the editor and download the XML, but every write is refused with 403. The root pages
+ * are read from the webapp sources, so a new page is covered without editing this test. The
+ * institution page itself is guarded by its servlet; see {@code InstitutionServletTest}.</p>
  */
 class InstitutionEditorGuardTest
 {
     private static final Path WEBAPP = Path.of("src/main/webapp");
-    private static final Pattern ACTION = Pattern.compile("\"(\\w+)\"\\.equals\\(action\\)");
 
     private final SecurityFilter filter = new SecurityFilter();
 
@@ -52,30 +47,6 @@ class InstitutionEditorGuardTest
 
             assertTrue(outcome.passed, "GET " + path + " must reach the page");
             assertEquals(0, outcome.status, "GET " + path);
-        }
-    }
-
-    @Test
-    void professorGetsForbiddenForEveryEditorAction() throws Exception
-    {
-        List<String> actions = editorActions();
-
-        // The editor must keep its main write actions; an empty list would make the test pass
-        // without checking anything.
-        assertTrue(actions.containsAll(List.of("createUnit", "updateUnit", "moveUnit", "deleteUnit",
-                                               "createType", "deleteType", "addPair", "removePair",
-                                               "updateInfo", "initialize", "loadExample", "reload")),
-                   actions.toString());
-
-        for (String action : actions)
-        {
-            for (String path : List.of("/", "/index.jsp"))
-            {
-                Outcome outcome = run(RoleCatalog.professor(), "POST", path + "?action=" + action, path);
-
-                assertFalse(outcome.passed, "POST " + action + " on " + path + " reached the editor");
-                assertEquals(HttpServletResponse.SC_FORBIDDEN, outcome.status, action + " on " + path);
-            }
         }
     }
 
@@ -181,19 +152,6 @@ class InstitutionEditorGuardTest
         filter.doFilter(request, response, chain);
 
         return new Outcome(passed.get(), status.get());
-    }
-
-    private static List<String> editorActions() throws IOException
-    {
-        Set<String> actions = new TreeSet<>();
-        Matcher matcher = ACTION.matcher(Files.readString(WEBAPP.resolve("index.jsp")));
-
-        while (matcher.find())
-        {
-            actions.add(matcher.group(1));
-        }
-
-        return new ArrayList<>(actions);
     }
 
     private static List<String> rootPages() throws IOException

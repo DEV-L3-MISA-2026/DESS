@@ -1,0 +1,79 @@
+# One DESS environment: PostgreSQL, a one-shot Flyway migration, WildFly and a Tailscale node.
+# The same file serves dev, test and prod. Each environment runs as its own Compose project
+# with its own .env, so networks, volumes and Tailscale identities never overlap:
+#
+#   docker compose --env-file /srv/dess/dev/.env -f compose.yaml up -d     (project dess-dev)
+#
+# No port is published on the host. The only way in is https://<TS_HOSTNAME>.<tailnet>.ts.net.
+
+name: dess-${DESS_ENV:?Set DESS_ENV (dev, test or prod)}
+
+services:
+  postgres:
+    image: postgres:17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DESS_DB_NAME:-dess}
+      POSTGRES_USER: ${DESS_DB_USER:-dess}
+      POSTGRES_PASSWORD: ${DESS_DB_PASSWORD:?Set DESS_DB_PASSWORD}
+    volumes:
+      - db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DESS_DB_USER:-dess} -d ${DESS_DB_NAME:-dess}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    mem_limit: 1g
+
+  migrate:
+    image: ${DESS_IMAGE:-dess}-migrate:${DESS_TAG:?Set DESS_TAG}
+    restart: "no"
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/${DESS_DB_NAME:-dess}
+      FLYWAY_USER: ${DESS_DB_USER:-dess}
+      FLYWAY_PASSWORD: ${DESS_DB_PASSWORD}
+      FLYWAY_CONNECT_RETRIES: "10"
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  app:
+    image: ${DESS_IMAGE:-dess}-app:${DESS_TAG}
+    restart: unless-stopped
+    environment:
+      DESS_DB_HOST: postgres
+      DESS_DB_PORT: "5432"
+      DESS_DB_NAME: ${DESS_DB_NAME:-dess}
+      DESS_DB_USER: ${DESS_DB_USER:-dess}
+      DESS_DB_PASSWORD: ${DESS_DB_PASSWORD}
+      DESS_ADMIN_PASSWORD: ${DESS_ADMIN_PASSWORD:-}
+      DESS_PROFESSOR_PASSWORD: ${DESS_PROFESSOR_PASSWORD:-}
+      JAVA_OPTS: ${DESS_JAVA_OPTS:--Xms256m -Xmx1g}
+    volumes:
+      - app-data:/var/lib/dess
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    mem_limit: 1536m
+
+  tailscale:
+    image: tailscale/tailscale:${TS_VERSION:-v1.106}
+    restart: unless-stopped
+    hostname: ${TS_HOSTNAME:?Set TS_HOSTNAME}
+    environment:
+      TS_AUTHKEY: ${TS_AUTHKEY:-}
+      TS_STATE_DIR: /var/lib/tailscale
+      TS_SERVE_CONFIG: /config/serve.json
+      # Userspace mode needs neither /dev/net/tun nor NET_ADMIN; serve proxies to the app.
+      TS_USERSPACE: "true"
+    volumes:
+      - ts-state:/var/lib/tailscale
+      - ./tailscale/serve.json:/config/serve.json:ro
+    depends_on:
+      - app
+    mem_limit: 128m
+
+volumes:
+  db-data:
+  app-data:
+  ts-state:

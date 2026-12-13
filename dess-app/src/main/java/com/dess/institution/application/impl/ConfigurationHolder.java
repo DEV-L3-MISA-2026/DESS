@@ -141,6 +141,15 @@ public final class ConfigurationHolder
     }
 
     /**
+     * Deletes the persisted configuration and forgets the one in memory.
+     */
+    public synchronized void reset()
+    {
+        persistence.delete();
+        current = null;
+    }
+
+    /**
      * Returns the current configuration without failing when none is loaded.
      *
      * @return the configuration, or an empty optional

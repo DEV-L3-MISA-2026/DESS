@@ -273,7 +273,6 @@ public final class XmlConfigLoader
             attr(typeElement, "code"),
             attr(typeElement, "label"),
             attr(typeElement, "description"),
-            bool(typeElement, "active", true),
             attributes
         );
     }
@@ -309,7 +308,6 @@ public final class XmlConfigLoader
             attr(element, "description"),
             attr(element, "type"),
             parentId,
-            bool(element, "active", true),
             values
         ));
 

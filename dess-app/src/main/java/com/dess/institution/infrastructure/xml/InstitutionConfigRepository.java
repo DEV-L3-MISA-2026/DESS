@@ -1,9 +1,7 @@
 package com.dess.institution.infrastructure.xml;
 
-import com.dess.institution.application.ConfigVersion;
 import com.dess.institution.application.spi.ConfigPersistence;
 import com.dess.institution.domain.InstitutionConfig;
-import com.dess.institution.exception.ConfigurationLoadException;
 import com.dess.institution.exception.ConfigurationSaveException;
 import com.dess.institution.exception.InstitutionException;
 
@@ -13,15 +11,8 @@ import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.Instant;
-import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * @brief XML file persistence for the institution configuration.
@@ -50,16 +41,6 @@ public final class InstitutionConfigRepository implements ConfigPersistence
          */
         void run(Path temporaryFile) throws IOException;
     }
-
-    /**
-     * Number of versions kept in the history; older ones are deleted.
-     */
-    static final int MAX_VERSIONS = 50;
-
-    private static final DateTimeFormatter VERSION_TIME =
-        DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmssSSS'Z'").withZone(ZoneOffset.UTC);
-
-    private static final Pattern VERSION_ID = Pattern.compile("\\d{8}T\\d{9}Z-\\d{3,}");
 
     private final Path file;
     private final XmlConfigLoader loader;
@@ -132,12 +113,6 @@ public final class InstitutionConfigRepository implements ConfigPersistence
 
             beforeReplace.run(temporaryFile);
 
-            // The first save also keeps the file that was there before, so it can be restored.
-            if (Files.exists(file) && versions().isEmpty())
-            {
-                record(file, Files.getLastModifiedTime(file).toInstant());
-            }
-
             if (Files.exists(file))
             {
                 Files.copy(file, backupFile(), StandardCopyOption.REPLACE_EXISTING);
@@ -158,7 +133,6 @@ public final class InstitutionConfigRepository implements ConfigPersistence
             }
 
             temporaryFile = null;
-            record(file, Instant.now());
         }
         catch (IOException e)
         {
@@ -183,11 +157,6 @@ public final class InstitutionConfigRepository implements ConfigPersistence
         }
     }
 
-    /**
-     * Returns the backup file path.
-     *
-     * @return sibling path suffixed with {@code .bak}
-     */
     @Override
     public byte[] serialize(InstitutionConfig config)
     {
@@ -201,87 +170,27 @@ public final class InstitutionConfigRepository implements ConfigPersistence
     }
 
     @Override
-    public List<ConfigVersion> versions()
+    public synchronized void delete()
     {
-        Path directory = historyDirectory();
-
-        if (!Files.isDirectory(directory))
+        try
         {
-            return List.of();
-        }
-
-        try (Stream<Path> files = Files.list(directory))
-        {
-            return files.map(path -> path.getFileName().toString())
-                        .filter(name -> name.endsWith(".xml"))
-                        .map(name -> name.substring(0, name.length() - 4))
-                        .filter(id -> VERSION_ID.matcher(id).matches())
-                        .sorted(Comparator.reverseOrder())
-                        .map(id -> new ConfigVersion(id, savedAt(id)))
-                        .toList();
+            if (Files.exists(file))
+            {
+                Files.copy(file, backupFile(), StandardCopyOption.REPLACE_EXISTING);
+                Files.delete(file);
+            }
         }
         catch (IOException e)
         {
-            throw new ConfigurationLoadException("Unable to list the configuration history: " + e.getMessage(), e);
+            throw new ConfigurationSaveException("Unable to delete file " + file + ": " + e.getMessage(), e);
         }
-    }
-
-    @Override
-    public Optional<InstitutionConfig> loadVersion(String id)
-    {
-        // The identifier comes from a request: only the exact stored format can name a file.
-        if (id == null || !VERSION_ID.matcher(id).matches())
-        {
-            return Optional.empty();
-        }
-
-        Path stored = historyDirectory().resolve(id + ".xml");
-
-        return Files.isRegularFile(stored) ? Optional.of(loader.load(stored)) : Optional.empty();
     }
 
     /**
-     * Copies a saved file into the history and drops the oldest copies beyond the limit.
+     * Returns the backup file path.
      *
-     * @param source  file to copy
-     * @param savedAt moment of the save
-     * @throws IOException if the history cannot be written
+     * @return sibling path suffixed with {@code .bak}
      */
-    private void record(Path source, Instant savedAt) throws IOException
-    {
-        Path directory = historyDirectory();
-        Files.createDirectories(directory);
-
-        String stamp = VERSION_TIME.format(savedAt);
-        int sequence = 1;
-        Path target = directory.resolve(stamp + "-" + String.format("%03d", sequence) + ".xml");
-
-        while (Files.exists(target))
-        {
-            sequence++;
-            target = directory.resolve(stamp + "-" + String.format("%03d", sequence) + ".xml");
-        }
-
-        Files.copy(source, target);
-
-        List<ConfigVersion> all = versions();
-
-        for (ConfigVersion old : all.subList(Math.min(all.size(), MAX_VERSIONS), all.size()))
-        {
-            Files.deleteIfExists(directory.resolve(old.id() + ".xml"));
-        }
-    }
-
-    private static Instant savedAt(String id)
-    {
-        return VERSION_TIME.parse(id.substring(0, id.lastIndexOf('-')), Instant::from);
-    }
-
-    private Path historyDirectory()
-    {
-        return file.resolveSibling(file.getFileName() + ".history");
-    }
-
     private Path backupFile()
     {
         return file.resolveSibling(file.getFileName() + ".bak");

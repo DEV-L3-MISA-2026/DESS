@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.Objects;
 
 /**
@@ -25,7 +27,9 @@ public final class Badge
      */
     public static Badge active(boolean active)
     {
-        return active ? of("ok", "Active") : of("off", "Inactive");
+        return active
+                ? of("ok", Messages.get("badge.active"))
+                : of("off", Messages.get("badge.inactive"));
     }
 
     /**
@@ -34,7 +38,9 @@ public final class Badge
      */
     public static Badge booking(boolean active)
     {
-        return active ? of("ok", "Active") : of("off", "Cancelled");
+        return active
+                ? of("ok", Messages.get("badge.bookingActive"))
+                : of("off", Messages.get("badge.bookingCancelled"));
     }
 
     /**
@@ -42,7 +48,7 @@ public final class Badge
      */
     public static Badge confirmed()
     {
-        return of("ok", "Confirmed");
+        return of("ok", Messages.get("badge.confirmed"));
     }
 
     /**

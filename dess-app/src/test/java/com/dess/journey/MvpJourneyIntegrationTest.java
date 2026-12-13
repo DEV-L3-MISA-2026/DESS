@@ -105,9 +105,9 @@ import com.dess.people.application.PeopleService;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
 import com.dess.people.application.impl.PeopleServiceImpl;
-import com.dess.people.application.infrastructure.JpaPersonRepository;
-import com.dess.people.application.infrastructure.JpaStudentRepository;
-import com.dess.people.application.infrastructure.JpaTeacherRepository;
+import com.dess.people.infrastructure.persistence.JpaPersonRepository;
+import com.dess.people.infrastructure.persistence.JpaStudentRepository;
+import com.dess.people.infrastructure.persistence.JpaTeacherRepository;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.scheduling.application.BookingService;
@@ -302,7 +302,8 @@ class MvpJourneyIntegrationTest
                     new JpaTeachingSessionRepository(entityManager), offeringRepository,
                     assignmentRepository, studentGroups, bookings, rooms);
 
-            assessments = new AssessmentServiceImpl(assessmentRepository, courses);
+            assessments = new AssessmentServiceImpl(assessmentRepository,
+                    new JpaResultRepository(entityManager), courses);
             eligibility = new EligibilityServiceImpl(
                     assessmentRepository, people, programEnrollments, coursePrerequisites);
             results = new ResultServiceImpl(new JpaResultRepository(entityManager),

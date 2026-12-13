@@ -28,6 +28,7 @@ import com.dess.assessment.domain.ResultPublication;
 import com.dess.assessment.domain.ResultStatus;
 import com.dess.assessment.exception.InvalidResultException;
 import com.dess.assessment.exception.ResultNotFoundException;
+import com.dess.shared.i18n.Messages;
 
 class ResultEntryBatchTest
 {
@@ -163,7 +164,8 @@ class ResultEntryBatchTest
 
         assertEquals(Set.of(STUDENT, THIRD_STUDENT), outcome.saved());
         assertEquals(1, outcome.errors().size());
-        assertEquals("Database said no.", outcome.errors().get(SECOND_STUDENT).message());
+        assertEquals(Messages.get("error.invalidResult"),
+                outcome.errors().get(SECOND_STUDENT).message());
         assertTrue(service.findByAssessmentAndStudent(ASSESSMENT_ID, STUDENT).isPresent());
         assertTrue(service.findByAssessmentAndStudent(ASSESSMENT_ID, THIRD_STUDENT).isPresent());
         assertFalse(service.findByAssessmentAndStudent(ASSESSMENT_ID, SECOND_STUDENT).isPresent());

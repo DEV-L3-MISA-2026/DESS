@@ -1,9 +1,10 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 
-/** Rooms and bookings on the scheduling page. */
 public final class SchedulingView implements PageView {
     private final PageChrome chrome;
     private final List<RoomRow> rooms;
@@ -23,6 +24,9 @@ public final class SchedulingView implements PageView {
     private final List<RoomCalendarDay> roomCalendar;
     private final String availabilityRange;
     private final boolean noRoomAvailable;
+    private final String selectedRoomId;
+    private final String selectedRoomLabel;
+    private final List<OfferingRow> offerings;
 
     /**
      * @param rooms      rooms
@@ -35,24 +39,25 @@ public final class SchedulingView implements PageView {
             Map<String, String> roomForm, Map<String, String> roomErrors,
             String section, List<TreeNode> classes, String selectedGroup, List<TimetableDay> timetableDays,
             String treeHtml, String selectionTitle, List<TreeNode> selection,
-            List<RoomCalendarDay> roomCalendar, String availabilityRange, boolean noRoomAvailable) {
-        this.chrome = PageChrome.builder("Scheduling", "Rooms and bookings", "scheduling",
-                "/WEB-INF/views/scheduling/index.jsp")
-                .description("Rooms and the bookings that reserve them. A booking appears "
-                        + "as active only after the scheduling service has stored it. The "
-                        + "weekly timetable shows each class with its rooms, day by day.")
-                .breadcrumb("Overview", "/app")
+            List<RoomCalendarDay> roomCalendar, String availabilityRange, boolean noRoomAvailable,
+            String selectedRoomId, String selectedRoomLabel, List<OfferingRow> offerings) {
+        this.chrome = PageChrome.builder(Messages.get("scheduling.title"),
+                        Messages.get("scheduling.context"), "scheduling",
+                        "/WEB-INF/views/scheduling/index.jsp")
+                .description(Messages.get("scheduling.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
                 .writable(canWrite)
                 .build();
         this.rooms = List.copyOf(rooms);
         this.bookings = List.copyOf(bookings);
         this.roomForm = Map.copyOf(roomForm);
         this.roomErrors = Map.copyOf(roomErrors);
-        this.roomCountLabel = Views.count(rooms.size(), "room", "rooms") + ".";
-        this.roomsEmpty = EmptyState.of("No room yet.",
-                "Add a room before a teaching session or an examination can use it.");
-        this.bookingsEmpty = EmptyState.of("No booking yet.",
-                "Teaching sessions and examinations will appear here once they are scheduled.");
+        this.roomCountLabel = Messages.count(rooms.size(),
+                "scheduling.roomCount.one", "scheduling.roomCount.many");
+        this.roomsEmpty = EmptyState.of(Messages.get("empty.rooms.title"),
+                Messages.get("empty.rooms.message"));
+        this.bookingsEmpty = EmptyState.of(Messages.get("empty.schedulingBookings.title"),
+                Messages.get("empty.schedulingBookings.message"));
         this.section = section;
         this.classes = classes;
         this.selectedGroup = selectedGroup;
@@ -63,6 +68,9 @@ public final class SchedulingView implements PageView {
         this.roomCalendar = List.copyOf(roomCalendar);
         this.availabilityRange = availabilityRange;
         this.noRoomAvailable = noRoomAvailable;
+        this.selectedRoomId = selectedRoomId;
+        this.selectedRoomLabel = selectedRoomLabel;
+        this.offerings = List.copyOf(offerings);
     }
 
     @Override
@@ -140,5 +148,17 @@ public final class SchedulingView implements PageView {
 
     public boolean isNoRoomAvailable() {
         return noRoomAvailable;
+    }
+
+    public String getSelectedRoomId() {
+        return selectedRoomId;
+    }
+
+    public String getSelectedRoomLabel() {
+        return selectedRoomLabel;
+    }
+
+    public List<OfferingRow> getOfferings() {
+        return offerings;
     }
 }

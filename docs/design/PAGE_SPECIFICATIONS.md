@@ -31,49 +31,34 @@ task or conflict query exists. Do not fake those blocks.
 ## 2. Institution structure
 
 ### Purpose
-Browse and maintain the institution's organizational hierarchy.
+Show the institution's unit tree and let authorized users change its units.
 
-### Main view
-- Tree or hierarchical list of organizational units.
-- Unit name and type.
-- Parent relationship.
-- Active/inactive state.
-- Create, edit, view, and deactivate actions according to permissions.
+### Institution page (`/app/institution`)
+- Before setup: one button, "Set up the institution". Readers see one line saying
+  it is not set up.
+- After setup: the unit tree only. Each line shows the unit name and its type.
+- Selecting a unit opens a side panel: edit name, code, description and attribute
+  values, add a child unit, or delete the unit (refused while it has children).
+- "Add unit" adds a root unit. The type list only offers types the parent allows.
+- "Edit structure" opens the setup pages. "Reset institution" deletes the whole
+  configuration after a confirmation; the file is kept as `institution.xml.bak`.
+- No help paragraphs, no footer notes, no history.
 
-### XML configuration
-- Provide an import action.
-- Show validation results before applying changes.
-- Distinguish XML/schema errors from semantic/business validation errors.
-- Show the affected units and explain invalid parent-child relationships.
-- Require confirmation before applying a valid import.
+### Setup pages (`/app/institution/setup`)
+Three steps, used for the first setup and for "Edit structure":
 
-### Setup assistant
-`/app/institution/setup` creates the institution on first launch and edits its
-architecture later. Five steps: institution details, unit types (optionally from
-a bundled template), the relation matrix (one checkbox per parent and child type,
-never on the diagonal), the first top-level units, and a review that lists the
-changes and every rule problem before the final button applies them. Nothing is
-saved before that button. A type or relation that existing units use is marked,
-and its removal is refused on the review step. The assistant needs
-`institution:write`.
+1. Institution: name, code, description. On first setup only, an XML file can be
+   imported instead; every problem is listed and nothing is saved if one exists.
+   In edit mode the step offers "Download XML".
+2. Unit types: add or remove types (a type used by units cannot be removed), and
+   the attributes of each type (name, key, value type, required). A template can
+   fill the types and relations on first setup.
+3. Relations: one checkbox per parent and child type, never on the diagonal.
+   Ticking `A contains B` disables `B contains A`. A relation used by units stays
+   ticked and disabled. The final button saves the whole draft after full
+   validation; problems are listed on this step.
 
-### Implementation status
-The page shows, in this order and always expanded: unit types, allowed
-relations, the hierarchy with the details of the selected unit, and the
-institution settings. Links at the top lead to each section. Below 720px the
-hierarchy diagram becomes an indented list with the same actions, and the
-legend says so. Feedback appears in
-the section it concerns.
-
-The "Import XML" section checks a file before anything changes. The report
-separates XML syntax, schema (`institution.xsd`) and business rule problems.
-Each problem shows its line and column and the name of the broken rule; a
-business rule problem names the unit or type. A valid file lists the changes
-and the units added or removed, and is applied only after a confirmation.
-
-The "History" section lists the stored versions with their UTC save time. A
-preview lists the units a restore would add back, remove or change, and the
-restore asks for a confirmation.
+Nothing is saved before the final button. The pages need `institution:write`.
 
 ## 3. People
 
@@ -134,16 +119,12 @@ Fields:
 Check room, teacher, and group overlap. Explain each conflict clearly. A failed validation must not create a confirmed booking.
 
 ### Implementation status
-The page is currently a room register with a read-only booking list. Rooms can
-be created. Each booking shows its owner, the reserved resources (room codes),
-the UTC time range and the status.
-
-The weekly or daily calendar, the group, teacher and room perspectives, the
-filters, the create/edit session form and the on-page conflict explanation are
-roadmap items. They need course offerings, student groups, teaching sessions and
-a conflict query that the backend does not have yet. Until then the page must
-not imply that a timetable or a booking action exists. Exam sessions already
-create bookings through the scheduling service.
+The page manages rooms and shows a read-only booking list. Selecting a class
+shows its current Monday-to-Saturday teaching sessions with course code and
+title, UTC time range, room and cancellation status. The room availability
+calendar and group perspective are available; teacher perspective, timetable
+filters and a session create/edit form remain roadmap work. Exam sessions
+continue to reserve rooms through the scheduling service.
 
 ## 6. Examinations
 
@@ -171,13 +152,41 @@ definitions and the list resolves each stored id to its title, marking an id
 with no definition as unknown. `/app/examinations` is a read-only session list
 with UTC times.
 
-The assessment list and creation form are at `/app/assessments`. It lists each
-definition with its course, type, maximum score, duration and status. A failed
-creation returns HTTP 400 with the entered values and a field-error summary.
-Accounts with only the read permission see the list without the form, and the
-server refuses their POST. The assessment detail page, the candidate/eligibility
-view and a session calendar remain roadmap items; eligibility exists in the
-application layer but has no page yet.
+The assessment list is at `/app/assessments`. It lists each definition with
+its course, class group, type, maximum score, duration and status, and
+filters by type, course and class group through the URL
+(`?type=EXAM&course=<id>&group=<id>`), so reloading the URL
+restores the filters; an unknown filter value matches nothing, and a filtered
+empty list offers to clear the filters. There is no period filter: an
+assessment has no period link. Creation happens in a dialog opened by the
+Create assessment button, not in an inline form. The dialog offers an
+optional class group selection ("No class group" is the explicit empty
+choice, so creation works before any group exists); the edit dialog offers
+the same selection prefilled. An unknown group is a field error and the
+dialog reopens with the entered values. Each row offers Edit, in a
+prefilled dialog, plus Deactivate or Reactivate behind a confirmation
+dialog; an assessment is never deleted, deactivation keeps existing results
+and stops new ones, and the maximum score cannot be lowered below the
+highest existing result. A failed creation or edit returns HTTP 400 and
+reopens the dialog with the entered values and a field-error summary.
+Successful actions redirect back to the list, keeping the filters. Accounts
+with only the read permission see the list and the filters without the
+write buttons or the dialogs, and the server refuses their POST. Each row
+also links to the candidate/eligibility view,
+`/app/eligibility?assessment=<id>`, readable with `assessment:read`. It
+shows the assessment context, including its class group when one is named
+and whether each student is a current member of that group, and checks
+every student through the eligibility service. Group membership is shown
+as information only; it does not change the eligibility outcome. — the candidate source is all students, not a session
+candidate list, because sessions usually have no linked candidates yet.
+Eligible and ineligible students appear in separate tables with counts; an
+ineligible student carries the reason sentence from the single presenter,
+and no student is shown eligible unless the service declares it. An
+inactive assessment makes every student ineligible, with that reason shown.
+Prerequisites of the course are listed as information only; eligibility
+does not reject on them yet. With no students, the page explains to add
+students in People first. The assessment detail page and a session calendar
+remain roadmap items.
 
 ## 7. Results
 

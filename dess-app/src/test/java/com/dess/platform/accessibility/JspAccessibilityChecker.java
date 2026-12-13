@@ -34,7 +34,8 @@ final class JspAccessibilityChecker
     private static final Pattern TABINDEX =
             Pattern.compile("\\btabindex=\"(-?\\d+)\"", Pattern.CASE_INSENSITIVE);
     private static final Pattern JSP_OUTPUT =
-            Pattern.compile("<c:out\\b[^>]*/>|<%=.*?%>|\\$\\{[^}]*\\}", Pattern.DOTALL);
+            Pattern.compile("<fmt:message\\b[^>]*/>|<fmt:message\\b[^>]*>.*?</fmt:message>"
+                    + "|<c:out\\b[^>]*/>|<%=.*?%>|\\$\\{[^}]*\\}", Pattern.DOTALL);
 
     private final Path webappRoot;
 
@@ -47,8 +48,8 @@ final class JspAccessibilityChecker
      * @brief Audits every full JSP page under {@code WEB-INF/views}.
      *
      * <p>{@code WEB-INF/views/components} holds fragments, not pages. The two
-     * legacy root pages are excluded: {@code index.jsp} is the pre-design-system
-     * institution editor and {@code export.jsp} returns XML.</p>
+     * legacy root pages are excluded: {@code index.jsp} only redirects to the
+     * institution page and {@code export.jsp} returns XML.</p>
      *
      * @return every violation, empty when the pages pass
      * @throws IOException when a page cannot be read

@@ -106,11 +106,6 @@ public final class XmlConfigWriter
             typeElement.setAttribute("description", type.description());
         }
 
-        if (!type.active())
-        {
-            typeElement.setAttribute("active", "false");
-        }
-
         if (!type.attributes().isEmpty())
         {
             Element attributesElement = document.createElement("attributes");
@@ -201,8 +196,6 @@ public final class XmlConfigWriter
         {
             unitElement.setAttribute("description", unit.description());
         }
-
-        unitElement.setAttribute("active", Boolean.toString(unit.active()));
 
         if (!unit.values().isEmpty())
         {

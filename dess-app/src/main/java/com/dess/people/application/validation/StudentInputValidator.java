@@ -1,6 +1,7 @@
 package com.dess.people.application.validation;
 
 import com.dess.people.exception.StudentValidationException;
+import com.dess.shared.i18n.Messages;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -35,20 +36,20 @@ public final class StudentInputValidator
     {
         Map<String, String> errors = new LinkedHashMap<>();
 
-        requireName(errors, "firstName", firstName, "first name");
-        requireName(errors, "lastName", lastName, "last name");
+        requireName(errors, "firstName", firstName);
+        requireName(errors, "lastName", lastName);
 
         if (email == null || email.trim().isBlank())
         {
-            errors.put("email", "Enter the email address.");
+            errors.put("email", Messages.get("validation.email.required"));
         }
         else if (email.trim().length() > MAX_EMAIL_LENGTH)
         {
-            errors.put("email", "The email address must be 320 characters or fewer.");
+            errors.put("email", Messages.get("validation.email.tooLong", MAX_EMAIL_LENGTH));
         }
         else if (!EMAIL_PATTERN.matcher(email.trim()).matches())
         {
-            errors.put("email", "Enter a valid email address.");
+            errors.put("email", Messages.get("validation.email.invalid"));
         }
 
         if (!errors.isEmpty())
@@ -67,12 +68,12 @@ public final class StudentInputValidator
 
         if (registrationNumber == null || registrationNumber.trim().isBlank())
         {
-            errors.put("registrationNumber", "Enter the registration number.");
+            errors.put("registrationNumber", Messages.get("validation.registration.required"));
         }
         else if (registrationNumber.trim().length() > MAX_REGISTRATION_LENGTH)
         {
             errors.put("registrationNumber",
-                    "The registration number must be 30 characters or fewer.");
+                    Messages.get("validation.registration.tooLong", MAX_REGISTRATION_LENGTH));
         }
 
         if (!errors.isEmpty())
@@ -81,16 +82,15 @@ public final class StudentInputValidator
         }
     }
 
-    private static void requireName(Map<String, String> errors, String key, String value,
-                                    String label)
+    private static void requireName(Map<String, String> errors, String key, String value)
     {
         if (value == null || value.trim().isBlank())
         {
-            errors.put(key, "Enter the " + label + ".");
+            errors.put(key, Messages.get("validation." + key + ".required"));
         }
         else if (value.trim().length() > MAX_NAME_LENGTH)
         {
-            errors.put(key, "The " + label + " must be 100 characters or fewer.");
+            errors.put(key, Messages.get("validation." + key + ".tooLong", MAX_NAME_LENGTH));
         }
     }
 }

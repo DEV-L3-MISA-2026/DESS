@@ -4,6 +4,7 @@ import com.dess.institution.InstitutionModule;
 import com.dess.institution.TestSupport;
 import com.dess.institution.application.InstitutionService;
 import com.dess.institution.domain.AllowedParentChildPair;
+import com.dess.institution.domain.AttributeType;
 import com.dess.institution.domain.ConfigurationDiff;
 import com.dess.institution.domain.InstitutionConfig;
 import com.dess.institution.domain.UnitTypeDefinition;
@@ -23,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * @brief The setup assistant builds a valid architecture, then the service applies it atomically.
+ * @brief The setup pages build a valid structure, then the service applies it atomically.
  */
 class SetupDraftTest
 {
@@ -37,7 +38,6 @@ class SetupDraftTest
         assertEquals(Map.of(), draft.addType("SCHOOL", "School"));
         assertEquals(Map.of(), draft.addType("YEAR", "Year"));
         draft.setPairs(List.of("SCHOOL>YEAR"));
-        assertEquals(Map.of(), draft.addRoot("MAIN", "Main site", "SCHOOL"));
 
         return draft;
     }
@@ -52,7 +52,7 @@ class SetupDraftTest
 
         ConfigurationDiff applied = service.replace(candidate);
 
-        assertEquals("institution details changed, 2 types added, 1 relation added, 1 unit added", applied.summary());
+        assertEquals("institution details changed, 2 types added, 1 relation added", applied.summary());
         assertEquals("North School", service.getInfo().name());
         assertTrue(Files.exists(tmp.resolve("institution.xml")));
     }
@@ -66,7 +66,7 @@ class SetupDraftTest
         assertFalse(draft.hasInfo());
 
         draft.addType("SCHOOL", "School");
-        assertEquals("The key 'school' is already used by type 'SCHOOL'.",
+        assertEquals("The code 'school' is already used.",
                      draft.addType("school", "Again").get("type-code"));
         assertEquals(Set.of("type-label"), draft.addType("YEAR", "").keySet());
         assertEquals(1, draft.getTypes().size());
@@ -83,7 +83,7 @@ class SetupDraftTest
     }
 
     @Test
-    void removingATypeAlsoRemovesItsRelationsAndNewUnits()
+    void removingATypeAlsoRemovesItsRelations()
     {
         SetupDraft draft = schoolDraft();
 
@@ -91,7 +91,6 @@ class SetupDraftTest
 
         assertEquals(List.of("YEAR"), draft.getTypes().stream().map(UnitTypeDefinition::code).toList());
         assertTrue(draft.getPairs().isEmpty());
-        assertTrue(draft.getNewRoots().isEmpty());
     }
 
     @Test
@@ -148,11 +147,45 @@ class SetupDraftTest
     }
 
     @Test
-    void aRootCodeIsUniqueAmongRootsWithoutCase()
+    void bothDirectionsOfOneRelationAreRefused()
     {
         SetupDraft draft = schoolDraft();
 
-        assertEquals("A root unit already uses the code 'main'.", draft.addRoot("main", "Again", "SCHOOL").get("root-code"));
-        assertEquals(Set.of("root-type"), draft.addRoot("SOUTH", "South", "GHOST").keySet());
+        Map<String, String> errors = draft.setPairs(List.of("SCHOOL>YEAR", "YEAR>SCHOOL"));
+
+        assertEquals("School and Year cannot contain each other. Keep one direction only.", errors.get("form"));
+        assertEquals(Set.of(new AllowedParentChildPair("SCHOOL", "YEAR")), draft.getPairs());
+    }
+
+    @Test
+    void attributesAreAddedToATypeAndChecked()
+    {
+        SetupDraft draft = schoolDraft();
+
+        assertEquals(Map.of(), draft.addAttribute("YEAR", "capacity", "Capacity", "NUMBER", true));
+        assertEquals(Set.of("attr-key"), draft.addAttribute("YEAR", "Capacity", "Again", "TEXT", false).keySet());
+        assertEquals(Set.of("attr-key", "attr-type"), draft.addAttribute("YEAR", "1bad", "Bad", "COLOR", false).keySet());
+
+        UnitTypeDefinition year = draft.getTypes().get(1);
+        assertEquals(1, year.attributes().size());
+        assertEquals(AttributeType.NUMBER, year.attributes().get(0).type());
+        assertTrue(year.attributes().get(0).required());
+
+        draft.removeAttribute("YEAR", "capacity");
+        assertTrue(draft.getTypes().get(1).attributes().isEmpty());
+    }
+
+    @Test
+    void removingAnAttributeDropsTheValuesOfExistingUnits()
+    {
+        InstitutionModule module = TestSupport.openUniversity(tmp);
+        InstitutionService service = module.institutionService();
+        SetupDraft draft = SetupDraft.edit(service.getConfig());
+
+        draft.removeAttribute("FACULTE", "doyen");
+        service.replace(draft.toConfig());
+
+        assertTrue(module.hierarchyService().getByType("FACULTE").stream()
+                         .allMatch(unit -> unit.value("doyen").isEmpty()));
     }
 }

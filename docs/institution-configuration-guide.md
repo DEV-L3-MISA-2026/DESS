@@ -16,28 +16,25 @@ produces.
 | Override | system property `dess.institution.config`, or environment variable `DESS_INSTITUTION_CONFIG` |
 | Schema | `dess-app/src/main/resources/institution.xsd` |
 | Backup | the previous file is kept as `institution.xml.bak` |
-| History | every saved file is copied to `institution.xml.history/` (the last 50) |
 
-On first launch, the **setup assistant** (`/app/institution/setup`) writes the file for you from
-five guided steps, and it edits the architecture later. To load a file you wrote, there are two
-ways:
-
-- **Import XML** on the institution structure page. The file is checked first, and nothing
-  changes until you apply it. This is the recommended way.
-- Edit the file by hand, then select **Reload from XML file** in the settings section.
+On first launch, the setup pages (`/app/institution/setup`) write the file for you in three
+steps: institution, unit types with their attributes, and relations. **Edit structure** opens the
+same pages later. To start from a file you wrote, use **Or import an XML file** on the first setup
+step. The file is checked first and nothing is saved if it has a problem. To import a file over an
+existing institution, reset the institution first.
 
 ## File structure
 
 ```text
 institution               id, code, name, description?
 ├── unitTypes             required, may be empty
-│   └── type*             code, label, description?, active? (default true)
+│   └── type*             code, label, description?
 │       └── attributes?
 │           └── attribute*  key, label, type, required? (default false), description?, default?
 ├── allowedParentChildPairs?
 │   └── allow*            parent, child
 └── units?
-    └── unit*             id, code, name, type, description?, active? (default true)
+    └── unit*             id, code, name, type, description?
         ├── values?
         │   └── value*    key, text content
         └── children?
@@ -66,7 +63,6 @@ types: every type comes from this file.
 - A type key (`code`) must be unique, **without regard to case**. `FACULTY` and `Faculty` cannot
   both exist.
 - `label` is required. It is the name shown in the editor.
-- `active="false"` keeps the existing units of that type but refuses new ones.
 
 ### Custom attributes
 
@@ -95,6 +91,7 @@ A unit can have a parent only when the pair `parent type → child type` is in t
 - A type cannot be its own parent (`<allow parent="A" child="A"/>` is refused).
 - Root units, which have no parent, may use any type.
 - Each pair may appear only once.
+- A pair cannot exist in both directions: if `A → B` is allowed, `B → A` is refused.
 
 ### Units
 
@@ -104,7 +101,6 @@ Units are nested: a `unit` inside `children` is a child of the enclosing unit.
   root units share one scope. The same code may be used again under another parent, for example
   one `L1` year in each program.
 - The parent's type must allow the child's type in the matrix.
-- An active unit cannot be placed under an inactive parent.
 - Required attributes must have a value, and every value must match its attribute type.
 
 ## A complete example
@@ -158,8 +154,7 @@ is allowed because the parents differ.
                                 <value key="capacity">45</value>
                             </values>
                         </unit>
-                        <unit id="it-l2" code="L2" name="Computer science year 2" type="YEAR"
-                              active="false"/>
+                        <unit id="it-l2" code="L2" name="Computer science year 2" type="YEAR"/>
                     </children>
                 </unit>
             </children>
@@ -201,7 +196,7 @@ The messages below use the example file with one mistake added.
 | `unit-allowed-relation` | `Unit 'Law year 1' (L1): forbidden relation, a unit of type 'YEAR' cannot have a unit of type 'SCHOOL' as parent` | The matrix does not allow this child under this parent. Move the unit, or add the pair to the matrix. |
 | `unit-code-unique` | `Unit 'Law year 1 bis' (l1): duplicate code 'l1' under 'Law' (LAW), already used by 'Law year 1' (L1)` | Two children of one parent share a code, ignoring case. Rename one of them. |
 | `unit-identifier` | `Unit 'Computer science' (IT): duplicate identifier 'program-law'` | Two units share an `id`. Every `id` must be unique in the file. |
-| `unit-active-parent` | `Unit 'Law year 1' (L1): is active while its parent 'Law' (LAW) is inactive` | An active unit sits under an inactive one. Deactivate the child as well, or activate the parent. |
+| `pair-reverse` | `Allowed relation YEAR → PROGRAM: the reverse relation PROGRAM → YEAR already exists` | A type cannot contain its own parent type. Keep one direction. |
 | `attribute-value` | `Unit 'Law' (LAW): required attribute 'head' is missing` | Add a `<value key="head">` to the unit. |
 | `attribute-value` | `Unit 'Law' (LAW): attribute 'phone' is not defined for type 'PROGRAM'` | Declare the attribute on the type, or remove the value. |
 | `attribute-value` | `Unit 'Law' (LAW), attribute 'email': 'law-at-example' is not a valid e-mail address` | The value does not match the attribute type. |
@@ -209,10 +204,13 @@ The messages below use the example file with one mistake added.
 
 ## Changing a configuration safely
 
-1. Download the current file with **Download XML**. It is written from memory and checked first.
+1. Download the current file with **Download XML** on the first step of **Edit structure**. It is
+   written from memory and checked first.
 2. Edit it.
-3. Use **Import XML**: read the report, check the list of units added and removed, then apply.
-4. If the result is wrong, open **History**, preview an earlier version, and restore it.
+3. Select **Reset institution** on the institution page. The removed file is kept as
+   `institution.xml.bak`.
+4. Import the edited file on the first setup step. If it has a problem, nothing is saved and the
+   report lists every problem.
 
 Multi-campus institutions and units shared between faculties are discussed in
 [architecture_farany.md](architecture_farany.md), section 12.

@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -27,24 +29,26 @@ public final class ResultEntryView implements PageView
     public ResultEntryView(String sessionId, String sessionLabel, String maximumScore,
                            List<ResultEntryRow> rows, int savedCount, int errorCount)
     {
-        this.chrome = PageChrome.builder("Enter results", "Results by assessment", "results",
+        this.chrome = PageChrome.builder(Messages.get("results.entry.title"),
+                        Messages.get("results.context"), "results",
                         "/WEB-INF/views/results/entry.jsp")
-                .description("Enter or correct one result per candidate, then save all rows "
-                        + "in one request. A rejected row does not discard the rows that "
-                        + "were saved.")
-                .breadcrumb("Overview", "/app")
-                .section("Results", "/app/results")
-                .headerAction("Back to results", "/app/results")
+                .description(Messages.get("results.entry.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("nav.results"), "/app/results")
+                .headerAction(Messages.get("results.entry.back"), "/app/results")
                 .build();
         this.sessionId = Objects.requireNonNull(sessionId, "sessionId is required");
         this.sessionLabel = Objects.requireNonNull(sessionLabel, "sessionLabel is required");
         this.maximumScore = Objects.requireNonNull(maximumScore, "maximumScore is required");
         this.rows = List.copyOf(rows);
-        this.countLabel = Views.count(rows.size(), "candidate", "candidates")
-                + ". Maximum score " + maximumScore + ".";
-        this.rowsEmpty = EmptyState.withAction("No candidate is linked to this session yet.",
-                "Link candidates to the exam session before entering results.",
-                "Manage exam sessions", "/app/exam-sessions");
+        this.countLabel = Messages.get("results.entry.count",
+                Messages.count(rows.size(), "results.entry.candidate.one",
+                        "results.entry.candidate.many"),
+                maximumScore);
+        this.rowsEmpty = EmptyState.withAction(
+                Messages.get("empty.resultEntry.title"),
+                Messages.get("empty.resultEntry.message"),
+                Messages.get("examSessions.title"), "/app/exam-sessions");
         this.savedCount = savedCount;
         this.errorCount = errorCount;
     }
@@ -106,11 +110,11 @@ public final class ResultEntryView implements PageView
         }
 
         String saved = savedCount == 0
-                ? "No result was saved. "
-                : Views.count(savedCount, "result was", "results were") + " saved. ";
-        String attention = errorCount == 1
-                ? "1 row needs attention."
-                : errorCount + " rows need attention.";
+                ? Messages.get("results.entry.noneSaved")
+                : Messages.count(savedCount, "results.entry.saved.one",
+                        "results.entry.saved.many");
+        String attention = Messages.count(errorCount, "results.entry.attention.one",
+                "results.entry.attention.many");
 
         return saved + attention;
     }

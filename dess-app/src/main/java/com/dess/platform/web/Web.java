@@ -2,11 +2,14 @@ package com.dess.platform.web;
 
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.web.SessionUser;
+import com.dess.shared.i18n.Messages;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -111,7 +114,7 @@ public final class Web
         if (!canWrite(request, authorization, permissionCode))
         {
             response.sendError(HttpServletResponse.SC_FORBIDDEN,
-                    "Your account cannot perform this action.");
+                    Messages.get("error.forbiddenAction"));
             return false;
         }
 
@@ -134,6 +137,17 @@ public final class Web
         SessionUser user = currentUser(request);
 
         return user != null && authorization.isPermitted(user.toAccount(), permissionCode);
+    }
+
+    /**
+     * Encodes a value for a query string.
+     *
+     * @param value raw value; {@code null} becomes an empty string
+     * @return the encoded value
+     */
+    public static String urlEncode(String value)
+    {
+        return URLEncoder.encode(value == null ? "" : value, StandardCharsets.UTF_8);
     }
 
     /**
@@ -225,7 +239,7 @@ public final class Web
     {
         if (value == null || value.isBlank())
         {
-            errors.put(field, "Enter the " + label + " id.");
+            errors.put(field, Messages.get("validation.id." + label + ".required"));
             return null;
         }
 
@@ -235,7 +249,7 @@ public final class Web
         }
         catch (IllegalArgumentException exception)
         {
-            errors.put(field, "Enter a valid " + label + " id.");
+            errors.put(field, Messages.get("validation.id." + label + ".invalid"));
             return null;
         }
     }

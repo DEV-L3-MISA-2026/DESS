@@ -84,18 +84,6 @@ public final class UnitTypeServiceImpl implements UnitTypeService
     }
 
     @Override
-    public UnitTypeDefinition deactivate(String code)
-    {
-        return setActive(code, false);
-    }
-
-    @Override
-    public UnitTypeDefinition activate(String code)
-    {
-        return setActive(code, true);
-    }
-
-    @Override
     public void delete(String code)
     {
         holder.update(configuration ->
@@ -198,16 +186,6 @@ public final class UnitTypeServiceImpl implements UnitTypeService
                      .filter(pair -> pair.child().equals(childType))
                      .map(AllowedParentChildPair::parent)
                      .toList();
-    }
-
-    private UnitTypeDefinition setActive(String code, boolean active)
-    {
-        return holder.update(configuration ->
-        {
-            UnitTypeDefinition updated = require(configuration, code).withActive(active);
-
-            return new ConfigurationHolder.Change<>(configuration.replaceType(updated), updated);
-        });
     }
 
     private static UnitTypeDefinition require(InstitutionConfig configuration, String code)

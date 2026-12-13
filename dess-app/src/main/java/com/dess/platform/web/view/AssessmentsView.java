@@ -1,78 +1,177 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Map;
 
 /**
- * Assessment definitions with their creation form.
+ * Assessment definitions: filtered list with creation and edit dialogs.
  *
  * <p>An assessment is a definition, not an exam session. The page lists what
- * exists, shows its type and status, and creates a new definition. Accounts
- * without the write permission see the list only.</p>
+ * exists, filtered by type and course through the URL, and creates or edits
+ * a definition from a dialog opened by a button. Row actions also deactivate
+ * or reactivate a definition after confirmation; an assessment is never
+ * deleted. Accounts without the write permission see the list and the
+ * filters only. When creation or editing fails, the dialog reopens with the
+ * entered values and the field errors.</p>
  */
 public final class AssessmentsView implements PageView
 {
     private final PageChrome chrome;
     private final List<AssessmentRow> assessments;
     private final List<Option> courseOptions;
+    private final List<Option> courseFilterOptions;
+    private final List<Option> groupOptions;
+    private final List<Option> editGroupOptions;
+    private final List<Option> groupFilterOptions;
     private final List<Option> typeOptions;
+    private final List<Option> typeFilterOptions;
+    private final List<Option> editCourseOptions;
+    private final List<Option> editTypeOptions;
     private final Map<String, String> form;
     private final Map<String, String> errors;
+    private final Map<String, String> editForm;
+    private final Map<String, String> editErrors;
+    private final String filterType;
+    private final String filterCourse;
+    private final String filterGroup;
     private final String countLabel;
     private final EmptyState assessmentsEmpty;
     private final EmptyState courseEmpty;
     private final boolean canWrite;
+    private final boolean filtersActive;
+    private final boolean createDialogOpen;
+    private final boolean editDialogOpen;
 
     /**
-     * @param assessments visible assessment definitions
+     * @param assessments visible assessment definitions, after filtering
      * @param courseOptions courses that may receive an assessment
+     * @param courseFilterOptions courses offered by the course filter
+     * @param groupOptions class groups offered by the creation dialog
+     * @param groupFilterOptions class groups offered by the group filter
+     * @param filterGroup submitted group filter, empty when not filtering
+     * @param filterType submitted type filter, empty when not filtering
+     * @param filterCourse submitted course filter, empty when not filtering
      * @param form submitted creation values
      * @param errors creation field errors
-     * @param canWrite whether the account may create an assessment
+     * @param editForm submitted edit values, including the assessment id
+     * @param editErrors edit field errors, keyed by the edit field DOM ids
+     * @param canWrite whether the account may write assessments
+     * @param filtersActive whether a type or course filter is in the URL
      */
     public AssessmentsView(List<AssessmentRow> assessments, List<Option> courseOptions,
+                           List<Option> courseFilterOptions,
+                           List<Option> groupOptions,
+                           List<Option> groupFilterOptions, String filterType,
+                           String filterCourse, String filterGroup,
                            Map<String, String> form, Map<String, String> errors,
-                           boolean canWrite)
+                           Map<String, String> editForm,
+                           Map<String, String> editErrors,
+                           boolean canWrite, boolean filtersActive)
     {
-        this.chrome = PageChrome.builder("Assessments", "Assessment definitions",
-                        "assessments", "/WEB-INF/views/assessments/index.jsp")
-                .description("Definitions of what is evaluated: the course, the type, "
-                        + "the maximum score and the duration. An assessment is not an "
-                        + "exam session; sessions are scheduled separately.")
-                .breadcrumb("Overview", "/app")
-                .section("Examinations", "/app/examinations")
-                .headerAction("Manage exam sessions", "/app/exam-sessions")
+        this.chrome = PageChrome.builder(Messages.get("assessments.title"),
+                        Messages.get("assessments.context"), "assessments",
+                        "/WEB-INF/views/assessments/index.jsp")
+                .description(Messages.get("assessments.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("nav.examinations"), "/app/examinations")
                 .writable(canWrite)
                 .build();
         this.assessments = List.copyOf(assessments);
         this.courseOptions = List.copyOf(courseOptions);
+        this.courseFilterOptions = List.copyOf(courseFilterOptions);
+        this.groupOptions = List.copyOf(groupOptions);
+        this.groupFilterOptions = List.copyOf(groupFilterOptions);
         this.form = Map.copyOf(form);
         this.errors = Map.copyOf(errors);
+        this.editForm = Map.copyOf(editForm);
+        this.editErrors = Map.copyOf(editErrors);
+        this.filterType = filterType;
+        this.filterCourse = filterCourse;
+        this.filterGroup = filterGroup;
         this.canWrite = canWrite;
+        this.filtersActive = filtersActive;
+        this.createDialogOpen = !errors.isEmpty();
+        this.editDialogOpen = !editErrors.isEmpty();
+        String editGroupId = editForm.get("studentGroupId");
+        this.editGroupOptions = groupOptions.stream()
+                .map(option -> Option.of(option.getValue(), option.getLabel(),
+                        option.getValue().equals(editGroupId)))
+                .toList();
+        String editCourseId = editForm.get("courseId");
+        this.editCourseOptions = courseOptions.stream()
+                .map(option -> Option.of(option.getValue(), option.getLabel(),
+                        option.getValue().equals(editCourseId)))
+                .toList();
+        String editType = editForm.get("type");
+        this.editTypeOptions = List.of(
+                Option.of("EXAM", Messages.get("assessment.type.exam"),
+                        "EXAM".equals(editType)),
+                Option.of("TEST", Messages.get("assessment.type.test"),
+                        "TEST".equals(editType)),
+                Option.of("PRACTICAL", Messages.get("assessment.type.practical"),
+                        "PRACTICAL".equals(editType)));
         String selectedType = form.get("type");
         this.typeOptions = List.of(
-                Option.of("EXAM", "Exam", "EXAM".equals(selectedType)),
-                Option.of("TEST", "Test", "TEST".equals(selectedType)),
-                Option.of("PRACTICAL", "Practical", "PRACTICAL".equals(selectedType)));
-        this.countLabel = Views.count(assessments.size(), "assessment", "assessments")
-                + ". Times are in UTC.";
+                Option.of("EXAM", Messages.get("assessment.type.exam"),
+                        "EXAM".equals(selectedType)),
+                Option.of("TEST", Messages.get("assessment.type.test"),
+                        "TEST".equals(selectedType)),
+                Option.of("PRACTICAL", Messages.get("assessment.type.practical"),
+                        "PRACTICAL".equals(selectedType)));
+        this.typeFilterOptions = List.of(
+                Option.of("EXAM", Messages.get("assessment.type.exam"),
+                        "EXAM".equals(filterType)),
+                Option.of("TEST", Messages.get("assessment.type.test"),
+                        "TEST".equals(filterType)),
+                Option.of("PRACTICAL", Messages.get("assessment.type.practical"),
+                        "PRACTICAL".equals(filterType)));
+        this.countLabel = filtersActive
+                ? Messages.count(assessments.size(),
+                        "assessments.countFilters.one", "assessments.countFilters.many")
+                : Messages.count(assessments.size(),
+                        "assessments.count.one", "assessments.count.many");
 
-        if (courseOptions.isEmpty())
+        if (filtersActive)
         {
-            this.assessmentsEmpty = EmptyState.withAction("No assessment yet.",
-                    "An assessment belongs to a course. Add a course before creating one.",
-                    "Open academic catalogue", "/app/academic");
+            this.assessmentsEmpty = EmptyState.withAction(
+                    Messages.get("empty.assessments.filteredTitle"),
+                    Messages.get("empty.assessments.filteredMessage"),
+                    Messages.get("assessments.clearFilters"), "/app/assessments");
+        }
+        else if (courseOptions.isEmpty())
+        {
+            this.assessmentsEmpty = EmptyState.withAction(
+                    Messages.get("empty.assessments.title"),
+                    Messages.get("empty.assessments.noCourseMessage"),
+                    Messages.get("assessments.openCatalogue"), "/app/academic");
         }
         else
         {
-            this.assessmentsEmpty = EmptyState.of("No assessment yet.",
-                    "Create the first assessment below.");
+            this.assessmentsEmpty = EmptyState.of(Messages.get("empty.assessments.title"),
+                    canWrite
+                            ? Messages.get("empty.assessments.firstMessage")
+                            : Messages.get("empty.assessments.message"));
         }
 
-        this.courseEmpty = EmptyState.withAction("No course to assess.",
-                "An assessment belongs to a course. Add a course in the academic "
-                        + "catalogue first.",
-                "Open academic catalogue", "/app/academic");
+        this.courseEmpty = EmptyState.withAction(Messages.get("empty.coursesForAssessment.title"),
+                Messages.get("empty.coursesForAssessment.message"),
+                Messages.get("assessments.openCatalogue"), "/app/academic");
+    }
+
+    /** View without class groups, kept for existing callers and tests. */
+    public AssessmentsView(List<AssessmentRow> assessments, List<Option> courseOptions,
+                           List<Option> courseFilterOptions, String filterType,
+                           String filterCourse,
+                           Map<String, String> form, Map<String, String> errors,
+                           Map<String, String> editForm,
+                           Map<String, String> editErrors,
+                           boolean canWrite, boolean filtersActive)
+    {
+        this(assessments, courseOptions, courseFilterOptions, List.of(), List.of(),
+                filterType, filterCourse, "", form, errors, editForm, editErrors,
+                canWrite, filtersActive);
     }
 
     @Override
@@ -91,9 +190,39 @@ public final class AssessmentsView implements PageView
         return courseOptions;
     }
 
+    public List<Option> getCourseFilterOptions()
+    {
+        return courseFilterOptions;
+    }
+
+    public List<Option> getGroupOptions()
+    {
+        return groupOptions;
+    }
+
+    public List<Option> getEditGroupOptions()
+    {
+        return editGroupOptions;
+    }
+
+    public List<Option> getGroupFilterOptions()
+    {
+        return groupFilterOptions;
+    }
+
+    public boolean isHasGroups()
+    {
+        return !groupOptions.isEmpty();
+    }
+
     public List<Option> getTypeOptions()
     {
         return typeOptions;
+    }
+
+    public List<Option> getTypeFilterOptions()
+    {
+        return typeFilterOptions;
     }
 
     public Map<String, String> getForm()
@@ -124,5 +253,55 @@ public final class AssessmentsView implements PageView
     public boolean isCanWrite()
     {
         return canWrite;
+    }
+
+    public boolean isFiltersActive()
+    {
+        return filtersActive;
+    }
+
+    public boolean isCreateDialogOpen()
+    {
+        return createDialogOpen;
+    }
+
+    public List<Option> getEditCourseOptions()
+    {
+        return editCourseOptions;
+    }
+
+    public List<Option> getEditTypeOptions()
+    {
+        return editTypeOptions;
+    }
+
+    public Map<String, String> getEditForm()
+    {
+        return editForm;
+    }
+
+    public Map<String, String> getEditErrors()
+    {
+        return editErrors;
+    }
+
+    public String getFilterType()
+    {
+        return filterType;
+    }
+
+    public String getFilterCourse()
+    {
+        return filterCourse;
+    }
+
+    public String getFilterGroup()
+    {
+        return filterGroup;
+    }
+
+    public boolean isEditDialogOpen()
+    {
+        return editDialogOpen;
     }
 }

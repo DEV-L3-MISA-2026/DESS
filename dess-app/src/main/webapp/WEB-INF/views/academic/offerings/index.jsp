@@ -1,6 +1,5 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
-
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
 <section class="panel" aria-labelledby="offerings-title">
@@ -61,33 +60,16 @@
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createOffering">
             <div class="field">
-                <label for="courseId">Course id <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="courseId" name="courseId" type="text" required
-                       value="<c:out value='${page.offeringForm.courseId}'/>"
-                       <c:if test="${not empty page.offeringErrors.courseId}">aria-invalid="true" aria-describedby="courseId-error"</c:if>>
-                <c:if test="${not empty page.offeringErrors.courseId}">
-                    <p class="field-error" id="courseId-error"><c:out value="${page.offeringErrors.courseId}"/></p>
-                </c:if>
+                <label for="courseId">Course id *</label>
+                <input id="courseId" name="courseId" type="text" required value="<c:out value='${page.offeringForm.courseId}'/>">
             </div>
             <div class="field">
-                <label for="periodId">Period id <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="periodId" name="periodId" type="number" required
-                       value="<c:out value='${page.offeringForm.periodId}'/>"
-                       <c:if test="${not empty page.offeringErrors.periodId}">aria-invalid="true" aria-describedby="periodId-error"</c:if>>
-                <c:if test="${not empty page.offeringErrors.periodId}">
-                    <p class="field-error" id="periodId-error"><c:out value="${page.offeringErrors.periodId}"/></p>
-                </c:if>
+                <label for="periodId">Period id *</label>
+                <input id="periodId" name="periodId" type="number" required value="<c:out value='${page.offeringForm.periodId}'/>">
             </div>
-            <div class="field">
-                <label for="groupIds">Group ids <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> (required)</span></label>
-                <input id="groupIds" name="groupIds" type="text" required
-                       value="<c:out value='${page.offeringForm.groupIds}'/>"
-                       placeholder="uuid-1,uuid-2"
-                       <c:if test="${not empty page.offeringErrors.groupIds}">aria-invalid="true" aria-describedby="groupIds-error"</c:if>>
-                <c:if test="${not empty page.offeringErrors.groupIds}">
-                    <p class="field-error" id="groupIds-error"><c:out value="${page.offeringErrors.groupIds}"/></p>
-                </c:if>
-                <p class="hint">Comma-separated group ids.</p>
+            <div class="field grow">
+                <label for="groupIds">Group ids *</label>
+                <input id="groupIds" name="groupIds" type="text" required placeholder="uuid-1,uuid-2" value="<c:out value='${page.offeringForm.groupIds}'/>">
             </div>
             <div class="form-actions compact">
                 <button class="btn" type="submit">Create offering</button>

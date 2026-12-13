@@ -1,12 +1,24 @@
 package com.dess.platform.web;
 
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.CreateTeachingSessionCommand;
 import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.RescheduleTeachingSessionCommand;
+import com.dess.academic.application.TeachingSessionService;
+import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.TeachingSession;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.infrastructure.StudentGroupRepository;
+import com.dess.assessment.application.ExamSessionService;
 import com.dess.institution.application.HierarchyService;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.exception.NotInitializedException;
 import com.dess.platform.web.view.BookingRow;
+import com.dess.platform.web.view.OfferingRow;
 import com.dess.platform.web.view.RoomCalendarBlock;
 import com.dess.platform.web.view.RoomCalendarDay;
 import com.dess.platform.web.view.RoomRow;
@@ -18,10 +30,12 @@ import com.dess.platform.web.view.TreeNode;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.Room;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -60,7 +74,7 @@ import java.util.stream.Collectors;
 @WebServlet("/app/scheduling")
 public class SchedulingServlet extends HttpServlet {
     private static final String LIST_PATH = "/app/scheduling";
-    private static final Set<String> SECTIONS = Set.of("menu", "rooms", "add", "availability", "timetable");
+    private static final Set<String> SECTIONS = Set.of("menu", "rooms", "add", "availability", "timetable", "plan");
 
     @Inject
     private RoomService roomService;
@@ -80,6 +94,18 @@ public class SchedulingServlet extends HttpServlet {
     @Inject
     private PeriodService periodService;
 
+    @Inject
+    private TeachingSessionService teachingSessionService;
+
+    @Inject
+    private CourseOfferingService courseOfferingService;
+
+    @Inject
+    private CourseService courseService;
+
+    @Inject
+    private ExamSessionService examSessionService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -96,7 +122,8 @@ public class SchedulingServlet extends HttpServlet {
         String group = Web.param(request, "group");
         String unit = Web.param(request, "unit");
         String select = Web.param(request, "select");
-        render(request, response, Web.form(), Map.of(), section, group, unit, select);
+        String room = Web.param(request, "room");
+        render(request, response, Web.form(), Map.of(), section, group, unit, select, room);
 
     }
 
@@ -123,9 +150,10 @@ public class SchedulingServlet extends HttpServlet {
                 Room room = roomService.update(
                         UUID.fromString(Web.param(request, "roomId")),
                         Web.param(request, "name"), newCapacity);
-                Web.flash(request, "success", "Room " + room.code() + " was updated.");
+                Web.flash(request, "success",
+                        Messages.get("scheduling.roomUpdated", room.code()));
             } catch (IllegalArgumentException exception) {
-                Web.flash(request, "error", exception.getMessage());
+                Web.flash(request, "error", ErrorMessages.of(exception));
             }
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
             return;
@@ -135,7 +163,19 @@ public class SchedulingServlet extends HttpServlet {
             try {
                 Room room = roomService.deactivate(
                         UUID.fromString(Web.param(request, "roomId")));
-                Web.flash(request, "success", "Room " + room.code() + " was deactivated.");
+                Web.flash(request, "success",
+                        Messages.get("scheduling.roomDeactivated", room.code()));
+            } catch (IllegalArgumentException exception) {
+                Web.flash(request, "error", ErrorMessages.of(exception));
+            }
+            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            return;
+        }
+        if ("reactivateRoom".equals(action)) {
+            try {
+                Room room = roomService.activate(
+                        UUID.fromString(Web.param(request, "roomId")));
+                Web.flash(request, "success", "Room " + room.code() + " was reactivated.");
             } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", exception.getMessage());
             }
@@ -147,9 +187,9 @@ public class SchedulingServlet extends HttpServlet {
             try {
                 bookingService.cancel(UUID.fromString(Web.param(request, "bookingId")),
                         Web.currentUser(request).getUsername());
-                Web.flash(request, "success", "Booking was cancelled.");
+                Web.flash(request, "success", Messages.get("scheduling.bookingCancelled"));
             } catch (IllegalArgumentException exception) {
-                Web.flash(request, "error", exception.getMessage());
+                Web.flash(request, "error", ErrorMessages.of(exception));
             }
             Web.redirect(request, response, LIST_PATH + "?section=timetable");
             return;
@@ -166,19 +206,83 @@ public class SchedulingServlet extends HttpServlet {
                         .filter(room -> bookingService.isAvailable("ROOM", room.id(), startsAt, endsAt))
                         .count();
                 Web.flash(request, available > 0 ? "success" : "error",
-                        available + (available == 1 ? " room is" : " rooms are")
-                                + " available for that range.");
+                        Messages.count((int) available, "scheduling.available.one",
+                                "scheduling.available.many"));
                 Web.redirect(request, response, LIST_PATH + "?section=availability&from="
                         + Web.param(request, "startsAt") + "&to=" + Web.param(request, "endsAt"));
             } catch (IllegalArgumentException | DateTimeParseException exception) {
-                Web.flash(request, "error", "Invalid availability request: " + exception.getMessage());
+                Web.flash(request, "error",
+                        Messages.get("scheduling.invalidAvailability"));
                 Web.redirect(request, response, LIST_PATH + "?section=availability");
             }
             return;
         }
 
+        if ("planSession".equals(action)) {
+            try {
+                UUID offeringId = UUID.fromString(Web.param(request, "offeringId"));
+                UUID roomId = UUID.fromString(Web.param(request, "roomId"));
+                LocalDate day = LocalDate.parse(Web.param(request, "date"));
+                java.time.LocalTime startTime = java.time.LocalTime.parse(Web.param(request, "startsAt"));
+                java.time.LocalTime endTime = java.time.LocalTime.parse(Web.param(request, "endsAt"));
+                OffsetDateTime startsAt = day.atTime(startTime).atOffset(ZoneOffset.UTC);
+                OffsetDateTime endsAt = day.atTime(endTime).atOffset(ZoneOffset.UTC);
+                teachingSessionService.create(new CreateTeachingSessionCommand(
+                        offeringId, roomId, startsAt, endsAt,
+                        Web.currentUser(request).getUsername()));
+                Web.flash(request, "success", "Session was planned.");
+                Web.redirect(request, response, LIST_PATH + "?section=availability");
+            } catch (RuntimeException exception) {
+                Web.flash(request, "error",
+                        "Cannot plan this session: " + exception.getMessage());
+                Web.redirect(request, response, LIST_PATH + "?section=plan");
+            }
+            return;
+        }
+
+        if ("moveOccupation".equals(action)) {
+            try {
+                UUID bookingId = UUID.fromString(Web.param(request, "bookingId"));
+                String ownerType = Web.param(request, "ownerType");
+                UUID ownerId = UUID.fromString(Web.param(request, "ownerId"));
+                UUID newRoomId = UUID.fromString(Web.param(request, "roomId"));
+                LocalDate newDay = LocalDate.parse(Web.param(request, "date"));
+                Booking booking = bookingService.findById(bookingId)
+                        .orElseThrow(() -> new IllegalArgumentException("Booking not found."));
+                java.time.Duration duration = java.time.Duration.between(
+                        booking.startsAt(), booking.endsAt());
+                String startParam = Web.param(request, "startTime");
+                java.time.LocalTime startTime = startParam == null || startParam.isBlank()
+                        ? booking.startsAt().toLocalTime()
+                        : java.time.LocalTime.parse(startParam);
+                OffsetDateTime newStart = newDay
+                        .atTime(startTime)
+                        .atOffset(ZoneOffset.UTC);
+                OffsetDateTime newEnd = newStart.plus(duration);
+                if ("SESSION".equals(ownerType)) {
+                    teachingSessionService.reschedule(new RescheduleTeachingSessionCommand(
+                            ownerId, newRoomId, newStart, newEnd));
+                } else if ("EXAM_SESSION".equals(ownerType)) {
+                    examSessionService.reschedule(ownerId, newRoomId, newStart, newEnd);
+                } else {
+                    throw new IllegalArgumentException("This occupation cannot be moved.");
+                }
+                Web.flash(request, "success", "Occupation was moved.");
+            } catch (RuntimeException exception) {
+                Web.flash(request, "error",
+                        "Cannot move this occupation: " + exception.getMessage());
+            }
+            String returnRoom = Web.param(request, "returnRoom");
+            Web.redirect(request, response, LIST_PATH + "?section=availability"
+                    + (returnRoom != null && !returnRoom.isBlank()
+                            ? "&room=" + returnRoom
+                            : ""));
+            return;
+        }
+
         if (!"createRoom".equals(action)) {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("error.unknownAction"));
             return;
         }
 
@@ -186,10 +290,10 @@ public class SchedulingServlet extends HttpServlet {
         Map<String, String> errors = Web.errors();
 
         if (form.get("code").isBlank()) {
-            errors.put("roomCode", "Enter a room code.");
+            errors.put("roomCode", Messages.get("scheduling.enterCode"));
         }
         if (form.get("name").isBlank()) {
-            errors.put("roomName", "Enter a room name.");
+            errors.put("roomName", Messages.get("scheduling.enterName"));
         }
 
         int capacity = 0;
@@ -197,10 +301,10 @@ public class SchedulingServlet extends HttpServlet {
         try {
             capacity = Integer.parseInt(form.get("capacity"));
             if (capacity < 1) {
-                errors.put("roomCapacity", "Enter a whole number greater than zero.");
+                errors.put("roomCapacity", Messages.get("scheduling.enterCapacity"));
             }
         } catch (NumberFormatException exception) {
-            errors.put("roomCapacity", "Enter a whole number greater than zero.");
+            errors.put("roomCapacity", Messages.get("scheduling.enterCapacity"));
         }
 
         if (!errors.isEmpty()) {
@@ -210,17 +314,17 @@ public class SchedulingServlet extends HttpServlet {
 
         try {
             Room room = roomService.create(form.get("code"), form.get("name"), capacity);
-            Web.flash(request, "success", "Room " + room.code() + " was created.");
+            Web.flash(request, "success", Messages.get("scheduling.roomCreated", room.code()));
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
         } catch (IllegalArgumentException exception) {
-            errors.putIfAbsent("form", exception.getMessage());
+            errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
         }
     }
 
     private void render(HttpServletRequest request, HttpServletResponse response,
             Map<String, String> roomForm, Map<String, String> roomErrors,
-            String section, String groupId, String unitId, String selectId)
+            String section, String groupId, String unitId, String selectId, String roomId)
             throws ServletException, IOException {
         var allRooms = roomService.findAll();
 
@@ -251,9 +355,7 @@ public class SchedulingServlet extends HttpServlet {
             try {
                 groupsByUnit = groupsByUnit();
                 for (OrganizationalUnit root : hierarchyService.getRoots()) {
-                    if (root.active()) {
-                        tree.add(buildNode(root, groupsByUnit));
-                    }
+                    tree.add(buildNode(root, groupsByUnit));
                 }
             } catch (NotInitializedException exception) {
                 tree = new ArrayList<>();
@@ -271,7 +373,7 @@ public class SchedulingServlet extends HttpServlet {
                     selectedGroupIds.add(groupUuid);
                     selectedGroup = studentGroupRepository.findById(groupUuid)
                             .map(group -> group.code() + " - " + group.name())
-                            .orElse("Unknown class");
+                            .orElse(Messages.get("scheduling.unknownClass"));
                 } else if (unitId != null && !unitId.isBlank()) {
                     collectGroupIds(unitId, groupsByUnit, selectedGroupIds);
                     selectedGroup = hierarchyService.getById(unitId)
@@ -286,29 +388,25 @@ public class SchedulingServlet extends HttpServlet {
 
             if (!selectedGroup.isBlank()) {
                 LocalDate monday = LocalDate.now(ZoneOffset.UTC).with(DayOfWeek.MONDAY);
-                DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Locale.ENGLISH);
-                DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm");
+                DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Messages.current());
 
                 Map<LocalDate, List<TimetableBlock>> byDay = new HashMap<>();
-                for (var booking : bookingService.findAll()) {
-                    var slots = bookingService.findSlotsByBookingId(booking.id());
-                    boolean forSelection = slots.stream()
-                            .anyMatch(slot -> "STUDENT_GROUP".equals(slot.resourceType())
-                                    && selectedGroupIds.contains(slot.resourceId()));
-                    if (!forSelection) {
-                        continue;
+                Map<UUID, CourseOffering> offerings = new HashMap<>();
+                for (var period : periodService.listAll()) {
+                    for (var offering : courseOfferingService.findByPeriod(period.id())) {
+                        offerings.put(offering.id(), offering);
                     }
-                    LocalDate day = booking.startsAt().toLocalDate();
-                    if (day.isBefore(monday) || day.isAfter(monday.plusDays(5))) {
-                        continue;
-                    }
-                    String label = BookingPresentation.ownerLabel(booking.ownerType())
-                            + " - " + BookingPresentation.resources(slots, roomCodes);
-                    byDay.computeIfAbsent(day, key -> new ArrayList<>())
-                            .add(new TimetableBlock(
-                                    booking.startsAt().format(timeFormat) + " - "
-                                            + booking.endsAt().format(timeFormat),
-                                    label, booking.status() == BookingStatus.ACTIVE));
+                }
+                Map<UUID, Course> courses = courseService.list().stream()
+                        .collect(Collectors.toMap(Course::id, course -> course));
+                Map<UUID, Room> roomsById = allRooms.stream()
+                    .collect(Collectors.toMap(Room::id, room -> room));
+
+                for (int i = 0; i < 6; i++) {
+                    LocalDate day = monday.plusDays(i);
+                    List<TeachingSession> sessions = teachingSessionService.findByDay(day);
+                    byDay.put(day, TimetablePresentation.sessionsForGroups(
+                            sessions, selectedGroupIds, offerings, courses, roomsById));
                 }
 
                 for (int i = 0; i < 6; i++) {
@@ -321,10 +419,12 @@ public class SchedulingServlet extends HttpServlet {
 
         String availabilityRange = "";
         boolean noRoomAvailable = false;
+        String selectedRoomId = "";
+        String selectedRoomLabel = "";
         List<RoomCalendarDay> roomCalendar = new ArrayList<>();
         if ("availability".equals(section)) {
             LocalDate monday = LocalDate.now(ZoneOffset.UTC).with(DayOfWeek.MONDAY);
-            DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Locale.ENGLISH);
+            DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Messages.current());
             DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm");
 
             OffsetDateTime rangeStart = null;
@@ -345,9 +445,34 @@ public class SchedulingServlet extends HttpServlet {
                 }
             }
 
+            UUID selectedRoomUuid = null;
+            if (roomId != null && !roomId.isBlank()) {
+                try {
+                    selectedRoomUuid = UUID.fromString(roomId);
+                } catch (IllegalArgumentException exception) {
+                    selectedRoomUuid = null;
+                }
+            }
+            if (selectedRoomUuid != null) {
+                UUID wanted = selectedRoomUuid;
+                selectedRoomLabel = allRooms.stream()
+                        .filter(room -> room.id().equals(wanted))
+                        .map(room -> room.code() + " - " + room.name())
+                        .findFirst()
+                        .orElse("");
+                if (selectedRoomLabel.isEmpty()) {
+                    selectedRoomUuid = null;
+                } else {
+                    selectedRoomId = wanted.toString();
+                }
+            }
+
             Set<UUID> visibleRooms = new HashSet<>();
             for (Room room : allRooms) {
                 if (room.active()) {
+                    if (selectedRoomUuid != null && !room.id().equals(selectedRoomUuid)) {
+                        continue;
+                    }
                     if (rangeStart != null
                             && !bookingService.isAvailable("ROOM", room.id(), rangeStart, rangeEnd)) {
                         continue;
@@ -358,6 +483,7 @@ public class SchedulingServlet extends HttpServlet {
             noRoomAvailable = rangeStart != null && visibleRooms.isEmpty();
 
             Map<LocalDate, List<RoomCalendarBlock>> byDay = new HashMap<>();
+            Map<UUID, String> courseCache = new HashMap<>();
             var sortedBookings = bookingService.findAll().stream()
                     .filter(booking -> booking.status() == BookingStatus.ACTIVE)
                     .sorted(java.util.Comparator.comparing(booking -> booking.startsAt()))
@@ -368,11 +494,11 @@ public class SchedulingServlet extends HttpServlet {
                     continue;
                 }
                 var slots = bookingService.findSlotsByBookingId(booking.id());
-                UUID roomId = null;
+                UUID roomIdSlot = null;
                 String occupant = null;
                 for (var slot : slots) {
                     if ("ROOM".equals(slot.resourceType())) {
-                        roomId = slot.resourceId();
+                        roomIdSlot = slot.resourceId();
                     }
                     if ("STUDENT_GROUP".equals(slot.resourceType())) {
                         occupant = studentGroupRepository.findById(slot.resourceId())
@@ -380,7 +506,7 @@ public class SchedulingServlet extends HttpServlet {
                                 .orElse(null);
                     }
                 }
-                if (roomId == null || !visibleRooms.contains(roomId)) {
+                if (roomIdSlot == null || !visibleRooms.contains(roomIdSlot)) {
                     continue;
                 }
                 if (occupant == null) {
@@ -396,16 +522,19 @@ public class SchedulingServlet extends HttpServlet {
                 String top = String.format(Locale.US, "%.1f", (startMinutes - 7 * 60) * 100.0 / 720);
                 String height = String.format(Locale.US, "%.1f", (endMinutes - startMinutes) * 100.0 / 720);
                 byDay.computeIfAbsent(day, key -> new ArrayList<>())
-                        .add(new RoomCalendarBlock(roomCodes.get(roomId), occupant,
+                        .add(new RoomCalendarBlock(roomCodes.get(roomIdSlot), occupant,
                                 booking.startsAt().format(timeFormat) + " - "
                                         + booking.endsAt().format(timeFormat),
-                                top, height));
+                                top, height, courseLabel(booking, courseCache),
+                                booking.ownerType(), booking.ownerId().toString(),
+                                booking.id().toString(), roomIdSlot.toString(),
+                                day.toString()));
             }
 
             for (int i = 0; i < 6; i++) {
                 LocalDate day = monday.plusDays(i);
                 roomCalendar.add(new RoomCalendarDay(day.format(dayFormat),
-                        byDay.getOrDefault(day, List.of())));
+                        byDay.getOrDefault(day, List.of()), day.toString()));
             }
         }
 
@@ -418,9 +547,7 @@ public class SchedulingServlet extends HttpServlet {
                     selectionTitle = parent.get().name();
                     Map<String, List<StudentGroup>> byUnit = groupsByUnit();
                     for (OrganizationalUnit child : hierarchyService.getChildren(selectId)) {
-                        if (child.active()) {
-                            selection.add(buildNode(child, byUnit));
-                        }
+                        selection.add(buildNode(child, byUnit));
                     }
                     for (StudentGroup group : byUnit.getOrDefault(selectId, List.of())) {
                         selection.add(new TreeNode(group.code() + " - " + group.name(),
@@ -435,14 +562,41 @@ public class SchedulingServlet extends HttpServlet {
 
         String treeHtml = TreeHtml.render(tree, request.getContextPath());
 
+        List<OfferingRow> offerings = new ArrayList<>();
+        if ("plan".equals(section)) {
+            for (var period : periodService.listAll()) {
+                for (var offering : courseOfferingService.findByPeriod(period.id())) {
+                    String courseCode = courseService.get(offering.courseId()).code();
+                    List<String> groupCodes = new ArrayList<>();
+                    for (UUID gid : offering.groupIds()) {
+                        studentGroupRepository.findById(gid)
+                                .ifPresent(group -> groupCodes.add(group.code()));
+                    }
+                    offerings.add(new OfferingRow(offering.id().toString(),
+                            courseCode + " - " + String.join(", ", groupCodes)));
+                }
+            }
+        }
+
         SchedulingView view = new SchedulingView(rooms, bookings,
                 Web.canWrite(request, authorizationService, RoleCatalog.SCHEDULING_WRITE),
                 roomForm, roomErrors, section, tree, selectedGroup, timetableDays,
                 treeHtml, selectionTitle, selection, roomCalendar, availabilityRange,
-                noRoomAvailable);
+                noRoomAvailable, selectedRoomId, selectedRoomLabel, offerings);
 
         Views.render(request, response, view);
 
+    }
+
+    private String courseLabel(Booking booking, Map<UUID, String> cache) {
+        if (!"SESSION".equals(booking.ownerType())) {
+            return "";
+        }
+        return cache.computeIfAbsent(booking.ownerId(), sessionId -> teachingSessionService.findById(sessionId)
+                .flatMap(session -> courseOfferingService.findById(session.courseOfferingId()))
+                .map(offering -> courseService.get(offering.courseId()))
+                .map(course -> course.code())
+                .orElse(""));
     }
 
     private Map<String, List<StudentGroup>> groupsByUnit() {
@@ -464,22 +618,15 @@ public class SchedulingServlet extends HttpServlet {
         List<StudentGroup> ownGroups = groupsByUnit.getOrDefault(unit.id(), List.of());
         boolean hasGroups = !ownGroups.isEmpty();
         for (OrganizationalUnit child : hierarchyService.getChildren(unit.id())) {
-            if (child.active()) {
-                TreeNode childNode = buildNode(child, groupsByUnit);
-                children.add(childNode);
-                hasGroups = hasGroups || childNode.isHasGroups();
-            }
+            TreeNode childNode = buildNode(child, groupsByUnit);
+            children.add(childNode);
+            hasGroups = hasGroups || childNode.isHasGroups();
         }
         for (StudentGroup group : ownGroups) {
             children.add(new TreeNode(group.code() + " - " + group.name(), "Class",
                     "group=" + group.id(), true, List.of()));
         }
-        boolean leaf = true;
-        for (OrganizationalUnit child : hierarchyService.getChildren(unit.id())) {
-            if (child.active()) {
-                leaf = false;
-            }
-        }
+        boolean leaf = hierarchyService.getChildren(unit.id()).isEmpty();
         return new TreeNode(unit.name(), unit.code() + " · " + unit.typeCode(),
                 leaf ? "unit=" + unit.id() : "select=" + unit.id(), hasGroups, children);
     }
@@ -491,9 +638,7 @@ public class SchedulingServlet extends HttpServlet {
             collected.add(group.id());
         }
         for (OrganizationalUnit child : hierarchyService.getChildren(unitId)) {
-            if (child.active()) {
-                collectGroupIds(child.id(), groupsByUnit, collected);
-            }
+            collectGroupIds(child.id(), groupsByUnit, collected);
         }
     }
 
@@ -501,6 +646,6 @@ public class SchedulingServlet extends HttpServlet {
             Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        render(request, response, form, errors, "add", "", "", "");
+        render(request, response, form, errors, "add", "", "", "", "");
     }
 }
