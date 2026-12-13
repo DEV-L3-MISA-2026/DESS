@@ -38,6 +38,7 @@ The deliverable is a locally runnable **modular monolith**. The application, dat
 | ADR-003: database-enforced booking conflicts | **Approved** | Application checks give a clear error; PostgreSQL exclusion constraints protect against concurrent requests. |
 | ADR-004: assessment owns `ExamSession`; scheduling owns bookings | **Confirmed** | Scheduling stays generic and has no dependency on Assessment. The same service is also used by Academic for teaching sessions. |
 | ADR-002: `StudentGroup` is explicit; programs are deferred | **Amended** | `StudentGroup`, `AcademicProgram` and `ProgramVersion` are all in the MVP. Program enrollment is supported. |
+| ADR-005: academic periods are term slots | **Confirmed** | One `(academic year, term)` pair per period. The same pair is refused; consecutive terms touch and are allowed. Periods have no start or end dates yet. See `docs/academic-periods.md`. |
 | One institution per database | **Confirmed for MVP** | No tenant-routing layer or cross-institution administration. |
 | Local deployment | **Required** | Backend and database run locally. The application is accessed on the same machine first; access from the institution's local network can be added later. |
 
