@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,10 +19,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.AddCoursePrerequisiteCommand;
+import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CoursePrerequisiteService;
 import com.dess.academic.application.CoursePrerequisiteView;
+import com.dess.academic.application.CreateCourseOfferingCommand;
 import com.dess.academic.application.EnrollStudentCommand;
 import com.dess.academic.application.ProgramEnrollmentService;
+import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.EnrollmentStatus;
 import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.assessment.application.impl.EligibilityServiceImpl;
@@ -41,6 +45,7 @@ class EligibilityServiceImplTest
     private static final long ELIGIBLE_STUDENT = 1L;
     private static final long UNKNOWN_STUDENT = 2L;
     private static final long NOT_ENROLLED_STUDENT = 3L;
+    private static final UUID GROUP_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
 
     private EligibilityServiceImpl service;
     private Assessment assessment;
@@ -54,6 +59,8 @@ class EligibilityServiceImplTest
         assessments.save(assessment);
         service = new EligibilityServiceImpl(assessments,
                 new StubPeopleService(), new StubEnrollmentService(),
+                new StubCourseOfferingService(List.of(offering(assessment.courseId(),
+                        GROUP_ID))),
                 new StubCoursePrerequisiteService());
     }
 
@@ -64,6 +71,51 @@ class EligibilityServiceImplTest
 
         assertTrue(eligibility.eligible());
         assertTrue(eligibility.reasons().isEmpty());
+    }
+
+    @Test
+    void studentWithoutAnOfferingEnrollmentIsNotEligible()
+    {
+        InMemoryAssessmentRepository assessments = new InMemoryAssessmentRepository();
+        assessments.save(assessment);
+        EligibilityServiceImpl withoutOfferings = new EligibilityServiceImpl(assessments,
+                new StubPeopleService(), new StubEnrollmentService(),
+                new StubCourseOfferingService(List.of()),
+                new StubCoursePrerequisiteService());
+
+        EligibilityService.Eligibility eligibility =
+                withoutOfferings.check(assessment.id(), ELIGIBLE_STUDENT);
+
+        assertFalse(eligibility.eligible());
+        assertEquals(List.of(EligibilityReason.NO_OFFERING_ENROLLMENT), eligibility.reasons());
+    }
+
+    @Test
+    void offeringMustIncludeTheAssessmentClassGroup()
+    {
+        UUID otherGroup = UUID.randomUUID();
+        UUID assessmentGroup = UUID.randomUUID();
+        Assessment forGroup = Assessment.create(assessment.courseId(), assessmentGroup,
+                "Group exam", AssessmentType.EXAM, new BigDecimal("20"), 90);
+        InMemoryAssessmentRepository assessments = new InMemoryAssessmentRepository();
+        assessments.save(forGroup);
+        EligibilityServiceImpl grouped = new EligibilityServiceImpl(assessments,
+                new StubPeopleService(), new StubEnrollmentService(),
+                new StubCourseOfferingService(List.of(offering(assessment.courseId(),
+                        otherGroup)), false),
+                new StubCoursePrerequisiteService());
+
+        EligibilityService.Eligibility eligibility =
+                grouped.check(forGroup.id(), ELIGIBLE_STUDENT);
+
+        assertFalse(eligibility.eligible());
+        assertEquals(List.of(EligibilityReason.NO_OFFERING_ENROLLMENT), eligibility.reasons());
+    }
+
+    private static CourseOffering offering(UUID courseId, UUID groupId)
+    {
+        return new CourseOffering(UUID.randomUUID(), courseId, 10L, List.of(groupId),
+                Instant.now());
     }
 
     @Test
@@ -82,8 +134,8 @@ class EligibilityServiceImplTest
                 service.check(assessment.id(), NOT_ENROLLED_STUDENT);
 
         assertFalse(eligibility.eligible());
-        assertEquals(List.of(EligibilityReason.NO_ACTIVE_PROGRAM_ENROLLMENT),
-                eligibility.reasons());
+        assertEquals(List.of(EligibilityReason.NO_ACTIVE_PROGRAM_ENROLLMENT,
+                EligibilityReason.NO_OFFERING_ENROLLMENT), eligibility.reasons());
     }
 
     @Test
@@ -94,6 +146,8 @@ class EligibilityServiceImplTest
         assessments.save(inactive);
         EligibilityServiceImpl inactiveService = new EligibilityServiceImpl(assessments,
                 new StubPeopleService(), new StubEnrollmentService(),
+                new StubCourseOfferingService(List.of(offering(assessment.courseId(),
+                        GROUP_ID))),
                 new StubCoursePrerequisiteService());
 
         EligibilityService.Eligibility eligibility =
@@ -129,6 +183,7 @@ class EligibilityServiceImplTest
         assessments.save(assessment);
         EligibilityServiceImpl withPrerequisites = new EligibilityServiceImpl(assessments,
                 new StubPeopleService(), new StubEnrollmentService(),
+new StubCourseOfferingService(List.of(offering(assessment.courseId(), GROUP_ID))),
                 new StubCoursePrerequisiteService(List.of(prerequisite)));
 
         assertEquals(List.of(prerequisite),
@@ -172,6 +227,57 @@ class EligibilityServiceImplTest
             return assessments.values().stream()
                     .filter(assessment -> assessment.courseId().equals(courseId))
                     .toList();
+        }
+    }
+
+    private static class StubCourseOfferingService implements CourseOfferingService
+    {
+        private final List<CourseOffering> values;
+        private final boolean enrolled;
+
+        StubCourseOfferingService(List<CourseOffering> values)
+        {
+            this(values, true);
+        }
+
+        StubCourseOfferingService(List<CourseOffering> values, boolean enrolled)
+        {
+            this.values = values;
+            this.enrolled = enrolled;
+        }
+
+        @Override
+        public CourseOffering create(CreateCourseOfferingCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Optional<CourseOffering> findById(UUID id)
+        {
+            return values.stream().filter(value -> value.id().equals(id)).findFirst();
+        }
+
+        @Override
+        public List<CourseOffering> findByPeriod(long academicPeriodId)
+        {
+            return values.stream()
+                    .filter(value -> value.academicPeriodId() == academicPeriodId)
+                    .toList();
+        }
+
+        @Override
+        public List<CourseOffering> findByCourse(UUID courseId)
+        {
+            return values.stream()
+                    .filter(value -> value.courseId().equals(courseId))
+                    .toList();
+        }
+
+        @Override
+        public boolean isEnrolled(UUID courseId, UUID studentGroupId, long studentPersonId)
+        {
+            return enrolled && !values.isEmpty() && studentPersonId == ELIGIBLE_STUDENT;
         }
     }
 

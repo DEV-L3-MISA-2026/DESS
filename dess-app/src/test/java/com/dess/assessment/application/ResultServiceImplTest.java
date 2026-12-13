@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -18,10 +19,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.AddCoursePrerequisiteCommand;
+import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CoursePrerequisiteService;
 import com.dess.academic.application.CoursePrerequisiteView;
+import com.dess.academic.application.CreateCourseOfferingCommand;
 import com.dess.academic.application.EnrollStudentCommand;
 import com.dess.academic.application.ProgramEnrollmentService;
+import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.EnrollmentStatus;
 import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.assessment.application.impl.EligibilityServiceImpl;
@@ -71,6 +75,7 @@ class ResultServiceImplTest
         InMemoryResultRepository results = new InMemoryResultRepository();
         EligibilityService eligibilityService = new EligibilityServiceImpl(assessments,
                 new StubPeopleService(), new StubEnrollmentService(),
+                new StubCourseOfferingService(),
                 new StubCoursePrerequisiteService());
         service = new ResultServiceImpl(results, assessments, eligibilityService,
                 new InMemoryResultCorrectionRepository(),
@@ -529,6 +534,41 @@ class ResultServiceImplTest
             }
             sentCount++;
             return new DeliveryOutcome(true, null);
+        }
+    }
+
+    private static class StubCourseOfferingService implements CourseOfferingService
+    {
+        @Override
+        public CourseOffering create(CreateCourseOfferingCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Optional<CourseOffering> findById(UUID id)
+        {
+            return Optional.empty();
+        }
+
+        @Override
+        public List<CourseOffering> findByPeriod(long academicPeriodId)
+        {
+            return List.of();
+        }
+
+        @Override
+        public List<CourseOffering> findByCourse(UUID courseId)
+        {
+            return List.of(new CourseOffering(UUID.randomUUID(), courseId, 10L,
+                    List.of(UUID.fromString("00000000-0000-0000-0000-000000000010")),
+                    Instant.now()));
+        }
+
+        @Override
+        public boolean isEnrolled(UUID courseId, UUID studentGroupId, long studentPersonId)
+        {
+            return studentPersonId == STUDENT || studentPersonId == SECOND_STUDENT;
         }
     }
 

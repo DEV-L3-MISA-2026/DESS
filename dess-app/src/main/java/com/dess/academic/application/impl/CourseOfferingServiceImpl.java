@@ -10,10 +10,12 @@ import jakarta.transaction.Transactional;
 
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CreateCourseOfferingCommand;
+import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.spi.CourseOfferingRepository;
 import com.dess.academic.application.spi.PeriodRepository;
 import com.dess.academic.application.spi.StudentGroupLookup;
 import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.CourseNotFoundException;
 import com.dess.academic.infrastructure.CourseRepository;
@@ -33,17 +35,20 @@ public class CourseOfferingServiceImpl implements CourseOfferingService
     private final CourseRepository courseRepository;
     private final PeriodRepository periodRepository;
     private final StudentGroupLookup groupLookup;
+    private final GroupEnrollmentService groupEnrollments;
 
     @Inject
     public CourseOfferingServiceImpl(CourseOfferingRepository repository,
                                      CourseRepository courseRepository,
                                      PeriodRepository periodRepository,
-                                     StudentGroupLookup groupLookup)
+                                     StudentGroupLookup groupLookup,
+                                     GroupEnrollmentService groupEnrollments)
     {
         this.repository = repository;
         this.courseRepository = courseRepository;
         this.periodRepository = periodRepository;
         this.groupLookup = groupLookup;
+        this.groupEnrollments = groupEnrollments;
     }
 
     @Override
@@ -99,6 +104,44 @@ public class CourseOfferingServiceImpl implements CourseOfferingService
             throw new IllegalArgumentException("academicPeriodId must be positive");
         }
         return repository.findByPeriod(academicPeriodId);
+    }
+
+    @Override
+    public List<CourseOffering> findByCourse(UUID courseId)
+    {
+        if (courseId == null)
+        {
+            throw new IllegalArgumentException("courseId is required");
+        }
+        return repository.findByCourse(courseId);
+    }
+
+    @Override
+    public boolean isEnrolled(UUID courseId, UUID studentGroupId, long studentPersonId)
+    {
+        if (courseId == null)
+        {
+            throw new IllegalArgumentException("courseId is required");
+        }
+        if (studentPersonId <= 0)
+        {
+            throw new IllegalArgumentException("studentPersonId must be positive");
+        }
+
+        List<GroupEnrollment> memberships = groupEnrollments.listByStudent(studentPersonId);
+
+        if (memberships.isEmpty())
+        {
+            return false;
+        }
+
+        return repository.findByCourse(courseId).stream()
+                .filter(offering -> studentGroupId == null
+                        || offering.groupIds().contains(studentGroupId))
+                .anyMatch(offering -> memberships.stream()
+                        .anyMatch(membership ->
+                                membership.academicPeriodId() == offering.academicPeriodId()
+                                        && offering.groupIds().contains(membership.groupId())));
     }
 
     private StudentGroup requireGroup(UUID groupId)

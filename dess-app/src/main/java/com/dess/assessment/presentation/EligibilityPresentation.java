@@ -5,26 +5,24 @@ import java.util.stream.Collectors;
 
 import com.dess.assessment.application.EligibilityReason;
 import com.dess.assessment.application.EligibilityService;
+import com.dess.shared.i18n.Messages;
 
 /**
- * @brief The one English wording of each eligibility reason.
+ * @brief The user-facing wording of each eligibility reason.
  *
  * <p>The eligibility service returns stable reason codes, never
  * sentences. This presenter is the single place that turns a code
  * into the sentence a user reads. The page (issue #33) and the API
  * error path (the message of {@code IneligibleCandidateException},
  * built by the result service) both use it, so they can never drift
- * apart.</p>
+ * apart. The sentence comes from the active message bundle, so the
+ * page and the API use the same interface language (issue #112).</p>
  *
  * <p>The presenter lives in the assessment module, not in the web
  * layer, on purpose: the result service needs the same wording for
  * its exception message, and the application layer must not depend
  * on the web layer. Pages still use this presenter; they must not
  * keep their own copy of a sentence.</p>
- *
- * <p>Only English sentences live here. The interface language is
- * English, and no French reason is rendered anywhere in the
- * assessment module.</p>
  */
 public final class EligibilityPresentation
 {
@@ -33,7 +31,7 @@ public final class EligibilityPresentation
     }
 
     /**
-     * @brief Returns the English sentence for one reason code.
+     * @brief Returns the sentence for one reason code in the active locale.
      *
      * @param reason the stable code
      * @param studentPersonId the student the check ran for; only
@@ -46,10 +44,13 @@ public final class EligibilityPresentation
         Objects.requireNonNull(reason, "reason is required");
         return switch (reason)
         {
-            case ASSESSMENT_INACTIVE -> "assessment is not active";
-            case STUDENT_NOT_FOUND -> "student not found: " + studentPersonId;
-            case NO_ACTIVE_PROGRAM_ENROLLMENT -> "student has no active program enrollment";
-            case NO_OFFERING_ENROLLMENT -> "student has no enrollment for the offering";
+            case ASSESSMENT_INACTIVE -> Messages.get("eligibility.reason.assessmentInactive");
+            case STUDENT_NOT_FOUND ->
+                    Messages.get("eligibility.reason.studentNotFound", studentPersonId);
+            case NO_ACTIVE_PROGRAM_ENROLLMENT ->
+                    Messages.get("eligibility.reason.noActiveProgramEnrollment");
+            case NO_OFFERING_ENROLLMENT ->
+                    Messages.get("eligibility.reason.noOfferingEnrollment");
         };
     }
 

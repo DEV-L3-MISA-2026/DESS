@@ -2,14 +2,15 @@ package com.dess.assessment.presentation;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
+import java.util.Locale;
 
 import org.junit.jupiter.api.Test;
 
 import com.dess.assessment.application.EligibilityReason;
 import com.dess.assessment.application.EligibilityService;
+import com.dess.shared.i18n.Messages;
 
 class EligibilityPresentationTest
 {
@@ -66,14 +67,21 @@ class EligibilityPresentationTest
     }
 
     @Test
-    void sentencesAreEnglishOnly()
+    void sentencesFollowTheActiveLocale()
     {
-        for (EligibilityReason reason : EligibilityReason.values())
+        Messages.use(Locale.FRENCH);
+        try
         {
-            String sentence = EligibilityPresentation.reasonMessage(reason, 7L);
-            assertTrue(sentence.chars().allMatch(character -> character < 128),
-                    "sentence for " + reason + " must be plain English, without accents: "
-                            + sentence);
+            assertEquals("l'\u00e9valuation n'est pas active",
+                    EligibilityPresentation.reasonMessage(
+                            EligibilityReason.ASSESSMENT_INACTIVE, 7L));
+            assertEquals("\u00e9tudiant introuvable : 7",
+                    EligibilityPresentation.reasonMessage(
+                            EligibilityReason.STUDENT_NOT_FOUND, 7L));
+        }
+        finally
+        {
+            Messages.clear();
         }
     }
 

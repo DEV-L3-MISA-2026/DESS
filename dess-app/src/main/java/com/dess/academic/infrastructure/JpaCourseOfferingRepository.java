@@ -66,6 +66,18 @@ public class JpaCourseOfferingRepository implements CourseOfferingRepository
                 .getResultStream().map(this::toDomain).toList();
     }
 
+    @Override
+    public List<CourseOffering> findByCourse(UUID courseId)
+    {
+        return entityManager.createQuery(
+                        "select o from CourseOfferingEntity o "
+                                + "where o.courseId = :courseId "
+                                + "order by o.createdAt asc",
+                        CourseOfferingEntity.class)
+                .setParameter("courseId", courseId)
+                .getResultStream().map(this::toDomain).toList();
+    }
+
     private CourseOffering toDomain(CourseOfferingEntity entity)
     {
         return new CourseOffering(entity.getId(), entity.getCourseId(),
