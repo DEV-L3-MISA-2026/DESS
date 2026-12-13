@@ -94,6 +94,14 @@ Manage academic periods, groups, courses, programs, program versions, and enroll
 - Show relationships and status without requiring users to infer them from IDs.
 - Avoid presenting future roadmap features as available in the MVP.
 
+### Implementation status
+`/app/academic` lists periods, programs and courses, and each program links to
+`/app/academic/programs?programId=…`. That page lists the program versions with
+their effective dates and status, creates versions, activates a draft version and
+archives a version. It also lists the enrollments of the selected version and
+enrolls a student in an active version. Every write goes through the academic
+application services; the page never changes a status or an enrollment itself.
+
 ## 5. Scheduling — teaching timetable
 
 ### Purpose

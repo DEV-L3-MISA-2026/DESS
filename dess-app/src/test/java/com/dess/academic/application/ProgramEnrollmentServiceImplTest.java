@@ -127,6 +127,16 @@ class ProgramEnrollmentServiceImplTest {
     }
 
     @Test
+    void listsEnrollmentsForOneProgramVersion() {
+        ProgramEnrollment enrollment = service.enroll(new EnrollStudentCommand(1L, 20L,
+                LocalDate.of(2026, 9, 1), null));
+
+        assertEquals(List.of(enrollment), service.listByProgramVersion(20L));
+        assertTrue(service.listByProgramVersion(21L).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> service.listByProgramVersion(0));
+    }
+
+    @Test
     void includesWithdrawnEnrollmentsInCsv() {
         service.enroll(new EnrollStudentCommand(1L, 20L, LocalDate.of(2026, 9, 1), null));
         service.withdraw(1L, LocalDate.of(2026, 12, 1));

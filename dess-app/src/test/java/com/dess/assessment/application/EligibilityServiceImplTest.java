@@ -395,5 +395,11 @@ new StubCourseOfferingService(List.of(offering(assessment.courseId(), GROUP_ID))
             }
             return List.of();
         }
+
+        @Override
+        public List<ProgramEnrollment> listByProgramVersion(long programVersionId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
     }
 }

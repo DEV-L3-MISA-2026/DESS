@@ -12,6 +12,7 @@ public interface ProgramEnrollmentRepository {
     Optional<ProgramEnrollment> findById(long id);
     ProgramEnrollment update(ProgramEnrollment enrollment);
     List<ProgramEnrollment> findByStudentId(long studentId);
+    List<ProgramEnrollment> findByProgramVersionId(long programVersionId);
     boolean hasActiveEnrollment(long studentId, long programVersionId);
 
     /** Recherche filtrée en base utilisée par le rapport historique. */

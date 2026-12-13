@@ -124,6 +124,7 @@
                         <th scope="col"><fmt:message key="academic.code"/></th>
                         <th scope="col"><fmt:message key="academic.name"/></th>
                         <th scope="col"><fmt:message key="academic.status"/></th>
+                        <th scope="col"><fmt:message key="people.actions"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -134,6 +135,12 @@
                             <td>
                                 <c:set var="badge" value="${program.status}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                            </td>
+                            <td>
+                                <a class="btn btn-ghost btn-sm"
+                                   href="${ctx}/app/academic/programs?programId=${program.id}">
+                                    <fmt:message key="academic.versions"/>
+                                </a>
                             </td>
                         </tr>
                     </c:forEach>

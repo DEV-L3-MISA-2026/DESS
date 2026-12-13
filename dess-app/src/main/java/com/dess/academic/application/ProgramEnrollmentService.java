@@ -11,6 +11,12 @@ public interface ProgramEnrollmentService {
     ProgramEnrollment withdraw(long enrollmentId, LocalDate endDate);
     List<ProgramEnrollment> listByStudent(long studentId);
 
+    /**
+     * @param programVersionId version de programme
+     * @return les inscriptions à cette version, triées par date de début
+     */
+    List<ProgramEnrollment> listByProgramVersion(long programVersionId);
+
     /** Recherche unique utilisée par la vue historique et le CSV. */
     default List<EnrollmentHistoryRow> listHistory(EnrollmentHistoryFilter filter) {
         throw new UnsupportedOperationException("Enrollment history is not implemented by this service");

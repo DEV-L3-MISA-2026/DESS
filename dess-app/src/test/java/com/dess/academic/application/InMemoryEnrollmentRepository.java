@@ -47,6 +47,14 @@ public class InMemoryEnrollmentRepository implements ProgramEnrollmentRepository
     }
 
     @Override
+    public List<ProgramEnrollment> findByProgramVersionId(long programVersionId) {
+        return enrollments.values().stream()
+                .filter(enrollment -> enrollment.programVersionId() == programVersionId)
+                .sorted((left, right) -> left.startDate().compareTo(right.startDate()))
+                .toList();
+    }
+
+    @Override
     public boolean hasActiveEnrollment(long studentId, long programVersionId) {
         return enrollments.values().stream().anyMatch(enrollment
                 -> enrollment.studentId() == studentId
