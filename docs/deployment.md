@@ -74,6 +74,79 @@ cd /srv/dess/releases/$(cat /srv/dess/dev/deployed)
 sudo -u deploy docker compose --env-file /srv/dess/dev/.env logs -f app
 ```
 
+## Nightly backup check
+
+A backup that was never restored is not a backup. Every night at 02:30,
+`dess-backup-check.timer` runs [deploy/dess-backup-check.sh](../deploy/dess-backup-check.sh)
+(installed as `/usr/local/bin/dess-backup-check`) for each deployed environment. The script:
+
+1. dumps the database with `pg_dump` into `/srv/dess/backups/<env>/` (mode 700);
+2. restores the dump into a throwaway PostgreSQL 17 container with no network;
+3. checks the known row, the `admin` account, and compares the number of applied migrations;
+4. keeps the last 7 dumps.
+
+If the server was off at 02:30, the check runs at the next boot.
+
+| Where | What you see |
+| --- | --- |
+| `/srv/dess/backup.log` | One line per environment and run: `ok` with the file and size, or `FAILED` with the reason |
+| `systemctl status dess-backup-check` | `failed` when any check failed; `systemctl --failed` lists it |
+| `journalctl -u dess-backup-check` | The full output of each run |
+
+Run it by hand:
+
+```bash
+sudo systemctl start dess-backup-check     # every deployed environment, as the timer does
+sudo -u deploy dess-backup-check test      # one environment
+```
+
+The dumps stay on the server, so they do not protect against a disk failure. Copy
+`/srv/dess/backups/prod/` to another machine as well.
+
+Install, once:
+
+```bash
+sudo install -m 755 deploy/dess-backup-check.sh /usr/local/bin/dess-backup-check
+sudo install -m 644 deploy/systemd/dess-backup-check.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now dess-backup-check.timer
+```
+
+## Availability monitoring
+
+Every minute, `dess-monitor.timer` runs [deploy/dess-monitor.sh](../deploy/dess-monitor.sh)
+(installed as `/usr/local/bin/dess-monitor`). It requests `/dess-app/api/health` of each deployed
+environment through the tailnet, the way a user does.
+
+| File in `/srv/dess/monitor/` | Content |
+| --- | --- |
+| `<env>.csv` | One line per check: time (UTC), HTTP code, response time in seconds, `up` or `down`. About one week is kept. |
+| `<env>.state` | Failures in a row, and whether an alert is open |
+| `alerts.log` | Every alert and recovery |
+
+After 3 failed checks in a row, the monitor sends **one** `DOWN` alert. When the environment
+answers again, it sends **one** `RECOVERED` notice. An outage gives two messages, not one per
+minute. Alerts go to the system journal (`journalctl -t dess-monitor -p err`) and to `alerts.log`.
+To receive them elsewhere, put a webhook that accepts a plain-text POST in
+`/srv/dess/monitor.env`:
+
+```bash
+ALERT_WEBHOOK_URL=https://ntfy.sh/<private-topic>
+```
+
+Response times of the last hour, for example:
+
+```bash
+tail -n 60 /srv/dess/monitor/prod.csv
+```
+
+Install, once:
+
+```bash
+sudo install -m 755 deploy/dess-monitor.sh /usr/local/bin/dess-monitor
+sudo install -m 644 deploy/systemd/dess-monitor.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now dess-monitor.timer
+```
+
 ## One-time setup
 
 ### Tailscale (tailnet administrator)
