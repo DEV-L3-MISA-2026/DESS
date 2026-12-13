@@ -1,9 +1,9 @@
 package com.dess.security.application;
 
+import java.util.Set;
+
 import com.dess.security.domain.Permission;
 import com.dess.security.domain.UserAccount;
-
-import java.util.Set;
 
 /**
  * Answers what an account may do.
@@ -38,9 +38,4 @@ public interface AuthorizationService
      * @return the permissions from all of the account's roles
      */
     Set<Permission> permissionsOf(UserAccount account);
-
-    // Check if the given permission exists in
-    // account.roles().stream().flatMap(roles -> roles.permissions().stream())
-    // Will be used with dynamic role management.
-    boolean hasPermissions(UserAccount account, String permissionCode);
 }
