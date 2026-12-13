@@ -129,24 +129,12 @@ cp .env.example .env
 | `WILDFLY_HOME` | none | WildFly installation directory |
 | `WILDFLY_PORT_OFFSET` | `0` | Shifts every WildFly port; `100` moves HTTP 8080 to 8180 and management 9990 to 10090 |
 | `POSTGRES_JDBC_VERSION` | `42.7.15` | Optional JDBC driver version for the WildFly module installer |
-| `DESS_ADMIN_PASSWORD` | none | Password of the initial `admin` account. No account is created when it is unset |
-| `DESS_PROFESSOR_PASSWORD` | none | Password of the initial `professor` account. No account is created when it is unset |
 | `DESS_INSTITUTION_CONFIG` | `config/institution.xml` | Institution XML file used by the graph editor |
 
-The initial accounts are seeded into the `security_account` table only on first start, when the
-table is empty. A restart keeps the stored accounts and their passwords. To seed again, delete the
-rows from `security_account` and restart with the variables set.
-
-For local testing, seed one account per role with:
-
-```bash
-./ops/dev/seed-accounts.sh                  # generate two passwords
-./ops/dev/seed-accounts.sh admin123 prof123  # use known passwords
-```
-
-The helper writes `DESS_ADMIN_PASSWORD` and `DESS_PROFESSOR_PASSWORD` to `.env` only. It does
-not commit passwords and does not create accounts by itself: restart WildFly so the application
-reads the new values.
+No account exists after the database is created. On the first start, open the application: the
+browser is sent to `/setup`, where you create the administrator account. The same page then sends
+you to the institution setup assistant, where you create the institution and its unit types. No
+password is stored in the repository or in `.env`.
 
 The scripts load `.env` from the repository root. Variables already exported in the shell are
 used when `.env` does not define them.

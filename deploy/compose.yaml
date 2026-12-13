@@ -46,8 +46,6 @@ services:
       DESS_DB_NAME: ${DESS_DB_NAME:-dess}
       DESS_DB_USER: ${DESS_DB_USER:-dess}
       DESS_DB_PASSWORD: ${DESS_DB_PASSWORD}
-      DESS_ADMIN_PASSWORD: ${DESS_ADMIN_PASSWORD:-}
-      DESS_PROFESSOR_PASSWORD: ${DESS_PROFESSOR_PASSWORD:-}
       JAVA_OPTS: ${DESS_JAVA_OPTS:--Xms256m -Xmx1g}
     volumes:
       - app-data:/var/lib/dess

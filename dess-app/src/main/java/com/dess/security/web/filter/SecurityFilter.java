@@ -4,10 +4,12 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
+import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.web.RequestPaths;
 import com.dess.security.web.SessionUser;
 
+import jakarta.inject.Inject;
 import jakarta.servlet.Filter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -33,11 +35,15 @@ public class SecurityFilter implements Filter
     private static final String LOGOUT_PATH = "/logout";
     private static final String HEALTH_PATH = "/api/health";
     private static final String LANGUAGE_PATH = "/language";
+    private static final String SETUP_PATH = "/setup";
     private static final String SECURITY_AREA = "/app/security";
     private static final String JSON_401 =
             "{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\"}";
     private static final String JSON_403 =
             "{\"code\":\"FORBIDDEN\",\"message\":\"Access denied\"}";
+
+    @Inject
+    private UserManagementService userManagementService;
 
     @Override
     public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
@@ -56,16 +62,24 @@ public class SecurityFilter implements Filter
             response.setHeader("Cache-Control", "no-store");
         }
 
+        HttpSession session = request.getSession(false);
+        SessionUser user = session == null
+                ? null
+                : (SessionUser) session.getAttribute(SessionUser.SESSION_ATTRIBUTE);
+
+        // Une base neuve n'a aucun compte : toute requête du navigateur va à la page de
+        // premier démarrage tant que le compte administrateur n'existe pas.
+        if (user == null && !setupPageOrAsset(path) && accountsMissing())
+        {
+            redirectToSetup(request, response);
+            return;
+        }
+
         if (estRoutePublique(path))
         {
             chain.doFilter(req, res);
             return;
         }
-
-        HttpSession session = request.getSession(false);
-        SessionUser user = session == null
-                ? null
-                : (SessionUser) session.getAttribute(SessionUser.SESSION_ATTRIBUTE);
 
         if (user == null)
         {
@@ -182,6 +196,7 @@ public class SecurityFilter implements Filter
 
         return !path.equals(LOGIN_PATH)
                 && !path.equals(LOGOUT_PATH)
+                && !path.equals(SETUP_PATH)
                 && !path.startsWith("/api/")
                 && !path.startsWith("/app/")
                 && !path.startsWith("/assets/")
@@ -201,10 +216,46 @@ public class SecurityFilter implements Filter
         return path.equals(LOGIN_PATH)
                 || path.equals(LOGIN_API_PATH)
                 || path.equals(JOIN_PATH)
+                || path.equals(SETUP_PATH)
                 || path.equals(LANGUAGE_PATH)
                 || path.equals(HEALTH_PATH)
                 || path.startsWith("/assets/")
                 || path.equals("/favicon.ico");
+    }
+
+    /**
+     * @param path chemin de requête relatif à l'application
+     * @return {@code true} si la redirection de premier démarrage doit laisser passer la requête
+     */
+    private static boolean setupPageOrAsset(String path)
+    {
+        return path != null
+                && (path.equals(SETUP_PATH)
+                || path.equals(LANGUAGE_PATH)
+                || path.equals(HEALTH_PATH)
+                || path.startsWith("/assets/")
+                || path.equals("/favicon.ico"));
+    }
+
+    /**
+     * @return {@code true} si la table des comptes est vide et que la page de démarrage est requise
+     */
+    private boolean accountsMissing()
+    {
+        // Le filtre est aussi utilisé dans les tests unitaires sans injection CDI.
+        return userManagementService != null && userManagementService.findAll().isEmpty();
+    }
+
+    private static void redirectToSetup(HttpServletRequest request,
+                                        HttpServletResponse response) throws IOException
+    {
+        if (RequestPaths.isApi(request))
+        {
+            writeJson(response, HttpServletResponse.SC_UNAUTHORIZED, JSON_401);
+            return;
+        }
+
+        response.sendRedirect(request.getContextPath() + SETUP_PATH);
     }
 
     /**

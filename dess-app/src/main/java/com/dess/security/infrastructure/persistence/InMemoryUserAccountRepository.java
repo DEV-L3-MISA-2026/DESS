@@ -4,7 +4,6 @@ import com.dess.security.application.spi.PasswordEncoder;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.domain.UserAccountRepository;
-import com.dess.security.infrastructure.password.Pbkdf2PasswordEncoder;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Alternative;
 
@@ -14,42 +13,22 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.logging.Logger;
 
 /**
- * In-memory account repository used until accounts are persisted.
+ * In-memory account repository used as a test double.
  *
- * <p>No default password ships in the code. The repository seeds the administrator and
- * professor accounts only when the environment supplies
- * {@code DESS_ADMIN_PASSWORD} and {@code DESS_PROFESSOR_PASSWORD}. When neither is set,
- * the application starts without accounts and the login page explains how to create
- * them.</p>
+ * <p>The application stores accounts in {@code security_account} through
+ * {@code JpaUserAccountRepository}. This class is an unselected CDI alternative, so
+ * unit tests use it as a fast store with no database.</p>
  */
 @Alternative
 @ApplicationScoped
 public class InMemoryUserAccountRepository implements UserAccountRepository
 {
-    static final String ADMIN_PASSWORD_ENV = "DESS_ADMIN_PASSWORD";
-    static final String PROFESSOR_PASSWORD_ENV = "DESS_PROFESSOR_PASSWORD";
-
-    private static final Logger LOGGER =
-            Logger.getLogger(InMemoryUserAccountRepository.class.getName());
-
     private final Map<String, UserAccount> usersByUsername = new ConcurrentHashMap<>();
 
     /**
-     * Creates the repository and seeds accounts from the environment.
-     */
-    public InMemoryUserAccountRepository()
-    {
-        this(new Pbkdf2PasswordEncoder(),
-                System.getenv(ADMIN_PASSWORD_ENV),
-                System.getenv(PROFESSOR_PASSWORD_ENV));
-    }
-
-    /**
-     * Creates the repository with explicit passwords. Tests use this constructor; the
-     * environment is read only by the no-argument constructor.
+     * Creates the repository with explicit passwords. Tests use this constructor.
      *
      * @param encoder password encoder
      * @param adminPassword administrator password, or {@code null} to skip the account
@@ -68,13 +47,6 @@ public class InMemoryUserAccountRepository implements UserAccountRepository
         {
             save(new UserAccount("usr-prof", "professor", "Principal Professor",
                     encoder.encode(professorPassword), true, Set.of(RoleCatalog.professor())));
-        }
-
-        if (usersByUsername.isEmpty())
-        {
-            LOGGER.warning("No user accounts were seeded. Set " + ADMIN_PASSWORD_ENV
-                    + " and/or " + PROFESSOR_PASSWORD_ENV
-                    + " before starting the application to create the initial accounts.");
         }
     }
 

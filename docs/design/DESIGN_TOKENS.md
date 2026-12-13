@@ -23,6 +23,7 @@ Tokens live in `src/main/webapp/assets/css/tokens.css`. Page styles compose them
 | `--dess-border-strong` | `#CBD4D9` | Emphasised divider or badge outline |
 | `--dess-border-control` | `#7F8C99` | Default outline for inputs, ghost buttons and choice cards |
 | `--dess-border-on-dark` | `#33475C` | Dividers on the sidebar |
+| `--dess-dot-color` | `#D4D4D4` | Dots on the sign-in and first-start canvas |
 | `--dess-success` | `#397A59` | Successful state |
 | `--dess-success-soft` | `#EDF5F0` | Success alert background |
 | `--dess-warning` | `#D69B45` | Warning state marker |
@@ -174,6 +175,7 @@ The canonical file is `src/main/webapp/assets/css/tokens.css`. The following is 
     --dess-border-strong: #CBD4D9;
     --dess-border-control: #7F8C99;
     --dess-border-on-dark: #33475C;
+    --dess-dot-color: #D4D4D4;
 
     --dess-success: #397A59;
     --dess-success-soft: #EDF5F0;

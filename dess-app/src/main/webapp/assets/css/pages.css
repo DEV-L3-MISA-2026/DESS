@@ -261,27 +261,121 @@
 
 /* ---------- Sign-in and error pages ---------- */
 
+/* Dotted canvas adapted from the Aceternity dot background: a 20px grid of
+   1px dots, faded back to the surface colour towards the edges. Only the
+   authentication pages use it; the application shell keeps a plain canvas. */
 .auth-body {
+    position: relative;
     min-height: 100vh;
     margin: 0;
-    background: var(--dess-background);
+    background-color: var(--dess-surface);
+    background-image: radial-gradient(var(--dess-dot-color) 1px, transparent 1px);
+    background-size: 20px 20px;
+}
+
+/* The fade sits above the dots and below the card, so the grid is clear in
+   the middle of the page and disappears at the edges. */
+.auth-body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: 0;
+    pointer-events: none;
+    background: var(--dess-surface);
+    -webkit-mask-image: radial-gradient(ellipse at center, transparent 20%, #000 100%);
+    mask-image: radial-gradient(ellipse at center, transparent 20%, #000 100%);
 }
 
 .auth-main {
+    position: relative;
+    z-index: 1;
     display: grid;
     place-items: center;
     min-height: 100vh;
     padding: var(--dess-space-6);
 }
 
+/* Light glass card: the dotted canvas stays faintly visible through it. */
 .auth-card {
     width: 100%;
     max-width: 420px;
     padding: var(--dess-space-8);
     border: var(--dess-border-width) solid var(--dess-border);
     border-radius: var(--dess-radius-lg);
-    background: var(--dess-surface);
+    background: color-mix(in srgb, var(--dess-surface) 84%, transparent);
     box-shadow: var(--dess-shadow-dialog);
+    -webkit-backdrop-filter: blur(18px) saturate(1.4);
+    backdrop-filter: blur(18px) saturate(1.4);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+    .auth-card {
+        background: var(--dess-surface);
+    }
+}
+
+/* The sign-in page centres its brand and heading over the dotted canvas.
+   The join and first-start pages keep the left-aligned document layout. */
+.auth-card-centered .auth-brand {
+    flex-direction: column;
+    align-items: center;
+    gap: var(--dess-space-2);
+    text-align: center;
+}
+
+.auth-card-centered .auth-brand-name {
+    font-size: var(--dess-font-size-section-title);
+}
+
+.auth-card-centered .auth-title,
+.auth-card-centered .auth-description,
+.auth-card-centered .auth-note {
+    text-align: center;
+}
+
+.auth-card-centered .auth-description {
+    margin-bottom: var(--dess-space-6);
+}
+
+/* Auth pages sit outside .dess-content, so the shared control rules do not
+   reach them. These repeat the tokenised control style on the glass card. */
+.auth-card .field {
+    gap: var(--dess-space-2);
+}
+
+.auth-card .stack {
+    gap: var(--dess-space-4);
+}
+
+.auth-card input:not([type="hidden"]) {
+    width: 100%;
+    min-height: var(--dess-control-height);
+    padding: var(--dess-space-2) var(--dess-space-3);
+    border: var(--dess-border-width) solid var(--dess-border-control);
+    border-radius: var(--dess-radius-sm);
+    background: color-mix(in srgb, var(--dess-surface) 72%, transparent);
+    color: var(--dess-text);
+    font: inherit;
+    transition: border-color var(--dess-transition-fast),
+        background-color var(--dess-transition-fast),
+        box-shadow var(--dess-transition-fast);
+}
+
+.auth-card input:not([type="hidden"]):hover {
+    border-color: var(--dess-text-muted);
+    background: color-mix(in srgb, var(--dess-surface) 86%, transparent);
+}
+
+.auth-card input:not([type="hidden"]):focus-visible {
+    border-color: var(--dess-primary);
+    outline: none;
+    background: var(--dess-surface);
+    box-shadow: var(--dess-focus-ring);
+}
+
+.auth-card input:not([type="hidden"]):user-invalid,
+.auth-card input[aria-invalid="true"] {
+    border-color: var(--dess-danger);
 }
 
 .auth-brand {

@@ -211,17 +211,16 @@ Small documentation changes may go directly to `dev`. Code changes should use a 
 
 - The module implements login, logout, sessions, roles, CSRF checks and request filtering.
 - Passwords use PBKDF2-HMAC-SHA256 with a per-account salt. No password ships in the code.
-  Accounts are seeded from `DESS_ADMIN_PASSWORD` and `DESS_PROFESSOR_PASSWORD` only. For local
-  testing, `ops/dev/seed-accounts.sh` writes those variables to `.env`.
-- Accounts live in `security_account` and survive a restart. `admin` and `professor` are seeded
-  on first start only, when the table is empty.
+  Accounts are created in the application. On a fresh database the first browser request opens
+  `/setup`, which creates the first `ADMIN` account and then goes to the institution setup.
+- Accounts live in `security_account` and survive a restart. No account is seeded at startup.
 - Administrators invite people by email from `/app/security`. There is no mail server: the page
   shows a link that the administrator copies and sends. The invited person opens `/join`, chooses
   a password, and signs in with the invited address. Links expire after seven days and can be
   revoked.
 - `CsrfFilter` runs before `SecurityFilter`. Every POST form must carry `csrfToken`.
-- Pages require a session except `/login`, `/join`, `/api/auth/login`, `/api/health`, `/assets/`
-  and `/favicon.ico`. `/app/security` also requires the `ADMIN` role.
+- Pages require a session except `/login`, `/join`, `/setup`, `/api/auth/login`, `/api/health`,
+  `/assets/` and `/favicon.ico`. `/app/security` also requires the `ADMIN` role.
 - The application is for localhost development. It has no TLS, no credential store and no
   production hardening.
 

@@ -95,19 +95,17 @@ class PlatformSettingsTest
     @DisplayName("SecuritySettings valide les seuils de verrouillage")
     void securitySettings_validation_seuils()
     {
-        SecuritySettings valid = new SecuritySettings("adminPass", "profPass", 5, 10);
+        SecuritySettings valid = new SecuritySettings(5, 10);
         assertEquals(5, valid.maxLoginFailures());
         assertEquals(10, valid.lockDurationMinutes());
-        assertTrue(valid.initialAdminPassword().isPresent());
-        assertTrue(valid.initialProfessorPassword().isPresent());
 
         // Échecs max < 1 interdit
         assertThrows(IllegalArgumentException.class, () ->
-                new SecuritySettings("pass", "pass", 0, 5));
+                new SecuritySettings(0, 5));
 
         // Durée de verrouillage < 1 minute interdite
         assertThrows(IllegalArgumentException.class, () ->
-                new SecuritySettings("pass", "pass", 5, 0));
+                new SecuritySettings(5, 0));
     }
 
     @Test
@@ -116,7 +114,7 @@ class PlatformSettingsTest
     {
         Map<String, String> env = Map.of(
                 DatabaseSettings.ENV_HOST, "db.dess.local",
-                SecuritySettings.ENV_ADMIN_PASSWORD, "Admin@2026!"
+                SecuritySettings.ENV_MAX_FAILURES, "3"
         );
 
         PlatformSettings settings = PlatformSettings.fromEnvironment(env, new Properties());
@@ -125,6 +123,6 @@ class PlatformSettingsTest
         assertNotNull(settings.security());
         assertNotNull(settings.institution());
         assertEquals("db.dess.local", settings.database().host());
-        assertEquals("Admin@2026!", settings.security().initialAdminPassword().orElseThrow());
+        assertEquals(3, settings.security().maxLoginFailures());
     }
 }

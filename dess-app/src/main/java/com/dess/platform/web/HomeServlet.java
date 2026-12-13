@@ -3,6 +3,8 @@ package com.dess.platform.web;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.ProgramService;
+import com.dess.institution.application.ConfigurationStatus;
+import com.dess.institution.application.InstitutionService;
 import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.BookingRow;
 import com.dess.platform.web.view.DashboardView;
@@ -11,6 +13,7 @@ import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.security.application.UserManagementService;
+import com.dess.security.domain.RoleCatalog;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -56,11 +59,25 @@ public class HomeServlet extends HttpServlet
     @Inject
     private UserManagementService userManagementService;
 
+    @Inject
+    private InstitutionService institutionService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
         Web.exposeFlash(request);
+
+        var user = Web.currentUser(request);
+
+        // First run: an administrator who has not finished the institution setup
+        // lands there instead of an empty overview.
+        if (user != null && user.isPermitted(RoleCatalog.INSTITUTION_WRITE)
+                && institutionService.getStatus() != ConfigurationStatus.READY)
+        {
+            Web.redirect(request, response, "/app/institution/setup");
+            return;
+        }
 
         var allBookings = bookingService.findAll();
         Map<UUID, String> roomCodes = roomService.findAll().stream()
@@ -76,8 +93,6 @@ public class HomeServlet extends HttpServlet
                         Web.moment(booking.endsAt()),
                         booking.status() == BookingStatus.ACTIVE))
                 .toList();
-
-        var user = Web.currentUser(request);
 
         DashboardView view = new DashboardView(
                 user != null && user.isAdmin(),

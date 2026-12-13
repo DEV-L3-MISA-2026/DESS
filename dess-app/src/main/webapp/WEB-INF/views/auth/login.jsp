@@ -18,7 +18,7 @@
 </head>
 <body class="auth-body">
 <main class="auth-main" id="main-content">
-    <section class="auth-card" aria-labelledby="login-title">
+    <section class="auth-card auth-card-centered" aria-labelledby="login-title">
         <div class="auth-brand">
             <span class="dess-brand-mark" aria-hidden="true">D</span>
             <div>
@@ -44,12 +44,6 @@
 
         <c:if test="${not empty error}">
             <div class="flash error" role="alert"><c:out value="${error}"/></div>
-        </c:if>
-
-        <c:if test="${noAccounts}">
-            <div class="flash warn" role="status">
-                <fmt:message key="auth.noAccounts"/>
-            </div>
         </c:if>
 
         <form method="post" action="${ctx}/login" class="stack">

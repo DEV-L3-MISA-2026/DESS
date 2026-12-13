@@ -1,5 +1,6 @@
 package com.dess.security.web.filter;
 
+import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
@@ -10,7 +11,9 @@ import jakarta.servlet.http.HttpSession;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -154,6 +157,108 @@ class SecurityFilterTest
         assertFalse(filter.estEcritureInstitution("/favicon.ico", "POST"));
         assertFalse(filter.estEcritureInstitution(null, "POST"));
         assertFalse(filter.estEcritureInstitution("/", null));
+    }
+
+    @Test
+    void setupPageAndItsWritesAreNotTreatedAsInstitutionWrites()
+    {
+        assertTrue(filter.estRoutePublique("/setup"));
+        assertFalse(filter.estEcritureInstitution("/setup", "POST"));
+    }
+
+    @Test
+    void freshDatabaseRedirectsBrowserRequestsToSetup() throws Exception
+    {
+        SecurityFilter scoped = filterWithAccounts(true);
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        AtomicReference<String> redirect = new AtomicReference<>();
+
+        scoped.doFilter(anonymousRequest("/dess-app/app", "/dess-app", "GET"),
+                redirectResponse(redirect), (req, res) -> chainCalled.set(true));
+
+        assertFalse(chainCalled.get(), "The request must not reach the application");
+        assertEquals("/dess-app/setup", redirect.get());
+    }
+
+    @Test
+    void freshDatabaseStillServesTheSetupPageAndItsAssets() throws Exception
+    {
+        SecurityFilter scoped = filterWithAccounts(true);
+
+        for (String uri : List.of("/dess-app/setup", "/dess-app/assets/css/tokens.css"))
+        {
+            AtomicBoolean chainCalled = new AtomicBoolean(false);
+
+            scoped.doFilter(anonymousRequest(uri, "/dess-app", "GET"),
+                    redirectResponse(new AtomicReference<>()),
+                    (req, res) -> chainCalled.set(true));
+
+            assertTrue(chainCalled.get(), uri + " must pass the filter");
+        }
+    }
+
+    @Test
+    void withAccountsPresentAnAnonymousRequestGoesToLogin() throws Exception
+    {
+        SecurityFilter scoped = filterWithAccounts(false);
+        AtomicBoolean chainCalled = new AtomicBoolean(false);
+        AtomicReference<String> redirect = new AtomicReference<>();
+
+        scoped.doFilter(anonymousRequest("/dess-app/app", "/dess-app", "GET"),
+                redirectResponse(redirect), (req, res) -> chainCalled.set(true));
+
+        assertFalse(chainCalled.get());
+        assertTrue(redirect.get().startsWith("/dess-app/login?next="),
+                "Expected the sign-in redirect, got " + redirect.get());
+    }
+
+    private static SecurityFilter filterWithAccounts(boolean empty) throws Exception
+    {
+        UserManagementService accounts = (UserManagementService) Proxy.newProxyInstance(
+                UserManagementService.class.getClassLoader(),
+                new Class<?>[]{UserManagementService.class},
+                (proxy, method, args) -> "findAll".equals(method.getName())
+                        ? (empty ? List.of() : List.of(new UserAccount("u-1", "admin", "Administrator",
+                                "hash", true, Set.of(RoleCatalog.admin()))))
+                        : null);
+
+        SecurityFilter scoped = new SecurityFilter();
+        Field field = SecurityFilter.class.getDeclaredField("userManagementService");
+        field.setAccessible(true);
+        field.set(scoped, accounts);
+
+        return scoped;
+    }
+
+    private static HttpServletRequest anonymousRequest(String uri, String context, String method)
+    {
+        return (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(),
+                new Class<?>[]{HttpServletRequest.class},
+                (proxy, m, args) -> switch (m.getName())
+                {
+                    case "getRequestURI" -> uri;
+                    case "getContextPath" -> context;
+                    case "getMethod" -> method;
+                    case "getSession" -> null;
+                    case "getQueryString" -> null;
+                    default -> null;
+                });
+    }
+
+    private static HttpServletResponse redirectResponse(AtomicReference<String> target)
+    {
+        return (HttpServletResponse) Proxy.newProxyInstance(
+                HttpServletResponse.class.getClassLoader(),
+                new Class<?>[]{HttpServletResponse.class},
+                (proxy, method, args) ->
+                {
+                    if ("sendRedirect".equals(method.getName()))
+                    {
+                        target.set((String) args[0]);
+                    }
+                    return null;
+                });
     }
 
     @Test
