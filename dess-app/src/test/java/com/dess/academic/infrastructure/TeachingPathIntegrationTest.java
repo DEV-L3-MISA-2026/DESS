@@ -156,7 +156,8 @@ class TeachingPathIntegrationTest
         rooms = new RoomServiceImpl(roomRepository);
 
         offerings = new CourseOfferingServiceImpl(
-                offeringRepository, courseRepository, periodRepository, studentGroups);
+                offeringRepository, courseRepository, periodRepository, studentGroups,
+                enrollments);
         assignments = new TeachingAssignmentServiceImpl(
                 assignmentRepository, offeringRepository, people);
         sessions = new TeachingSessionServiceImpl(

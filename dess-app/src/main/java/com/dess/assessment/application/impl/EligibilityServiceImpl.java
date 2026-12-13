@@ -8,6 +8,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CoursePrerequisiteService;
 import com.dess.academic.application.CoursePrerequisiteView;
 import com.dess.academic.application.ProgramEnrollmentService;
@@ -23,12 +24,15 @@ import com.dess.people.application.PeopleService;
  * @brief Application rules of the candidate eligibility check.
  *
  * <p>A student may sit an assessment when the assessment exists and
- * is active, the student exists as a student, and the student has
- * at least one ACTIVE program enrollment. The program enrollment is
- * the enrollment rule that exists on this branch. The academic
- * module has no course offering yet, so no offering enrollment can
- * be checked. When a course offering lands, the check should also
- * require an enrollment for the offering of the assessment.</p>
+ * is active, the student exists as a student, the student has at
+ * least one ACTIVE program enrollment, and the student is enrolled
+ * in the course offering that delivers the assessment's course. The
+ * offering rule is checked through the groups of the offering, so it
+ * uses the same enrollment rows as the academic pages.</p>
+ *
+ * <p>When the assessment names a student group, only offerings that
+ * include that group count. When it names no group, any offering of
+ * the course counts.</p>
  */
 @ApplicationScoped
 @Transactional
@@ -37,16 +41,19 @@ public class EligibilityServiceImpl implements EligibilityService
     private final AssessmentRepository assessments;
     private final PeopleService peopleService;
     private final ProgramEnrollmentService enrollmentService;
+    private final CourseOfferingService offerings;
     private final CoursePrerequisiteService prerequisites;
 
     @Inject
     public EligibilityServiceImpl(AssessmentRepository assessments, PeopleService peopleService,
                                   ProgramEnrollmentService enrollmentService,
+                                  CourseOfferingService offerings,
                                   CoursePrerequisiteService prerequisites)
     {
         this.assessments = assessments;
         this.peopleService = peopleService;
         this.enrollmentService = enrollmentService;
+        this.offerings = offerings;
         this.prerequisites = prerequisites;
     }
 
@@ -69,10 +76,18 @@ public class EligibilityServiceImpl implements EligibilityService
         {
             reasons.add(EligibilityReason.STUDENT_NOT_FOUND);
         }
-        else if (enrollmentService.listByStudent(studentPersonId).stream()
-                .noneMatch(enrollment -> enrollment.status() == EnrollmentStatus.ACTIVE))
+        else
         {
-            reasons.add(EligibilityReason.NO_ACTIVE_PROGRAM_ENROLLMENT);
+            if (enrollmentService.listByStudent(studentPersonId).stream()
+                    .noneMatch(enrollment -> enrollment.status() == EnrollmentStatus.ACTIVE))
+            {
+                reasons.add(EligibilityReason.NO_ACTIVE_PROGRAM_ENROLLMENT);
+            }
+            if (!offerings.isEnrolled(assessment.courseId(), assessment.studentGroupId(),
+                    studentPersonId))
+            {
+                reasons.add(EligibilityReason.NO_OFFERING_ENROLLMENT);
+            }
         }
         return new Eligibility(reasons.isEmpty(), List.copyOf(reasons));
     }

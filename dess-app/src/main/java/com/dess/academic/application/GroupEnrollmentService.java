@@ -58,4 +58,11 @@ public interface GroupEnrollmentService
      *         sortants (avec date de sortie), oldest first
      */
     List<GroupEnrollment> listAllByGroupAndPeriod(UUID groupId, long periodId);
+
+    /**
+     * @param studentId identifiant numérique de la personne étudiante
+     * @return les appartenances courantes de l'étudiant (sans date de sortie),
+     *         oldest first
+     */
+    List<GroupEnrollment> listByStudent(long studentId);
 }

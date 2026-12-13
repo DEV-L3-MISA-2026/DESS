@@ -57,6 +57,12 @@ public interface GroupEnrollmentRepository
     List<GroupEnrollment> findAllByGroupAndPeriod(UUID groupId, long periodId);
 
     /**
+     * @param studentId numeric person id of the student
+     * @return the current enrollments of the student (no exit date), oldest first
+     */
+    List<GroupEnrollment> findCurrentByStudent(long studentId);
+
+    /**
      * @param exception exception raised while storing an enrollment
      * @return true when the cause is the unique enrollment constraint
      */
