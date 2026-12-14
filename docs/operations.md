@@ -179,6 +179,104 @@ in the active list. Delete it by hand after checking it. `--base BRANCH` changes
 
 Exit codes: `0` success, `1` a deletion or a Git command failed, `64` usage error.
 
+## Manually seed a student and a student group
+
+For local development, PostgreSQL can be used directly without Docker. Use the values from `.env`:
+
+```bash
+source ops/lib/env.sh
+dess_load_env
+export PGPASSWORD="$DESS_DB_PASSWORD"
+```
+
+Create or update a student and create a group. The example uses period `1`, but verify the periods in your database first:
+
+```sql
+SELECT id, academic_year, term FROM period ORDER BY id;
+```
+
+A complete local insertion is:
+
+```sql
+BEGIN;
+
+WITH wanted(email, last_name, first_name, registration_number) AS (
+    VALUES
+        ('katsaka@yopmail.com', 'Katsaka', 'Student', 'YOP-2026-001'),
+        ('tsaramaso@yopmail.com', 'Tsaramaso', 'Student', 'YOP-2026-002'),
+        ('voanjobory@yopmail.com', 'Voanjobory', 'Student', 'YOP-2026-003')
+), upserted AS (
+    INSERT INTO app_user (email, last_name, first_name, role, active)
+    SELECT email, last_name, first_name, 'STUDENT', TRUE
+    FROM wanted
+    ON CONFLICT (email) DO UPDATE
+    SET last_name = EXCLUDED.last_name,
+        first_name = EXCLUDED.first_name,
+        role = 'STUDENT',
+        active = TRUE
+    RETURNING id, email
+)
+INSERT INTO student (id, registration_number)
+SELECT upserted.id, wanted.registration_number
+FROM upserted
+JOIN wanted USING (email)
+ON CONFLICT (id) DO UPDATE
+SET registration_number = EXCLUDED.registration_number;
+
+INSERT INTO student_group
+    (id, code, name, owning_unit_id, academic_period_id, active)
+VALUES
+    ('10000000-0000-4000-8000-000000000001',
+     'YOP-G1', 'Groupe yopmail', 'demo-campus', 1, TRUE)
+ON CONFLICT (id) DO UPDATE
+SET code = EXCLUDED.code,
+    name = EXCLUDED.name,
+    owning_unit_id = EXCLUDED.owning_unit_id,
+    academic_period_id = EXCLUDED.academic_period_id,
+    active = TRUE;
+
+COMMIT;
+```
+
+Then join each student to the group:
+
+```sql
+BEGIN;
+
+INSERT INTO group_enrollment
+    (id, student_id, group_id, academic_period_id, enrolled_at, left_at)
+SELECT
+    '20000000-0000-4000-8000-000000000001',
+    au.id,
+    '10000000-0000-4000-8000-000000000001',
+    1,
+    now(),
+    NULL
+FROM app_user au
+WHERE au.email = 'katsaka@yopmail.com'
+ON CONFLICT (student_id, group_id, academic_period_id)
+DO UPDATE SET left_at = NULL;
+
+-- Repeat this insert for tsaramaso and voanjobory with distinct UUID ids.
+COMMIT;
+```
+
+Verify the current members:
+
+```bash
+psql -X -h "$DESS_DB_HOST" -p "$DESS_DB_PORT" \
+  -U "$DESS_DB_USER" -d "$DESS_DB_NAME" \
+  -c "SELECT au.email, sg.code FROM app_user au JOIN student s ON s.id=au.id JOIN group_enrollment ge ON ge.student_id=s.id JOIN student_group sg ON sg.id=ge.group_id WHERE ge.left_at IS NULL ORDER BY au.email;"
+```
+
+Apply pending migrations first if `left_at` or `student_group` is missing:
+
+```bash
+./ops/db/migrate.sh migrate
+```
+
+Do not commit real passwords or personal seed data. These instructions and fixed demo UUIDs are for local development only.
+
 ## Troubleshooting
 
 ### The database port is unreachable
