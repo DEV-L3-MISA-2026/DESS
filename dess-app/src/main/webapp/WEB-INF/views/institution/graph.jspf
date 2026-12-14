@@ -1,0 +1,38 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Node graph. Set graph (com.dess.platform.web.view.Graph), graphLabel (accessible name),
+     graphAddHref and graphAddText (the dashed "add" node; leave graphAddHref empty to hide it). --%>
+<div class="graph-scroll" role="region" tabindex="0" aria-label="<c:out value='${graphLabel}'/>">
+    <svg class="graph" width="${graph.width}" height="${graph.height}"
+         viewBox="0 0 ${graph.width} ${graph.height}" role="group" aria-label="<c:out value='${graphLabel}'/>">
+        <g class="graph-edges" aria-hidden="true">
+            <c:forEach var="edge" items="${graph.edges}">
+                <path class="graph-edge${edge.highlighted() ? ' highlighted' : ''}" d="${edge.path()}"></path>
+            </c:forEach>
+        </g>
+        <c:forEach var="node" items="${graph.nodes}">
+            <a class="graph-node${node.selected() ? ' selected' : ''}" href="<c:out value='${node.href()}'/>"
+               transform="translate(${node.x()},${node.y()})" aria-label="<c:out value='${node.fullName()}'/>"
+               ${node.selected() ? 'aria-current="true"' : ''}>
+                <title><c:out value="${node.fullName()}"/></title>
+                <rect width="${graph.nodeWidth}" height="${graph.nodeHeight}" rx="8"></rect>
+                <text class="graph-label" x="12" y="24"><c:out value="${node.label()}"/></text>
+                <text class="graph-sub" x="12" y="42"><c:out value="${node.sub()}"/></text>
+            </a>
+            <c:if test="${not empty node.addHref()}">
+                <a class="graph-plus" href="<c:out value='${node.addHref()}'/>"
+                   transform="translate(${node.plusX},${node.plusY})" aria-label="<c:out value='${node.addLabel()}'/>">
+                    <title><c:out value="${node.addLabel()}"/></title>
+                    <circle r="12"></circle>
+                    <path d="M-5,0 H5 M0,-5 V5"></path>
+                </a>
+            </c:if>
+        </c:forEach>
+        <c:if test="${not empty graphAddHref}">
+            <a class="graph-add" href="<c:out value='${graphAddHref}'/>"
+               transform="translate(${graph.addX},${graph.addY})" aria-label="<c:out value='${graphAddText}'/>">
+                <rect width="${graph.nodeWidth}" height="${graph.nodeHeight}" rx="8"></rect>
+                <text x="${graph.nodeWidth / 2}" y="33" text-anchor="middle">+ <c:out value="${graphAddText}"/></text>
+            </a>
+        </c:if>
+    </svg>
+</div>

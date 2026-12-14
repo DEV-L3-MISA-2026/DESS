@@ -1,6 +1,7 @@
 <%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
@@ -27,34 +28,23 @@
 <c:set var="hasSide" value="${not empty page.unit or not empty page.add or page.unitMissing}"/>
 <div class="inst-layout${hasSide ? ' with-side' : ''}">
     <section class="panel" aria-labelledby="tree-title">
-        <div class="panel-head">
-            <h2 class="section-title" id="tree-title"><fmt:message key="institution.page.units"/></h2>
-            <c:if test="${page.writable}">
-                <a class="btn btn-sm btn-ghost" href="${ctx}/app/institution?add=root"><fmt:message key="institution.page.addUnit"/></a>
-            </c:if>
-        </div>
+        <h2 class="section-title" id="tree-title"><fmt:message key="institution.page.units"/></h2>
         <c:choose>
-            <c:when test="${empty page.tree}">
+            <c:when test="${empty page.graph.nodes and not page.writable}">
                 <p class="muted"><fmt:message key="institution.page.noUnits"/></p>
             </c:when>
             <c:otherwise>
-                <ul class="inst-tree">
-                    <c:forEach var="row" items="${page.tree}">
-                        <li style="--depth: ${row.depth()}">
-                            <a href="${ctx}/app/institution?unit=${fn:escapeXml(row.id())}"
-                               ${row.selected() ? 'aria-current="true"' : ''}>
-                                <span class="inst-name"><c:out value="${row.name()}"/></span>
-                                <span class="inst-type"><c:out value="${row.typeLabel()}"/></span>
-                            </a>
-                        </li>
-                    </c:forEach>
-                </ul>
+                <c:set var="graph" value="${page.graph}"/>
+                <fmt:message key="institution.page.units" var="graphLabel"/>
+                <c:set var="graphAddHref" value="${page.writable ? ctx.concat('/app/institution?add=root#panel') : ''}"/>
+                <fmt:message key="institution.page.addRoot" var="graphAddText"/>
+                <%@ include file="/WEB-INF/views/institution/graph.jspf" %>
             </c:otherwise>
         </c:choose>
     </section>
 
     <c:if test="${hasSide}">
-    <aside class="panel inst-side" aria-labelledby="side-title">
+    <aside class="panel inst-side" id="panel" aria-labelledby="side-title">
         <c:if test="${not empty page.error}">
             <div class="flash error" role="alert"><c:out value="${page.error}"/></div>
         </c:if>

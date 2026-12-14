@@ -8,6 +8,8 @@ import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.domain.UnitTypeDefinition;
 import com.dess.shared.i18n.Messages;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -15,26 +17,13 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * @brief Page model of the institution page: the unit tree and one side panel.
+ * @brief Page model of the institution page: the unit graph and one side panel.
  *
  * <p>The panel shows the selected unit, or the form that adds a unit. Changing the structure
  * (types, attributes, relations) happens on the setup pages.</p>
  */
 public final class InstitutionView implements PageView
 {
-    /**
-     * @brief One line of the tree, in display order.
-     *
-     * @param id        unit identifier
-     * @param name      unit name
-     * @param typeLabel label of the unit type
-     * @param depth     0 for a root unit
-     * @param selected  {@code true} for the unit shown in the panel
-     */
-    public record TreeRow(String id, String name, String typeLabel, int depth, boolean selected)
-    {
-    }
-
     /**
      * @brief One attribute input.
      *
@@ -93,7 +82,7 @@ public final class InstitutionView implements PageView
     private final boolean ready;
     private final boolean writable;
     private final String code;
-    private final List<TreeRow> tree;
+    private final Graph graph;
     private final Unit unit;
     private final Add add;
     private final boolean unitMissing;
@@ -101,7 +90,7 @@ public final class InstitutionView implements PageView
     private final String error;
     private final String loadFailure;
 
-    private InstitutionView(PageChrome chrome, boolean ready, boolean writable, String code, List<TreeRow> tree,
+    private InstitutionView(PageChrome chrome, boolean ready, boolean writable, String code, Graph graph,
                             Unit unit, Add add, boolean unitMissing, Map<String, String> form, String error,
                             String loadFailure)
     {
@@ -109,7 +98,7 @@ public final class InstitutionView implements PageView
         this.ready = ready;
         this.writable = writable;
         this.code = code;
-        this.tree = List.copyOf(tree);
+        this.graph = graph;
         this.unit = unit;
         this.add = add;
         this.unitMissing = unitMissing;
@@ -144,13 +133,14 @@ public final class InstitutionView implements PageView
                                       .writable(writable)
                                       .build();
 
-        return new InstitutionView(chrome, false, writable, "", List.of(), null, null, false,
+        return new InstitutionView(chrome, false, writable, "", null, null, null, false,
                 Map.of(), null, loadFailure);
     }
 
     /**
      * Builds the page of a set-up institution.
      *
+     * @param contextPath application context path, used in graph links
      * @param config     current configuration
      * @param writable   {@code true} when the user may change units
      * @param selectedId unit shown in the panel, or {@code null}
@@ -159,7 +149,7 @@ public final class InstitutionView implements PageView
      * @param error      message of a refused change, or {@code null}
      * @return the page model
      */
-    public static InstitutionView ready(InstitutionConfig config, boolean writable, String selectedId,
+    public static InstitutionView ready(String contextPath, InstitutionConfig config, boolean writable, String selectedId,
                                         String addParent, Map<String, String> form, String error)
     {
         PageChrome.Builder builder = PageChrome.builder(config.name(), "Institution", "institution",
@@ -172,36 +162,54 @@ public final class InstitutionView implements PageView
                     "/app/institution/setup?restart=1");
         }
 
-        List<TreeRow> rows = new ArrayList<>();
+        List<OrganizationalUnit> ordered = new ArrayList<>();
         Set<String> visited = new HashSet<>();
 
         for (OrganizationalUnit root : config.units().stream().filter(OrganizationalUnit::isRoot).toList())
         {
-            collect(config, root, 0, selectedId, rows, visited);
+            collect(config, root, ordered, visited);
+        }
+
+        // Units that no root reaches still appear, as roots of their own.
+        config.units().stream().filter(unit -> !visited.contains(unit.id())).forEach(ordered::add);
+
+        String page = contextPath + "/app/institution";
+        List<Graph.Item> items = new ArrayList<>();
+
+        for (OrganizationalUnit current : ordered)
+        {
+            boolean canAdd = writable && config.allowedPairs().stream()
+                                               .anyMatch(pair -> pair.parent().equals(current.typeCode()));
+            String encoded = URLEncoder.encode(current.id(), StandardCharsets.UTF_8);
+            items.add(new Graph.Item(current.id(), visited.contains(current.id()) ? current.parentId() : null,
+                                     List.of(), current.name(), typeLabel(config, current.typeCode()),
+                                     page + "?unit=" + encoded + "#panel",
+                                     canAdd ? page + "?add=" + encoded + "#panel" : null,
+                                     Messages.get("institution.page.addUnitUnder", current.name()),
+                                     current.id().equals(selectedId)));
         }
 
         OrganizationalUnit selected = selectedId == null ? null : config.findUnit(selectedId).orElse(null);
         Unit unit = selected == null ? null : unit(config, selected, form);
         Add add = writable && addParent != null ? add(config, addParent, form) : null;
 
-        return new InstitutionView(builder.build(), true, writable, config.code(), rows, add == null ? unit : null,
+        return new InstitutionView(builder.build(), true, writable, config.code(), Graph.layout(items), add == null ? unit : null,
                                    add, selectedId != null && selected == null && add == null, form, error, null);
     }
 
-    private static void collect(InstitutionConfig config, OrganizationalUnit unit, int depth, String selectedId,
-                                List<TreeRow> rows, Set<String> visited)
+    private static void collect(InstitutionConfig config, OrganizationalUnit unit, List<OrganizationalUnit> ordered,
+                                Set<String> visited)
     {
         if (!visited.add(unit.id()))
         {
             return;
         }
 
-        rows.add(new TreeRow(unit.id(), unit.name(), typeLabel(config, unit.typeCode()), depth,
-                             unit.id().equals(selectedId)));
+        ordered.add(unit);
 
         for (OrganizationalUnit child : config.childrenOf(unit.id()))
         {
-            collect(config, child, depth + 1, selectedId, rows, visited);
+            collect(config, child, ordered, visited);
         }
     }
 
@@ -309,9 +317,9 @@ public final class InstitutionView implements PageView
         return code;
     }
 
-    public List<TreeRow> getTree()
+    public Graph getGraph()
     {
-        return tree;
+        return graph;
     }
 
     public Unit getUnit()

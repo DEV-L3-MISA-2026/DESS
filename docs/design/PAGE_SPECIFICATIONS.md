@@ -74,34 +74,37 @@ Help authorized staff understand and maintain the institution's unit tree.
 
 ### Structure page
 
-- Before setup, explain that the institution is not configured and offer
-  setup to authorized users.
-- After setup, make the unit tree the primary content. Each unit identifies
-  its name and type.
-- Selecting a unit shows its details and available actions: edit fields, add
-  a child, or delete it when deletion is allowed.
-- Adding a root unit is distinct from adding a child. Offer only valid unit
-  types for the selected parent.
+- Before setup, offer setup to authorized users.
+- After setup, the units are a node graph: each node shows the unit name and
+  its type, and an edge joins a unit to its parent.
+- A "+" beside a node adds a child unit under it; it appears only when the
+  unit's type can contain another type. A dashed "Add unit" node adds a root
+  unit. Only valid unit types are offered.
+- Selecting a node opens a side panel: edit fields and attribute values, or
+  delete the unit when it has no children.
 - Confirm a reset and explain its effect.
-- Add help text only when it helps users complete or understand the task.
+- The graph scrolls inside its own box on narrow screens; the page never
+  scrolls sideways. The side panel moves below the graph under 1100px.
 
 ### Setup
 
-Use three steps for first setup and later structure changes:
+Two steps for first setup and later structure changes:
 
 1. **Institution:** name, code, and description. First setup may import XML;
    list all import problems and save nothing when validation fails. In edit
    mode, offer XML export.
-2. **Unit types:** add or remove types, define their attributes, and prevent
-   removal of a type that is in use. A starter template may fill types and
-   relations during first setup.
-3. **Relations:** show permitted parent/child type pairs. Do not offer
-   self-relations or reverse pairs that create a cycle. Keep relations used by
-   existing units selected and explain why they cannot be removed.
+2. **Structure:** unit types and relations together, as a node graph. Each
+   edge is an allowed relation. A "+" beside a type creates a child type and
+   its relation at once; a dashed "Add type" node creates a type without
+   parent. Selecting a type opens a side panel: rename it, choose what it can
+   contain, define its attributes, or remove it when no unit uses it. A type
+   never contains itself, and when A contains B the box for B contains A is
+   disabled with the reason. A relation used by units stays ticked and
+   disabled. A starter template is offered while no unit exists.
 
 Keep the draft until final save. Validate the complete structure before
-persisting it and show problems on the relevant step. A failed save must leave
-the existing configuration intact.
+persisting it and show problems on the step. A failed save must leave the
+existing configuration intact.
 
 ## 3. People
 

@@ -276,11 +276,12 @@ development tool, not a production interface.
 
 The page lets you:
 
-- set up the institution on first launch (`/app/institution/setup`) in three steps:
-  institution, unit types with their attributes, and relations; or import an XML file instead;
-- see the unit tree, select a unit to edit its fields and attribute values, add a child or a
-  root unit, and delete a leaf unit;
-- change the structure later with **Edit structure** (the same three steps);
+- set up the institution on first launch (`/app/institution/setup`) in two steps: the
+  institution, then the structure as a graph of unit types (relations and attributes included);
+  or import an XML file instead; a template can fill the structure;
+- see the units as a graph, add a child with the "+" beside a unit, select a unit to edit its
+  fields and attribute values, and delete a leaf unit;
+- change the structure later with **Edit structure** (the same two steps);
 - reset the institution to start again.
 
 Every edit goes through the institution services. The module validates the complete

@@ -32,8 +32,8 @@ import java.util.Map;
 /**
  * @brief Setup pages for the institution structure.
  *
- * <p>On first launch they create the institution in three steps: details, unit types and
- * relations. An XML file can be imported instead. Afterwards the same pages edit the structure.
+ * <p>On first launch they create the institution in two steps: the details, then the structure
+ * as a graph of unit types. An XML file can be imported instead. Afterwards the same pages edit it.
  * The draft lives in the session; nothing is saved until the last step, which goes through
  * {@link InstitutionService#replace} and its full validation.</p>
  *
@@ -100,21 +100,34 @@ public class SetupServlet extends HttpServlet
                 useTemplate(request, draft);
                 Web.redirect(request, response, PATH + "?step=2");
             }
-            case "addType" -> next(request, response, 2, PATH + "?step=2", form,
-                                   draft.addType(form.get("typeCode"), form.get("typeLabel")));
+            case "addType" ->
+            {
+                String parent = Web.param(request, "add");
+                String typeCode = form.get("typeCode");
+                next(request, response, 2, PATH + "?step=2&type=" + Web.urlEncode(typeCode) + "#panel", form,
+                     draft.addChildType("root".equals(parent) ? null : parent, typeCode, form.get("typeLabel")));
+            }
+            case "renameType" -> next(request, response, 2, typeLink(type), form,
+                                      draft.renameType(type, form.get("typeLabel")));
+            case "setChildren" ->
+            {
+                String[] children = request.getParameterValues("child");
+                next(request, response, 2, typeLink(type), form,
+                     draft.setChildren(type, children == null ? List.of() : Arrays.asList(children)));
+            }
             case "removeType" ->
             {
                 draft.removeType(type);
                 Web.redirect(request, response, PATH + "?step=2");
             }
-            case "addAttribute" -> next(request, response, 2, PATH + "?step=2&type=" + Web.urlEncode(type), form,
+            case "addAttribute" -> next(request, response, 2, typeLink(type), form,
                                         draft.addAttribute(type, form.get("attrKey"), form.get("attrLabel"),
                                                            form.get("attrType"),
                                                            request.getParameter("attrRequired") != null));
             case "removeAttribute" ->
             {
                 draft.removeAttribute(type, Web.param(request, "key"));
-                Web.redirect(request, response, PATH + "?step=2&type=" + Web.urlEncode(type));
+                Web.redirect(request, response, typeLink(type));
             }
             case "save" -> save(request, response, draft);
             case "importXml" -> importXml(request, response);
@@ -128,21 +141,11 @@ public class SetupServlet extends HttpServlet
     }
 
     /**
-     * Stores the checked relations and saves the whole draft.
+     * Saves the whole draft.
      */
     private void save(HttpServletRequest request, HttpServletResponse response, SetupDraft draft)
             throws ServletException, IOException
     {
-        String[] checked = request.getParameterValues("pair");
-        Map<String, String> errors = draft.setPairs(checked == null ? List.of() : Arrays.asList(checked));
-
-        if (!errors.isEmpty())
-        {
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            render(request, response, 3, Map.of(), errors, List.of());
-            return;
-        }
-
         if (!draft.hasInfo())
         {
             Web.redirect(request, response, PATH + "?step=1");
@@ -155,7 +158,7 @@ public class SetupServlet extends HttpServlet
         if (!report.valid())
         {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            render(request, response, 3, Map.of(), Map.of(), report.errors());
+            render(request, response, 2, Map.of(), Map.of(), report.errors());
             return;
         }
 
@@ -164,13 +167,13 @@ public class SetupServlet extends HttpServlet
             boolean editing = draft.editing();
             institutionService.replace(candidate);
             request.getSession().removeAttribute(DRAFT_ATTRIBUTE);
-            Web.flash(request, "success", editing ? "Structure saved." : "Institution created.");
+            Web.flash(request, "success", Messages.get(editing ? "setup.flash.saved" : "setup.flash.created"));
             Web.redirect(request, response, "/app/institution");
         }
         catch (InstitutionException error)
         {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            render(request, response, 3, Map.of(), Map.of(),
+            render(request, response, 2, Map.of(), Map.of(),
                     List.of(ErrorMessages.of(error)));
         }
     }
@@ -183,7 +186,7 @@ public class SetupServlet extends HttpServlet
     {
         if (institutionService.getStatus() == ConfigurationStatus.READY)
         {
-            response.sendError(HttpServletResponse.SC_CONFLICT, "Reset the institution before importing a file.");
+            response.sendError(HttpServletResponse.SC_CONFLICT, Messages.get("setup.error.importReady"));
             return;
         }
 
@@ -207,7 +210,7 @@ public class SetupServlet extends HttpServlet
         {
             institutionService.applyImport(xml, fileName);
             request.getSession().removeAttribute(DRAFT_ATTRIBUTE);
-            Web.flash(request, "success", "Institution imported.");
+            Web.flash(request, "success", Messages.get("setup.flash.imported"));
             Web.redirect(request, response, "/app/institution");
         }
         catch (InstitutionException error)
@@ -260,14 +263,15 @@ public class SetupServlet extends HttpServlet
     {
         SetupDraft draft = draft(request);
         List<Option> templates = TEMPLATES.entrySet().stream()
-                                          .map(entry -> Option.of(entry.getKey(), entry.getValue()))
+                                          .map(entry -> Option.of(entry.getKey(), Messages.get(entry.getValue())))
                                           .toList();
 
         Web.exposeFlash(request);
-        Views.render(request, response, new SetupView(step, draft.editing(), draft.getCode(), draft.getName(),
-                                                      draft.getDescription(), draft.getTypes(), draft.getPairs(),
-                                                      draft.base(), request.getParameter("type"), templates,
-                                                      form, errors, problems));
+        Views.render(request, response, new SetupView(request.getContextPath(), step, draft.editing(),
+                                                      draft.getCode(), draft.getName(), draft.getDescription(),
+                                                      draft.getTypes(), draft.getPairList(), draft.base(),
+                                                      request.getParameter("type"), request.getParameter("add"),
+                                                      templates, form, errors, problems));
     }
 
     private int step(HttpServletRequest request, SetupDraft draft)
@@ -283,7 +287,7 @@ public class SetupServlet extends HttpServlet
             step = 1;
         }
 
-        step = Math.max(1, Math.min(SetupView.STEP_LABELS.size(), step));
+        step = Math.max(1, Math.min(SetupView.STEPS, step));
 
         // Later steps need the institution details first.
         return draft.hasInfo() ? step : 1;
@@ -305,12 +309,17 @@ public class SetupServlet extends HttpServlet
         return draft;
     }
 
+    private static String typeLink(String typeCode)
+    {
+        return PATH + "?step=2&type=" + Web.urlEncode(typeCode) + "#panel";
+    }
+
     private static Map<String, String> templates()
     {
         Map<String, String> templates = new LinkedHashMap<>();
-        templates.put("university", "University");
-        templates.put("high-school", "High school");
-        templates.put("custom-school", "Conservatory");
+        templates.put("university", "setup.template.university");
+        templates.put("high-school", "setup.template.highSchool");
+        templates.put("custom-school", "setup.template.customSchool");
 
         return templates;
     }

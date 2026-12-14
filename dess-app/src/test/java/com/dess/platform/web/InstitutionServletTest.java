@@ -61,7 +61,7 @@ class InstitutionServletTest
         InstitutionView view = (InstitutionView) attributes.get("page");
         assertTrue(view.isReady());
         assertFalse(view.isWritable());
-        assertEquals(11, view.getTree().size());
+        assertEquals(11, view.getGraph().getNodes().size());
         assertEquals("faculte-droit", view.getUnit().id());
         assertEquals("", view.getChrome().headerActionLabel());
     }

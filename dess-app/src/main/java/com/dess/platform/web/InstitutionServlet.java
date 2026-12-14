@@ -13,6 +13,7 @@ import com.dess.platform.web.view.InstitutionView;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -75,7 +76,7 @@ public class InstitutionServlet extends HttpServlet
         {
             institutionService.reset();
             request.getSession().removeAttribute(SetupServlet.DRAFT_ATTRIBUTE);
-            Web.flash(request, "success", "Institution reset.");
+            Web.flash(request, "success", Messages.get("institution.flash.reset"));
             Web.redirect(request, response, PATH);
             return;
         }
@@ -100,8 +101,8 @@ public class InstitutionServlet extends HttpServlet
                     OrganizationalUnit created = hierarchyService.createUnit(new CreateUnitCommand(
                         null, form.get("code"), form.get("name"), form.get("description"), typeCode,
                         parentId.isEmpty() ? null : parentId, values(typeCode, "attr_" + typeCode + "_", form)));
-                    Web.flash(request, "success", "Unit added.");
-                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(created.id()));
+                    Web.flash(request, "success", Messages.get("institution.flash.unitAdded"));
+                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(created.id()) + "#panel");
                 }
                 case "updateUnit" ->
                 {
@@ -109,13 +110,13 @@ public class InstitutionServlet extends HttpServlet
                     hierarchyService.updateUnit(id, new UpdateUnitCommand(
                         form.get("code"), form.get("name"), form.get("description"),
                         values(typeCode, "attr_", form)));
-                    Web.flash(request, "success", "Unit saved.");
-                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(id));
+                    Web.flash(request, "success", Messages.get("institution.flash.unitSaved"));
+                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(id) + "#panel");
                 }
                 case "deleteUnit" ->
                 {
                     hierarchyService.deleteUnit(id);
-                    Web.flash(request, "success", "Unit deleted.");
+                    Web.flash(request, "success", Messages.get("institution.flash.unitDeleted"));
                     Web.redirect(request, response, PATH);
                 }
                 default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
@@ -137,7 +138,7 @@ public class InstitutionServlet extends HttpServlet
     {
         boolean writable = Web.canWrite(request, authorizationService, RoleCatalog.INSTITUTION_WRITE);
         InstitutionView view = institutionService.getStatus() == ConfigurationStatus.READY
-            ? InstitutionView.ready(institutionService.getConfig(), writable, unitId, add, form, error)
+            ? InstitutionView.ready(request.getContextPath(), institutionService.getConfig(), writable, unitId, add, form, error)
             : InstitutionView.notReady(writable,
                     institutionService.getLoadFailure().orElse(null));
 
