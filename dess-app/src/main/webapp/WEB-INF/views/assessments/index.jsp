@@ -29,13 +29,31 @@
             </select>
         </div>
         <div class="field grow">
-            <label for="filterCourse"><fmt:message key="assessments.course"/></label>
-            <select id="filterCourse" name="course">
-                <option value=""><fmt:message key="assessments.allCourses"/></option>
-                <c:forEach var="course" items="${page.courseFilterOptions}">
-                    <option value="${course.value}" ${course.selectedAttribute}><c:out value="${course.label}"/></option>
-                </c:forEach>
-            </select>
+            <c:set var="searchId" value="filterCourse"/>
+            <c:set var="searchName" value="course"/>
+            <c:set var="searchScope" value="courses"/>
+            <c:set var="searchBase" value="${ctx}/api/search"/>
+            <c:set var="searchLabel"><fmt:message key="assessments.course"/></c:set>
+            <c:set var="searchRequired" value=""/>
+            <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+            <c:set var="searchValue" value="${page.filterCourse}"/>
+            <c:set var="searchValueLabel" value="${page.filterCourseLabel}"/>
+            <c:set var="searchError" value=""/>
+            <c:set var="searchHint" value=""/>
+            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+            <c:remove var="searchId"/>
+            <c:remove var="searchName"/>
+            <c:remove var="searchScope"/>
+            <c:remove var="searchBase"/>
+            <c:remove var="searchLabel"/>
+            <c:remove var="searchRequired"/>
+            <c:remove var="searchPlaceholder"/>
+            <c:remove var="searchValue"/>
+            <c:remove var="searchValueLabel"/>
+            <c:remove var="searchError"/>
+            <c:remove var="searchHint"/>
+            <c:remove var="searchClearLabel"/>
         </div>
         <div class="field grow">
             <label for="filterGroup"><fmt:message key="assessments.classGroup"/></label>
@@ -168,29 +186,38 @@
                 <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
 
                 <c:choose>
-                    <c:when test="${empty page.courseOptions}">
+                    <c:when test="${not page.hasCourses}">
                         <c:set var="emptyState" value="${page.courseEmpty}"/>
                         <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
                     </c:when>
                     <c:otherwise>
                         <div class="grid">
                             <div class="field">
-                                <label for="courseId-filter">Filter courses</label>
-                                <input id="courseId-filter" name="courseFilter" type="text"
-                                       data-filters="courseId" autocomplete="off"
-                                       placeholder="Type to narrow the list">
-                                <p class="hint" data-filter-count-for="courseId"></p>
-                                <label for="courseId"><fmt:message key="assessments.course"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                                <select id="courseId" name="courseId" required
-                                        <c:if test="${not empty page.errors.courseId}">aria-invalid="true" aria-describedby="courseId-error"</c:if>>
-                                    <option value=""><fmt:message key="assessments.chooseCourse"/></option>
-                                    <c:forEach var="course" items="${page.courseOptions}">
-                                        <option value="${course.value}" ${course.selectedAttribute}><c:out value="${course.label}"/></option>
-                                    </c:forEach>
-                                </select>
-                                <c:if test="${not empty page.errors.courseId}">
-                                    <p class="field-error" id="courseId-error"><c:out value="${page.errors.courseId}"/></p>
-                                </c:if>
+                                <c:set var="searchId" value="courseId"/>
+                                <c:set var="searchName" value="courseId"/>
+                                <c:set var="searchScope" value="courses"/>
+                                <c:set var="searchBase" value="${ctx}/api/search"/>
+                                <c:set var="searchLabel"><fmt:message key="assessments.course"/></c:set>
+                                <c:set var="searchRequired" value="true"/>
+                                <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+                                <c:set var="searchValue" value="${page.form.courseId}"/>
+                                <c:set var="searchValueLabel" value="${page.selectedCourseLabel}"/>
+                                <c:set var="searchError" value="${page.errors.courseId}"/>
+                                <c:set var="searchHint" value=""/>
+                                <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                                <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                                <c:remove var="searchId"/>
+                                <c:remove var="searchName"/>
+                                <c:remove var="searchScope"/>
+                                <c:remove var="searchBase"/>
+                                <c:remove var="searchLabel"/>
+                                <c:remove var="searchRequired"/>
+                                <c:remove var="searchPlaceholder"/>
+                                <c:remove var="searchValue"/>
+                                <c:remove var="searchValueLabel"/>
+                                <c:remove var="searchError"/>
+                                <c:remove var="searchHint"/>
+                                <c:remove var="searchClearLabel"/>
                             </div>
 
 
@@ -269,7 +296,7 @@
             </div>
             <div class="dialog-foot">
                 <button type="button" class="btn btn-ghost" data-close-dialog><fmt:message key="common.cancel"/></button>
-                <c:if test="${not empty page.courseOptions}">
+                <c:if test="${page.hasCourses}">
                     <button class="btn" type="submit"><fmt:message key="assessments.createAction"/></button>
                 </c:if>
             </div>
@@ -304,17 +331,31 @@
 
                 <div class="grid">
                     <div class="field">
-                        <label for="editCourseId"><fmt:message key="assessments.course"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <select id="editCourseId" name="courseId" required
-                                <c:if test="${not empty page.editErrors.editCourseId}">aria-invalid="true" aria-describedby="editCourseId-error"</c:if>>
-                            <option value=""><fmt:message key="assessments.chooseCourse"/></option>
-                            <c:forEach var="course" items="${page.editCourseOptions}">
-                                <option value="${course.value}" ${course.selectedAttribute}><c:out value="${course.label}"/></option>
-                            </c:forEach>
-                        </select>
-                        <c:if test="${not empty page.editErrors.editCourseId}">
-                            <p class="field-error" id="editCourseId-error"><c:out value="${page.editErrors.editCourseId}"/></p>
-                        </c:if>
+                        <c:set var="searchId" value="editCourseId"/>
+                        <c:set var="searchName" value="courseId"/>
+                        <c:set var="searchScope" value="courses"/>
+                        <c:set var="searchBase" value="${ctx}/api/search"/>
+                        <c:set var="searchLabel"><fmt:message key="assessments.course"/></c:set>
+                        <c:set var="searchRequired" value="true"/>
+                        <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+                        <c:set var="searchValue" value="${page.editForm.courseId}"/>
+                        <c:set var="searchValueLabel" value="${page.selectedEditCourseLabel}"/>
+                        <c:set var="searchError" value="${page.editErrors.editCourseId}"/>
+                        <c:set var="searchHint" value=""/>
+                        <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                        <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                        <c:remove var="searchId"/>
+                        <c:remove var="searchName"/>
+                        <c:remove var="searchScope"/>
+                        <c:remove var="searchBase"/>
+                        <c:remove var="searchLabel"/>
+                        <c:remove var="searchRequired"/>
+                        <c:remove var="searchPlaceholder"/>
+                        <c:remove var="searchValue"/>
+                        <c:remove var="searchValueLabel"/>
+                        <c:remove var="searchError"/>
+                        <c:remove var="searchHint"/>
+                        <c:remove var="searchClearLabel"/>
                     </div>
 
 

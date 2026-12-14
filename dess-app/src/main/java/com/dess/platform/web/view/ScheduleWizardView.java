@@ -4,6 +4,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+import com.dess.shared.i18n.Messages;
+
 /** Step-by-step exam session scheduling wizard. */
 public final class ScheduleWizardView implements PageView
 {
@@ -15,6 +17,8 @@ public final class ScheduleWizardView implements PageView
     private final Map<String, String> errors;
     private final List<String> recap;
     private final List<String> review;
+    private final String selectedAssessmentLabel;
+    private final String selectedRoomLabel;
     private final String countLabel;
 
     /**
@@ -25,23 +29,26 @@ public final class ScheduleWizardView implements PageView
      * @param errors field errors
      * @param recap choices kept from the previous steps
      * @param review summary shown on the last step
+     * @param selectedAssessmentLabel display label of the chosen assessment, empty when none
+     * @param selectedRoomLabel display label of the chosen room, empty when none
      */
     public ScheduleWizardView(int step, String stepTitle, List<Option> options,
                               Map<String, String> form, Map<String, String> errors,
-                              List<String> recap, List<String> review)
+                              List<String> recap, List<String> review,
+                              String selectedAssessmentLabel, String selectedRoomLabel)
     {
         if (step < 1 || step > 5)
         {
             throw new IllegalArgumentException("step is required between 1 and 5");
         }
 
-        this.chrome = PageChrome.builder("Schedule an exam session", "Examinations",
-                        "examinations", "/WEB-INF/views/schedule/index.jsp")
-                .description("Schedule an exam session step by step: assessment, "
-                        + "room and time, candidates, invigilators, then review.")
-                .breadcrumb("Overview", "/app")
-                .section("Manage exam sessions", "/app/exam-sessions")
-                .headerAction("Manage sessions", "/app/exam-sessions")
+        this.chrome = PageChrome.builder(Messages.get("examSessions.wizardTitle"),
+                        Messages.get("examSessions.context"), "examinations",
+                        "/WEB-INF/views/schedule/index.jsp")
+                .description(Messages.get("examSessions.wizardDescription"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("examSessions.manageSessions"), "/app/exam-sessions")
+                .headerAction(Messages.get("examSessions.manageSessions"), "/app/exam-sessions")
                 .writable(true)
                 .build();
         this.step = step;
@@ -51,7 +58,10 @@ public final class ScheduleWizardView implements PageView
         this.errors = Map.copyOf(errors);
         this.recap = List.copyOf(recap);
         this.review = List.copyOf(review);
-        this.countLabel = "Step " + step + " of 5.";
+        this.selectedAssessmentLabel = selectedAssessmentLabel == null
+                ? "" : selectedAssessmentLabel;
+        this.selectedRoomLabel = selectedRoomLabel == null ? "" : selectedRoomLabel;
+        this.countLabel = Messages.get("examSessions.stepOf", step);
     }
 
     @Override
@@ -93,6 +103,16 @@ public final class ScheduleWizardView implements PageView
     public List<String> getReview()
     {
         return review;
+    }
+
+    public String getSelectedAssessmentLabel()
+    {
+        return selectedAssessmentLabel;
+    }
+
+    public String getSelectedRoomLabel()
+    {
+        return selectedRoomLabel;
     }
 
     public String getCountLabel()

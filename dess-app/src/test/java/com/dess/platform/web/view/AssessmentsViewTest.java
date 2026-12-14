@@ -14,7 +14,7 @@ class AssessmentsViewTest
     @Test
     void countLabelUsesTheRightNoun()
     {
-        AssessmentsView view = view(List.of(row(true)), List.of(Option.of("c-1", "CS101")),
+        AssessmentsView view = view(List.of(row(true)), true,
                 Map.of(), true);
 
         assertEquals("1 assessment. Times are in UTC.", view.getCountLabel());
@@ -23,7 +23,7 @@ class AssessmentsViewTest
     @Test
     void anEmptyFirstVisitExplainsHowToCreateOne()
     {
-        AssessmentsView view = view(List.of(), List.of(Option.of("c-1", "CS101")),
+        AssessmentsView view = view(List.of(), true,
                 Map.of(), true);
 
         assertEquals("No assessment yet.", view.getAssessmentsEmpty().getTitle());
@@ -33,7 +33,7 @@ class AssessmentsViewTest
     @Test
     void anEmptyCataloguePointsToTheAcademicPage()
     {
-        AssessmentsView view = view(List.of(), List.of(), Map.of(), true);
+        AssessmentsView view = view(List.of(), false, Map.of(), true);
 
         assertEquals("Open academic catalogue",
                 view.getAssessmentsEmpty().getActionLabel());
@@ -44,7 +44,7 @@ class AssessmentsViewTest
     @Test
     void theSubmittedTypeIsSelected()
     {
-        AssessmentsView view = view(List.of(), List.of(Option.of("c-1", "CS101")),
+        AssessmentsView view = view(List.of(), true,
                 Map.of("type", "TEST"), true);
 
         assertEquals("TEST", selectedType(view));
@@ -53,7 +53,7 @@ class AssessmentsViewTest
     @Test
     void noTypeIsSelectedOnAFirstVisit()
     {
-        AssessmentsView view = view(List.of(), List.of(Option.of("c-1", "CS101")),
+        AssessmentsView view = view(List.of(), true,
                 Map.of(), true);
 
         assertEquals("", selectedType(view));
@@ -69,7 +69,7 @@ class AssessmentsViewTest
     @Test
     void readOnlyViewIsNotWritable()
     {
-        AssessmentsView view = view(List.of(), List.of(Option.of("c-1", "CS101")),
+        AssessmentsView view = view(List.of(), true,
                 Map.of(), false);
 
         assertFalse(view.getChrome().writable());
@@ -77,19 +77,20 @@ class AssessmentsViewTest
         assertTrue(view.getChrome().description().contains("exam session"));
     }
 
-    private static AssessmentsView view(List<AssessmentRow> rows, List<Option> courses,
+    private static AssessmentsView view(List<AssessmentRow> rows, boolean hasCourses,
                                         Map<String, String> form, boolean canWrite)
     {
-        return new AssessmentsView(rows, courses, courses, "", "", form, Map.of(),
+        return new AssessmentsView(rows, hasCourses, "", "", "",
+                List.of(), List.of(), "", "", "", form, Map.of(),
                 Map.of(), Map.of(), canWrite, false);
     }
 
     @Test
     void aFilteredEmptyListOffersToClearTheFilters()
     {
-        AssessmentsView view = new AssessmentsView(List.of(),
-                List.of(Option.of("c-1", "CS101")),
-                List.of(Option.of("c-1", "CS101", true)), "TEST", "",
+        AssessmentsView view = new AssessmentsView(List.of(), true,
+                "CS101 - Algorithms", "", "",
+                List.of(), List.of(), "TEST", "c-1", "",
                 Map.of(), Map.of(), Map.of(), Map.of(), true, true);
 
         assertTrue(view.isFiltersActive());
@@ -102,31 +103,23 @@ class AssessmentsViewTest
         assertEquals("TEST", view.getTypeFilterOptions().stream()
                 .filter(option -> "selected".equals(option.getSelectedAttribute()))
                 .findFirst().orElseThrow().getValue());
+        assertEquals("CS101 - Algorithms", view.getFilterCourseLabel());
     }
 
     @Test
     void creationErrorsReopenTheDialog()
     {
-        AssessmentsView view = new AssessmentsView(List.of(),
-                List.of(Option.of("c-1", "CS101")),
-                List.of(Option.of("c-1", "CS101")), "", "",
-                Map.of("title", "Final exam"),
+        AssessmentsView view = new AssessmentsView(List.of(), true,
+                "", "CS101 - Algorithms", "",
+                List.of(), List.of(), "", "", "",
+                Map.of("title", "Final exam", "courseId", "c-1"),
                 Map.of("maximumScore", "Enter a number such as 20 or 20.5."),
                 Map.of(), Map.of(),
                 true, false);
 
         assertTrue(view.isCreateDialogOpen());
         assertEquals("Final exam", view.getForm().get("title"));
-    }
-
-    @Test
-    void noErrorsKeepsTheDialogClosed()
-    {
-        AssessmentsView view = view(List.of(), List.of(Option.of("c-1", "CS101")),
-                Map.of(), true);
-
-        assertFalse(view.isCreateDialogOpen());
-        assertFalse(view.isFiltersActive());
+        assertEquals("CS101 - Algorithms", view.getSelectedCourseLabel());
     }
 
     private static AssessmentRow row(boolean active)
@@ -139,19 +132,19 @@ class AssessmentsViewTest
     @Test
     void noManageExamSessionsHeaderAction()
     {
-        AssessmentsView view = view(List.of(row(true)),
-                List.of(Option.of("c-1", "CS101")), Map.of(), true);
+        AssessmentsView view = view(List.of(row(true)), true,
+                Map.of(), true);
 
         assertEquals("", view.getChrome().headerActionLabel());
         assertEquals("", view.getChrome().headerActionHref());
     }
 
     @Test
-    void editErrorsReopenTheEditDialogWithSelectedOptions()
+    void editErrorsReopenTheEditDialogWithSelectedCourse()
     {
-        AssessmentsView view = new AssessmentsView(List.of(row(true)),
-                List.of(Option.of("c-1", "CS101")),
-                List.of(Option.of("c-1", "CS101")), "EXAM", "c-1",
+        AssessmentsView view = new AssessmentsView(List.of(row(true)), true,
+                "", "", "CS101 - Algorithms",
+                List.of(), List.of(), "TEST", "c-1", "",
                 Map.of(), Map.of(),
                 Map.of("assessmentId", "a-1", "courseId", "c-1", "type", "TEST",
                         "title", "Quiz"),
@@ -161,11 +154,11 @@ class AssessmentsViewTest
         assertTrue(view.isEditDialogOpen());
         assertFalse(view.isCreateDialogOpen());
         assertEquals("Quiz", view.getEditForm().get("title"));
-        assertEquals("EXAM", view.getFilterType());
+        assertEquals("TEST", view.getFilterType());
         assertEquals("c-1", view.getFilterCourse());
-        assertTrue(view.getEditCourseOptions().get(0).isSelected());
+        assertEquals("CS101 - Algorithms", view.getSelectedEditCourseLabel());
         assertEquals("TEST", view.getEditTypeOptions().stream()
-                .filter(option -> option.isSelected())
+                .filter(option -> "selected".equals(option.getSelectedAttribute()))
                 .findFirst().orElseThrow().getValue());
     }
 

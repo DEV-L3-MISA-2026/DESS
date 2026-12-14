@@ -20,14 +20,15 @@ public final class AssessmentsView implements PageView
 {
     private final PageChrome chrome;
     private final List<AssessmentRow> assessments;
-    private final List<Option> courseOptions;
-    private final List<Option> courseFilterOptions;
+    private final boolean hasCourses;
+    private final String filterCourseLabel;
+    private final String selectedCourseLabel;
+    private final String selectedEditCourseLabel;
     private final List<Option> groupOptions;
     private final List<Option> editGroupOptions;
     private final List<Option> groupFilterOptions;
     private final List<Option> typeOptions;
     private final List<Option> typeFilterOptions;
-    private final List<Option> editCourseOptions;
     private final List<Option> editTypeOptions;
     private final Map<String, String> form;
     private final Map<String, String> errors;
@@ -46,8 +47,10 @@ public final class AssessmentsView implements PageView
 
     /**
      * @param assessments visible assessment definitions, after filtering
-     * @param courseOptions courses that may receive an assessment
-     * @param courseFilterOptions courses offered by the course filter
+     * @param hasCourses whether the catalogue holds at least one course
+     * @param filterCourseLabel display label of the filtered course, empty when none
+     * @param selectedCourseLabel display label of the creation course, empty when none
+     * @param selectedEditCourseLabel display label of the edited course, empty when none
      * @param groupOptions class groups offered by the creation dialog
      * @param groupFilterOptions class groups offered by the group filter
      * @param filterGroup submitted group filter, empty when not filtering
@@ -60,8 +63,9 @@ public final class AssessmentsView implements PageView
      * @param canWrite whether the account may write assessments
      * @param filtersActive whether a type or course filter is in the URL
      */
-    public AssessmentsView(List<AssessmentRow> assessments, List<Option> courseOptions,
-                           List<Option> courseFilterOptions,
+    public AssessmentsView(List<AssessmentRow> assessments, boolean hasCourses,
+                           String filterCourseLabel, String selectedCourseLabel,
+                           String selectedEditCourseLabel,
                            List<Option> groupOptions,
                            List<Option> groupFilterOptions, String filterType,
                            String filterCourse, String filterGroup,
@@ -79,8 +83,11 @@ public final class AssessmentsView implements PageView
                 .writable(canWrite)
                 .build();
         this.assessments = List.copyOf(assessments);
-        this.courseOptions = List.copyOf(courseOptions);
-        this.courseFilterOptions = List.copyOf(courseFilterOptions);
+        this.hasCourses = hasCourses;
+        this.filterCourseLabel = filterCourseLabel == null ? "" : filterCourseLabel;
+        this.selectedCourseLabel = selectedCourseLabel == null ? "" : selectedCourseLabel;
+        this.selectedEditCourseLabel =
+                selectedEditCourseLabel == null ? "" : selectedEditCourseLabel;
         this.groupOptions = List.copyOf(groupOptions);
         this.groupFilterOptions = List.copyOf(groupFilterOptions);
         this.form = Map.copyOf(form);
@@ -98,11 +105,6 @@ public final class AssessmentsView implements PageView
         this.editGroupOptions = groupOptions.stream()
                 .map(option -> Option.of(option.getValue(), option.getLabel(),
                         option.getValue().equals(editGroupId)))
-                .toList();
-        String editCourseId = editForm.get("courseId");
-        this.editCourseOptions = courseOptions.stream()
-                .map(option -> Option.of(option.getValue(), option.getLabel(),
-                        option.getValue().equals(editCourseId)))
                 .toList();
         String editType = editForm.get("type");
         this.editTypeOptions = List.of(
@@ -140,7 +142,7 @@ public final class AssessmentsView implements PageView
                     Messages.get("empty.assessments.filteredMessage"),
                     Messages.get("assessments.clearFilters"), "/app/assessments");
         }
-        else if (courseOptions.isEmpty())
+        else if (!hasCourses)
         {
             this.assessmentsEmpty = EmptyState.withAction(
                     Messages.get("empty.assessments.title"),
@@ -161,15 +163,18 @@ public final class AssessmentsView implements PageView
     }
 
     /** View without class groups, kept for existing callers and tests. */
-    public AssessmentsView(List<AssessmentRow> assessments, List<Option> courseOptions,
-                           List<Option> courseFilterOptions, String filterType,
+    public AssessmentsView(List<AssessmentRow> assessments, boolean hasCourses,
+                           String filterCourseLabel, String selectedCourseLabel,
+                           String selectedEditCourseLabel,
+                           String filterType,
                            String filterCourse,
                            Map<String, String> form, Map<String, String> errors,
                            Map<String, String> editForm,
                            Map<String, String> editErrors,
                            boolean canWrite, boolean filtersActive)
     {
-        this(assessments, courseOptions, courseFilterOptions, List.of(), List.of(),
+        this(assessments, hasCourses, filterCourseLabel, selectedCourseLabel,
+                selectedEditCourseLabel, List.of(), List.of(),
                 filterType, filterCourse, "", form, errors, editForm, editErrors,
                 canWrite, filtersActive);
     }
@@ -185,14 +190,24 @@ public final class AssessmentsView implements PageView
         return assessments;
     }
 
-    public List<Option> getCourseOptions()
+    public boolean isHasCourses()
     {
-        return courseOptions;
+        return hasCourses;
     }
 
-    public List<Option> getCourseFilterOptions()
+    public String getFilterCourseLabel()
     {
-        return courseFilterOptions;
+        return filterCourseLabel;
+    }
+
+    public String getSelectedCourseLabel()
+    {
+        return selectedCourseLabel;
+    }
+
+    public String getSelectedEditCourseLabel()
+    {
+        return selectedEditCourseLabel;
     }
 
     public List<Option> getGroupOptions()
@@ -263,11 +278,6 @@ public final class AssessmentsView implements PageView
     public boolean isCreateDialogOpen()
     {
         return createDialogOpen;
-    }
-
-    public List<Option> getEditCourseOptions()
-    {
-        return editCourseOptions;
     }
 
     public List<Option> getEditTypeOptions()

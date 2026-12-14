@@ -987,6 +987,131 @@ tr.selected td {
     min-width: 0;
 }
 
+.menu-card-icon {
+    width: 30px;
+    height: 30px;
+    flex: none;
+}
+
+/* Date picker: text field, calendar button and dropdown month grid. */
+.date-picker {
+    position: relative;
+    display: flex;
+    gap: var(--dess-space-2);
+    align-items: center;
+}
+
+.dess-content .date-picker > input[type="text"] {
+    display: block;
+    width: 100%;
+    min-height: var(--dess-control-height);
+    padding: 8px 10px;
+    border: var(--dess-border-width) solid var(--dess-border-control);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-surface);
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-body);
+    font-weight: 400;
+}
+
+.calendar-pop {
+    position: absolute;
+    left: 0;
+    top: 100%;
+    z-index: 50;
+    width: 300px;
+    margin-top: var(--dess-space-1);
+    padding: var(--dess-space-3);
+    background: var(--dess-surface);
+    border: var(--dess-border-width) solid var(--dess-border-strong);
+    border-radius: var(--dess-radius-md);
+    box-shadow: var(--dess-shadow-panel);
+}
+
+.calendar-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: var(--dess-space-2);
+}
+
+.calendar-title {
+    margin: 0;
+    font-weight: 700;
+    text-transform: capitalize;
+}
+
+.cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, 1fr);
+    gap: 2px;
+}
+
+.cal-dow {
+    text-align: center;
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    text-transform: capitalize;
+}
+
+.dp-day {
+    min-height: 40px;
+    min-width: 40px;
+    border: var(--dess-border-width) solid transparent;
+    border-radius: var(--dess-radius-sm);
+    background: transparent;
+    color: var(--dess-text);
+    cursor: pointer;
+}
+
+.dp-day:hover {
+    background: var(--dess-accent-soft);
+}
+
+.dp-day[disabled] {
+    color: var(--dess-text-muted);
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.dp-day.selected {
+    background: var(--dess-accent);
+    color: var(--dess-surface);
+    font-weight: 700;
+}
+
+.dp-day.today {
+    box-shadow: inset 0 0 0 2px var(--dess-accent);
+}
+
+.time-row {
+    display: flex;
+    gap: var(--dess-space-2);
+    align-items: center;
+}
+
+.dess-content .time-row > select {
+    display: block;
+    min-height: var(--dess-control-height);
+    padding: 8px 10px;
+    border: var(--dess-border-width) solid var(--dess-border-control);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-surface);
+    color: var(--dess-text);
+    font-size: var(--dess-font-size-body);
+    font-weight: 400;
+}
+
+.dess-content .time-row > select:hover {
+    border-color: var(--dess-text-muted);
+}
+
+.dess-content .time-row > select:focus-visible {
+    border-color: var(--dess-accent);
+    outline: none;
+    box-shadow: var(--dess-focus-ring);
+}
+
 .plain-list {
     display: grid;
     gap: var(--dess-space-1);

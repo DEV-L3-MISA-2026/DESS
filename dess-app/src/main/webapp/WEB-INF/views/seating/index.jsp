@@ -35,7 +35,7 @@
                     <c:forEach var="seat" items="${page.seats}">
                         <tr>
                             <td><c:out value="${seat.seatNumber}"/></td>
-                            <td><c:out value="${seat.personId}"/></td>
+                            <td><c:out value="${seat.candidateLabel}"/></td>
                         </tr>
                     </c:forEach>
                     </tbody>
