@@ -338,7 +338,19 @@ class ProgramServletTest
         }
 
         @Override
+        public ProgramVersion deactivateVersion(long programVersionId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
         public ProgramVersion archiveVersion(long programVersionId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public ProgramVersion unarchiveVersion(long programVersionId)
         {
             throw new UnsupportedOperationException("not used by this test");
         }

@@ -48,7 +48,7 @@ public class JpaAcademicRepository implements AcademicRepository {
     @Override
     public AcademicProgram createProgram(CreateProgramCommand command) {
         try {
-            AcademicProgramEntity entity = new AcademicProgramEntity(command.code().trim(), command.name().trim(), "ACTIVE");
+            AcademicProgramEntity entity = new AcademicProgramEntity(command.code().trim(), command.name().trim(), "ACTIVE", command.periodIds());
             entityManager.persist(entity);
             entityManager.flush();
             return toProgram(entity);
@@ -80,9 +80,7 @@ public class JpaAcademicRepository implements AcademicRepository {
     @Override
     public ProgramVersion createVersion(CreateProgramVersionCommand command) {
         try {
-            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(), command.code().trim(),
-                    command.effectiveFrom(), command.effectiveTo(), "DRAFT");
-            new ProgramVersion(null, command.programId(), command.code(), command.effectiveFrom(), command.effectiveTo(), ProgramVersionStatus.DRAFT);
+            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(), command.code().trim(), "DRAFT");
             entityManager.persist(entity);
             entityManager.flush();
             return toVersion(entity);
@@ -155,12 +153,13 @@ public class JpaAcademicRepository implements AcademicRepository {
 
     private AcademicProgram toProgram(AcademicProgramEntity entity) {
         return new AcademicProgram(entity.getId(), entity.getCode(), entity.getName(),
-                AcademicProgramStatus.valueOf(entity.getStatus()));
+                AcademicProgramStatus.valueOf(entity.getStatus()),
+                java.util.List.copyOf(entity.getPeriodIds()));
     }
 
     private ProgramVersion toVersion(ProgramVersionEntity entity) {
-        return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(), entity.getEffectiveFrom(),
-                entity.getEffectiveTo(), ProgramVersionStatus.valueOf(entity.getStatus()),
+        return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(),
+                ProgramVersionStatus.valueOf(entity.getStatus()),
                 entity.getMinCredits(), entity.getMaxCredits());
     }
 

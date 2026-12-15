@@ -38,6 +38,8 @@ class ProgramDetailViewTest
         assertEquals("1 version.", view.getVersionCountLabel());
         assertEquals("Active", view.getSelectedVersion().getStatusBadge().getLabel());
         assertEquals("0 – 120", view.getSelectedVersion().getCreditsLabel());
+        assertTrue(view.getSelectedVersion().isDeactivatable());
+        assertFalse(view.getSelectedVersion().isUnarchivable());
     }
 
     @Test
@@ -63,6 +65,7 @@ class ProgramDetailViewTest
 
         assertFalse(archived.isActivatable());
         assertFalse(archived.isArchivable());
+        assertTrue(archived.isUnarchivable());
         assertFalse(view(archived).isCanManageCurriculum());
         assertEquals("2025-06-30", archived.getEffectiveToLabel());
         assertEquals("Archived", archived.getStatusBadge().getLabel());

@@ -9,6 +9,7 @@ import java.util.Objects;
 /** One academic period row. */
 public final class PeriodRow
 {
+    private final Long id;
     private final String academicYear;
     private final int term;
     private final PeriodType type;
@@ -31,6 +32,7 @@ public final class PeriodRow
         this.term = term;
         this.periodCount = periodCount;
         this.label = label == null || label.isBlank() ? null : label.trim();
+        this.id = null;
     }
 
     /**
@@ -54,6 +56,17 @@ public final class PeriodRow
     public PeriodRow(String academicYear, int term)
     {
         this(academicYear, term, PeriodType.TRIMESTER);
+    }
+
+    public PeriodRow(long id, String academicYear, int term, PeriodType type,
+                     int periodCount, String label)
+    {
+        this.id = id;
+        this.academicYear = Objects.requireNonNull(academicYear, "academicYear is required");
+        this.term = term;
+        this.type = Objects.requireNonNull(type, "type is required");
+        this.periodCount = periodCount;
+        this.label = label == null || label.isBlank() ? null : label.trim();
     }
 
     public String getAcademicYear()
@@ -155,4 +168,6 @@ public final class PeriodRow
         return Messages.get("academic.periodLabel." + type.name().toLowerCase(Locale.ROOT),
                 term);
     }
+
+    public Long getId() { return id; }
 }
