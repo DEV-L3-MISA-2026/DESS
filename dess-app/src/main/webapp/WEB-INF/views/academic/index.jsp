@@ -280,15 +280,6 @@
         <form method="post" action="${ctx}/app/academic" class="form-row" autocomplete="off" data-soft data-soft-anchor="#courses">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createCourse">
-            <div class="field">
-                <label for="courseCode"><fmt:message key="academic.code"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                <input id="courseCode" name="code" type="text" required
-                       value="<c:out value='${page.courseForm.code}'/>"
-                       <c:if test="${not empty page.courseErrors.courseCode}">aria-invalid="true" aria-describedby="courseCode-error"</c:if>>
-                <c:if test="${not empty page.courseErrors.courseCode}">
-                    <p class="field-error" id="courseCode-error"><c:out value="${page.courseErrors.courseCode}"/></p>
-                </c:if>
-            </div>
             <div class="field grow">
                 <label for="courseTitle"><fmt:message key="academic.titleColumn"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                 <input id="courseTitle" name="title" type="text" required

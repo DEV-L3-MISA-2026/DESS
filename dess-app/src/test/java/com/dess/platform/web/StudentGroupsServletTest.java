@@ -1,0 +1,408 @@
+package com.dess.platform.web;
+
+import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.GroupEnrollment;
+import com.dess.academic.domain.PeriodType;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.infrastructure.StudentGroupRepository;
+import com.dess.institution.application.ConfigurationStatus;
+import com.dess.institution.application.InstitutionService;
+import com.dess.institution.domain.InstitutionConfig;
+import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.institution.domain.UnitTypeDefinition;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.people.domain.StudentProfile;
+import com.dess.platform.web.view.GroupMembersView;
+import com.dess.platform.web.view.GroupsView;
+import com.dess.security.application.impl.AuthorizationServiceImpl;
+import com.dess.security.domain.RoleCatalog;
+import com.dess.security.domain.UserAccount;
+import com.dess.security.web.SessionUser;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class StudentGroupsServletTest
+{
+    private static final long PERIOD_ID = 7L;
+    private static final String UNIT_ID = "unit-info";
+
+    private StudentGroupsServlet servlet;
+    private InMemoryGroupRepository groupRepository;
+    private List<GroupEnrollment> enrollments;
+    private List<StudentProfile> students;
+    private Map<Long, Person> people;
+
+    @BeforeEach
+    void setUp() throws Exception
+    {
+        servlet = new StudentGroupsServlet();
+        groupRepository = new InMemoryGroupRepository();
+        enrollments = new ArrayList<>();
+        students = List.of(new StudentProfile(101L, "REG-101"));
+        people = Map.of(101L, new Person(101L, "Ada", "Lovelace",
+                "ada@example.org", true));
+
+        setField(servlet, "groupService",
+                new StudentGroupService(groupRepository, null, null, UNIT_ID::equals));
+        setField(servlet, "periodService", periodServiceProxy());
+        setField(servlet, "enrollmentService", enrollmentServiceProxy());
+        setField(servlet, "peopleService", peopleServiceProxy());
+        setField(servlet, "institutionService", institutionServiceProxy());
+        setField(servlet, "authorizationService", new AuthorizationServiceImpl());
+    }
+
+    @Test
+    void groupsPageExposesOwningUnitsAndPeriodsForSelects() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doGet(request(admin(), Map.of(), attributes, new HashMap<>(), forward),
+                response.proxy());
+
+        assertEquals(200, response.status);
+        assertEquals("/WEB-INF/views/academic/groups/index.jsp", forward.get());
+        GroupsView view = (GroupsView) attributes.get("page");
+        assertNotNull(view);
+        assertEquals(2, view.getOwningUnits().size());
+        assertEquals(UNIT_ID, view.getOwningUnits().get(1).getValue());
+        assertEquals(2, view.getPeriods().size());
+        assertEquals(String.valueOf(PERIOD_ID), view.getPeriods().get(1).getValue());
+    }
+
+    @Test
+    void createGroupGeneratesCodeWithoutManualCodeInput() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        Map<String, Object> session = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "action", "createGroup",
+                "name", "Licence 3 Info",
+                "owningUnitId", UNIT_ID,
+                "periodId", String.valueOf(PERIOD_ID)),
+                attributes, session, new AtomicReference<>()), response.proxy());
+
+        assertEquals(302, response.status);
+        List<StudentGroup> saved = groupRepository.findByPeriod(PERIOD_ID);
+        assertEquals(1, saved.size());
+        assertEquals("LICENCE-3-INFO", saved.get(0).code());
+        assertEquals("Licence 3 Info", saved.get(0).name());
+        assertEquals(UNIT_ID, saved.get(0).owningUnitId());
+    }
+
+    @Test
+    void createGroupWithMissingPeriodReturns400AndKeepsSelectOptions() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "action", "createGroup",
+                "name", "Licence 3 Info",
+                "owningUnitId", UNIT_ID,
+                "periodId", ""),
+                attributes, new HashMap<>(), forward), response.proxy());
+
+        assertEquals(400, response.status);
+        assertEquals("/WEB-INF/views/academic/groups/index.jsp", forward.get());
+        GroupsView view = (GroupsView) attributes.get("page");
+        assertFalse(view.getGroupErrors().isEmpty());
+        assertTrue(view.getGroupErrors().containsKey("periodId"));
+        assertEquals(2, view.getOwningUnits().size());
+        assertEquals(2, view.getPeriods().size());
+        assertTrue(groupRepository.findByPeriod(PERIOD_ID).isEmpty());
+    }
+
+    @Test
+    void membersPageExposesStudentsForSelect() throws Exception
+    {
+        StudentGroup group = groupRepository.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doGet(request(admin(), Map.of(
+                "action", "members",
+                "groupId", group.id().toString(),
+                "periodId", String.valueOf(PERIOD_ID)),
+                attributes, new HashMap<>(), forward), response.proxy());
+
+        assertEquals(200, response.status);
+        assertEquals("/WEB-INF/views/academic/groups/members.jsp", forward.get());
+        GroupMembersView view = (GroupMembersView) attributes.get("page");
+        assertNotNull(view);
+        assertEquals(2, view.getStudents().size());
+        assertEquals("101", view.getStudents().get(1).getValue());
+        assertTrue(view.getStudents().get(1).getLabel().contains("REG-101"));
+    }
+
+    @Test
+    void enrollWithoutStudentReturns400WithStudentIdError() throws Exception
+    {
+        StudentGroup group = groupRepository.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "action", "enroll",
+                "groupId", group.id().toString(),
+                "periodId", String.valueOf(PERIOD_ID),
+                "studentId", ""),
+                attributes, new HashMap<>(), forward), response.proxy());
+
+        assertEquals(400, response.status);
+        assertEquals("/WEB-INF/views/academic/groups/members.jsp", forward.get());
+        GroupMembersView view = (GroupMembersView) attributes.get("page");
+        assertTrue(view.getEnrollErrors().containsKey("studentId"));
+        assertTrue(enrollments.isEmpty());
+    }
+
+    @Test
+    void enrollWithSelectedStudentSavesEnrollmentAndRedirects() throws Exception
+    {
+        StudentGroup group = groupRepository.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "action", "enroll",
+                "groupId", group.id().toString(),
+                "periodId", String.valueOf(PERIOD_ID),
+                "studentId", "101"),
+                new HashMap<>(), new HashMap<>(), new AtomicReference<>()),
+                response.proxy());
+
+        assertEquals(302, response.status);
+        assertEquals(1, enrollments.size());
+        assertEquals(101L, enrollments.get(0).studentId());
+    }
+
+    private static SessionUser admin()
+    {
+        return SessionUser.from(new UserAccount("u-admin", "admin", "Administrator",
+                "hash", true, Set.of(RoleCatalog.admin())));
+    }
+
+    private static void setField(Object target, String name, Object value) throws Exception
+    {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
+    }
+
+    private PeriodService periodServiceProxy()
+    {
+        List<AcademicPeriod> periods = List.of(
+                new AcademicPeriod(PERIOD_ID, "2026-2027", 1, PeriodType.SEMESTER, 2, "S1"));
+        return (PeriodService) Proxy.newProxyInstance(
+                PeriodService.class.getClassLoader(),
+                new Class<?>[]{PeriodService.class},
+                (proxy, method, args) -> "listAll".equals(method.getName()) ? periods : null);
+    }
+
+    private GroupEnrollmentService enrollmentServiceProxy()
+    {
+        return (GroupEnrollmentService) Proxy.newProxyInstance(
+                GroupEnrollmentService.class.getClassLoader(),
+                new Class<?>[]{GroupEnrollmentService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "enroll" -> {
+                        GroupEnrollment enrollment = new GroupEnrollment(
+                                UUID.randomUUID(), (Long) args[0], (UUID) args[1],
+                                (Long) args[2], Instant.now(), null);
+                        enrollments.add(enrollment);
+                        yield enrollment;
+                    }
+                    case "listByGroupAndPeriod", "listAllByGroupAndPeriod" ->
+                            enrollments.stream()
+                                    .filter(item -> item.groupId().equals(args[0])
+                                            && item.academicPeriodId() == (Long) args[1])
+                                    .toList();
+                    default -> List.of();
+                });
+    }
+
+    private PeopleService peopleServiceProxy()
+    {
+        return (PeopleService) Proxy.newProxyInstance(
+                PeopleService.class.getClassLoader(),
+                new Class<?>[]{PeopleService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "listStudents" -> students;
+                    case "findById" -> Optional.ofNullable(people.get(args[0]));
+                    default -> List.of();
+                });
+    }
+
+    private InstitutionService institutionServiceProxy()
+    {
+        InstitutionConfig config = new InstitutionConfig(
+                "inst-1", "DESS", "DESS University", "",
+                List.of(new UnitTypeDefinition("dept", "Department", "", List.of())),
+                List.of(),
+                List.of(new OrganizationalUnit(UNIT_ID, "INFO", "Computer Science",
+                        "", "dept", null, Map.of())));
+        return (InstitutionService) Proxy.newProxyInstance(
+                InstitutionService.class.getClassLoader(),
+                new Class<?>[]{InstitutionService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getStatus" -> ConfigurationStatus.READY;
+                    case "getConfig" -> config;
+                    default -> null;
+                });
+    }
+
+    private HttpServletRequest request(SessionUser user, Map<String, String> params,
+                                       Map<String, Object> attributes,
+                                       Map<String, Object> sessionData,
+                                       AtomicReference<String> forward)
+    {
+        HttpSession session = (HttpSession) Proxy.newProxyInstance(
+                HttpSession.class.getClassLoader(),
+                new Class<?>[]{HttpSession.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getAttribute" -> sessionData.get(args[0]);
+                    case "setAttribute" -> {
+                        sessionData.put((String) args[0], args[1]);
+                        yield null;
+                    }
+                    case "removeAttribute" -> sessionData.remove(args[0]);
+                    default -> null;
+                });
+
+        sessionData.put(SessionUser.SESSION_ATTRIBUTE, user);
+
+        return (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(),
+                new Class<?>[]{HttpServletRequest.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getParameter" -> params.get(args[0]);
+                    case "getSession" -> session;
+                    case "getAttribute" -> attributes.get(args[0]);
+                    case "setAttribute" -> {
+                        attributes.put((String) args[0], args[1]);
+                        yield null;
+                    }
+                    case "getContextPath" -> "";
+                    case "getRequestDispatcher" -> (RequestDispatcher) Proxy.newProxyInstance(
+                            RequestDispatcher.class.getClassLoader(),
+                            new Class<?>[]{RequestDispatcher.class},
+                            (dProxy, dMethod, dArgs) -> {
+                                if ("forward".equals(dMethod.getName()))
+                                {
+                                    forward.set((String) args[0]);
+                                }
+                                return null;
+                            });
+                    default -> null;
+                });
+    }
+
+    private static final class FakeResponse
+    {
+        int status = 200;
+        String redirect;
+
+        HttpServletResponse proxy()
+        {
+            return (HttpServletResponse) Proxy.newProxyInstance(
+                    HttpServletResponse.class.getClassLoader(),
+                    new Class<?>[]{HttpServletResponse.class},
+                    (proxy, method, args) -> switch (method.getName())
+                    {
+                        case "setStatus" -> {
+                            status = (Integer) args[0];
+                            yield null;
+                        }
+                        case "sendRedirect" -> {
+                            status = 302;
+                            redirect = (String) args[0];
+                            yield null;
+                        }
+                        case "sendError" -> {
+                            status = (Integer) args[0];
+                            yield null;
+                        }
+                        default -> null;
+                    });
+        }
+    }
+
+    private static final class InMemoryGroupRepository extends StudentGroupRepository
+    {
+        private final Map<UUID, StudentGroup> values = new LinkedHashMap<>();
+
+        @Override
+        public StudentGroup save(StudentGroup group)
+        {
+            values.put(group.id(), group);
+            return group;
+        }
+
+        @Override
+        public Optional<StudentGroup> findById(UUID id)
+        {
+            return Optional.ofNullable(values.get(id));
+        }
+
+        @Override
+        public boolean existsByCodeAndPeriod(String code, long periodId)
+        {
+            return values.values().stream()
+                    .anyMatch(group -> group.code().equals(code)
+                            && group.academicPeriodId() == periodId);
+        }
+
+        @Override
+        public List<StudentGroup> findByPeriod(long periodId)
+        {
+            return values.values().stream()
+                    .filter(group -> group.academicPeriodId() == periodId)
+                    .toList();
+        }
+
+        @Override
+        public List<StudentGroup> findAll()
+        {
+            return List.copyOf(values.values());
+        }
+    }
+}

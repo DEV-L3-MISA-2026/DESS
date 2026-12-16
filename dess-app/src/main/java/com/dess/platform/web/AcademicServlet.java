@@ -7,6 +7,7 @@ import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.ProgramService;
 import com.dess.academic.domain.AcademicProgramStatus;
+import com.dess.academic.domain.Course;
 import com.dess.academic.domain.PeriodType;
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.DuplicateCourseCodeException;
@@ -27,8 +28,10 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Academic catalogue page: periods, programs and courses.
@@ -97,31 +100,38 @@ public class AcademicServlet extends HttpServlet
     private void createCourse(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "code", "title");
+        Map<String, String> form = Web.form(request, "title");
         Map<String, String> errors = Web.errors();
+
+        if (form.get("title").isBlank())
+        {
+            errors.put("courseTitle", Messages.get("academic.enterCourseTitle"));
+            renderError(request, response, "course", form, errors);
+            return;
+        }
+
+        Set<String> existingCodes = new HashSet<>();
+        for (Course existing : courseService.list())
+        {
+            existingCodes.add(existing.code());
+        }
+        String generatedCode = Web.generateCode(form.get("title"), existingCodes, "CRS");
 
         try
         {
-            courseService.create(new CreateCourseCommand(form.get("code"), form.get("title")));
+            Course created = courseService.create(
+                    new CreateCourseCommand(generatedCode, form.get("title")));
             Web.flash(request, "success",
-                    Messages.get("academic.courseAdded", form.get("code").toUpperCase()));
+                    Messages.get("academic.courseAdded", created.code()));
             Web.redirect(request, response, LIST_PATH + "#courses");
         }
         catch (DuplicateCourseCodeException exception)
         {
-            errors.put("courseCode", Messages.get("academic.duplicateCourseCode"));
+            errors.put("form", Messages.get("academic.duplicateCourseCode"));
             renderError(request, response, "course", form, errors);
         }
         catch (IllegalArgumentException exception)
         {
-            if (form.get("code").isBlank())
-            {
-                errors.put("courseCode", Messages.get("academic.enterCourseCode"));
-            }
-            if (form.get("title").isBlank())
-            {
-                errors.put("courseTitle", Messages.get("academic.enterCourseTitle"));
-            }
             errors.putIfAbsent("form", Messages.get("error.invalidInput"));
             renderError(request, response, "course", form, errors);
         }
