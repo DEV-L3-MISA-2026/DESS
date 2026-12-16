@@ -902,8 +902,17 @@
     text-decoration: none;
 }
 
-.setup-template {
+.setup-template-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--dess-space-3);
     margin-bottom: var(--dess-space-4);
+}
+
+.setup-template {
+    flex: 1 1 auto;
 }
 
 .setup-template > label {
@@ -948,18 +957,24 @@
     font-size: var(--dess-font-size-label);
 }
 
-.graph-plus circle {
-    fill: var(--dess-surface);
+.graph-stem {
     stroke: var(--dess-border-control);
-}
-
-.graph-plus path {
-    stroke: var(--dess-text);
     stroke-width: 1.5;
 }
 
-.graph-plus:hover circle {
+.graph-plus rect {
+    fill: var(--dess-surface);
     stroke: var(--dess-primary);
+    stroke-width: 1;
+}
+
+.graph-plus text {
+    fill: var(--dess-primary);
+    font-size: var(--dess-font-size-label);
+    font-weight: var(--dess-font-weight-semibold);
+}
+
+.graph-plus:hover rect {
     fill: var(--dess-blue-soft);
 }
 
@@ -985,7 +1000,7 @@
 }
 
 .graph-node:focus-visible rect,
-.graph-plus:focus-visible circle,
+.graph-plus:focus-visible rect,
 .graph-add:focus-visible rect {
     stroke: var(--dess-primary);
     stroke-width: 3;
@@ -993,7 +1008,7 @@
 
 @media (prefers-reduced-motion: no-preference) {
     .graph-node rect,
-    .graph-plus circle,
+    .graph-plus rect,
     .graph-add rect {
         transition: stroke var(--dess-transition-fast), fill var(--dess-transition-fast);
     }

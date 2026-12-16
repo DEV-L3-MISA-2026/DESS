@@ -14,7 +14,7 @@ class GraphTest
 {
     private static Graph.Item item(String id, String parent, List<String> others, boolean selected)
     {
-        return new Graph.Item(id, parent, others, "Label " + id, "sub", "#" + id, "#add-" + id, "Add", selected);
+        return new Graph.Item(id, parent, others, "Label " + id, "sub", "#" + id, "#add-" + id, "Add", "+ Child", selected);
     }
 
     @Test
@@ -51,9 +51,20 @@ class GraphTest
     void longLabelsAreShortened()
     {
         Graph graph = Graph.layout(List.of(new Graph.Item("A", null, List.of(), "A very long name for a faculty unit",
-                                                          "", "#", null, "", false)));
+                                                          "", "#", null, "", null, false)));
 
         assertTrue(graph.getNodes().get(0).label().endsWith("…"));
         assertEquals("A very long name for a faculty unit", graph.getNodes().get(0).fullName());
+    }
+
+    @Test
+    void childrenHangBelowTheAddButtonOfTheirParent()
+    {
+        Graph graph = Graph.layout(List.of(item("A", null, List.of(), false), item("B", "A", List.of(), false)));
+        Graph.Node a = graph.getNodes().get(0);
+
+        assertEquals(a.getCenterX(), a.getPillX() + a.getPillWidth() / 2);
+        assertTrue(a.getPillY() > a.getStemTop());
+        assertTrue(graph.getEdges().get(0).path().startsWith("M" + a.getCenterX() + "," + (a.getPillY() + a.getPillHeight())));
     }
 }

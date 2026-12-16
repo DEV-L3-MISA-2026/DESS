@@ -92,7 +92,6 @@ public final class SetupView implements PageView
     private final String addParent;
     private final String addParentLabel;
     private final boolean showTemplates;
-    private final List<Option> valueTypes;
     private final List<Option> templates;
     private final Map<String, String> form;
     private final Map<String, String> errors;
@@ -151,15 +150,6 @@ public final class SetupView implements PageView
         this.graph = graph(contextPath, types, pairs, base, selectedType);
         this.type = selected == null || this.addParent != null ? null : panel(selected, types, pairs, base);
 
-        List<Option> options = new ArrayList<>();
-
-        for (AttributeType valueType : AttributeType.values())
-        {
-            options.add(Option.of(valueType.name(), lower(valueType),
-                                  valueType.name().equals(form.get("attrType"))));
-        }
-
-        this.valueTypes = List.copyOf(options);
     }
 
     private static Graph graph(String contextPath, List<UnitTypeDefinition> types, List<AllowedParentChildPair> pairs,
@@ -173,14 +163,15 @@ public final class SetupView implements PageView
                                         .map(AllowedParentChildPair::parent).toList();
             String encoded = encode(type.code());
             int attributes = type.attributes().size();
-            String sub = type.code() + (attributes == 0 ? "" : " · " + Messages.count(attributes,
-                "setup.attributeCount.one", "setup.attributeCount.many"));
+            String sub = attributes == 0 ? Messages.get("setup.noAttribute")
+                : Messages.count(attributes, "setup.attributeCount.one", "setup.attributeCount.many");
             items.add(new Graph.Item(type.code(), parents.isEmpty() ? null : parents.get(0),
                                      parents.size() > 1 ? parents.subList(1, parents.size()) : List.of(),
                                      type.label(), sub,
                                      contextPath + PATH + "?step=2&type=" + encoded + "#panel",
                                      contextPath + PATH + "?step=2&add=" + encoded + "#panel",
                                      Messages.get("setup.addChildType", type.label()),
+                                     Messages.get("setup.addChildShort"),
                                      type.code().equals(selectedType)));
         }
 
@@ -303,11 +294,6 @@ public final class SetupView implements PageView
     public boolean isShowTemplates()
     {
         return showTemplates;
-    }
-
-    public List<Option> getValueTypes()
-    {
-        return valueTypes;
     }
 
     public List<Option> getTemplates()

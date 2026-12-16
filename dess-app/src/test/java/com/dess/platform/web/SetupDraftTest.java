@@ -227,4 +227,45 @@ class SetupDraftTest
         assertEquals(Set.of("type-label"), draft.renameType("YEAR", " ").keySet());
         assertEquals(Set.of("form"), draft.renameType("GHOST", "Ghost").keySet());
     }
+
+    @Test
+    void codesAndKeysAreGeneratedFromNames()
+    {
+        SetupDraft draft = SetupDraft.create();
+
+        assertEquals(Map.of(), draft.setInfo("Université du Nord", null));
+        assertEquals("UNIVERSITE_DU_NORD", draft.getCode());
+        assertEquals(Map.of(), draft.addChildType(null, "Faculté"));
+        assertEquals(Map.of(), draft.addChildType("FACULTE", "Faculté"));
+        assertEquals(List.of("FACULTE", "FACULTE_2"), draft.getTypes().stream().map(UnitTypeDefinition::code).toList());
+
+        assertEquals(Map.of(), draft.addAttribute("FACULTE", "Nom du doyen", true));
+        assertEquals("nom_du_doyen", draft.getTypes().get(0).attributes().get(0).key());
+        assertEquals(AttributeType.TEXT, draft.getTypes().get(0).attributes().get(0).type());
+    }
+
+    @Test
+    void namesNeedALetterAndNoSpecialCharacter()
+    {
+        SetupDraft draft = SetupDraft.create();
+
+        assertEquals(Set.of("setup-name"), draft.setInfo("-2", null).keySet());
+        assertEquals(Set.of("setup-name"), draft.setInfo(" ", null).keySet());
+        assertEquals(Set.of("type-label"), draft.addChildType(null, "$").keySet());
+        assertTrue(draft.getTypes().isEmpty());
+    }
+
+    @Test
+    void theStructureCanBeClearedUntilUnitsExist()
+    {
+        SetupDraft draft = schoolDraft();
+
+        assertEquals(Map.of(), draft.clearStructure());
+        assertTrue(draft.getTypes().isEmpty());
+        assertTrue(draft.getPairs().isEmpty());
+
+        SetupDraft withUnits = SetupDraft.edit(TestSupport.openUniversity(tmp).institutionService().getConfig());
+        assertEquals(Set.of("form"), withUnits.clearStructure().keySet());
+        assertFalse(withUnits.getTypes().isEmpty());
+    }
 }

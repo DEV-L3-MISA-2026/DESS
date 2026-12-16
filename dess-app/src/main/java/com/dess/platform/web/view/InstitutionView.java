@@ -178,15 +178,21 @@ public final class InstitutionView implements PageView
 
         for (OrganizationalUnit current : ordered)
         {
-            boolean canAdd = writable && config.allowedPairs().stream()
-                                               .anyMatch(pair -> pair.parent().equals(current.typeCode()));
+            List<String> childTypes = config.allowedPairs().stream()
+                                            .filter(pair -> pair.parent().equals(current.typeCode()))
+                                            .map(pair -> pair.child()).toList();
+            boolean canAdd = writable && !childTypes.isEmpty();
+            // One possible child type: the button names it, and the form needs no type choice.
+            String addText = childTypes.size() == 1
+                ? "+ " + typeLabel(config, childTypes.get(0))
+                : Messages.get("institution.page.addChildShort");
             String encoded = URLEncoder.encode(current.id(), StandardCharsets.UTF_8);
             items.add(new Graph.Item(current.id(), visited.contains(current.id()) ? current.parentId() : null,
                                      List.of(), current.name(), typeLabel(config, current.typeCode()),
                                      page + "?unit=" + encoded + "#panel",
                                      canAdd ? page + "?add=" + encoded + "#panel" : null,
                                      Messages.get("institution.page.addUnitUnder", current.name()),
-                                     current.id().equals(selectedId)));
+                                     addText, current.id().equals(selectedId)));
         }
 
         OrganizationalUnit selected = selectedId == null ? null : config.findUnit(selectedId).orElse(null);
@@ -249,9 +255,20 @@ public final class InstitutionView implements PageView
         List<Option> types = new ArrayList<>();
         List<TypeFields> typeFields = new ArrayList<>();
 
+        // A root unit uses a top-level type: one that no other type contains. If every type has a
+        // parent (a cycle), all types stay possible so a root can still be created.
+        List<String> topLevel = config.unitTypes().stream().map(UnitTypeDefinition::code)
+                                      .filter(code -> config.allowedPairs().stream()
+                                                            .noneMatch(pair -> pair.child().equals(code)))
+                                      .toList();
+
         for (UnitTypeDefinition type : config.unitTypes())
         {
-            if (parent != null && !config.isAllowed(parent.typeCode(), type.code()))
+            boolean allowed = parent != null
+                ? config.isAllowed(parent.typeCode(), type.code())
+                : topLevel.isEmpty() || topLevel.contains(type.code());
+
+            if (!allowed)
             {
                 continue;
             }

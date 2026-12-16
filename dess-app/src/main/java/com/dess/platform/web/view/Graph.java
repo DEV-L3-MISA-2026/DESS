@@ -15,6 +15,9 @@ import java.util.Set;
  * their parent. Other parent links are drawn as extra edges. An item whose parent is missing, or
  * that sits in a cycle, is placed as a root. A dashed "add" node ends the first row.</p>
  *
+ * <p>The "+" control of a node hangs under it on a short line, as a labelled button. The edges to
+ * its children start below that button, so the button reads as the place where children grow.</p>
+ *
  * <p>Every node and every "+" control is a link, so the graph works with the keyboard and without
  * JavaScript.</p>
  */
@@ -22,8 +25,12 @@ public final class Graph
 {
     public static final int NODE_WIDTH = 184;
     public static final int NODE_HEIGHT = 56;
-    private static final int H_GAP = 56;
-    private static final int V_GAP = 64;
+    private static final int H_GAP = 40;
+    private static final int V_GAP = 88;
+    private static final int STEM = 12;
+    private static final int PILL_HEIGHT = 26;
+    private static final int PILL_CHAR = 7;
+    private static final int PILL_PADDING = 24;
     private static final int MARGIN = 24;
     private static final int LABEL_MAX = 22;
     private static final int SUB_MAX = 28;
@@ -39,10 +46,11 @@ public final class Graph
      * @param href          link of the node
      * @param addHref       link of its "+" control, or {@code null} for none
      * @param addLabel      accessible name of the "+" control
+     * @param addText       visible text of the "+" control, for example "+ Department"
      * @param selected      {@code true} for the selected node
      */
     public record Item(String id, String parentId, List<String> otherParents, String label, String sub,
-                       String href, String addHref, String addLabel, boolean selected)
+                       String href, String addHref, String addLabel, String addText, boolean selected)
     {
     }
 
@@ -55,21 +63,54 @@ public final class Graph
      * @param href     link of the node
      * @param addHref  link of its "+" control, or {@code null}
      * @param addLabel accessible name of the "+" control
+     * @param addText  visible text of the "+" control
      * @param selected {@code true} for the selected node
      * @param x        left coordinate
      * @param y        top coordinate
      */
     public record Node(String label, String sub, String fullName, String href, String addHref, String addLabel,
-                       boolean selected, int x, int y)
+                       String addText, boolean selected, int x, int y)
     {
-        public int getPlusX()
+        /** @return x of the line and of the button center */
+        public int getCenterX()
         {
-            return x + NODE_WIDTH + H_GAP / 2;
+            return x + NODE_WIDTH / 2;
         }
 
-        public int getPlusY()
+        /** @return top of the line, at the bottom of the node */
+        public int getStemTop()
         {
-            return y + NODE_HEIGHT / 2;
+            return y + NODE_HEIGHT;
+        }
+
+        /** @return top of the button */
+        public int getPillY()
+        {
+            return y + NODE_HEIGHT + STEM;
+        }
+
+        /** @return height of the button */
+        public int getPillHeight()
+        {
+            return PILL_HEIGHT;
+        }
+
+        /** @return width of the button, from its text */
+        public int getPillWidth()
+        {
+            return Math.min(NODE_WIDTH, PILL_PADDING + PILL_CHAR * (addText == null ? 1 : addText.length()));
+        }
+
+        /** @return left of the button */
+        public int getPillX()
+        {
+            return getCenterX() - getPillWidth() / 2;
+        }
+
+        /** @return baseline of the button text */
+        public int getPillTextY()
+        {
+            return getPillY() + 17;
         }
     }
 
@@ -161,10 +202,11 @@ public final class Graph
         for (Item item : items)
         {
             int[] at = positions.get(item.id());
-            height = Math.max(height, at[1] + NODE_HEIGHT + MARGIN);
+            height = Math.max(height, at[1] + NODE_HEIGHT + STEM + PILL_HEIGHT + MARGIN);
             String full = item.sub() == null || item.sub().isEmpty() ? item.label() : item.label() + ", " + item.sub();
             nodes.add(new Node(clip(item.label(), LABEL_MAX), clip(item.sub(), SUB_MAX), full, item.href(),
-                               item.addHref(), item.addLabel(), item.selected(), at[0], at[1]));
+                               item.addHref(), item.addLabel(), clip(item.addText(), SUB_MAX), item.selected(),
+                               at[0], at[1]));
 
             List<String> parents = new ArrayList<>();
 
@@ -185,7 +227,8 @@ public final class Graph
                 if (from != null)
                 {
                     boolean highlighted = item.id().equals(selectedId) || parentId.equals(selectedId);
-                    edges.add(new Edge(path(from, at), highlighted));
+                    boolean button = byId.get(parentId).addHref() != null;
+                    edges.add(new Edge(path(from, at, button), highlighted));
                 }
             }
         }
@@ -245,13 +288,14 @@ public final class Graph
         positions.put(box.id, new int[]{x, y});
     }
 
-    private static String path(int[] from, int[] to)
+    private static String path(int[] from, int[] to, boolean fromButton)
     {
         int x1 = from[0] + NODE_WIDTH / 2;
-        int y1 = from[1] + NODE_HEIGHT;
+        // Children hang from the "+" button when the parent has one.
+        int y1 = from[1] + NODE_HEIGHT + (fromButton ? STEM + PILL_HEIGHT : 0);
         int x2 = to[0] + NODE_WIDTH / 2;
         int y2 = to[1];
-        int bend = Math.max(32, Math.abs(y2 - y1) / 2);
+        int bend = Math.max(16, Math.abs(y2 - y1) / 2);
 
         return "M" + x1 + "," + y1 + " C" + x1 + "," + (y1 + bend) + " " + x2 + "," + (y2 - bend) + " " + x2 + "," + y2;
     }

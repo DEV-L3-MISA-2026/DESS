@@ -88,13 +88,13 @@ public class SetupServlet extends HttpServlet
         SetupDraft draft = draft(request);
         String action = Web.param(request, "action");
         String type = Web.param(request, "type");
-        Map<String, String> form = Web.form(request, "code", "name", "description", "typeCode", "typeLabel",
-                                            "attrKey", "attrLabel", "attrType");
+        Map<String, String> form = Web.form(request, "name", "description", "typeLabel", "attrLabel");
 
         switch (action)
         {
             case "saveInfo" -> next(request, response, 1, PATH + "?step=2", form,
-                                    draft.setInfo(form.get("code"), form.get("name"), form.get("description")));
+                                    draft.setInfo(form.get("name"), form.get("description")));
+            case "clearStructure" -> next(request, response, 2, PATH + "?step=2", form, draft.clearStructure());
             case "useTemplate" ->
             {
                 useTemplate(request, draft);
@@ -103,9 +103,9 @@ public class SetupServlet extends HttpServlet
             case "addType" ->
             {
                 String parent = Web.param(request, "add");
-                String typeCode = form.get("typeCode");
-                next(request, response, 2, PATH + "?step=2&type=" + Web.urlEncode(typeCode) + "#panel", form,
-                     draft.addChildType("root".equals(parent) ? null : parent, typeCode, form.get("typeLabel")));
+                Map<String, String> errors = draft.addChildType("root".equals(parent) ? null : parent,
+                                                                form.get("typeLabel"));
+                next(request, response, 2, errors.isEmpty() ? typeLink(draft.lastTypeCode()) : null, form, errors);
             }
             case "renameType" -> next(request, response, 2, typeLink(type), form,
                                       draft.renameType(type, form.get("typeLabel")));
@@ -121,8 +121,7 @@ public class SetupServlet extends HttpServlet
                 Web.redirect(request, response, PATH + "?step=2");
             }
             case "addAttribute" -> next(request, response, 2, typeLink(type), form,
-                                        draft.addAttribute(type, form.get("attrKey"), form.get("attrLabel"),
-                                                           form.get("attrType"),
+                                        draft.addAttribute(type, form.get("attrLabel"),
                                                            request.getParameter("attrRequired") != null));
             case "removeAttribute" ->
             {

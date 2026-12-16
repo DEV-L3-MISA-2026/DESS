@@ -6,6 +6,7 @@ import com.dess.institution.domain.AttributeType;
 import com.dess.institution.domain.AttributeValue;
 import com.dess.institution.domain.InstitutionConfig;
 import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.institution.domain.Texts;
 import com.dess.institution.domain.UnitTypeDefinition;
 import com.dess.shared.i18n.Messages;
 
@@ -102,7 +103,7 @@ public final class SetupDraft
     {
         Map<String, String> errors = new LinkedHashMap<>();
 
-        if (newName == null || newName.isBlank())
+        if (!Texts.isName(newName))
         {
             errors.put("setup-name", Messages.get("setup.error.name"));
         }
@@ -120,6 +121,38 @@ public final class SetupDraft
         }
 
         return errors;
+    }
+
+    /**
+     * Sets the institution details. The code is derived from the name the first time and then kept,
+     * so a later rename does not change the identifier stored in the XML file.
+     *
+     * @param newName        institution name
+     * @param newDescription optional description
+     * @return field errors keyed by field id; empty when the details are accepted
+     */
+    public Map<String, String> setInfo(String newName, String newDescription)
+    {
+        return setInfo(code == null ? Codes.code(newName, List.of()) : code, newName, newDescription);
+    }
+
+    /**
+     * Removes every type and relation, for example to stop using a template. Refused while units
+     * exist, because they need their types.
+     *
+     * @return form errors; empty when the structure was cleared
+     */
+    public Map<String, String> clearStructure()
+    {
+        if (base != null && !base.units().isEmpty())
+        {
+            return Map.of("form", Messages.get("setup.error.clearWithUnits"));
+        }
+
+        types.clear();
+        pairs.clear();
+
+        return Map.of();
     }
 
     /**
@@ -146,7 +179,7 @@ public final class SetupDraft
     {
         Map<String, String> errors = new LinkedHashMap<>();
 
-        if (typeLabel == null || typeLabel.isBlank())
+        if (!Texts.isName(typeLabel))
         {
             errors.put("type-label", Messages.get("setup.error.typeName"));
         }
@@ -201,7 +234,7 @@ public final class SetupDraft
             return errors;
         }
 
-        if (label == null || label.isBlank())
+        if (!Texts.isName(label))
         {
             errors.put("attr-label", Messages.get("setup.error.attrName"));
         }
@@ -230,6 +263,23 @@ public final class SetupDraft
         }
 
         return errors;
+    }
+
+    /**
+     * Adds a text attribute with a key derived from its name.
+     *
+     * @param typeCode type key
+     * @param label    attribute name
+     * @param required {@code true} when every unit of the type must have a value
+     * @return field errors keyed by field id; empty when the attribute was added
+     */
+    public Map<String, String> addAttribute(String typeCode, String label, boolean required)
+    {
+        UnitTypeDefinition type = exactType(typeCode);
+        String key = Codes.key(label, type == null ? List.of()
+            : type.attributes().stream().map(AttributeDefinition::key).toList());
+
+        return addAttribute(typeCode, key, label, AttributeType.TEXT.name(), required);
     }
 
     /**
@@ -277,6 +327,30 @@ public final class SetupDraft
     }
 
     /**
+     * Adds a unit type with a code derived from its name, placed under another type.
+     *
+     * @param parentCode parent type key, or {@code null} for a type without parent
+     * @param typeLabel  new type name
+     * @return field errors keyed by field id; empty when the type was added
+     */
+    public Map<String, String> addChildType(String parentCode, String typeLabel)
+    {
+        String typeCode = Codes.code(typeLabel, types.stream().map(UnitTypeDefinition::code).toList());
+
+        return addChildType(parentCode, typeCode, typeLabel);
+    }
+
+    /**
+     * Returns the code of the type added last.
+     *
+     * @return a type code, or {@code null} when there is no type
+     */
+    public String lastTypeCode()
+    {
+        return types.isEmpty() ? null : types.get(types.size() - 1).code();
+    }
+
+    /**
      * Renames a unit type.
      *
      * @param typeCode  type key
@@ -292,7 +366,7 @@ public final class SetupDraft
             return Map.of("form", Messages.get("setup.error.typeGone"));
         }
 
-        if (typeLabel == null || typeLabel.isBlank())
+        if (!Texts.isName(typeLabel))
         {
             return Map.of("type-label", Messages.get("setup.error.typeName"));
         }

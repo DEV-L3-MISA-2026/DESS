@@ -77,9 +77,11 @@ Help authorized staff understand and maintain the institution's unit tree.
 - Before setup, offer setup to authorized users.
 - After setup, the units are a node graph: each node shows the unit name and
   its type, and an edge joins a unit to its parent.
-- A "+" beside a node adds a child unit under it; it appears only when the
-  unit's type can contain another type. A dashed "Add unit" node adds a root
-  unit. Only valid unit types are offered.
+- A "+" button hangs under each node on a short line, and the edges to its
+  children start below it. It appears only when the unit's type can contain
+  another type. When exactly one type fits, the button names it ("+ Mention")
+  and the form has no type choice. A dashed "Add unit" node adds a root unit
+  with a top-level type (a type that no other type contains).
 - Selecting a node opens a side panel: edit fields and attribute values, or
   delete the unit when it has no children.
 - Confirm a reset and explain its effect.
@@ -94,13 +96,21 @@ Two steps for first setup and later structure changes:
    list all import problems and save nothing when validation fails. In edit
    mode, offer XML export.
 2. **Structure:** unit types and relations together, as a node graph. Each
-   edge is an allowed relation. A "+" beside a type creates a child type and
-   its relation at once; a dashed "Add type" node creates a type without
+   edge is an allowed relation. The "+ Child type" button under a type creates
+   a child type and its relation at once; a dashed "Add type" node creates a type without
    parent. Selecting a type opens a side panel: rename it, choose what it can
    contain, define its attributes, or remove it when no unit uses it. A type
    never contains itself, and when A contains B the box for B contains A is
    disabled with the reason. A relation used by units stays ticked and
-   disabled. A starter template is offered while no unit exists.
+   disabled. A starter template is offered while no unit exists, and "Clear
+   the structure" removes every type and relation to stop using it.
+
+Users never type a code or a key: codes of the institution, types and units,
+and attribute keys, are generated from the names, without accents, with a
+number added when one is taken. A unit keeps its code when it is renamed.
+Attributes are always text. Every name needs at least one letter and may only
+use letters, digits, spaces and `' - _ . , ( ) & /`; the module checks this
+rule too, so an XML import cannot bypass it.
 
 Keep the draft until final save. Validate the complete structure before
 persisting it and show problems on the step. A failed save must leave the

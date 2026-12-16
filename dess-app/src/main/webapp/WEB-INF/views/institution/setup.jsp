@@ -59,15 +59,6 @@
                         <span class="field-error" id="setup-name-error"><c:out value="${page.errors['setup-name']}"/></span>
                     </c:if>
                 </label>
-                <label for="setup-code"><fmt:message key="setup.code"/>
-                    <input id="setup-code" name="code" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*"
-                           placeholder="UNIV_NORTH"
-                           value="<c:out value='${empty page.form.code ? page.code : page.form.code}'/>"
-                           ${not empty page.errors['setup-code'] ? 'aria-invalid="true" aria-describedby="setup-code-error"' : ''}>
-                    <c:if test="${not empty page.errors['setup-code']}">
-                        <span class="field-error" id="setup-code-error"><c:out value="${page.errors['setup-code']}"/></span>
-                    </c:if>
-                </label>
                 <label class="span-2" for="setup-description"><fmt:message key="setup.descriptionOptional"/>
                     <input id="setup-description" name="description" maxlength="255"
                            value="<c:out value='${empty page.form.description ? page.description : page.form.description}'/>">
@@ -105,6 +96,7 @@
             <section class="panel" aria-labelledby="step-title">
                 <h2 class="section-title" id="step-title"><fmt:message key="setup.step.structure"/></h2>
                 <c:if test="${page.showTemplates}">
+                    <div class="setup-template-bar">
                         <fmt:message key="setup.template.confirm" var="templateConfirm"/>
                         <form method="post" action="${setupPath}" class="row setup-template"
                               ${page.typeCount > 0 ? 'data-confirm="'.concat(fn:escapeXml(templateConfirm)).concat('"') : ''}>
@@ -119,6 +111,15 @@
                             </label>
                             <button class="btn btn-ghost" type="submit"><fmt:message key="setup.template.use"/></button>
                         </form>
+                    <c:if test="${page.typeCount > 0}">
+                        <fmt:message key="setup.clear.confirm" var="clearConfirm"/>
+                        <form method="post" action="${setupPath}" class="setup-clear" data-confirm="${fn:escapeXml(clearConfirm)}">
+                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                            <input type="hidden" name="action" value="clearStructure">
+                            <button class="btn btn-sm btn-ghost" type="submit"><fmt:message key="setup.clear"/></button>
+                        </form>
+                    </c:if>
+                    </div>
                 </c:if>
                 <c:set var="graph" value="${page.graph}"/>
                 <fmt:message key="setup.graphLabel" var="graphLabel"/>
@@ -145,19 +146,11 @@
                             <input type="hidden" name="action" value="addType">
                             <input type="hidden" name="add" value="<c:out value='${page.addParent}'/>">
                             <label for="type-label"><fmt:message key="setup.name"/>
-                                <input id="type-label" name="typeLabel" required maxlength="120" placeholder="Department"
+                                <input id="type-label" name="typeLabel" required maxlength="120"
                                        value="<c:out value='${page.form.typeLabel}'/>"
                                        ${not empty page.errors['type-label'] ? 'aria-invalid="true"' : ''}>
                                 <c:if test="${not empty page.errors['type-label']}">
                                     <span class="field-error"><c:out value="${page.errors['type-label']}"/></span>
-                                </c:if>
-                            </label>
-                            <label for="type-code"><fmt:message key="setup.code"/>
-                                <input id="type-code" name="typeCode" required maxlength="64" pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*"
-                                       placeholder="DEPARTMENT" value="<c:out value='${page.form.typeCode}'/>"
-                                       ${not empty page.errors['type-code'] ? 'aria-invalid="true"' : ''}>
-                                <c:if test="${not empty page.errors['type-code']}">
-                                    <span class="field-error"><c:out value="${page.errors['type-code']}"/></span>
                                 </c:if>
                             </label>
                             <div class="form-actions">
@@ -174,7 +167,6 @@
                             <h2 class="section-title" id="side-title"><c:out value="${type.label()}"/></h2>
                             <a href="${setupPath}?step=2"><fmt:message key="setup.close"/></a>
                         </div>
-                        <p class="muted mono flush-top"><c:out value="${type.code()}"/></p>
 
                         <form method="post" action="${setupPath}" class="row">
                             <input type="hidden" name="csrfToken" value="${csrfToken}">
@@ -225,7 +217,7 @@
                                     <li>
                                         <span>
                                             <c:out value="${attribute.label()}"/>
-                                            <span class="muted mono"><c:out value="${attribute.key()}"/> · <c:out value="${attribute.valueType()}"/><c:if test="${attribute.required()}"> · <fmt:message key="setup.required"/></c:if></span>
+                                            <c:if test="${attribute.required()}"><span class="muted"> · <fmt:message key="setup.required"/></span></c:if>
                                         </span>
                                         <form method="post" action="${setupPath}" class="inline">
                                             <input type="hidden" name="csrfToken" value="${csrfToken}">
@@ -244,27 +236,12 @@
                             <input type="hidden" name="action" value="addAttribute">
                             <input type="hidden" name="type" value="<c:out value='${type.code()}'/>">
                             <label for="attr-label"><fmt:message key="setup.name"/>
-                                <input id="attr-label" name="attrLabel" required maxlength="120" placeholder="Capacity"
+                                <input id="attr-label" name="attrLabel" required maxlength="120"
                                        value="<c:out value='${page.form.attrLabel}'/>"
                                        ${not empty page.errors['attr-label'] ? 'aria-invalid="true"' : ''}>
                                 <c:if test="${not empty page.errors['attr-label']}">
                                     <span class="field-error"><c:out value="${page.errors['attr-label']}"/></span>
                                 </c:if>
-                            </label>
-                            <label for="attr-key"><fmt:message key="setup.key"/>
-                                <input id="attr-key" name="attrKey" required maxlength="100" pattern="[A-Za-z][A-Za-z0-9_]*"
-                                       placeholder="capacity" value="<c:out value='${page.form.attrKey}'/>"
-                                       ${not empty page.errors['attr-key'] ? 'aria-invalid="true"' : ''}>
-                                <c:if test="${not empty page.errors['attr-key']}">
-                                    <span class="field-error"><c:out value="${page.errors['attr-key']}"/></span>
-                                </c:if>
-                            </label>
-                            <label for="attr-type"><fmt:message key="setup.valueType"/>
-                                <select id="attr-type" name="attrType">
-                                    <c:forEach var="option" items="${page.valueTypes}">
-                                        <option value="${option.value}" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
-                                    </c:forEach>
-                                </select>
                             </label>
                             <label class="checkbox" for="attr-required">
                                 <input id="attr-required" name="attrRequired" type="checkbox">

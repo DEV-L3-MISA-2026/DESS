@@ -69,20 +69,26 @@
                             <input type="hidden" name="csrfToken" value="${csrfToken}">
                             <input type="hidden" name="action" value="addUnit">
                             <input type="hidden" name="parentId" value="<c:out value='${page.add.parentId()}'/>">
-                            <label for="add-type"><fmt:message key="institution.page.type"/>
-                                <select id="add-type" name="typeCode">
-                                    <c:forEach var="option" items="${page.add.types()}">
-                                        <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
-                                    </c:forEach>
-                                </select>
-                            </label>
+                            <c:choose>
+                                <c:when test="${fn:length(page.add.types()) == 1}">
+                                    <%-- Only one type fits here: no choice to make. --%>
+                                    <c:set var="onlyType" value="${page.add.types()[0]}"/>
+                                    <input type="hidden" id="add-type" name="typeCode" value="<c:out value='${onlyType.value}'/>">
+                                    <p class="muted flush-top"><fmt:message key="institution.page.type"/><br><strong><c:out value="${onlyType.label}"/></strong></p>
+                                </c:when>
+                                <c:otherwise>
+                                    <label for="add-type"><fmt:message key="institution.page.type"/>
+                                        <select id="add-type" name="typeCode">
+                                            <c:forEach var="option" items="${page.add.types()}">
+                                                <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
+                                            </c:forEach>
+                                        </select>
+                                    </label>
+                                </c:otherwise>
+                            </c:choose>
                             <label for="add-name"><fmt:message key="institution.page.name"/>
                                 <input id="add-name" name="name" required maxlength="120"
                                        value="<c:out value='${page.form.name}'/>">
-                            </label>
-                            <label for="add-code"><fmt:message key="institution.page.code"/>
-                                <input id="add-code" name="code" required maxlength="64"
-                                       pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*" value="<c:out value='${page.form.code}'/>">
                             </label>
                             <label for="add-description"><fmt:message key="institution.page.description"/>
                                 <input id="add-description" name="description" maxlength="255"
@@ -145,11 +151,6 @@
                                 <input id="unit-name" name="name" required maxlength="120"
                                        value="<c:out value='${empty page.form.name ? unit.name() : page.form.name}'/>">
                             </label>
-                            <label for="unit-code"><fmt:message key="institution.page.code"/>
-                                <input id="unit-code" name="code" required maxlength="64"
-                                       pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*"
-                                       value="<c:out value='${empty page.form.code ? unit.code() : page.form.code}'/>">
-                            </label>
                             <label for="unit-description"><fmt:message key="institution.page.description"/>
                                 <input id="unit-description" name="description" maxlength="255"
                                        value="<c:out value='${empty page.form.description ? unit.description() : page.form.description}'/>">
@@ -184,8 +185,6 @@
                     </c:when>
                     <c:otherwise>
                         <dl class="inst-details">
-                            <dt><fmt:message key="institution.page.code"/></dt>
-                            <dd class="mono"><c:out value="${unit.code()}"/></dd>
                             <c:if test="${not empty unit.description()}">
                                 <dt><fmt:message key="institution.page.descriptionLabel"/></dt>
                                 <dd><c:out value="${unit.description()}"/></dd>

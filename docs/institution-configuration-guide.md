@@ -63,7 +63,8 @@ types: every type comes from this file.
 
 - A type key (`code`) must be unique, **without regard to case**. `FACULTY` and `Faculty` cannot
   both exist.
-- `label` is required. It is the name shown in the editor.
+- `label` is required. It is the name shown in the editor. Like every name in the file, it needs at
+  least one letter and may only use letters, digits, spaces and `' - _ . , ( ) & /`.
 
 ### Custom attributes
 

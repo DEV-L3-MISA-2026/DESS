@@ -19,11 +19,12 @@
                 <text class="graph-sub" x="12" y="42"><c:out value="${node.sub()}"/></text>
             </a>
             <c:if test="${not empty node.addHref()}">
-                <a class="graph-plus" href="<c:out value='${node.addHref()}'/>"
-                   transform="translate(${node.plusX},${node.plusY})" aria-label="<c:out value='${node.addLabel()}'/>">
+                <line class="graph-stem" x1="${node.centerX}" y1="${node.stemTop}" x2="${node.centerX}" y2="${node.pillY}"
+                      aria-hidden="true"></line>
+                <a class="graph-plus" href="<c:out value='${node.addHref()}'/>" aria-label="<c:out value='${node.addLabel()}'/>">
                     <title><c:out value="${node.addLabel()}"/></title>
-                    <circle r="12"></circle>
-                    <path d="M-5,0 H5 M0,-5 V5"></path>
+                    <rect x="${node.pillX}" y="${node.pillY}" width="${node.pillWidth}" height="${node.pillHeight}" rx="13"></rect>
+                    <text x="${node.centerX}" y="${node.pillTextY}" text-anchor="middle"><c:out value="${node.addText()}"/></text>
                 </a>
             </c:if>
         </c:forEach>
