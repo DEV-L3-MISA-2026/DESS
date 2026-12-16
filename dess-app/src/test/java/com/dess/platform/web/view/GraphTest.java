@@ -67,4 +67,19 @@ class GraphTest
         assertTrue(a.getPillY() > a.getStemTop());
         assertTrue(graph.getEdges().get(0).path().startsWith("M" + a.getCenterX() + "," + (a.getPillY() + a.getPillHeight())));
     }
+
+    @Test
+    void extraLinesMakeEveryNodeTallerAndMoveTheButtonDown()
+    {
+        Graph plain = Graph.layout(List.of(item("A", null, List.of(), false)));
+        Graph withLines = Graph.layout(List.of(
+            new Graph.Item("A", null, List.of(), "Faculty", "FACULTY", "#", "#add", "Add", "+ Child", false,
+                           List.of("Dean · dean *", "E-mail · email")),
+            item("B", null, List.of(), false)));
+
+        assertTrue(withLines.getNodeHeight() > plain.getNodeHeight());
+        assertEquals(withLines.getNodeHeight(), withLines.getNodes().get(1).height());
+        assertEquals(List.of("Dean · dean *", "E-mail · email"), withLines.getNodes().get(0).lines());
+        assertTrue(withLines.getNodes().get(0).getPillY() > plain.getNodes().get(0).getPillY());
+    }
 }

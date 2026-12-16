@@ -17,6 +17,12 @@
                 <rect width="${graph.nodeWidth}" height="${graph.nodeHeight}" rx="8"></rect>
                 <text class="graph-label" x="12" y="24"><c:out value="${node.label()}"/></text>
                 <text class="graph-sub" x="12" y="42"><c:out value="${node.sub()}"/></text>
+                <c:if test="${not empty node.lines()}">
+                    <line class="graph-divider" x1="12" y1="54" x2="${graph.nodeWidth - 12}" y2="54"></line>
+                    <c:forEach var="line" items="${node.lines()}" varStatus="row">
+                        <text class="graph-line" x="12" y="${72 + row.index * 16}"><c:out value="${line}"/></text>
+                    </c:forEach>
+                </c:if>
             </a>
             <c:if test="${not empty node.addHref()}">
                 <line class="graph-stem" x1="${node.centerX}" y1="${node.stemTop}" x2="${node.centerX}" y2="${node.pillY}"
@@ -32,7 +38,7 @@
             <a class="graph-add" href="<c:out value='${graphAddHref}'/>"
                transform="translate(${graph.addX},${graph.addY})" aria-label="<c:out value='${graphAddText}'/>">
                 <rect width="${graph.nodeWidth}" height="${graph.nodeHeight}" rx="8"></rect>
-                <text x="${graph.nodeWidth / 2}" y="33" text-anchor="middle">+ <c:out value="${graphAddText}"/></text>
+                <text x="${graph.nodeWidth / 2}" y="${graph.nodeHeight / 2 + 5}" text-anchor="middle">+ <c:out value="${graphAddText}"/></text>
             </a>
         </c:if>
     </svg>

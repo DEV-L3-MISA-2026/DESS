@@ -34,6 +34,8 @@ public final class Graph
     private static final int MARGIN = 24;
     private static final int LABEL_MAX = 22;
     private static final int SUB_MAX = 28;
+    private static final int LINE_HEIGHT = 16;
+    private static final int LINES_PADDING = 6;
 
     /**
      * @brief One item to place.
@@ -48,10 +50,20 @@ public final class Graph
      * @param addLabel      accessible name of the "+" control
      * @param addText       visible text of the "+" control, for example "+ Department"
      * @param selected      {@code true} for the selected node
+     * @param lines         extra lines under the sub line, for example the attributes of a type
      */
     public record Item(String id, String parentId, List<String> otherParents, String label, String sub,
-                       String href, String addHref, String addLabel, String addText, boolean selected)
+                       String href, String addHref, String addLabel, String addText, boolean selected,
+                       List<String> lines)
     {
+        /**
+         * Creates an item without extra lines.
+         */
+        public Item(String id, String parentId, List<String> otherParents, String label, String sub, String href,
+                    String addHref, String addLabel, String addText, boolean selected)
+        {
+            this(id, parentId, otherParents, label, sub, href, addHref, addLabel, addText, selected, List.of());
+        }
     }
 
     /**
@@ -67,9 +79,11 @@ public final class Graph
      * @param selected {@code true} for the selected node
      * @param x        left coordinate
      * @param y        top coordinate
+     * @param height   height of the node box; every node of one graph has the same height
+     * @param lines    extra lines, shortened to fit
      */
     public record Node(String label, String sub, String fullName, String href, String addHref, String addLabel,
-                       String addText, boolean selected, int x, int y)
+                       String addText, boolean selected, int x, int y, int height, List<String> lines)
     {
         /** @return x of the line and of the button center */
         public int getCenterX()
@@ -80,13 +94,13 @@ public final class Graph
         /** @return top of the line, at the bottom of the node */
         public int getStemTop()
         {
-            return y + NODE_HEIGHT;
+            return y + height;
         }
 
         /** @return top of the button */
         public int getPillY()
         {
-            return y + NODE_HEIGHT + STEM;
+            return y + height + STEM;
         }
 
         /** @return height of the button */
@@ -130,9 +144,11 @@ public final class Graph
     private final int addY;
     private final int width;
     private final int height;
+    private final int nodeHeight;
 
-    private Graph(List<Node> nodes, List<Edge> edges, int addX, int addY, int width, int height)
+    private Graph(List<Node> nodes, List<Edge> edges, int addX, int addY, int width, int height, int nodeHeight)
     {
+        this.nodeHeight = nodeHeight;
         this.nodes = List.copyOf(nodes);
         this.edges = List.copyOf(edges);
         this.addX = addX;
@@ -183,18 +199,21 @@ public final class Graph
 
         int cursor = MARGIN;
         Map<String, int[]> positions = new HashMap<>();
+        int maxLines = items.stream().mapToInt(item -> item.lines() == null ? 0 : item.lines().size()).max().orElse(0);
+        // One height for every node keeps the rows straight.
+        int nodeHeight = NODE_HEIGHT + (maxLines == 0 ? 0 : LINES_PADDING + maxLines * LINE_HEIGHT);
 
         for (Box root : roots)
         {
             measure(root);
-            place(root, cursor, 0, positions);
+            place(root, cursor, 0, nodeHeight, positions);
             cursor += root.width + H_GAP;
         }
 
         int addX = cursor;
         int addY = MARGIN;
         int width = addX + NODE_WIDTH + MARGIN;
-        int height = MARGIN * 2 + NODE_HEIGHT;
+        int height = MARGIN * 2 + nodeHeight;
         List<Node> nodes = new ArrayList<>();
         List<Edge> edges = new ArrayList<>();
         String selectedId = items.stream().filter(Item::selected).map(Item::id).findFirst().orElse(null);
@@ -202,11 +221,13 @@ public final class Graph
         for (Item item : items)
         {
             int[] at = positions.get(item.id());
-            height = Math.max(height, at[1] + NODE_HEIGHT + STEM + PILL_HEIGHT + MARGIN);
+            height = Math.max(height, at[1] + nodeHeight + STEM + PILL_HEIGHT + MARGIN);
+            List<String> lines = item.lines() == null ? List.of()
+                : item.lines().stream().map(line -> clip(line, SUB_MAX)).toList();
             String full = item.sub() == null || item.sub().isEmpty() ? item.label() : item.label() + ", " + item.sub();
             nodes.add(new Node(clip(item.label(), LABEL_MAX), clip(item.sub(), SUB_MAX), full, item.href(),
                                item.addHref(), item.addLabel(), clip(item.addText(), SUB_MAX), item.selected(),
-                               at[0], at[1]));
+                               at[0], at[1], nodeHeight, lines));
 
             List<String> parents = new ArrayList<>();
 
@@ -228,12 +249,12 @@ public final class Graph
                 {
                     boolean highlighted = item.id().equals(selectedId) || parentId.equals(selectedId);
                     boolean button = byId.get(parentId).addHref() != null;
-                    edges.add(new Edge(path(from, at, button), highlighted));
+                    edges.add(new Edge(path(from, at, nodeHeight, button), highlighted));
                 }
             }
         }
 
-        return new Graph(nodes, edges, addX, addY, width, height);
+        return new Graph(nodes, edges, addX, addY, width, height, nodeHeight);
     }
 
     private static Box build(Item item, Map<String, List<Item>> children, Set<String> placed)
@@ -266,16 +287,16 @@ public final class Graph
         return box.width;
     }
 
-    private static void place(Box box, int left, int depth, Map<String, int[]> positions)
+    private static void place(Box box, int left, int depth, int nodeHeight, Map<String, int[]> positions)
     {
-        int y = MARGIN + depth * (NODE_HEIGHT + V_GAP);
+        int y = MARGIN + depth * (nodeHeight + V_GAP);
         int cursor = left;
         int first = -1;
         int last = -1;
 
         for (Box child : box.children)
         {
-            place(child, cursor, depth + 1, positions);
+            place(child, cursor, depth + 1, nodeHeight, positions);
             int childX = positions.get(child.id)[0];
             first = first < 0 ? childX : first;
             last = childX;
@@ -288,11 +309,11 @@ public final class Graph
         positions.put(box.id, new int[]{x, y});
     }
 
-    private static String path(int[] from, int[] to, boolean fromButton)
+    private static String path(int[] from, int[] to, int nodeHeight, boolean fromButton)
     {
         int x1 = from[0] + NODE_WIDTH / 2;
         // Children hang from the "+" button when the parent has one.
-        int y1 = from[1] + NODE_HEIGHT + (fromButton ? STEM + PILL_HEIGHT : 0);
+        int y1 = from[1] + nodeHeight + (fromButton ? STEM + PILL_HEIGHT : 0);
         int x2 = to[0] + NODE_WIDTH / 2;
         int y2 = to[1];
         int bend = Math.max(16, Math.abs(y2 - y1) / 2);
@@ -349,7 +370,7 @@ public final class Graph
 
     public int getNodeHeight()
     {
-        return NODE_HEIGHT;
+        return nodeHeight;
     }
 
     private static final class Box

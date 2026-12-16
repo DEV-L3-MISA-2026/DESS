@@ -30,11 +30,13 @@ public final class InstitutionView implements PageView
      * @param name      request parameter name
      * @param id        DOM id
      * @param label     visible label
+     * @param key       attribute key
      * @param inputType HTML input type, or {@code boolean} for a yes/no select
      * @param value     current value, or an empty string
      * @param required  {@code true} when a value must be given
      */
-    public record Field(String name, String id, String label, String inputType, String value, boolean required)
+    public record Field(String name, String id, String label, String key, String inputType, String value,
+                        boolean required)
     {
     }
 
@@ -188,11 +190,13 @@ public final class InstitutionView implements PageView
                 : Messages.get("institution.page.addChildShort");
             String encoded = URLEncoder.encode(current.id(), StandardCharsets.UTF_8);
             items.add(new Graph.Item(current.id(), visited.contains(current.id()) ? current.parentId() : null,
-                                     List.of(), current.name(), typeLabel(config, current.typeCode()),
+                                     List.of(), current.name(),
+                                     typeLabel(config, current.typeCode()),
                                      page + "?unit=" + encoded + "#panel",
                                      canAdd ? page + "?add=" + encoded + "#panel" : null,
                                      Messages.get("institution.page.addUnitUnder", current.name()),
-                                     addText, current.id().equals(selectedId)));
+                                     addText, current.id().equals(selectedId),
+                                     lines(current)));
         }
 
         OrganizationalUnit selected = selectedId == null ? null : config.findUnit(selectedId).orElse(null);
@@ -201,6 +205,18 @@ public final class InstitutionView implements PageView
 
         return new InstitutionView(builder.build(), true, writable, config.code(), Graph.layout(items), add == null ? unit : null,
                                    add, selectedId != null && selected == null && add == null, form, error, null);
+    }
+
+    /**
+     * Returns the lines shown in a unit node: its code, then each attribute value with its key.
+     */
+    private static List<String> lines(OrganizationalUnit unit)
+    {
+        List<String> lines = new ArrayList<>();
+        lines.add(unit.code());
+        unit.values().values().forEach(value -> lines.add(value.key() + " : " + value.value()));
+
+        return lines;
     }
 
     private static void collect(InstitutionConfig config, OrganizationalUnit unit, List<OrganizationalUnit> ordered,
@@ -291,7 +307,7 @@ public final class InstitutionView implements PageView
 
     private static Field field(String name, String id, AttributeDefinition attribute, String value)
     {
-        return new Field(name, id, attribute.label(), inputType(attribute.type()), value,
+        return new Field(name, id, attribute.label(), attribute.key(), inputType(attribute.type()), value,
                          attribute.required() && !attribute.hasDefault());
     }
 

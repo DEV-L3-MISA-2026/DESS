@@ -162,9 +162,12 @@ public final class SetupView implements PageView
             List<String> parents = pairs.stream().filter(pair -> pair.child().equals(type.code()))
                                         .map(AllowedParentChildPair::parent).toList();
             String encoded = encode(type.code());
-            int attributes = type.attributes().size();
-            String sub = attributes == 0 ? Messages.get("setup.noAttribute")
-                : Messages.count(attributes, "setup.attributeCount.one", "setup.attributeCount.many");
+            // The code identifies the type in the XML file; each line shows an attribute and its key.
+            String sub = type.code();
+            List<String> lines = type.attributes().stream()
+                                     .map(attribute -> attribute.label() + " · " + attribute.key()
+                                                       + (attribute.required() ? " *" : ""))
+                                     .toList();
             items.add(new Graph.Item(type.code(), parents.isEmpty() ? null : parents.get(0),
                                      parents.size() > 1 ? parents.subList(1, parents.size()) : List.of(),
                                      type.label(), sub,
@@ -172,7 +175,7 @@ public final class SetupView implements PageView
                                      contextPath + PATH + "?step=2&add=" + encoded + "#panel",
                                      Messages.get("setup.addChildType", type.label()),
                                      Messages.get("setup.addChildShort"),
-                                     type.code().equals(selectedType)));
+                                     type.code().equals(selectedType), lines));
         }
 
         return Graph.layout(items);

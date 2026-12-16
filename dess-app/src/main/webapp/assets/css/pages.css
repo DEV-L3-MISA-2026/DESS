@@ -957,6 +957,21 @@
     font-size: var(--dess-font-size-label);
 }
 
+.graph-sub,
+.graph-line {
+    font-family: var(--dess-font-family);
+}
+
+.graph-line {
+    fill: var(--dess-text);
+    font-size: var(--dess-font-size-meta);
+}
+
+.graph-divider {
+    stroke: var(--dess-border);
+    stroke-width: 1;
+}
+
 .graph-stem {
     stroke: var(--dess-border-control);
     stroke-width: 1.5;
