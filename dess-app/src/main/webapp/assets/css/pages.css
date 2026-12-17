@@ -973,6 +973,12 @@ tr.selected td {
 
 /* ---------- Scheduling ---------- */
 
+.scheduling-page .panel {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+}
+
 .inline-form {
     display: flex;
     flex-wrap: wrap;

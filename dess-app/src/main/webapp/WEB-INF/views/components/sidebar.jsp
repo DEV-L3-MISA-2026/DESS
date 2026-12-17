@@ -17,7 +17,6 @@
                 <span class="dess-brand-mark" aria-hidden="true">D</span>
                 <span class="dess-brand-copy">
                     <span class="dess-brand-name">DESS</span>
-                    <span class="dess-brand-sub"><fmt:message key="shell.brandSub"/></span>
                 </span>
             </a>
             <button type="button" class="dess-sidebar-close" data-nav-close
