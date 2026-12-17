@@ -5,7 +5,7 @@
 <section class="panel" aria-labelledby="members-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="members-title">Group members</h2>
+            <h2 class="section-title" id="members-title"><fmt:message key="academic.groupMembers"/></h2>
             <p class="panel-note"><c:out value="${page.memberCountLabel}"/></p>
         </div>
     </div>
@@ -16,15 +16,15 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Group members">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.groupMembers'/>">
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col">Student id</th>
-                        <th scope="col">Enrolled at (UTC)</th>
-                        <th scope="col">Left at (UTC)</th>
-                        <th scope="col">Status</th>
-                        <th scope="col">Actions</th>
+                        <th scope="col"><fmt:message key="academic.studentId"/></th>
+                        <th scope="col"><fmt:message key="academic.enrolledAtUtc"/></th>
+                        <th scope="col"><fmt:message key="academic.leftAtUtc"/></th>
+                        <th scope="col"><fmt:message key="academic.status"/></th>
+                        <th scope="col"><fmt:message key="academic.actions"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -51,7 +51,7 @@
                                         <input type="hidden" name="enrollmentId" value="<c:out value='${member.enrollmentId}'/>">
                                         <input type="hidden" name="groupId" value="<c:out value='${page.groupId}'/>">
                                         <input type="hidden" name="periodId" value="<c:out value='${page.periodId}'/>">
-                                        <button class="btn btn-danger btn-sm" type="submit">Leave</button>
+                                        <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="academic.leaveGroup"/></button>
                                     </form>
                                 </c:if>
                             </td>
@@ -64,7 +64,7 @@
     </c:choose>
 
     <c:if test="${page.canWrite}">
-        <h3 class="form-section-title">Enroll a student</h3>
+        <h3 class="form-section-title"><fmt:message key="academic.enrollStudentTitle"/></h3>
         <c:if test="${not empty page.enrollErrors.form}">
             <div class="flash error" role="alert"><c:out value="${page.enrollErrors.form}"/></div>
         </c:if>
@@ -75,17 +75,25 @@
             <input type="hidden" name="action" value="enroll">
             <input type="hidden" name="groupId" value="<c:out value='${page.groupId}'/>">
             <input type="hidden" name="periodId" value="<c:out value='${page.periodId}'/>">
-            <div class="field">
-                <label for="studentId">Student id *</label>
-                <input id="studentId" name="studentId" type="number" required value="<c:out value='${page.enrollForm.studentId}'/>">
+            <div class="field grow">
+                <label for="studentId"><fmt:message key="academic.student"/> *</label>
+                <select id="studentId" name="studentId" required
+                        <c:if test="${not empty page.enrollErrors.studentId}">aria-invalid="true" aria-describedby="studentId-error"</c:if>>
+                    <c:forEach var="option" items="${page.students}">
+                        <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
+                    </c:forEach>
+                </select>
+                <c:if test="${not empty page.enrollErrors.studentId}">
+                    <p class="field-error" id="studentId-error"><c:out value="${page.enrollErrors.studentId}"/></p>
+                </c:if>
             </div>
             <div class="form-actions compact">
-                <button class="btn" type="submit">Enroll</button>
+                <button class="btn" type="submit"><fmt:message key="academic.enrollStudentAction"/></button>
             </div>
         </form>
     </c:if>
 
-    <p class="hint"><a href="${ctx}/app/academic/groups">Back to groups</a></p>
+    <p class="hint"><a href="${ctx}/app/academic/groups"><fmt:message key="academic.backToGroups"/></a></p>
 </section>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

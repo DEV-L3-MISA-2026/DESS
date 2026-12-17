@@ -13,6 +13,8 @@ public final class GroupsView implements PageView
 {
     private final PageChrome chrome;
     private final List<GroupRow> groups;
+    private final List<Option> owningUnits;
+    private final List<Option> periods;
     private final boolean canWrite;
     private final Map<String, String> groupForm;
     private final Map<String, String> groupErrors;
@@ -23,7 +25,10 @@ public final class GroupsView implements PageView
     private final String groupCountLabel;
     private final EmptyState groupsEmpty;
 
-    public GroupsView(List<GroupRow> groups, boolean canWrite,
+    public GroupsView(List<GroupRow> groups,
+                      List<Option> owningUnits,
+                      List<Option> periods,
+                      boolean canWrite,
                       Map<String, String> groupForm, Map<String, String> groupErrors,
                       Map<String, String> enrollForm, Map<String, String> enrollErrors,
                       Map<String, String> leaveForm, Map<String, String> leaveErrors)
@@ -37,6 +42,8 @@ public final class GroupsView implements PageView
                 .writable(canWrite)
                 .build();
         this.groups = List.copyOf(groups);
+        this.owningUnits = List.copyOf(owningUnits);
+        this.periods = List.copyOf(periods);
         this.canWrite = canWrite;
         this.groupForm = Map.copyOf(groupForm);
         this.groupErrors = Map.copyOf(groupErrors);
@@ -59,6 +66,16 @@ public final class GroupsView implements PageView
     public List<GroupRow> getGroups()
     {
         return groups;
+    }
+
+    public List<Option> getOwningUnits()
+    {
+        return owningUnits;
+    }
+
+    public List<Option> getPeriods()
+    {
+        return periods;
     }
 
     public boolean isCanWrite()

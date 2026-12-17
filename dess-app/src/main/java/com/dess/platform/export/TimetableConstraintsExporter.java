@@ -9,7 +9,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-import jakarta.enterprise.context.ApplicationScoped;
+import jakarta.enterprise.context.Dependent;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
@@ -39,7 +39,7 @@ import com.dess.scheduling.domain.Room;
  * <p>Only active resources are exported. Inactive rooms, teachers and groups
  * cannot be scheduled, so they would add noise for a solver.</p>
  */
-@ApplicationScoped
+@Dependent
 @Transactional
 public class TimetableConstraintsExporter
 {
@@ -56,10 +56,10 @@ public class TimetableConstraintsExporter
     private final AvailabilityService availability;
     private final Clock clock;
 
-    /** No-arg constructor required by CDI for client proxies. */
-    protected TimetableConstraintsExporter()
+
+    public TimetableConstraintsExporter()
     {
-        this(null, null, null, null, null, null);
+        this(null, null, null, null, null, Clock.systemUTC());
     }
 
     @Inject
