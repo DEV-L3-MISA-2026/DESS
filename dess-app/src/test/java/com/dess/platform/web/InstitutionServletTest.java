@@ -61,7 +61,7 @@ class InstitutionServletTest
         InstitutionView view = (InstitutionView) attributes.get("page");
         assertTrue(view.isReady());
         assertFalse(view.isWritable());
-        assertEquals(11, view.getTree().size());
+        assertEquals(11, view.getGraph().getNodes().size());
         assertEquals("faculte-droit", view.getUnit().id());
         assertEquals("", view.getChrome().headerActionLabel());
     }
@@ -87,13 +87,13 @@ class InstitutionServletTest
     {
         Response response = new Response();
         Map<String, String> form = Map.of("action", "addUnit", "parentId", "univ-x", "typeCode", "FACULTE",
-                                          "name", "Faculty of Arts", "code", "ARTS", "attr_FACULTE_doyen", "Rabe");
+                                          "name", "Faculty of Arts", "attr_FACULTE_doyen", "Rabe");
 
         servlet.doPost(request(admin(), form, new HashMap<>()), response.proxy());
 
         assertTrue(response.redirect.startsWith("/dess/app/institution?unit="), response.redirect);
-        assertEquals("univ-x", module.hierarchyService().getByCode("ARTS").orElseThrow().parentId());
-        assertEquals("Rabe", module.hierarchyService().getByCode("ARTS").orElseThrow()
+        assertEquals("univ-x", module.hierarchyService().getByCode("FACULTY_OF_ARTS").orElseThrow().parentId());
+        assertEquals("Rabe", module.hierarchyService().getByCode("FACULTY_OF_ARTS").orElseThrow()
                                    .value("doyen").orElseThrow().value());
     }
 
@@ -103,7 +103,7 @@ class InstitutionServletTest
         Map<String, Object> attributes = new HashMap<>();
         Response response = new Response();
         Map<String, String> form = Map.of("action", "addUnit", "parentId", "univ-x", "typeCode", "FACULTE",
-                                          "name", "Faculty of Arts", "code", "ARTS");
+                                          "name", "Faculty of Arts");
 
         servlet.doPost(request(admin(), form, attributes), response.proxy());
 
@@ -112,7 +112,7 @@ class InstitutionServletTest
         assertEquals(Messages.get("error.institutionInvalid"), view.getError());
         assertEquals("Faculty of Arts", view.getForm().get("name"));
         assertEquals("univ-x", view.getAdd().parentId());
-        assertTrue(module.hierarchyService().getByCode("ARTS").isEmpty());
+        assertTrue(module.hierarchyService().getByCode("FACULTY_OF_ARTS").isEmpty());
     }
 
     @Test
@@ -145,6 +145,45 @@ class InstitutionServletTest
         InstitutionView view = (InstitutionView) attributes.get("page");
         assertFalse(view.isReady());
         assertTrue(view.isWritable());
+    }
+
+    @Test
+    void aNameWithoutLetterIsRefusedAndNothingIsAdded() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        Response response = new Response();
+        Map<String, String> form = Map.of("action", "addUnit", "parentId", "univ-x", "typeCode", "FACULTE",
+                                          "name", "-2", "attr_FACULTE_doyen", "Rabe");
+
+        servlet.doPost(request(admin(), form, attributes), response.proxy());
+
+        InstitutionView view = (InstitutionView) attributes.get("page");
+        assertEquals(400, response.status);
+        assertTrue(view.getError() != null && !view.getError().isEmpty());
+        assertEquals(2, module.hierarchyService().getChildren("univ-x").size());
+    }
+
+    @Test
+    void theOnlyPossibleChildTypeIsNamedOnTheAddButton() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+
+        servlet.doGet(request(admin(), Map.of(), attributes), new Response().proxy());
+
+        InstitutionView view = (InstitutionView) attributes.get("page");
+        assertTrue(view.getGraph().getNodes().stream().anyMatch(node -> "+ Faculty".equals(node.addText())));
+    }
+
+    @Test
+    void aRootUnitCanOnlyUseATopLevelType() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+
+        servlet.doGet(request(admin(), Map.of("add", "root"), attributes), new Response().proxy());
+
+        InstitutionView view = (InstitutionView) attributes.get("page");
+        assertEquals(java.util.List.of("UNIVERSITE"),
+                     view.getAdd().types().stream().map(option -> option.getValue()).toList());
     }
 
     private static HttpServletRequest request(SessionUser user, Map<String, String> params,

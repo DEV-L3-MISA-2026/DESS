@@ -65,7 +65,7 @@ class UnitTypeRulesTest
         ValidationException e = assertThrows(ValidationException.class,
                                              () -> InstitutionValidator.validateOrThrow(config));
 
-        assertEquals(List.of("Type 'FACULTY': label required"), e.getViolations());
+        assertEquals(List.of("Type 'FACULTY': the name must contain a letter and no special character"), e.getViolations());
     }
 
     @Test
@@ -73,7 +73,7 @@ class UnitTypeRulesTest
     {
         InstitutionConfig config = withTypes(UnitTypeDefinition.of("FACULTY", null));
 
-        assertTrue(InstitutionValidator.validate(config).contains("Type 'FACULTY': label required"));
+        assertTrue(InstitutionValidator.validate(config).contains("Type 'FACULTY': the name must contain a letter and no special character"));
     }
 
     @Test
@@ -86,6 +86,6 @@ class UnitTypeRulesTest
 
         assertEquals(2, errors.size(), errors.toString());
         assertTrue(errors.contains("Type 'FACULTY': duplicate type key"));
-        assertTrue(errors.contains("Type 'FACULTY': label required"));
+        assertTrue(errors.contains("Type 'FACULTY': the name must contain a letter and no special character"));
     }
 }

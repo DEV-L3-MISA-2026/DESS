@@ -6,7 +6,9 @@ import com.dess.institution.domain.AttributeType;
 import com.dess.institution.domain.AttributeValue;
 import com.dess.institution.domain.InstitutionConfig;
 import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.institution.domain.Texts;
 import com.dess.institution.domain.UnitTypeDefinition;
+import com.dess.shared.i18n.Messages;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -34,8 +36,6 @@ public final class SetupDraft
 
     /** Same pattern as the {@code Key} type of the schema. */
     static final Pattern KEY = Pattern.compile("[A-Za-z][A-Za-z0-9_]*");
-
-    private static final String CODE_HELP = "Use letters, digits, _, . or -, starting with a letter or digit.";
 
     private final InstitutionConfig base;
     private final String id;
@@ -103,14 +103,14 @@ public final class SetupDraft
     {
         Map<String, String> errors = new LinkedHashMap<>();
 
-        if (newName == null || newName.isBlank())
+        if (!Texts.isName(newName))
         {
-            errors.put("setup-name", "Enter the institution name.");
+            errors.put("setup-name", Messages.get("setup.error.name"));
         }
 
         if (newCode == null || !CODE.matcher(newCode).matches())
         {
-            errors.put("setup-code", CODE_HELP);
+            errors.put("setup-code", Messages.get("setup.error.code"));
         }
 
         if (errors.isEmpty())
@@ -121,6 +121,38 @@ public final class SetupDraft
         }
 
         return errors;
+    }
+
+    /**
+     * Sets the institution details. The code is derived from the name the first time and then kept,
+     * so a later rename does not change the identifier stored in the XML file.
+     *
+     * @param newName        institution name
+     * @param newDescription optional description
+     * @return field errors keyed by field id; empty when the details are accepted
+     */
+    public Map<String, String> setInfo(String newName, String newDescription)
+    {
+        return setInfo(code == null ? Codes.code(newName, List.of()) : code, newName, newDescription);
+    }
+
+    /**
+     * Removes every type and relation, for example to stop using a template. Refused while units
+     * exist, because they need their types.
+     *
+     * @return form errors; empty when the structure was cleared
+     */
+    public Map<String, String> clearStructure()
+    {
+        if (base != null && !base.units().isEmpty())
+        {
+            return Map.of("form", Messages.get("setup.error.clearWithUnits"));
+        }
+
+        types.clear();
+        pairs.clear();
+
+        return Map.of();
     }
 
     /**
@@ -147,18 +179,18 @@ public final class SetupDraft
     {
         Map<String, String> errors = new LinkedHashMap<>();
 
-        if (typeLabel == null || typeLabel.isBlank())
+        if (!Texts.isName(typeLabel))
         {
-            errors.put("type-label", "Enter a name.");
+            errors.put("type-label", Messages.get("setup.error.typeName"));
         }
 
         if (typeCode == null || !CODE.matcher(typeCode).matches())
         {
-            errors.put("type-code", CODE_HELP);
+            errors.put("type-code", Messages.get("setup.error.code"));
         }
         else if (findType(typeCode) != null)
         {
-            errors.put("type-code", "The code '" + typeCode + "' is already used.");
+            errors.put("type-code", Messages.get("setup.error.codeTaken", typeCode));
         }
 
         if (errors.isEmpty())
@@ -198,29 +230,29 @@ public final class SetupDraft
 
         if (type == null)
         {
-            errors.put("form", "This unit type no longer exists.");
+            errors.put("form", Messages.get("setup.error.typeGone"));
             return errors;
         }
 
-        if (label == null || label.isBlank())
+        if (!Texts.isName(label))
         {
-            errors.put("attr-label", "Enter a name.");
+            errors.put("attr-label", Messages.get("setup.error.attrName"));
         }
 
         if (key == null || !KEY.matcher(key).matches())
         {
-            errors.put("attr-key", "Use letters, digits or _, starting with a letter.");
+            errors.put("attr-key", Messages.get("setup.error.attrKey"));
         }
         else if (type.attributes().stream().anyMatch(a -> a.key().equalsIgnoreCase(key)))
         {
-            errors.put("attr-key", "The key '" + key + "' is already used by this type.");
+            errors.put("attr-key", Messages.get("setup.error.attrKeyTaken", key));
         }
 
         AttributeType attributeType = attributeType(dataType);
 
         if (attributeType == null)
         {
-            errors.put("attr-type", "Choose a value type.");
+            errors.put("attr-type", Messages.get("setup.error.attrType"));
         }
 
         if (errors.isEmpty())
@@ -231,6 +263,23 @@ public final class SetupDraft
         }
 
         return errors;
+    }
+
+    /**
+     * Adds a text attribute with a key derived from its name.
+     *
+     * @param typeCode type key
+     * @param label    attribute name
+     * @param required {@code true} when every unit of the type must have a value
+     * @return field errors keyed by field id; empty when the attribute was added
+     */
+    public Map<String, String> addAttribute(String typeCode, String label, boolean required)
+    {
+        UnitTypeDefinition type = exactType(typeCode);
+        String key = Codes.key(label, type == null ? List.of()
+            : type.attributes().stream().map(AttributeDefinition::key).toList());
+
+        return addAttribute(typeCode, key, label, AttributeType.TEXT.name(), required);
     }
 
     /**
@@ -250,6 +299,125 @@ public final class SetupDraft
                                                 .filter(attribute -> !attribute.key().equals(key))
                                                 .toList()));
         }
+    }
+
+    /**
+     * Adds a unit type placed directly under another one. The relation is created at the same time.
+     *
+     * @param parentCode parent type key, or {@code null} for a type without parent
+     * @param typeCode   new type key
+     * @param typeLabel  new type name
+     * @return field errors keyed by field id; empty when the type was added
+     */
+    public Map<String, String> addChildType(String parentCode, String typeCode, String typeLabel)
+    {
+        if (parentCode != null && exactType(parentCode) == null)
+        {
+            return Map.of("form", Messages.get("setup.error.typeGone"));
+        }
+
+        Map<String, String> errors = addType(typeCode, typeLabel);
+
+        if (errors.isEmpty() && parentCode != null)
+        {
+            pairs.add(new AllowedParentChildPair(parentCode, typeCode));
+        }
+
+        return errors;
+    }
+
+    /**
+     * Adds a unit type with a code derived from its name, placed under another type.
+     *
+     * @param parentCode parent type key, or {@code null} for a type without parent
+     * @param typeLabel  new type name
+     * @return field errors keyed by field id; empty when the type was added
+     */
+    public Map<String, String> addChildType(String parentCode, String typeLabel)
+    {
+        String typeCode = Codes.code(typeLabel, types.stream().map(UnitTypeDefinition::code).toList());
+
+        return addChildType(parentCode, typeCode, typeLabel);
+    }
+
+    /**
+     * Returns the code of the type added last.
+     *
+     * @return a type code, or {@code null} when there is no type
+     */
+    public String lastTypeCode()
+    {
+        return types.isEmpty() ? null : types.get(types.size() - 1).code();
+    }
+
+    /**
+     * Renames a unit type.
+     *
+     * @param typeCode  type key
+     * @param typeLabel new name
+     * @return field errors keyed by field id; empty when the type was renamed
+     */
+    public Map<String, String> renameType(String typeCode, String typeLabel)
+    {
+        UnitTypeDefinition type = exactType(typeCode);
+
+        if (type == null)
+        {
+            return Map.of("form", Messages.get("setup.error.typeGone"));
+        }
+
+        if (!Texts.isName(typeLabel))
+        {
+            return Map.of("type-label", Messages.get("setup.error.typeName"));
+        }
+
+        replaceType(type.withLabelAndDescription(typeLabel.strip(), type.description()));
+
+        return Map.of();
+    }
+
+    /**
+     * Replaces the types that one type can contain directly.
+     *
+     * @param parentCode parent type key
+     * @param childCodes child type keys; unknown keys and the type itself are ignored
+     * @return form errors; empty when the relations were replaced
+     */
+    public Map<String, String> setChildren(String parentCode, List<String> childCodes)
+    {
+        if (exactType(parentCode) == null)
+        {
+            return Map.of("form", Messages.get("setup.error.typeGone"));
+        }
+
+        List<String> values = new ArrayList<>();
+
+        for (AllowedParentChildPair pair : pairs)
+        {
+            if (!pair.parent().equals(parentCode))
+            {
+                values.add(pair.parent() + ">" + pair.child());
+            }
+        }
+
+        for (String child : childCodes == null ? List.<String>of() : childCodes)
+        {
+            values.add(parentCode + ">" + child);
+        }
+
+        return setPairs(values);
+    }
+
+    /**
+     * Returns the types that may contain a type directly.
+     *
+     * @param typeCode type key
+     * @return parent type keys, in relation order
+     */
+    public List<String> parentsOf(String typeCode)
+    {
+        return pairs.stream().filter(pair -> pair.child().equals(typeCode))
+                    .map(AllowedParentChildPair::parent).toList();
     }
 
     /**
@@ -287,8 +455,7 @@ public final class SetupDraft
         {
             if (next.contains(new AllowedParentChildPair(pair.child(), pair.parent())))
             {
-                return Map.of("form", label(pair.parent()) + " and " + label(pair.child())
-                                      + " cannot contain each other. Keep one direction only.");
+                return Map.of("form", Messages.get("setup.error.reverse", label(pair.parent()), label(pair.child())));
             }
         }
 
@@ -362,6 +529,16 @@ public final class SetupDraft
     public Set<AllowedParentChildPair> getPairs()
     {
         return Set.copyOf(pairs);
+    }
+
+    /**
+     * Returns the allowed relations in the order they were added.
+     *
+     * @return the relations
+     */
+    public List<AllowedParentChildPair> getPairList()
+    {
+        return List.copyOf(pairs);
     }
 
     /**

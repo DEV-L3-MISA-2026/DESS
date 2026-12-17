@@ -17,8 +17,9 @@ produces.
 | Schema | `dess-app/src/main/resources/institution.xsd` |
 | Backup | the previous file is kept as `institution.xml.bak` |
 
-On first launch, the setup pages (`/app/institution/setup`) write the file for you in three
-steps: institution, unit types with their attributes, and relations. **Edit structure** opens the
+On first launch, the setup pages (`/app/institution/setup`) write the file for you in two
+steps: the institution, then the structure, drawn as a graph of unit types with their relations
+and attributes. **Edit structure** opens the
 same pages later. To start from a file you wrote, use **Or import an XML file** on the first setup
 step. The file is checked first and nothing is saved if it has a problem. To import a file over an
 existing institution, reset the institution first.
@@ -62,7 +63,8 @@ types: every type comes from this file.
 
 - A type key (`code`) must be unique, **without regard to case**. `FACULTY` and `Faculty` cannot
   both exist.
-- `label` is required. It is the name shown in the editor.
+- `label` is required. It is the name shown in the editor. Like every name in the file, it needs at
+  least one letter and may only use letters, digits, spaces and `' - _ . , ( ) & /`.
 
 ### Custom attributes
 

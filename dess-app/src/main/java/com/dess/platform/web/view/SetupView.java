@@ -1,27 +1,32 @@
 package com.dess.platform.web.view;
 
 import com.dess.institution.domain.AllowedParentChildPair;
-import com.dess.institution.domain.AttributeDefinition;
 import com.dess.institution.domain.AttributeType;
 import com.dess.institution.domain.InstitutionConfig;
 import com.dess.institution.domain.UnitTypeDefinition;
+import com.dess.shared.i18n.Messages;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * @brief Page model of the institution setup pages.
  *
- * <p>Three steps: details, unit types (with their attributes) and relations. The same page
- * creates the institution on first launch and edits its structure later.</p>
+ * <p>Two steps: the institution details, then the structure. The structure is a graph of unit
+ * types: each edge is an allowed relation. A "+" on a type creates a child type and its relation
+ * at once. Selecting a type opens a panel with its name, attributes and the types it can contain.
+ * The same pages create the institution on first launch and edit its structure later.</p>
  */
 public final class SetupView implements PageView
 {
-    /** Step labels, in order. */
-    public static final List<String> STEP_LABELS = List.of("Institution", "Unit types", "Relations");
+    /** Number of steps. */
+    public static final int STEPS = 2;
+
+    private static final String PATH = "/app/institution/setup";
 
     /**
      * @brief One entry of the step list.
@@ -31,19 +36,6 @@ public final class SetupView implements PageView
      * @param current {@code true} for the step being shown
      */
     public record Step(int number, String label, boolean current)
-    {
-    }
-
-    /**
-     * @brief One unit type in the types step.
-     *
-     * @param code       type key
-     * @param label      display label
-     * @param attributes attribute names, comma separated, or an empty string
-     * @param usedBy     number of existing units of this type
-     * @param selected   {@code true} when its attributes are shown
-     */
-    public record TypeRow(String code, String label, String attributes, long usedBy, boolean selected)
     {
     }
 
@@ -60,38 +52,30 @@ public final class SetupView implements PageView
     }
 
     /**
-     * @brief One cell of the relation matrix.
+     * @brief One type that the selected type may contain.
      *
-     * @param value      form value {@code PARENT>CHILD}
-     * @param childLabel label of the child type
-     * @param checked    {@code true} when the relation is allowed
-     * @param self       {@code true} on the diagonal, where a relation is never allowed
-     * @param reverse    {@code true} when the opposite relation is allowed, so this one is not possible
-     * @param inUse      {@code true} when existing units rely on the relation, so it cannot be removed
+     * @param code    type key
+     * @param label   type name
+     * @param checked {@code true} when the relation is allowed
+     * @param locked  {@code true} when the box cannot change: units use the relation, or the opposite
+     *                relation exists
+     * @param reason  why the box is locked, or an empty string
      */
-    public record Cell(String value, String childLabel, boolean checked, boolean self, boolean reverse,
-                       boolean inUse)
+    public record ChildOption(String code, String label, boolean checked, boolean locked, String reason)
     {
-        /**
-         * Returns the form value of the opposite cell, used to update the matrix in the browser.
-         *
-         * @return {@code CHILD>PARENT}
-         */
-        public String reverseValue()
-        {
-            int separator = value.indexOf('>');
-
-            return value.substring(separator + 1) + ">" + value.substring(0, separator);
-        }
     }
 
     /**
-     * @brief One row of the relation matrix.
+     * @brief The selected type.
      *
-     * @param parentLabel parent type label
-     * @param cells       one cell per child type, in type order
+     * @param code       type key
+     * @param label      type name
+     * @param usedBy     number of units of this type
+     * @param attributes its attributes
+     * @param children   the other types, with the relation state
      */
-    public record MatrixRow(String parentLabel, List<Cell> cells)
+    public record TypePanel(String code, String label, long usedBy, List<AttributeRow> attributes,
+                            List<ChildOption> children)
     {
     }
 
@@ -102,12 +86,12 @@ public final class SetupView implements PageView
     private final String name;
     private final String description;
     private final List<Step> steps;
-    private final List<TypeRow> types;
-    private final String selectedType;
-    private final String selectedTypeLabel;
-    private final List<AttributeRow> attributes;
-    private final List<Option> valueTypes;
-    private final List<MatrixRow> matrix;
+    private final int typeCount;
+    private final Graph graph;
+    private final TypePanel type;
+    private final String addParent;
+    private final String addParentLabel;
+    private final boolean showTemplates;
     private final List<Option> templates;
     private final Map<String, String> form;
     private final Map<String, String> errors;
@@ -116,28 +100,31 @@ public final class SetupView implements PageView
     /**
      * Builds the page model.
      *
-     * @param step         step to show, from 1 to 3
+     * @param contextPath  application context path, used in graph links
+     * @param step         step to show, 1 or 2
      * @param editing      {@code true} when the institution already exists
      * @param code         institution code in the draft
      * @param name         institution name in the draft
      * @param description  institution description in the draft
-     * @param typeList     unit types in the draft
-     * @param pairs        allowed relations in the draft
+     * @param types        unit types in the draft
+     * @param pairs        allowed relations in the draft, in order
      * @param base         current configuration, or {@code null} for a first setup
-     * @param selectedType code of the type whose attributes are shown, or {@code null}
+     * @param selectedType code of the selected type, or {@code null}
+     * @param addParent    {@code "root"} or a type code to show the new type form, or {@code null}
      * @param templates    template options
      * @param form         submitted values to show again
      * @param errors       field errors keyed by field id, plus {@code form} for a form-level message
      * @param problems     rule problems that stopped the last save or import
      */
-    public SetupView(int step, boolean editing, String code, String name, String description,
-                     List<UnitTypeDefinition> typeList, Set<AllowedParentChildPair> pairs,
-                     InstitutionConfig base, String selectedType, List<Option> templates,
-                     Map<String, String> form, Map<String, String> errors, List<String> problems)
+    public SetupView(String contextPath, int step, boolean editing, String code, String name, String description,
+                     List<UnitTypeDefinition> types, List<AllowedParentChildPair> pairs, InstitutionConfig base,
+                     String selectedType, String addParent, List<Option> templates, Map<String, String> form,
+                     Map<String, String> errors, List<String> problems)
     {
-        this.chrome = PageChrome.builder(editing ? "Edit structure" : "Set up the institution",
-                                         "Institution", "institution", "/WEB-INF/views/institution/setup.jsp")
-                                .breadcrumb("Institution", "/app/institution")
+        this.chrome = PageChrome.builder(Messages.get(editing ? "setup.title.edit" : "setup.title.create"),
+                                         Messages.get("setup.context"), "institution",
+                                         "/WEB-INF/views/institution/setup.jsp")
+                                .breadcrumb(Messages.get("institution.page.title"), "/app/institution")
                                 .writable(true)
                                 .build();
         this.step = step;
@@ -149,71 +136,79 @@ public final class SetupView implements PageView
         this.form = Map.copyOf(form);
         this.errors = Map.copyOf(errors);
         this.problems = List.copyOf(problems);
+        this.typeCount = types.size();
+        this.showTemplates = base == null || base.units().isEmpty();
+        this.steps = List.of(new Step(1, Messages.get("setup.step.institution"), step == 1),
+                             new Step(2, Messages.get("setup.step.structure"), step == 2));
 
-        List<Step> stepList = new ArrayList<>();
+        UnitTypeDefinition selected = types.stream().filter(t -> t.code().equals(selectedType)).findFirst()
+                                           .orElse(null);
+        UnitTypeDefinition parent = types.stream().filter(t -> t.code().equals(addParent)).findFirst()
+                                         .orElse(null);
+        this.addParent = "root".equals(addParent) || parent != null ? addParent : null;
+        this.addParentLabel = parent == null ? "" : parent.label();
+        this.graph = graph(contextPath, types, pairs, base, selectedType);
+        this.type = selected == null || this.addParent != null ? null : panel(selected, types, pairs, base);
 
-        for (int index = 0; index < STEP_LABELS.size(); index++)
-        {
-            stepList.add(new Step(index + 1, STEP_LABELS.get(index), index + 1 == step));
-        }
-
-        this.steps = List.copyOf(stepList);
-
-        List<TypeRow> typeRows = new ArrayList<>();
-        List<MatrixRow> rows = new ArrayList<>();
-        UnitTypeDefinition selected = null;
-
-        for (UnitTypeDefinition type : typeList)
-        {
-            long usedBy = base == null ? 0
-                : base.units().stream().filter(unit -> unit.typeCode().equals(type.code())).count();
-            boolean isSelected = type.code().equals(selectedType);
-            String attributeNames = String.join(", ", type.attributes().stream()
-                                                          .map(AttributeDefinition::label).toList());
-            typeRows.add(new TypeRow(type.code(), type.label(), attributeNames, usedBy, isSelected));
-
-            if (isSelected)
-            {
-                selected = type;
-            }
-
-            List<Cell> cells = new ArrayList<>();
-
-            for (UnitTypeDefinition child : typeList)
-            {
-                AllowedParentChildPair pair = new AllowedParentChildPair(type.code(), child.code());
-                AllowedParentChildPair opposite = new AllowedParentChildPair(child.code(), type.code());
-                cells.add(new Cell(type.code() + ">" + child.code(), child.label(), pairs.contains(pair),
-                                   type.code().equals(child.code()), pairs.contains(opposite),
-                                   inUse(base, pair)));
-            }
-
-            rows.add(new MatrixRow(type.label(), List.copyOf(cells)));
-        }
-
-        this.types = List.copyOf(typeRows);
-        this.matrix = List.copyOf(rows);
-        this.selectedType = selected == null ? null : selected.code();
-        this.selectedTypeLabel = selected == null ? null : selected.label();
-        this.attributes = selected == null
-            ? List.of()
-            : selected.attributes().stream()
-                      .map(a -> new AttributeRow(a.key(), a.label(), lower(a.type()), a.required()))
-                      .toList();
-
-        List<Option> options = new ArrayList<>();
-
-        for (AttributeType type : AttributeType.values())
-        {
-            options.add(Option.of(type.name(), lower(type), type.name().equals(form.get("attrType"))));
-        }
-
-        this.valueTypes = List.copyOf(options);
     }
 
-    private static String lower(AttributeType type)
+    private static Graph graph(String contextPath, List<UnitTypeDefinition> types, List<AllowedParentChildPair> pairs,
+                               InstitutionConfig base, String selectedType)
     {
-        return type.name().toLowerCase(Locale.ROOT);
+        List<Graph.Item> items = new ArrayList<>();
+
+        for (UnitTypeDefinition type : types)
+        {
+            List<String> parents = pairs.stream().filter(pair -> pair.child().equals(type.code()))
+                                        .map(AllowedParentChildPair::parent).toList();
+            String encoded = encode(type.code());
+            // The code identifies the type in the XML file; each line shows an attribute and its key.
+            String sub = type.code();
+            List<String> lines = type.attributes().stream()
+                                     .map(attribute -> attribute.label() + " · " + attribute.key()
+                                                       + (attribute.required() ? " *" : ""))
+                                     .toList();
+            items.add(new Graph.Item(type.code(), parents.isEmpty() ? null : parents.get(0),
+                                     parents.size() > 1 ? parents.subList(1, parents.size()) : List.of(),
+                                     type.label(), sub,
+                                     contextPath + PATH + "?step=2&type=" + encoded + "#panel",
+                                     contextPath + PATH + "?step=2&add=" + encoded + "#panel",
+                                     Messages.get("setup.addChildType", type.label()),
+                                     Messages.get("setup.addChildShort"),
+                                     type.code().equals(selectedType), lines));
+        }
+
+        return Graph.layout(items);
+    }
+
+    private static TypePanel panel(UnitTypeDefinition type, List<UnitTypeDefinition> types,
+                                   List<AllowedParentChildPair> pairs, InstitutionConfig base)
+    {
+        long usedBy = base == null ? 0
+            : base.units().stream().filter(unit -> unit.typeCode().equals(type.code())).count();
+        List<AttributeRow> attributes = type.attributes().stream()
+                                            .map(a -> new AttributeRow(a.key(), a.label(), lower(a.type()),
+                                                                       a.required()))
+                                            .toList();
+        List<ChildOption> children = new ArrayList<>();
+
+        for (UnitTypeDefinition child : types)
+        {
+            if (child.code().equals(type.code()))
+            {
+                continue;
+            }
+
+            AllowedParentChildPair pair = new AllowedParentChildPair(type.code(), child.code());
+            boolean checked = pairs.contains(pair);
+            boolean reverse = pairs.contains(new AllowedParentChildPair(child.code(), type.code()));
+            boolean inUse = checked && inUse(base, pair);
+            String reason = inUse ? Messages.get("setup.relationInUse")
+                : reverse ? Messages.get("setup.relationReverse", child.label(), type.label()) : "";
+            children.add(new ChildOption(child.code(), child.label(), checked, inUse || reverse, reason));
+        }
+
+        return new TypePanel(type.code(), type.label(), usedBy, attributes, List.copyOf(children));
     }
 
     private static boolean inUse(InstitutionConfig base, AllowedParentChildPair pair)
@@ -226,6 +221,16 @@ public final class SetupView implements PageView
         return base.units().stream().anyMatch(unit -> unit.typeCode().equals(pair.child())
             && unit.parentId() != null
             && base.findUnit(unit.parentId()).map(parent -> parent.typeCode().equals(pair.parent())).orElse(false));
+    }
+
+    private static String lower(AttributeType type)
+    {
+        return type.name().toLowerCase(Locale.ROOT);
+    }
+
+    private static String encode(String value)
+    {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     @Override
@@ -264,34 +269,34 @@ public final class SetupView implements PageView
         return steps;
     }
 
-    public List<TypeRow> getTypes()
+    public int getTypeCount()
     {
-        return types;
+        return typeCount;
     }
 
-    public String getSelectedType()
+    public Graph getGraph()
     {
-        return selectedType;
+        return graph;
     }
 
-    public String getSelectedTypeLabel()
+    public TypePanel getType()
     {
-        return selectedTypeLabel;
+        return type;
     }
 
-    public List<AttributeRow> getAttributes()
+    public String getAddParent()
     {
-        return attributes;
+        return addParent;
     }
 
-    public List<Option> getValueTypes()
+    public String getAddParentLabel()
     {
-        return valueTypes;
+        return addParentLabel;
     }
 
-    public List<MatrixRow> getMatrix()
+    public boolean isShowTemplates()
     {
-        return matrix;
+        return showTemplates;
     }
 
     public List<Option> getTemplates()
@@ -321,6 +326,6 @@ public final class SetupView implements PageView
      */
     public String getApplyLabel()
     {
-        return editing ? "Save" : "Create";
+        return Messages.get(editing ? "setup.save" : "setup.create");
     }
 }
