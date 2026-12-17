@@ -9,6 +9,7 @@ import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.flywaydb.core.Flyway;
@@ -147,7 +148,8 @@ class TeachingPathIntegrationTest
                 new JpaTeachingAssignmentRepository(entityManager);
 
         people = new PeopleServiceImpl(personRepository, studentRepository, teacherRepository);
-        periods = new PeriodServiceImpl(periodRepository);
+        periods = new PeriodServiceImpl(periodRepository,
+                () -> Optional.of("unit-1"));
         courses = new CourseServiceImpl(courseRepository);
         studentGroups = new StudentGroupRepository(entityManager);
         enrollments = new GroupEnrollmentServiceImpl(

@@ -37,6 +37,9 @@ public class PeriodEntity
     @Column(length = 100)
     private String label;
 
+    @Column(name = "owning_unit_id", length = 100)
+    private String owningUnitId;
+
     protected PeriodEntity()
     {
     }
@@ -54,11 +57,18 @@ public class PeriodEntity
     public PeriodEntity(String academicYear, int term, PeriodType periodType,
                         int periodCount, String label)
     {
+        this(academicYear, term, periodType, periodCount, label, null);
+    }
+
+    public PeriodEntity(String academicYear, int term, PeriodType periodType,
+                        int periodCount, String label, String owningUnitId)
+    {
         this.academicYear = academicYear;
         this.term = term;
         this.periodType = periodType;
         this.periodCount = periodCount;
         this.label = label;
+        this.owningUnitId = owningUnitId;
     }
 
     public Long getId()
@@ -89,5 +99,10 @@ public class PeriodEntity
     public String getLabel()
     {
         return label;
+    }
+
+    public String getOwningUnitId()
+    {
+        return owningUnitId;
     }
 }
