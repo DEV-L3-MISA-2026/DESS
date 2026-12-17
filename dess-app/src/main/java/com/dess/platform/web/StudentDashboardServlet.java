@@ -1,0 +1,559 @@
+package com.dess.platform.web;
+
+import java.io.IOException;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.ProgramEnrollmentService;
+import com.dess.academic.application.ProgramService;
+import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.application.TeachingSessionService;
+import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.AcademicProgram;
+import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.GroupEnrollment;
+import com.dess.academic.domain.ProgramEnrollment;
+import com.dess.academic.domain.ProgramVersion;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.domain.TeachingSession;
+import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.ExamSessionService;
+import com.dess.assessment.application.ResultService;
+import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.domain.Result;
+import com.dess.assessment.domain.ResultStatus;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.people.domain.StudentProfile;
+import com.dess.platform.web.view.Badge;
+import com.dess.platform.web.view.PeriodRow;
+import com.dess.platform.web.view.StudentAcademicView;
+import com.dess.platform.web.view.StudentCourseRow;
+import com.dess.platform.web.view.StudentDashboardView;
+import com.dess.platform.web.view.StudentExamRow;
+import com.dess.platform.web.view.StudentExamsView;
+import com.dess.platform.web.view.StudentGroupRow;
+import com.dess.platform.web.view.StudentMessageView;
+import com.dess.platform.web.view.StudentProgramRow;
+import com.dess.platform.web.view.StudentResultRow;
+import com.dess.platform.web.view.StudentResultsView;
+import com.dess.platform.web.view.StudentScheduleView;
+import com.dess.platform.web.view.StudentSessionRow;
+import com.dess.platform.web.view.Views;
+import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.Room;
+import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.SessionUser;
+import com.dess.shared.i18n.Messages;
+
+import jakarta.inject.Inject;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+/**
+ * Student space: dashboard, academic information, timetable, exams and results.
+ *
+ * <p>Every query is scoped to the student linked to the signed-in account by email.
+ * The request never carries a student identifier, so a student cannot read another
+ * student's data by changing a parameter. The security filter blocks the student role
+ * from the administrative routes, and this servlet checks the role again.</p>
+ */
+@WebServlet(urlPatterns = {"/app/student", "/app/student/*"})
+public class StudentDashboardServlet extends HttpServlet
+{
+    private static final int DASHBOARD_LIMIT = 5;
+
+    @Inject
+    private PeopleService peopleService;
+
+    @Inject
+    private GroupEnrollmentService groupEnrollmentService;
+
+    @Inject
+    private ProgramEnrollmentService programEnrollmentService;
+
+    @Inject
+    private StudentGroupService studentGroupService;
+
+    @Inject
+    private PeriodService periodService;
+
+    @Inject
+    private CourseOfferingService courseOfferingService;
+
+    @Inject
+    private CourseService courseService;
+
+    @Inject
+    private TeachingSessionService teachingSessionService;
+
+    @Inject
+    private ExamSessionService examSessionService;
+
+    @Inject
+    private AssessmentService assessmentService;
+
+    @Inject
+    private ResultService resultService;
+
+    @Inject
+    private RoomService roomService;
+
+    @Inject
+    private ProgramService programService;
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Web.exposeFlash(request);
+
+        SessionUser user = Web.currentUser(request);
+        if (user == null)
+        {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+
+        if (!user.hasRole(RoleCatalog.STUDENT))
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+
+        try
+        {
+            StudentIdentity identity = resolveStudent(user);
+            if (identity == null)
+            {
+                Views.render(request, response, new StudentMessageView(
+                        Messages.get("student.profileMissing.title"),
+                        Messages.get("student.profileMissing.message")));
+                return;
+            }
+
+            String section = section(request.getPathInfo());
+            if (section == null)
+            {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
+
+            switch (section)
+            {
+                case "dashboard" -> renderDashboard(request, response, identity);
+                case "academic" -> renderAcademic(request, response, identity);
+                case "schedule" -> renderSchedule(request, response, identity);
+                case "exams" -> renderExams(request, response, identity);
+                case "results" -> renderResults(request, response, identity);
+                default -> response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            }
+        }
+        catch (RuntimeException exception)
+        {
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            Views.render(request, response, new StudentMessageView(
+                    Messages.get("student.error.title"),
+                    Messages.get("student.error.message")));
+        }
+    }
+
+    private static String section(String pathInfo)
+    {
+        if (pathInfo == null || pathInfo.isEmpty() || "/".equals(pathInfo))
+        {
+            return "dashboard";
+        }
+
+        return switch (pathInfo)
+        {
+            case "/academic" -> "academic";
+            case "/schedule" -> "schedule";
+            case "/exams" -> "exams";
+            case "/results" -> "results";
+            default -> null;
+        };
+    }
+
+    private StudentIdentity resolveStudent(SessionUser user)
+    {
+        try
+        {
+            Optional<Person> person = peopleService.findByEmail(user.getUsername());
+            if (person.isEmpty() || !peopleService.studentExists(person.get().id()))
+            {
+                return null;
+            }
+
+            Person found = person.get();
+            String registration = peopleService.listStudents().stream()
+                    .filter(student -> student.personId() == found.id())
+                    .map(StudentProfile::registrationNumber)
+                    .findFirst()
+                    .orElse("");
+
+            return new StudentIdentity(found.id(),
+                    found.firstName() + " " + found.lastName(),
+                    found.email(), registration);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+    }
+
+    private void renderDashboard(HttpServletRequest request, HttpServletResponse response,
+                                 StudentIdentity identity) throws ServletException, IOException
+    {
+        StudentData data = loadData(identity);
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+
+        List<StudentSessionRow> upcomingSessions = data.teachingSessions().stream()
+                .filter(session -> !session.isCancelled())
+                .filter(session -> !session.startsAt().isBefore(now))
+                .sorted(Comparator.comparing(TeachingSession::startsAt)
+                        .thenComparing(TeachingSession::id))
+                .limit(DASHBOARD_LIMIT)
+                .map(session -> sessionRow(session, data))
+                .toList();
+
+        List<StudentExamRow> upcomingExams = data.exams().stream()
+                .filter(session -> !session.isCancelled())
+                .filter(session -> !session.startsAt().isBefore(now))
+                .sorted(Comparator.comparing(ExamSession::startsAt)
+                        .thenComparing(ExamSession::id))
+                .limit(DASHBOARD_LIMIT)
+                .map(session -> examRow(session, data))
+                .toList();
+
+        Views.render(request, response, new StudentDashboardView(
+                identity.name(), identity.registrationNumber(), identity.email(),
+                data.groupEnrollments().size(), data.teachingSessions().size(),
+                data.exams().size(), data.results().size(), upcomingSessions,
+                upcomingExams));
+    }
+
+    private void renderAcademic(HttpServletRequest request, HttpServletResponse response,
+                                StudentIdentity identity) throws ServletException, IOException
+    {
+        StudentData data = loadData(identity);
+
+        List<StudentProgramRow> programs = data.programEnrollments().stream()
+                .map(enrollment -> programRow(enrollment, data))
+                .toList();
+
+        List<StudentGroupRow> groups = data.groupEnrollments().stream()
+                .map(enrollment -> groupRow(enrollment, data))
+                .toList();
+
+        List<StudentCourseRow> courses = data.offerings().stream()
+                .map(offering -> courseRow(offering, data))
+                .sorted(Comparator.comparing(StudentCourseRow::getCode,
+                        String.CASE_INSENSITIVE_ORDER))
+                .toList();
+
+        Views.render(request, response, new StudentAcademicView(programs, groups, courses));
+    }
+
+    private void renderSchedule(HttpServletRequest request, HttpServletResponse response,
+                                StudentIdentity identity) throws ServletException, IOException
+    {
+        StudentData data = loadData(identity);
+        List<StudentSessionRow> sessions = data.teachingSessions().stream()
+                .sorted(Comparator.comparing(TeachingSession::startsAt)
+                        .thenComparing(TeachingSession::id))
+                .map(session -> sessionRow(session, data))
+                .toList();
+
+        Views.render(request, response, new StudentScheduleView(sessions));
+    }
+
+    private void renderExams(HttpServletRequest request, HttpServletResponse response,
+                             StudentIdentity identity) throws ServletException, IOException
+    {
+        StudentData data = loadData(identity);
+        List<StudentExamRow> exams = data.exams().stream()
+                .sorted(Comparator.comparing(ExamSession::startsAt)
+                        .thenComparing(ExamSession::id))
+                .map(session -> examRow(session, data))
+                .toList();
+
+        Views.render(request, response, new StudentExamsView(exams));
+    }
+
+    private void renderResults(HttpServletRequest request, HttpServletResponse response,
+                               StudentIdentity identity) throws ServletException, IOException
+    {
+        StudentData data = loadData(identity);
+        List<StudentResultRow> results = data.results().stream()
+                .sorted(Comparator.comparing(Result::updatedAt).reversed()
+                        .thenComparing(Result::id))
+                .map(result -> resultRow(result, data))
+                .toList();
+
+        Views.render(request, response, new StudentResultsView(results));
+    }
+
+    private StudentData loadData(StudentIdentity identity)
+    {
+        List<GroupEnrollment> groupEnrollments =
+                groupEnrollmentService.listByStudent(identity.personId());
+        Set<UUID> groupIds = groupEnrollments.stream()
+                .map(GroupEnrollment::groupId)
+                .collect(Collectors.toCollection(HashSet::new));
+
+        Map<UUID, StudentGroup> groupsById = new HashMap<>();
+        for (UUID groupId : groupIds)
+        {
+            studentGroupService.findById(groupId).ifPresent(group ->
+                    groupsById.put(groupId, group));
+        }
+
+        Map<Long, AcademicPeriod> periodsById = periodService.listAll().stream()
+                .filter(period -> period.id() != null)
+                .collect(Collectors.toMap(AcademicPeriod::id, Function.identity(),
+                        (first, second) -> first));
+
+        Set<Long> periodIds = groupEnrollments.stream()
+                .map(GroupEnrollment::academicPeriodId)
+                .collect(Collectors.toCollection(HashSet::new));
+
+        List<CourseOffering> offerings = periodIds.stream()
+                .flatMap(periodId -> courseOfferingService.findByPeriod(periodId).stream())
+                .filter(offering -> offering.groupIds().stream().anyMatch(groupIds::contains))
+                .toList();
+
+        Map<UUID, Course> coursesById = courseService.list().stream()
+                .collect(Collectors.toMap(Course::id, Function.identity(),
+                        (first, second) -> first));
+
+        Map<UUID, Room> roomsById = roomService.findAll().stream()
+                .collect(Collectors.toMap(Room::id, Function.identity(),
+                        (first, second) -> first));
+
+        List<TeachingSession> teachingSessions = offerings.stream()
+                .flatMap(offering -> teachingSessionService.findByOffering(offering.id()).stream())
+                .toList();
+
+        List<ExamSession> exams = examSessionService.findAll().stream()
+                .filter(session -> session.candidatePersonIds()
+                        .contains(identity.personId()))
+                .toList();
+
+        Map<UUID, Assessment> assessmentsById = assessmentService.list().stream()
+                .collect(Collectors.toMap(Assessment::id, Function.identity(),
+                        (first, second) -> first));
+
+        List<Result> results = resultService.listByStudent(identity.personId());
+
+        List<ProgramEnrollment> programEnrollments =
+                programEnrollmentService.listByStudent(identity.personId());
+
+        Map<Long, ProgramVersion> versionsById = new LinkedHashMap<>();
+        for (ProgramEnrollment enrollment : programEnrollments)
+        {
+            programService.findVersion(enrollment.programVersionId())
+                    .ifPresent(version -> versionsById.put(version.id(), version));
+        }
+
+        Map<Long, AcademicProgram> programsById =
+                programService.listAll().stream()
+                        .filter(program -> program.id() != null)
+                        .collect(Collectors.toMap(
+                                AcademicProgram::id,
+                                Function.identity(), (first, second) -> first));
+
+        return new StudentData(groupEnrollments, groupsById, periodsById, offerings,
+                coursesById, roomsById, teachingSessions, exams, assessmentsById,
+                results, programEnrollments, versionsById, programsById);
+    }
+
+    private StudentSessionRow sessionRow(TeachingSession stored, StudentData data)
+    {
+        CourseOffering offering = data.offering(stored.courseOfferingId());
+        String course = offering == null
+                ? Messages.get("student.unknownCourse")
+                : courseLabel(data.course(offering.courseId()));
+        Room room = data.roomsById().get(stored.roomId());
+        String roomLabel = room == null
+                ? Messages.get("student.unknownRoom")
+                : room.code() + " - " + room.name();
+        Badge status = stored.isCancelled()
+                ? Badge.booking(false)
+                : Badge.confirmed();
+
+        return new StudentSessionRow(Web.moment(stored.startsAt()),
+                Web.moment(stored.endsAt()), course, roomLabel, status);
+    }
+
+    private StudentExamRow examRow(ExamSession session, StudentData data)
+    {
+        Assessment assessment = data.assessmentsById().get(session.assessmentId());
+        String title = assessment == null
+                ? Messages.get("student.unknownAssessment")
+                : assessment.title();
+        String type = assessment == null
+                ? ""
+                : AssessmentPresentation.typeLabel(assessment.type());
+        String course = assessment == null
+                ? Messages.get("student.unknownCourse")
+                : courseLabel(data.course(assessment.courseId()));
+        Room room = data.roomsById().get(session.roomId());
+        String roomLabel = room == null
+                ? Messages.get("student.unknownRoom")
+                : room.code() + " - " + room.name();
+        Badge status = session.isCancelled()
+                ? Badge.booking(false)
+                : Badge.confirmed();
+
+        return new StudentExamRow(Web.moment(session.startsAt()),
+                Web.moment(session.endsAt()), title, type, course, roomLabel, status);
+    }
+
+    private StudentResultRow resultRow(Result result, StudentData data)
+    {
+        Assessment assessment = data.assessmentsById().get(result.assessmentId());
+        String title = assessment == null
+                ? Messages.get("student.unknownAssessment")
+                : assessment.title();
+        String course = assessment == null
+                ? Messages.get("student.unknownCourse")
+                : courseLabel(data.course(assessment.courseId()));
+        String type = assessment == null
+                ? ""
+                : AssessmentPresentation.typeLabel(assessment.type());
+        String score = assessment == null
+                ? (result.status() == ResultStatus.SCORED
+                        ? ResultPresentation.plain(result.score())
+                        : Messages.get("results.noScore"))
+                : ResultPresentation.scoreLabel(result, assessment.maximumScore());
+
+        return new StudentResultRow(title, course, type, score,
+                ResultPresentation.statusBadge(result.status()),
+                Web.moment(result.updatedAt()));
+    }
+
+    private StudentProgramRow programRow(ProgramEnrollment enrollment, StudentData data)
+    {
+        ProgramVersion version = data.versionsById().get(enrollment.programVersionId());
+        var program = version == null ? null : data.programsById().get(version.programId());
+        String programLabel = program == null
+                ? Messages.get("student.noProgram")
+                : program.code() + " - " + program.name();
+        String versionCode = version == null ? "" : version.code();
+        Badge status = switch (enrollment.status())
+        {
+            case ACTIVE -> Badge.active(true);
+            case COMPLETED -> Badge.of("ok", Messages.get("badge.completed"));
+            case WITHDRAWN -> Badge.of("off", Messages.get("badge.withdrawn"));
+        };
+
+        return new StudentProgramRow(programLabel, versionCode,
+                enrollment.startDate() == null ? "" : enrollment.startDate().toString(),
+                enrollment.endDate() == null ? "" : enrollment.endDate().toString(),
+                status);
+    }
+
+    private StudentGroupRow groupRow(GroupEnrollment enrollment, StudentData data)
+    {
+        StudentGroup group = data.groupsById().get(enrollment.groupId());
+        AcademicPeriod period = data.periodsById().get(enrollment.academicPeriodId());
+        return new StudentGroupRow(
+                group == null ? Messages.get("student.unknownGroup") : group.code(),
+                group == null ? "" : group.name(),
+                periodLabel(period),
+                Web.moment(OffsetDateTime.ofInstant(enrollment.enrolledAt(),
+                        ZoneOffset.UTC)));
+    }
+
+    private StudentCourseRow courseRow(CourseOffering offering, StudentData data)
+    {
+        Course course = data.course(offering.courseId());
+        AcademicPeriod period = data.periodsById().get(offering.academicPeriodId());
+        String groupCodes = offering.groupIds().stream()
+                .map(groupId -> data.groupsById().get(groupId))
+                .filter(Objects::nonNull)
+                .map(StudentGroup::code)
+                .sorted()
+                .collect(Collectors.joining(", "));
+
+        return new StudentCourseRow(
+                course == null ? Messages.get("student.unknownCourse") : course.code(),
+                course == null ? "" : course.title(),
+                periodLabel(period),
+                groupCodes);
+    }
+
+    private static String courseLabel(Course course)
+    {
+        return course == null
+                ? Messages.get("student.unknownCourse")
+                : course.code() + " - " + course.title();
+    }
+
+    private static String periodLabel(AcademicPeriod period)
+    {
+        if (period == null)
+        {
+            return Messages.get("student.unknownPeriod");
+        }
+
+        return period.academicYear() + " · "
+                + PeriodRow.termLabel(period.type(), period.term(), period.label());
+    }
+
+    private record StudentIdentity(long personId, String name, String email,
+                                   String registrationNumber)
+    {
+    }
+
+    private record StudentData(
+            List<GroupEnrollment> groupEnrollments,
+            Map<UUID, StudentGroup> groupsById,
+            Map<Long, AcademicPeriod> periodsById,
+            List<CourseOffering> offerings,
+            Map<UUID, Course> coursesById,
+            Map<UUID, Room> roomsById,
+            List<TeachingSession> teachingSessions,
+            List<ExamSession> exams,
+            Map<UUID, Assessment> assessmentsById,
+            List<Result> results,
+            List<ProgramEnrollment> programEnrollments,
+            Map<Long, ProgramVersion> versionsById,
+            Map<Long, AcademicProgram> programsById)
+    {
+        Course course(UUID id)
+        {
+            return coursesById.get(id);
+        }
+
+        CourseOffering offering(UUID id)
+        {
+            return offerings.stream()
+                    .filter(offering -> offering.id().equals(id))
+                    .findFirst()
+                    .orElse(null);
+        }
+    }
+}
