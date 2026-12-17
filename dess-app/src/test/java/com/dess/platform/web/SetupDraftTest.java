@@ -188,4 +188,84 @@ class SetupDraftTest
         assertTrue(module.hierarchyService().getByType("FACULTE").stream()
                          .allMatch(unit -> unit.value("doyen").isEmpty()));
     }
+
+    @Test
+    void aChildTypeIsCreatedWithItsRelation()
+    {
+        SetupDraft draft = schoolDraft();
+
+        assertEquals(Map.of(), draft.addChildType("YEAR", "CLASS", "Class"));
+        assertTrue(draft.getPairs().contains(new AllowedParentChildPair("YEAR", "CLASS")));
+        assertEquals(List.of("YEAR"), draft.parentsOf("CLASS"));
+
+        assertEquals(Set.of("type-code"), draft.addChildType("YEAR", "class", "Again").keySet());
+        assertEquals(Set.of("form"), draft.addChildType("GHOST", "ROOM", "Room").keySet());
+        assertEquals(3, draft.getTypes().size());
+    }
+
+    @Test
+    void theChildrenOfOneTypeAreReplacedWithoutTouchingOthers()
+    {
+        SetupDraft draft = schoolDraft();
+        draft.addChildType("YEAR", "CLASS", "Class");
+
+        assertEquals(Map.of(), draft.setChildren("SCHOOL", List.of("CLASS")));
+        assertEquals(Set.of(new AllowedParentChildPair("SCHOOL", "CLASS"),
+                            new AllowedParentChildPair("YEAR", "CLASS")), draft.getPairs());
+
+        assertEquals(Set.of("form"), draft.setChildren("CLASS", List.of("YEAR")).keySet());
+        assertEquals(2, draft.getPairs().size());
+    }
+
+    @Test
+    void aTypeIsRenamedButNeedsAName()
+    {
+        SetupDraft draft = schoolDraft();
+
+        assertEquals(Map.of(), draft.renameType("YEAR", "School year"));
+        assertEquals("School year", draft.getTypes().get(1).label());
+        assertEquals(Set.of("type-label"), draft.renameType("YEAR", " ").keySet());
+        assertEquals(Set.of("form"), draft.renameType("GHOST", "Ghost").keySet());
+    }
+
+    @Test
+    void codesAndKeysAreGeneratedFromNames()
+    {
+        SetupDraft draft = SetupDraft.create();
+
+        assertEquals(Map.of(), draft.setInfo("Université du Nord", null));
+        assertEquals("UNIVERSITE_DU_NORD", draft.getCode());
+        assertEquals(Map.of(), draft.addChildType(null, "Faculté"));
+        assertEquals(Map.of(), draft.addChildType("FACULTE", "Faculté"));
+        assertEquals(List.of("FACULTE", "FACULTE_2"), draft.getTypes().stream().map(UnitTypeDefinition::code).toList());
+
+        assertEquals(Map.of(), draft.addAttribute("FACULTE", "Nom du doyen", true));
+        assertEquals("nom_du_doyen", draft.getTypes().get(0).attributes().get(0).key());
+        assertEquals(AttributeType.TEXT, draft.getTypes().get(0).attributes().get(0).type());
+    }
+
+    @Test
+    void namesNeedALetterAndNoSpecialCharacter()
+    {
+        SetupDraft draft = SetupDraft.create();
+
+        assertEquals(Set.of("setup-name"), draft.setInfo("-2", null).keySet());
+        assertEquals(Set.of("setup-name"), draft.setInfo(" ", null).keySet());
+        assertEquals(Set.of("type-label"), draft.addChildType(null, "$").keySet());
+        assertTrue(draft.getTypes().isEmpty());
+    }
+
+    @Test
+    void theStructureCanBeClearedUntilUnitsExist()
+    {
+        SetupDraft draft = schoolDraft();
+
+        assertEquals(Map.of(), draft.clearStructure());
+        assertTrue(draft.getTypes().isEmpty());
+        assertTrue(draft.getPairs().isEmpty());
+
+        SetupDraft withUnits = SetupDraft.edit(TestSupport.openUniversity(tmp).institutionService().getConfig());
+        assertEquals(Set.of("form"), withUnits.clearStructure().keySet());
+        assertFalse(withUnits.getTypes().isEmpty());
+    }
 }

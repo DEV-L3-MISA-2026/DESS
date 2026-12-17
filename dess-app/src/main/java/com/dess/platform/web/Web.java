@@ -10,11 +10,14 @@ import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -262,6 +265,53 @@ public final class Web
         {
             errors.put(field, Messages.get("validation.id." + label + ".invalid"));
             return null;
+        }
+    }
+
+    /**
+     * Generates a unique uppercase ASCII code (at most 30 characters) from a
+     * human-readable name or title.
+     *
+     * @param source input text
+     * @param existingCodes codes already in use in the target scope
+     * @param fallback prefix used when {@code source} has no ASCII letters/digits
+     * @return a unique code within 30 characters
+     */
+    public static String generateCode(String source, Set<String> existingCodes, String fallback)
+    {
+        String ascii = Normalizer.normalize(source == null ? "" : source.trim(),
+                        Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "")
+                .toUpperCase(Locale.ROOT)
+                .replaceAll("[^A-Z0-9]+", "-")
+                .replaceAll("^-+|-+$", "");
+
+        if (ascii.isBlank())
+        {
+            ascii = fallback;
+        }
+        if (ascii.length() > 24)
+        {
+            ascii = ascii.substring(0, 24).replaceAll("-+$", "");
+        }
+
+        if (!existingCodes.contains(ascii))
+        {
+            return ascii;
+        }
+
+        int suffix = 2;
+        while (true)
+        {
+            String tag = "-" + suffix;
+            int maxBase = 30 - tag.length();
+            String base = ascii.length() > maxBase ? ascii.substring(0, maxBase) : ascii;
+            String candidate = base + tag;
+            if (!existingCodes.contains(candidate))
+            {
+                return candidate;
+            }
+            suffix++;
         }
     }
 }

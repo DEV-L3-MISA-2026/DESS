@@ -54,9 +54,9 @@ public final class AttributeValidator
                 errors.add(location + "duplicate key in type");
             }
 
-            if (Texts.isBlank(definition.label()))
+            if (!Texts.isName(definition.label()))
             {
-                errors.add(location + "label required");
+                errors.add(location + "the name must contain a letter and no special character");
             }
 
             if (definition.hasDefault())

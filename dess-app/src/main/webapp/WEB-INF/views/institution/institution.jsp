@@ -1,6 +1,7 @@
 <%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
+<%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
@@ -27,34 +28,23 @@
 <c:set var="hasSide" value="${not empty page.unit or not empty page.add or page.unitMissing}"/>
 <div class="inst-layout${hasSide ? ' with-side' : ''}">
     <section class="panel" aria-labelledby="tree-title">
-        <div class="panel-head">
-            <h2 class="section-title" id="tree-title"><fmt:message key="institution.page.units"/></h2>
-            <c:if test="${page.writable}">
-                <a class="btn btn-sm btn-ghost" href="${ctx}/app/institution?add=root"><fmt:message key="institution.page.addUnit"/></a>
-            </c:if>
-        </div>
+        <h2 class="section-title" id="tree-title"><fmt:message key="institution.page.units"/></h2>
         <c:choose>
-            <c:when test="${empty page.tree}">
+            <c:when test="${empty page.graph.nodes and not page.writable}">
                 <p class="muted"><fmt:message key="institution.page.noUnits"/></p>
             </c:when>
             <c:otherwise>
-                <ul class="inst-tree">
-                    <c:forEach var="row" items="${page.tree}">
-                        <li style="--depth: ${row.depth()}">
-                            <a href="${ctx}/app/institution?unit=${fn:escapeXml(row.id())}"
-                               ${row.selected() ? 'aria-current="true"' : ''}>
-                                <span class="inst-name"><c:out value="${row.name()}"/></span>
-                                <span class="inst-type"><c:out value="${row.typeLabel()}"/></span>
-                            </a>
-                        </li>
-                    </c:forEach>
-                </ul>
+                <c:set var="graph" value="${page.graph}"/>
+                <fmt:message key="institution.page.units" var="graphLabel"/>
+                <c:set var="graphAddHref" value="${page.writable ? ctx.concat('/app/institution?add=root#panel') : ''}"/>
+                <fmt:message key="institution.page.addRoot" var="graphAddText"/>
+                <%@ include file="/WEB-INF/views/institution/graph.jspf" %>
             </c:otherwise>
         </c:choose>
     </section>
 
     <c:if test="${hasSide}">
-    <aside class="panel inst-side" aria-labelledby="side-title">
+    <aside class="panel inst-side" id="panel" aria-labelledby="side-title">
         <c:if test="${not empty page.error}">
             <div class="flash error" role="alert"><c:out value="${page.error}"/></div>
         </c:if>
@@ -79,20 +69,26 @@
                             <input type="hidden" name="csrfToken" value="${csrfToken}">
                             <input type="hidden" name="action" value="addUnit">
                             <input type="hidden" name="parentId" value="<c:out value='${page.add.parentId()}'/>">
-                            <label for="add-type"><fmt:message key="institution.page.type"/>
-                                <select id="add-type" name="typeCode">
-                                    <c:forEach var="option" items="${page.add.types()}">
-                                        <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
-                                    </c:forEach>
-                                </select>
-                            </label>
+                            <c:choose>
+                                <c:when test="${fn:length(page.add.types()) == 1}">
+                                    <%-- Only one type fits here: no choice to make. --%>
+                                    <c:set var="onlyType" value="${page.add.types()[0]}"/>
+                                    <input type="hidden" id="add-type" name="typeCode" value="<c:out value='${onlyType.value}'/>">
+                                    <p class="muted flush-top"><fmt:message key="institution.page.type"/><br><strong><c:out value="${onlyType.label}"/></strong></p>
+                                </c:when>
+                                <c:otherwise>
+                                    <label for="add-type"><fmt:message key="institution.page.type"/>
+                                        <select id="add-type" name="typeCode">
+                                            <c:forEach var="option" items="${page.add.types()}">
+                                                <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
+                                            </c:forEach>
+                                        </select>
+                                    </label>
+                                </c:otherwise>
+                            </c:choose>
                             <label for="add-name"><fmt:message key="institution.page.name"/>
                                 <input id="add-name" name="name" required maxlength="120"
                                        value="<c:out value='${page.form.name}'/>">
-                            </label>
-                            <label for="add-code"><fmt:message key="institution.page.code"/>
-                                <input id="add-code" name="code" required maxlength="64"
-                                       pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*" value="<c:out value='${page.form.code}'/>">
                             </label>
                             <label for="add-description"><fmt:message key="institution.page.description"/>
                                 <input id="add-description" name="description" maxlength="255"
@@ -143,7 +139,7 @@
                     <h2 class="section-title" id="side-title"><c:out value="${unit.name()}"/></h2>
                     <a href="${ctx}/app/institution"><fmt:message key="institution.page.close"/></a>
                 </div>
-                <p class="muted inst-path"><c:out value="${unit.typeLabel()}"/> · <c:out value="${unit.path()}"/></p>
+                <p class="muted inst-path"><c:out value="${unit.typeLabel()}"/> · <span class="mono"><c:out value="${unit.code()}"/></span> · <c:out value="${unit.path()}"/></p>
 
                 <c:choose>
                     <c:when test="${page.writable}">
@@ -154,11 +150,6 @@
                             <label for="unit-name"><fmt:message key="institution.page.name"/>
                                 <input id="unit-name" name="name" required maxlength="120"
                                        value="<c:out value='${empty page.form.name ? unit.name() : page.form.name}'/>">
-                            </label>
-                            <label for="unit-code"><fmt:message key="institution.page.code"/>
-                                <input id="unit-code" name="code" required maxlength="64"
-                                       pattern="[A-Za-z0-9][A-Za-z0-9_.\-]*"
-                                       value="<c:out value='${empty page.form.code ? unit.code() : page.form.code}'/>">
                             </label>
                             <label for="unit-description"><fmt:message key="institution.page.description"/>
                                 <input id="unit-description" name="description" maxlength="255"
@@ -194,8 +185,6 @@
                     </c:when>
                     <c:otherwise>
                         <dl class="inst-details">
-                            <dt><fmt:message key="institution.page.code"/></dt>
-                            <dd class="mono"><c:out value="${unit.code()}"/></dd>
                             <c:if test="${not empty unit.description()}">
                                 <dt><fmt:message key="institution.page.descriptionLabel"/></dt>
                                 <dd><c:out value="${unit.description()}"/></dd>

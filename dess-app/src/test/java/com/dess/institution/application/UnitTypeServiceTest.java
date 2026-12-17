@@ -99,7 +99,7 @@ class UnitTypeServiceTest
         ValidationException e = assertThrows(ValidationException.class,
                                              () -> types.create(UnitTypeDefinition.of("LABORATORY", "  ")));
 
-        assertTrue(e.getViolations().contains("Type 'LABORATORY': label required"), e.getViolations().toString());
+        assertTrue(e.getViolations().contains("Type 'LABORATORY': the name must contain a letter and no special character"), e.getViolations().toString());
         assertTrue(types.getByCode("LABORATORY").isEmpty());
     }
 
