@@ -48,6 +48,17 @@ public final class Web
     }
 
     /**
+     * @param user signed-in user, may be null
+     * @return true when the account is a student without the administrator role
+     */
+    public static boolean isStudentOnly(SessionUser user)
+    {
+        return user != null
+                && user.hasRole(com.dess.security.domain.RoleCatalog.STUDENT)
+                && !user.isAdmin();
+    }
+
+    /**
      * Stores a message for the next page.
      *
      * @param request current request

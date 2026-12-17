@@ -328,6 +328,61 @@ class SecurityFilterTest
         assertAllowed(admin, "/dess-app/", "/dess-app", "POST");
     }
 
+    @Test
+    void studentOnlyAccountCanUseOnlyTheStudentSpace() throws Exception
+    {
+        SessionUser student = student();
+
+        assertAllowed(student, "/dess-app/app", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/app/student", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/app/student/academic", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/app/student/schedule", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/app/student/exams", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/app/student/results", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/logout", "/dess-app", "POST");
+        assertAllowed(student, "/dess-app/api/auth/logout", "/dess-app", "POST");
+        assertAllowed(student, "/dess-app/api/auth/password", "/dess-app", "POST");
+        assertAllowed(student, "/dess-app/language", "/dess-app", "POST");
+    }
+
+    @Test
+    void studentOnlyAccountIsRefusedOnAdministrativeRoutes() throws Exception
+    {
+        SessionUser student = student();
+
+        assertForbidden(student, "/dess-app/app/security", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/security", "/dess-app", "POST");
+        assertForbidden(student, "/dess-app/app/people", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/people", "/dess-app", "POST");
+        assertForbidden(student, "/dess-app/app/academic", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/academic/groups", "/dess-app", "POST");
+        assertForbidden(student, "/dess-app/app/scheduling", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/assessments", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/exam-sessions", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/exam-sessions/schedule", "/dess-app", "POST");
+        assertForbidden(student, "/dess-app/app/results", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/api/search/students", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/index.jsp", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/student-extra", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/student", "/dess-app", "POST");
+        assertForbidden(student, "/dess-app/logout", "/dess-app", "GET");
+    }
+
+    @Test
+    void studentPathRuleRefusesNullAndNonStudentPaths()
+    {
+        assertFalse(filter.estCheminEtudiant(null, "GET"));
+        assertFalse(filter.estCheminEtudiant("/app/people", "GET"));
+        assertFalse(filter.estCheminEtudiant("/app/student/../people", "GET"));
+    }
+
+    private static SessionUser student()
+    {
+        return SessionUser.from(new UserAccount("u-student", "student@example.com",
+                "Student", "hash", true, Set.of(RoleCatalog.student())));
+    }
+
     private void assertAllowed(SessionUser user, String uri, String context, String method)
             throws Exception
     {
@@ -389,6 +444,10 @@ class SecurityFilterTest
                     if ("sendError".equals(method.getName()) || "setStatus".equals(method.getName()))
                     {
                         status.set((Integer) args[0]);
+                    }
+                    if ("getWriter".equals(method.getName()))
+                    {
+                        return new java.io.PrintWriter(new java.io.StringWriter());
                     }
                     return null;
                 });

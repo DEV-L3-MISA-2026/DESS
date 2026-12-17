@@ -76,8 +76,9 @@ com.dess.security/
 | Logout | `POST /logout` with a CSRF token; it invalidates the session. |
 | CSRF | One random 32-byte token per session, sent as the `csrfToken` form field or the `X-CSRF-Token` header. Any POST without a valid token gets `403` before authentication runs. |
 | Throttling | Five failed logins in five minutes lock the username and client address for five minutes. State is in memory. |
-| Authorization | `SecurityFilter` requires a session for every page except the public list and enforces per-module permissions on every module route (`/app/people`, `/app/academic`, `/app/scheduling`, `/app/exam-sessions`, `/app/examinations`, `/app/results`, `/app/security`, and the institution editor `/`). Non-GET requests outside `/app/`, `/api/`, `/login`, `/logout` and `/assets/` require `institution:write`, so the institution editor cannot be changed through an alias path. Requests under `/api/` get a JSON `401` or `403` instead of a redirect. |
-| Roles | `ADMIN` has the `ALL` permission. `PROFESSOR` may read institution, people, academic, scheduling and assessment data. `STUDENT` may read institution, academic, scheduling and assessment data, but not people records. `RoleCatalog.forModule(module, canWrite)` can build a role limited to one module. |
+| Authorization | `SecurityFilter` requires a session for every page except the public list and enforces per-module permissions on every module route (`/app/people`, `/app/academic`, `/app/scheduling`, `/app/exam-sessions`, `/app/examinations`, `/app/results`, `/app/security`, and the institution editor `/`). A student-only account is limited to the student space (`/app/student`), the `/app` redirect, sign-out and its own password change; every administrative route returns `403` even when the student role carries the read permission. Non-GET requests outside `/app/`, `/api/`, `/login`, `/logout` and `/assets/` require `institution:write`, so the institution editor cannot be changed through an alias path. Requests under `/api/` get a JSON `401` or `403` instead of a redirect. |
+| Roles | `ADMIN` has the `ALL` permission. `PROFESSOR` may read institution, people, academic, scheduling and assessment data. `STUDENT` may read institution, academic, scheduling and assessment data, but not people records. The web layer still limits a student-only account to the student space. `RoleCatalog.forModule(module, canWrite)` can build a role limited to one module. |
+| Student space | `/app/student` shows a student dashboard, academic information, timetable, exams and results. The servlet resolves the student from the signed-in account email and queries only that person's records; request parameters never select a student. Missing profiles and load failures show explicit message states. |
 | Security page | Administrators invite people by email, revoke pending links, list accounts and invitations, and create an account with a password directly. Passwords are never displayed. |
 | Invitations | `POST /app/security` with `action=invite` stores an address, a role and a 64-character hex token valid for seven days. The page shows the join link; the application does not send email. One open invitation is allowed per address. Accepting, revoking or expiring a link keeps the row for history. |
 | Join | `GET /join?token=…` is public and shows the invited address and role. `POST /join` with a CSRF token creates the account, whose username is the invited address, and sends the browser to the login page. A used, revoked or expired link returns `410`; an unknown token returns `404`. |
@@ -103,8 +104,6 @@ forwards, not by public URLs.
   shared six-character minimum.
 - Sending invitation email. The page shows a link the administrator copies and sends through
   another channel.
-- A student-specific view. `STUDENT` can read academic and scheduling pages, but no page filters
-  data down to the signed-in student yet.
 - Seeding is first start only. To start over with an empty account table, delete the rows from
   `security_account` and restart with the environment variables set.
 - Editing and deactivating accounts from the page. The service supports it; the page does not.
