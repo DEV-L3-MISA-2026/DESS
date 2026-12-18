@@ -18,6 +18,8 @@ import com.dess.institution.application.HierarchyService;
 import com.dess.institution.application.UnitTypeService;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.exception.NotInitializedException;
+import com.dess.academic.exception.TeachingSessionConflictException;
+import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.AvailabilityNavigation;
 import com.dess.platform.web.view.BookingRow;
 import com.dess.platform.web.view.OfferingRow;
@@ -31,6 +33,7 @@ import com.dess.platform.web.view.TreeHtml;
 import com.dess.platform.web.view.TreeNode;
 import com.dess.platform.web.view.UpcomingBooking;
 import com.dess.platform.web.view.Views;
+import com.dess.scheduling.application.BookingConflict;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
@@ -117,6 +120,9 @@ public class SchedulingServlet extends HttpServlet {
 
     @Inject
     private UnitTypeService unitTypeService;
+
+    @Inject
+    private PeopleService peopleService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -247,7 +253,7 @@ public class SchedulingServlet extends HttpServlet {
                 Web.redirect(request, response, LIST_PATH + "?section=availability");
             } catch (RuntimeException exception) {
                 Web.flash(request, "error", Messages.get("scheduling.cannotPlan",
-                        ErrorMessages.of(exception)));
+                        refusalReason(exception)));
                 // Send the entered values back so the form shows them again.
                 StringBuilder back = new StringBuilder(LIST_PATH + "?section=plan");
                 for (String field : PLAN_FIELDS) {
@@ -289,7 +295,7 @@ public class SchedulingServlet extends HttpServlet {
                 Web.flash(request, "success", Messages.get("scheduling.occupationMoved"));
             } catch (RuntimeException exception) {
                 Web.flash(request, "error", Messages.get("scheduling.cannotMove",
-                        ErrorMessages.of(exception)));
+                        refusalReason(exception)));
             }
             String returnRoom = Web.param(request, "returnRoom");
             Web.redirect(request, response, LIST_PATH + "?section=availability"
@@ -794,5 +800,47 @@ public class SchedulingServlet extends HttpServlet {
             throws ServletException, IOException {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         render(request, response, form, errors, "add", "", "", "", "");
+    }
+
+    /**
+     * @brief Explains why a plan or a move was refused, in the reader's language.
+     * @param exception the refusal
+     * @return a sentence that names the room, teacher or class already taken, when known
+     */
+    private String refusalReason(RuntimeException exception) {
+        if (exception instanceof TeachingSessionConflictException conflictException
+                && conflictException.conflict().isPresent()) {
+            return conflictSentence(conflictException.conflict().get());
+        }
+        return ErrorMessages.of(exception);
+    }
+
+    private String conflictSentence(BookingConflict conflict) {
+        DateTimeFormatter day = DateTimeFormatter.ISO_LOCAL_DATE;
+        DateTimeFormatter time = DateTimeFormatter.ofPattern("HH:mm");
+        OffsetDateTime startsAt = conflict.startsAt().withOffsetSameInstant(ZoneOffset.UTC);
+        OffsetDateTime endsAt = conflict.endsAt().withOffsetSameInstant(ZoneOffset.UTC);
+        String key = switch (conflict.kind()) {
+            case ROOM -> "scheduling.conflict.room";
+            case TEACHER -> "scheduling.conflict.teacher";
+            case STUDENT_GROUP -> "scheduling.conflict.group";
+        };
+        return Messages.get(key, conflictName(conflict), startsAt.format(day),
+                startsAt.format(time), endsAt.format(time),
+                BookingPresentation.ownerLabel(conflict.ownerType()));
+    }
+
+    private String conflictName(BookingConflict conflict) {
+        if (conflict.kind() == BookingConflict.Kind.TEACHER) {
+            try {
+                return peopleService.findById(Long.parseLong(conflict.resourceId()))
+                        .map(person -> (person.firstName() + " " + person.lastName()).trim())
+                        .filter(name -> !name.isEmpty())
+                        .orElse(Messages.get("scheduling.conflict.unknownTeacher"));
+            } catch (NumberFormatException exception) {
+                return Messages.get("scheduling.conflict.unknownTeacher");
+            }
+        }
+        return conflict.resourceName();
     }
 }

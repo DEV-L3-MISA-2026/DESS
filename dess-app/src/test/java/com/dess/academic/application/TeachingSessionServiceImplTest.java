@@ -21,6 +21,7 @@ import com.dess.academic.domain.TeachingSession;
 import com.dess.academic.domain.TeachingSessionStatus;
 import com.dess.academic.exception.CourseOfferingNotFoundException;
 import com.dess.academic.exception.TeachingSessionConflictException;
+import com.dess.scheduling.application.BookingConflict;
 import com.dess.academic.exception.TeachingSessionNotFoundException;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.domain.Booking;
@@ -105,6 +106,11 @@ class TeachingSessionServiceImplTest
 
         assertTrue(error.getMessage().contains("room B202 is already booked"));
         assertTrue(error.getMessage().contains("by EXAM_SESSION"));
+        BookingConflict conflict = error.conflict().orElseThrow();
+        assertEquals(BookingConflict.Kind.ROOM, conflict.kind());
+        assertEquals("B202", conflict.resourceName());
+        assertEquals("EXAM_SESSION", conflict.ownerType());
+        assertEquals(OffsetDateTime.parse("2026-11-23T08:00:00Z"), conflict.startsAt());
         assertTrue(sessions.findAll().isEmpty());
     }
 
@@ -119,6 +125,8 @@ class TeachingSessionServiceImplTest
                 () -> createAt("2026-11-23T09:00:00Z", "2026-11-23T11:00:00Z"));
 
         assertTrue(error.getMessage().contains("teacher 7 is already booked"));
+        assertEquals(BookingConflict.Kind.TEACHER, error.conflict().orElseThrow().kind());
+        assertEquals("7", error.conflict().orElseThrow().resourceId());
         assertTrue(sessions.findAll().isEmpty());
     }
 
@@ -133,6 +141,8 @@ class TeachingSessionServiceImplTest
                 () -> createAt("2026-11-23T09:00:00Z", "2026-11-23T11:00:00Z"));
 
         assertTrue(error.getMessage().contains("student group G1 is already booked"));
+        assertEquals(BookingConflict.Kind.STUDENT_GROUP, error.conflict().orElseThrow().kind());
+        assertEquals("Group G1", error.conflict().orElseThrow().resourceName());
         assertTrue(sessions.findAll().isEmpty());
     }
 
@@ -160,6 +170,7 @@ class TeachingSessionServiceImplTest
                 () -> createAt("2026-11-23T09:00:00Z", "2026-11-23T10:00:00Z"));
 
         assertTrue(error.getMessage().contains("has no assigned teacher"));
+        assertTrue(error.conflict().isEmpty());
         assertTrue(sessions.findAll().isEmpty());
     }
 
@@ -362,6 +373,7 @@ class TeachingSessionServiceImplTest
                         OffsetDateTime.parse("2026-11-24T15:30:00Z"))));
 
         assertTrue(error.getMessage().contains("teacher 7 is already booked"));
+        assertEquals("7", error.conflict().orElseThrow().resourceId());
         assertEquals(BookingStatus.ACTIVE,
                 bookings.findById(original.id()).orElseThrow().status());
         assertEquals(created, service.findById(created.id()).orElseThrow());

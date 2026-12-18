@@ -15,9 +15,12 @@ import com.dess.institution.application.HierarchyService;
 import com.dess.institution.application.UnitTypeService;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.domain.UnitTypeDefinition;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
 import com.dess.platform.web.view.OfferingRow;
 import com.dess.platform.web.view.SchedulingView;
 import com.dess.platform.web.view.TreeNode;
+import com.dess.scheduling.application.BookingConflict;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Room;
@@ -41,6 +44,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.time.OffsetDateTime;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -48,6 +52,7 @@ import java.util.function.Function;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /** Scheduling page (SCH-1): names instead of codes (R1) and translated messages (R5). */
 class SchedulingServletPagesTest
@@ -86,6 +91,9 @@ class SchedulingServletPagesTest
         setField("hierarchyService", fake(HierarchyService.class, Map.of(
                 "getById", args -> Optional.of(faculty),
                 "getRoots", args -> List.of(faculty))));
+        setField("peopleService", fake(PeopleService.class, Map.of(
+                "findById", args -> Optional.of(new Person(42L, "grace@example.org",
+                        "Hopper", "Grace", true)))));
         setField("unitTypeService", fake(UnitTypeService.class, Map.of(
                 "getByCode", args -> Optional.of(UnitTypeDefinition.of("FACULTY", "Faculté")))));
         setField("studentGroupRepository", new StudentGroupRepository()
@@ -192,6 +200,72 @@ class SchedulingServletPagesTest
         assertEquals("09:00", view.getPlanForm().get("startsAt"));
         assertEquals(view.getOfferings().get(0).getLabel(), view.getPlanOfferingLabel());
         assertEquals("A101 - Amphi A", view.getPlanRoomLabel());
+    }
+
+    @Test
+    void aRoomConflictNamesTheRoomAndTheTimeInFrench() throws Exception
+    {
+        Messages.use(Locale.FRENCH);
+        refusePlanWith(new BookingConflict(BookingConflict.Kind.ROOM, UUID.randomUUID().toString(),
+                "A101", OffsetDateTime.parse("2027-01-15T08:00Z"),
+                OffsetDateTime.parse("2027-01-15T10:00Z"), "EXAM_SESSION"));
+
+        assertEquals("La séance n'a pas pu être planifiée : La salle A101 est déjà occupée "
+                + "le 2027-01-15 de 08:00 à 10:00 (UTC) par : Session d'examen.",
+                session.get("flashMessage"));
+    }
+
+    @Test
+    void aTeacherConflictNamesTheTeacherNotTheirNumber() throws Exception
+    {
+        Messages.use(Locale.ENGLISH);
+        refusePlanWith(new BookingConflict(BookingConflict.Kind.TEACHER, "42", "",
+                OffsetDateTime.parse("2027-01-15T09:30Z"),
+                OffsetDateTime.parse("2027-01-15T11:30Z"), "SESSION"));
+
+        assertEquals("The session could not be planned: The teacher Grace Hopper is already busy "
+                + "on 2027-01-15 from 09:30 to 11:30 (UTC) with: Teaching session.",
+                session.get("flashMessage"));
+    }
+
+    @Test
+    void anUnknownTeacherIsDescribedWithoutANumber() throws Exception
+    {
+        Messages.use(Locale.FRENCH);
+        setField("peopleService", fake(PeopleService.class, Map.of()));
+        refusePlanWith(new BookingConflict(BookingConflict.Kind.TEACHER, "42", "",
+                OffsetDateTime.parse("2027-01-15T09:30Z"),
+                OffsetDateTime.parse("2027-01-15T11:30Z"), "SESSION"));
+
+        String flash = (String) session.get("flashMessage");
+        assertTrue(flash.contains("L'enseignant de ce cours est déjà pris"), flash);
+        assertFalse(flash.contains("42"), flash);
+    }
+
+    @Test
+    void aGroupConflictNamesTheClassAndHidesItsId() throws Exception
+    {
+        Messages.use(Locale.FRENCH);
+        String groupId = UUID.randomUUID().toString();
+        refusePlanWith(new BookingConflict(BookingConflict.Kind.STUDENT_GROUP, groupId,
+                "Groupe A", OffsetDateTime.parse("2027-01-15T09:00Z"),
+                OffsetDateTime.parse("2027-01-15T11:00Z"), "SESSION"));
+
+        String flash = (String) session.get("flashMessage");
+        assertTrue(flash.contains("La classe Groupe A est déjà prise"), flash);
+        assertFalse(flash.contains(groupId), flash);
+    }
+
+    private void refusePlanWith(BookingConflict conflict) throws Exception
+    {
+        setField("teachingSessionService", fake(TeachingSessionService.class, Map.of(
+                "create", args ->
+                {
+                    throw new TeachingSessionConflictException("conflict for logs", conflict);
+                })));
+        post(Map.of("action", "planSession", "offeringId", offering.id().toString(),
+                "roomId", room.id().toString(), "date", "2027-01-15",
+                "startsAt", "09:00", "endsAt", "11:00"));
     }
 
     private SchedulingView get(Map<String, String> params) throws Exception
