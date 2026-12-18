@@ -898,6 +898,50 @@
     display: block;
 }
 
+/* INST-2: list read on small screens instead of the graph; same links and texts. */
+.graph-list {
+    display: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.graph-list li {
+    padding-block: var(--dess-space-2);
+    border-bottom: var(--dess-border-width) solid var(--dess-border);
+}
+
+.graph-list a:not(.btn) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: var(--dess-touch-target);
+}
+
+.graph-list-label {
+    font-weight: var(--dess-font-weight-semibold);
+}
+
+.graph-list-sub,
+.graph-list-line {
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+}
+
+.graph-list-line {
+    margin: 0;
+}
+
+@media (max-width: 767px) {
+    .graph-scroll {
+        display: none;
+    }
+
+    .graph-list {
+        display: block;
+    }
+}
+
 .graph a {
     text-decoration: none;
 }
