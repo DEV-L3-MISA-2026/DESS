@@ -1,6 +1,11 @@
 package com.dess.shared.i18n;
 
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.MessageFormat;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.Set;
@@ -16,6 +21,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MessagesBundleTest
 {
+    private static final Path BUNDLE_DIR = Path.of("src/main/resources/com/dess/shared/i18n");
+
     @AfterEach
     void clearLocale()
     {
@@ -109,6 +116,35 @@ class MessagesBundleTest
         {
             assertNotNull(english.getString(key), key);
             assertNotNull(french.getString(key), key);
+        }
+    }
+
+    /**
+     * A properties file keeps the last of two equal keys without a warning, so a later
+     * line can silently replace a message used elsewhere.
+     */
+    @Test
+    void noKeyIsDefinedTwice() throws IOException
+    {
+        for (String file : new String[]{"messages.properties", "messages_fr.properties"})
+        {
+            Set<String> seen = new HashSet<>();
+            Set<String> repeated = new TreeSet<>();
+            for (String line : Files.readAllLines(BUNDLE_DIR.resolve(file), StandardCharsets.UTF_8))
+            {
+                int equals = line.indexOf('=');
+                if (line.isBlank() || line.startsWith("#") || equals < 0)
+                {
+                    continue;
+                }
+                String key = line.substring(0, equals).trim();
+                if (!seen.add(key))
+                {
+                    repeated.add(key);
+                }
+            }
+
+            assertTrue(repeated.isEmpty(), file + " defines these keys twice: " + repeated);
         }
     }
 }

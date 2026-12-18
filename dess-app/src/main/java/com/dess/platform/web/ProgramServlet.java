@@ -243,7 +243,7 @@ public class ProgramServlet extends HttpServlet
         {
             ProgramEnrollment enrollment = enrollmentService.enroll(
                     new EnrollStudentCommand(studentId, versionId, startDate, endDate));
-            Web.flash(request, "success", Messages.get("academic.studentEnrolled",
+            Web.flash(request, "success", Messages.get("academic.programStudentEnrolled",
                     studentName(enrollment.studentId())));
             Web.redirect(request, response, LIST_PATH + "/programs?programId=" + programId
                     + "&versionId=" + versionId);
