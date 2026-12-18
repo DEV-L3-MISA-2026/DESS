@@ -16,7 +16,7 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Student groups">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.groupsPage'/>">
                 <table>
                     <thead>
                     <tr>
@@ -60,7 +60,7 @@
     </c:choose>
 
     <c:if test="${page.canWrite}">
-        <h3 class="form-section-title">Add a group</h3>
+        <h3 class="form-section-title"><fmt:message key="academic.addGroupTitle"/></h3>
         <c:if test="${not empty page.groupErrors.form}">
             <div class="flash error" role="alert"><c:out value="${page.groupErrors.form}"/></div>
         </c:if>
@@ -69,24 +69,40 @@
         <form method="post" action="${ctx}/app/academic/groups" class="form-row" autocomplete="off" data-soft data-soft-anchor="#groups">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="createGroup">
-            <div class="field">
-                <label for="groupCode">Code *</label>
-                <input id="groupCode" name="code" type="text" required value="<c:out value='${page.groupForm.code}'/>">
-            </div>
             <div class="field grow">
-                <label for="groupName">Name *</label>
-                <input id="groupName" name="name" type="text" required value="<c:out value='${page.groupForm.name}'/>">
+                <label for="groupName"><fmt:message key="academic.name"/> *</label>
+                <input id="groupName" name="name" type="text" required value="<c:out value='${page.groupForm.name}'/>"
+                       <c:if test="${not empty page.groupErrors.groupName}">aria-invalid="true" aria-describedby="groupName-error"</c:if>>
+                <c:if test="${not empty page.groupErrors.groupName}">
+                    <p class="field-error" id="groupName-error"><c:out value="${page.groupErrors.groupName}"/></p>
+                </c:if>
             </div>
             <div class="field">
-                <label for="owningUnitId">Owning unit id *</label>
-                <input id="owningUnitId" name="owningUnitId" type="text" required value="<c:out value='${page.groupForm.owningUnitId}'/>">
+                <label for="owningUnitId"><fmt:message key="academic.owningUnit"/> *</label>
+                <select id="owningUnitId" name="owningUnitId" required
+                        <c:if test="${not empty page.groupErrors.owningUnitId}">aria-invalid="true" aria-describedby="owningUnitId-error"</c:if>>
+                    <c:forEach var="option" items="${page.owningUnits}">
+                        <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
+                    </c:forEach>
+                </select>
+                <c:if test="${not empty page.groupErrors.owningUnitId}">
+                    <p class="field-error" id="owningUnitId-error"><c:out value="${page.groupErrors.owningUnitId}"/></p>
+                </c:if>
             </div>
             <div class="field">
-                <label for="periodId">Period id *</label>
-                <input id="periodId" name="periodId" type="number" required value="<c:out value='${page.groupForm.periodId}'/>">
+                <label for="periodId"><fmt:message key="academic.period"/> *</label>
+                <select id="periodId" name="periodId" required
+                        <c:if test="${not empty page.groupErrors.periodId}">aria-invalid="true" aria-describedby="periodId-error"</c:if>>
+                    <c:forEach var="option" items="${page.periods}">
+                        <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
+                    </c:forEach>
+                </select>
+                <c:if test="${not empty page.groupErrors.periodId}">
+                    <p class="field-error" id="periodId-error"><c:out value="${page.groupErrors.periodId}"/></p>
+                </c:if>
             </div>
             <div class="form-actions compact">
-                <button class="btn" type="submit">Add group</button>
+                <button class="btn" type="submit"><fmt:message key="academic.addGroupAction"/></button>
             </div>
         </form>
     </c:if>

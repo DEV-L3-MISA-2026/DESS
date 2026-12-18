@@ -37,6 +37,7 @@ public class SecurityFilter implements Filter
     private static final String LANGUAGE_PATH = "/language";
     private static final String SETUP_PATH = "/setup";
     private static final String SECURITY_AREA = "/app/security";
+    private static final String STUDENT_AREA = "/app/student";
     private static final String JSON_401 =
             "{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\"}";
     private static final String JSON_403 =
@@ -84,6 +85,29 @@ public class SecurityFilter implements Filter
         if (user == null)
         {
             denyUnauthenticated(request, response);
+            return;
+        }
+
+        // The student role is a read-only space. It may only open the student
+        // pages, sign out or change its own password. Every administrative
+        // route stays refused even though the student role carries the broad
+        // read permissions used by the service layer.
+        if (isStudentOnly(user))
+        {
+            String method = request.getMethod();
+            String resolved = servletPath(request);
+
+            if (!estCheminEtudiant(path, method)
+                    || (resolved != null && !estCheminEtudiant(resolved, method)))
+            {
+                denyForbidden(request, response);
+                return;
+            }
+        }
+
+        if (matchesArea(path, STUDENT_AREA) && !user.hasRole(RoleCatalog.STUDENT))
+        {
+            denyForbidden(request, response);
             return;
         }
 
@@ -163,6 +187,48 @@ public class SecurityFilter implements Filter
     private static boolean matchesArea(String path, String prefix)
     {
         return path.equals(prefix) || path.startsWith(prefix + "/");
+    }
+
+    /**
+     * @param user signed-in user
+     * @return true when the account is a student without the administrator role
+     */
+    private static boolean isStudentOnly(SessionUser user)
+    {
+        return user.hasRole(RoleCatalog.STUDENT) && !user.isAdmin();
+    }
+
+    /**
+     * Tells whether a student-only account may call a path with a method.
+     *
+     * <p>Reads are limited to the overview redirect and the student space. The
+     * only writes allowed are signing out and changing the account password.</p>
+     *
+     * @param path application-relative path
+     * @param method HTTP method
+     * @return true when a student-only account may continue
+     */
+    public boolean estCheminEtudiant(String path, String method)
+    {
+        if (path == null
+                || path.contains("/../")
+                || path.endsWith("/..")
+                || path.contains("/./")
+                || path.endsWith("/."))
+        {
+            return false;
+        }
+
+        if (isReadMethod(method))
+        {
+            return path.equals("/app") || path.equals("/app/")
+                    || path.equals("/app/index.jsp")
+                    || matchesArea(path, STUDENT_AREA);
+        }
+
+        return path.equals(LOGOUT_PATH)
+                || path.equals("/api/auth/logout")
+                || path.equals("/api/auth/password");
     }
 
     private static boolean isReadMethod(String method)

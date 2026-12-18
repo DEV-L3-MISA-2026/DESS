@@ -6,14 +6,14 @@
 <section class="panel" aria-labelledby="detail-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="detail-title">Offering detail</h2>
+            <h2 class="section-title" id="detail-title"><fmt:message key="academic.offeringDetail"/></h2>
             <p class="panel-note">
                 <strong><c:out value="${page.courseCode}"/></strong> - <c:out value="${page.courseTitle}"/>
-                · Period <c:out value="${page.academicPeriodId}"/>
+                · <fmt:message key="academic.period"/> <c:out value="${page.academicPeriodId}"/>
                 · <c:out value="${page.sessionCountLabel}"/>
             </p>
             <p class="hint">
-                Groups:
+                <fmt:message key="academic.groupsLabel"/>:
                 <c:forEach var="groupId" items="${page.groupIds}" varStatus="status">
                     <span class="mono"><c:out value="${groupId}"/></span><c:if test="${not status.last}">, </c:if>
                 </c:forEach>
@@ -27,15 +27,15 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Teaching sessions">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.teachingSessions'/>">
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col">Session id</th>
-                        <th scope="col">Starts (UTC)</th>
-                        <th scope="col">Ends (UTC)</th>
-                        <th scope="col">Room</th>
-                        <th scope="col">Status</th>
+                        <th scope="col"><fmt:message key="academic.sessionId"/></th>
+                        <th scope="col"><fmt:message key="academic.startsUtc"/></th>
+                        <th scope="col"><fmt:message key="academic.endsUtc"/></th>
+                        <th scope="col"><fmt:message key="academic.room"/></th>
+                        <th scope="col"><fmt:message key="academic.status"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -63,7 +63,7 @@
         </c:otherwise>
     </c:choose>
 
-    <p class="hint"><a href="${ctx}/app/academic/groups?action=offers">Back to group programs</a></p>
+    <p class="hint"><a href="${ctx}/app/academic/groups?action=offers"><fmt:message key="academic.backToGroupPrograms"/></a></p>
 </section>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>
