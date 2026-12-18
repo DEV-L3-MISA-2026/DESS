@@ -6,6 +6,7 @@
 <fmt:message key="shell.closeNavigation" var="closeNavLabel"/>
 <header class="dess-topbar">
     <div class="dess-topbar-left">
+        <c:if test="${not standaloneLayout}">
         <button type="button" class="dess-nav-toggle" data-nav-toggle
                 aria-expanded="true" aria-controls="dess-sidebar"
                 aria-label="${collapseNavLabel}"
@@ -19,6 +20,7 @@
                 <path d="M9 4v16"/>
             </svg>
         </button>
+        </c:if>
         <div class="dess-topbar-context">
             <span class="dess-topbar-title"><c:out value="${pageTitle}"/></span>
             <c:if test="${not empty topbarContext}">

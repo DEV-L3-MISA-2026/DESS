@@ -6,6 +6,10 @@ import java.util.Objects;
  * Immutable page shell: document title, top-bar context, breadcrumb trail and the
  * optional header action.
  *
+ * <p>A standalone page is rendered without the sidebar and the drawer control, for
+ * steps that come before the application can be used, such as the first institution
+ * setup (SH-3).</p>
+ *
  * <p>Hrefs are application-relative. {@link Views#render} adds the context path
  * when it forwards the page, so view models do not need the request.</p>
  */
@@ -21,7 +25,8 @@ public record PageChrome(
         String breadcrumbSectionHref,
         String headerActionLabel,
         String headerActionHref,
-        boolean writable)
+        boolean writable,
+        boolean standalone)
 {
     public PageChrome
     {
@@ -66,6 +71,7 @@ public record PageChrome(
         private String headerActionLabel = "";
         private String headerActionHref = "";
         private boolean writable;
+        private boolean standalone;
 
         private Builder(String title, String topbarContext, String activeNav, String viewPath)
         {
@@ -108,11 +114,22 @@ public record PageChrome(
             return this;
         }
 
+        /**
+         * @param standalone whether the page hides the sidebar and the drawer control
+         * @return this builder
+         */
+        public Builder standalone(boolean standalone)
+        {
+            this.standalone = standalone;
+            return this;
+        }
+
         public PageChrome build()
         {
             return new PageChrome(title, topbarContext, activeNav, description, viewPath,
                     breadcrumbParentLabel, breadcrumbParentHref, breadcrumbSectionLabel,
-                    breadcrumbSectionHref, headerActionLabel, headerActionHref, writable);
+                    breadcrumbSectionHref, headerActionLabel, headerActionHref, writable,
+                    standalone);
         }
     }
 }
