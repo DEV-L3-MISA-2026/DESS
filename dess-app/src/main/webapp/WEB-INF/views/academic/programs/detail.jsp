@@ -1,3 +1,4 @@
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
@@ -28,8 +29,7 @@
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="academic.versionCode"/></th>
-                        <th scope="col"><fmt:message key="academic.effectiveFrom"/></th>
-                        <th scope="col"><fmt:message key="academic.effectiveTo"/></th>
+                        <th scope="col"><fmt:message key="academic.period"/></th>
                         <th scope="col"><fmt:message key="academic.credits"/></th>
                         <th scope="col"><fmt:message key="academic.status"/></th>
                         <th scope="col"><fmt:message key="people.actions"/></th>
@@ -44,8 +44,7 @@
                                     <c:out value="${version.code}"/>
                                 </a>
                             </td>
-                            <td class="mono" data-label="<fmt:message key='academic.effectiveFrom'/>"><c:out value="${version.effectiveFromLabel}"/></td>
-                            <td class="mono" data-label="<fmt:message key='academic.effectiveTo'/>"><c:out value="${version.effectiveToLabel}"/></td>
+                            <td data-label="<fmt:message key='academic.period'/>"><c:out value="${version.periodLabel}"/></td>
                             <td class="mono" data-label="<fmt:message key='academic.credits'/>"><c:out value="${version.creditsLabel}"/></td>
                             <td data-label="<fmt:message key='academic.status'/>">
                                 <c:set var="badge" value="${version.statusBadge}"/>
@@ -103,22 +102,23 @@
                     <p class="field-error" id="versionCode-error"><c:out value="${page.versionErrors.versionCode}"/></p>
                 </c:if>
             </div>
-            <div class="field">
-                <label for="effectiveFrom"><fmt:message key="academic.effectiveFrom"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                <input id="effectiveFrom" name="effectiveFrom" type="date" required
-                       value="<c:out value='${page.versionForm.effectiveFrom}'/>"
-                       <c:if test="${not empty page.versionErrors.effectiveFrom}">aria-invalid="true" aria-describedby="effectiveFrom-error"</c:if>>
-                <c:if test="${not empty page.versionErrors.effectiveFrom}">
-                    <p class="field-error" id="effectiveFrom-error"><c:out value="${page.versionErrors.effectiveFrom}"/></p>
-                </c:if>
-            </div>
-            <div class="field">
-                <label for="effectiveTo"><fmt:message key="academic.effectiveTo"/></label>
-                <input id="effectiveTo" name="effectiveTo" type="date"
-                       value="<c:out value='${page.versionForm.effectiveTo}'/>"
-                       <c:if test="${not empty page.versionErrors.effectiveTo}">aria-invalid="true" aria-describedby="effectiveTo-error"</c:if>>
-                <c:if test="${not empty page.versionErrors.effectiveTo}">
-                    <p class="field-error" id="effectiveTo-error"><c:out value="${page.versionErrors.effectiveTo}"/></p>
+            <div class="field grow">
+                <c:choose>
+                    <c:when test="${fn:length(page.periodOptions) > 1}">
+                        <label for="versionPeriod"><fmt:message key="academic.period"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                        <select id="versionPeriod" name="periodId" required
+                                <c:if test="${not empty page.versionErrors.versionPeriod}">aria-invalid="true" aria-describedby="versionPeriod-error"</c:if>>
+                            <c:forEach var="option" items="${page.periodOptions}">
+                                <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
+                            </c:forEach>
+                        </select>
+                    </c:when>
+                    <c:otherwise>
+                        <p class="hint"><fmt:message key="academic.versionNeedsPeriod"/> <a href="${ctx}/app/academic#periods"><fmt:message key="academic.addPeriodLink"/></a></p>
+                    </c:otherwise>
+                </c:choose>
+                <c:if test="${not empty page.versionErrors.versionPeriod}">
+                    <p class="field-error" id="versionPeriod-error"><c:out value="${page.versionErrors.versionPeriod}"/></p>
                 </c:if>
             </div>
             <div class="form-actions compact">

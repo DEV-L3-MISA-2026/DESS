@@ -21,6 +21,7 @@ public final class ProgramVersionRow
     private final int minCredits;
     private final Integer maxCredits;
     private final boolean selected;
+    private final String periodLabel;
 
     /**
      * @param id version id
@@ -36,6 +37,19 @@ public final class ProgramVersionRow
                               LocalDate effectiveTo, String status,
                               int minCredits, Integer maxCredits, boolean selected)
     {
+        this(id, code, effectiveFrom, effectiveTo, status, minCredits, maxCredits, selected, null);
+    }
+
+    /**
+     * @param periodLabel academic period of the version, e.g. "2026-2027 · S1"; {@code null}
+     *                    for a version created before versions were tied to a period
+     */
+    public ProgramVersionRow(long id, String code, LocalDate effectiveFrom,
+                              LocalDate effectiveTo, String status,
+                              int minCredits, Integer maxCredits, boolean selected,
+                              String periodLabel)
+    {
+        this.periodLabel = periodLabel;
         this.id = id;
         this.code = Objects.requireNonNull(code, "code is required");
         this.effectiveFrom = Objects.requireNonNull(effectiveFrom,
@@ -50,6 +64,12 @@ public final class ProgramVersionRow
     public long getId()
     {
         return id;
+    }
+
+    /** @return the period label, or "—" when the version has no period */
+    public String getPeriodLabel()
+    {
+        return periodLabel == null || periodLabel.isBlank() ? "—" : periodLabel;
     }
 
     public String getCode()

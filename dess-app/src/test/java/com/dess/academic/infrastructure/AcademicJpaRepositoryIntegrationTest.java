@@ -124,6 +124,38 @@ class AcademicJpaRepositoryIntegrationTest {
     }
 
     @Test
+    void storesTheVersionPeriodAndRefusesAnUnknownOne() {
+        EntityManager entityManager = entityManagerFactory.createEntityManager();
+        entityManager.getTransaction().begin();
+        try {
+            PeriodRepository periods = new JpaPeriodRepository(entityManager);
+            JpaProgramRepository programs = new JpaProgramRepository(entityManager);
+            JpaProgramVersionRepository versions = new JpaProgramVersionRepository(entityManager);
+            AcademicPeriod period = periods.create(new CreatePeriodCommand("2031-2032", 1));
+            AcademicProgram program = programs.create(new CreateProgramCommand("M1-PER", "Master periode"));
+
+            ProgramVersion draft = versions.create(new CreateProgramVersionCommand(
+                    program.id(), "2031-M1", LocalDate.of(2031, 9, 1), null, period.id()));
+            entityManager.flush();
+            entityManager.clear();
+
+            assertEquals(period.id(), versions.findById(draft.id()).orElseThrow().academicPeriodId());
+            assertThrows(RuntimeException.class, () -> {
+                versions.create(new CreateProgramVersionCommand(
+                        program.id(), "2031-M1-B", LocalDate.of(2031, 9, 1), null, 987654L));
+                entityManager.flush();
+            });
+
+            entityManager.getTransaction().rollback();
+        } catch (RuntimeException exception) {
+            if (entityManager.getTransaction().isActive()) entityManager.getTransaction().rollback();
+            throw exception;
+        } finally {
+            entityManager.close();
+        }
+    }
+
+    @Test
     void programVersionLifecycle() {
         EntityManager entityManager = entityManagerFactory.createEntityManager();
         entityManager.getTransaction().begin();

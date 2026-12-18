@@ -5,21 +5,25 @@ import com.dess.academic.application.CoursePrerequisiteService;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.CreateProgramVersionCommand;
 import com.dess.academic.application.EnrollStudentCommand;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.application.ProgramService;
 import com.dess.academic.application.ProgramVersionCurriculumService;
 import com.dess.academic.application.ProgramVersionModuleView;
 import com.dess.academic.application.SetProgramVersionCreditRangeCommand;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.exception.AcademicException;
+import com.dess.academic.exception.PeriodNotFoundException;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.Option;
+import com.dess.platform.web.view.PeriodRow;
 import com.dess.platform.web.view.ProgramDetailView;
 import com.dess.platform.web.view.ProgramEnrollmentRow;
 import com.dess.platform.web.view.ProgramModuleRow;
@@ -39,9 +43,11 @@ import java.io.IOException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.format.DateTimeParseException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -58,6 +64,9 @@ import java.util.UUID;
 @WebServlet("/app/academic/programs")
 public class ProgramServlet extends HttpServlet
 {
+    /** DOM id of the period choice in the version form. */
+    static final String VERSION_PERIOD_FIELD = "versionPeriod";
+
     private static final String LIST_PATH = "/app/academic";
 
     @Inject
@@ -80,6 +89,9 @@ public class ProgramServlet extends HttpServlet
 
     @Inject
     private AuthorizationService authorizationService;
+
+    @Inject
+    private PeriodService periodService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -148,7 +160,7 @@ public class ProgramServlet extends HttpServlet
     private void createVersion(HttpServletRequest request, HttpServletResponse response,
                                long programId) throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "code", "effectiveFrom", "effectiveTo");
+        Map<String, String> form = Web.form(request, "code", "periodId");
         Map<String, String> errors = Web.errors();
         String action = "createVersion";
 
@@ -156,10 +168,12 @@ public class ProgramServlet extends HttpServlet
         {
             errors.put("versionCode", Messages.get("academic.enterVersionCode"));
         }
-        LocalDate effectiveFrom = parseDate(form.get("effectiveFrom"), "effectiveFrom",
-                errors, "academic.enterEffectiveFrom");
-        LocalDate effectiveTo = parseDate(form.get("effectiveTo"), "effectiveTo",
-                errors, "academic.invalidEffectiveTo");
+        // PPL-5: the version is created for an existing period chosen from the list.
+        Long periodId = parseLongQuietly(form.get("periodId"));
+        if (periodId == null || periodId <= 0)
+        {
+            errors.put(VERSION_PERIOD_FIELD, Messages.get("academic.chooseVersionPeriod"));
+        }
 
         if (!errors.isEmpty())
         {
@@ -169,13 +183,20 @@ public class ProgramServlet extends HttpServlet
 
         try
         {
+            // A period has no dates: the version takes effect on the day it is created, so
+            // program enrollments keep a start date to be checked against.
             ProgramVersion version = programService.createVersion(
                     new CreateProgramVersionCommand(programId, form.get("code"),
-                            effectiveFrom, effectiveTo));
+                            LocalDate.now(), null, periodId));
             Web.flash(request, "success",
                     Messages.get("academic.versionCreated", version.code()));
             Web.redirect(request, response, LIST_PATH + "/programs?programId=" + programId
                     + "&versionId=" + version.id());
+        }
+        catch (PeriodNotFoundException exception)
+        {
+            errors.put(VERSION_PERIOD_FIELD, Messages.get("academic.versionPeriodMissing"));
+            renderError(request, response, programId, null, action, form, errors);
         }
         catch (AcademicException | IllegalArgumentException exception)
         {
@@ -421,11 +442,14 @@ public class ProgramServlet extends HttpServlet
             return;
         }
 
+        Map<Long, String> periodLabels = periodLabels();
         List<ProgramVersionRow> versionRows = versions.stream()
                 .map(version -> new ProgramVersionRow(version.id(), version.code(),
                         version.effectiveFrom(), version.effectiveTo(),
                         version.status().name(), version.minCredits(), version.maxCredits(),
-                        openVersionId != null && version.id().equals(openVersionId)))
+                        openVersionId != null && version.id().equals(openVersionId),
+                        version.academicPeriodId() == null ? null
+                                : periodLabels.get(version.academicPeriodId())))
                 .toList();
 
         ProgramVersionRow selectedRow = versionRows.stream()
@@ -487,12 +511,39 @@ public class ProgramServlet extends HttpServlet
                 program.name(), program.status() == AcademicProgramStatus.ACTIVE,
                 versionRows, selectedRow, moduleRows, totalCredits,
                 enrollmentRows, studentOptions, courseOptions,
+                periodOptions(periodLabels, versionForm.get("periodId")),
                 Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
                 versionForm, versionErrors, creditForm, creditErrors,
                 moduleForm, moduleErrors, enrollForm, enrollErrors);
 
         response.setStatus(status);
         Views.render(request, response, view);
+    }
+
+    /** @return "2026-2027 · S1" style labels by period id, sorted as the periods are */
+    private Map<Long, String> periodLabels()
+    {
+        Map<Long, String> labels = new LinkedHashMap<>();
+        if (periodService == null)
+        {
+            return labels;
+        }
+        periodService.listAll().stream()
+                .sorted(Comparator.comparing(AcademicPeriod::academicYear)
+                        .thenComparing(AcademicPeriod::term))
+                .forEach(period -> labels.put(period.id(), period.academicYear() + " · "
+                        + PeriodRow.termLabel(period.type(), period.term(), period.label())));
+        return labels;
+    }
+
+    private static List<Option> periodOptions(Map<Long, String> labels, String selected)
+    {
+        List<Option> options = new ArrayList<>();
+        options.add(Option.of("", Messages.get("academic.choosePeriod"),
+                selected == null || selected.isBlank()));
+        labels.forEach((id, label) -> options.add(
+                Option.of(String.valueOf(id), label, String.valueOf(id).equals(selected))));
+        return options;
     }
 
     private long programId(HttpServletRequest request)

@@ -1,12 +1,16 @@
 package com.dess.academic.application;
 
 import com.dess.academic.application.impl.ProgramServiceImpl;
+import com.dess.academic.application.spi.PeriodRepository;
 import com.dess.academic.application.spi.ProgramRepository;
 import com.dess.academic.application.spi.ProgramVersionRepository;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
+import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.ProgramVersionStatus;
+import com.dess.academic.exception.PeriodNotFoundException;
 import com.dess.academic.exception.ProgramNotFoundException;
 import com.dess.academic.exception.ProgramVersionNotFoundException;
 import org.junit.jupiter.api.Test;
@@ -36,6 +40,36 @@ class ProgramServiceImplTest {
         assertEquals(ProgramVersionStatus.ACTIVE, active.status());
         assertEquals(ProgramVersionStatus.ACTIVE,
                 service.findVersion(draft.id()).orElseThrow().status());
+    }
+
+    @Test
+    void createsVersionForAKnownPeriod() {
+        InMemoryRepositories repositories = new InMemoryRepositories();
+        ProgramService service = repositories.serviceWithPeriods();
+        AcademicProgram program = service.create(new CreateProgramCommand("LICENCE", "Licence Informatique"));
+
+        ProgramVersion draft = service.createVersion(new CreateProgramVersionCommand(
+                program.id(), "2026-L3", LocalDate.of(2026, 9, 1), null, 3L));
+
+        assertEquals(3L, draft.academicPeriodId());
+        assertEquals(3L, service.findVersion(draft.id()).orElseThrow().academicPeriodId());
+    }
+
+    @Test
+    void rejectsVersionForAnUnknownPeriod() {
+        InMemoryRepositories repositories = new InMemoryRepositories();
+        ProgramService service = repositories.serviceWithPeriods();
+        AcademicProgram program = service.create(new CreateProgramCommand("LICENCE", "Licence Informatique"));
+
+        assertThrows(PeriodNotFoundException.class, () -> service.createVersion(
+                new CreateProgramVersionCommand(program.id(), "2026-L3", LocalDate.of(2026, 9, 1), null, 99L)));
+        assertTrue(service.listVersions(program.id()).isEmpty());
+    }
+
+    @Test
+    void rejectsANonPositivePeriodId() {
+        assertThrows(IllegalArgumentException.class, () -> new ProgramVersion(1L, 1L, "2026-L3",
+                LocalDate.of(2026, 9, 1), null, ProgramVersionStatus.DRAFT, 0, null, 0L));
     }
 
     @Test
@@ -150,6 +184,29 @@ class ProgramServiceImplTest {
             return new ProgramServiceImpl(programs, versions);
         }
 
+        /** Service that also checks the period of a new version against one known period. */
+        ProgramService serviceWithPeriods() {
+            PeriodRepository periods = new PeriodRepository() {
+                @Override
+                public AcademicPeriod create(CreatePeriodCommand command) {
+                    throw new UnsupportedOperationException();
+                }
+
+                @Override
+                public Optional<AcademicPeriod> findById(long id) {
+                    return id == 3L
+                            ? Optional.of(new AcademicPeriod(3L, "2026-2027", 1, PeriodType.SEMESTER))
+                            : Optional.empty();
+                }
+
+                @Override
+                public List<AcademicPeriod> findAll() {
+                    return List.of();
+                }
+            };
+            return new ProgramServiceImpl(programs, versions, periods);
+        }
+
         private class InMemoryProgramRepository implements ProgramRepository {
             private final Map<Long, AcademicProgram> values = new HashMap<>();
             private long nextId = 1L;
@@ -189,7 +246,8 @@ class ProgramServiceImplTest {
             @Override
             public ProgramVersion create(CreateProgramVersionCommand command) {
                 ProgramVersion value = new ProgramVersion(nextId++, command.programId(), command.code().trim(),
-                        command.effectiveFrom(), command.effectiveTo(), ProgramVersionStatus.DRAFT);
+                        command.effectiveFrom(), command.effectiveTo(), ProgramVersionStatus.DRAFT, 0, null,
+                        command.academicPeriodId());
                 values.put(value.id(), value);
                 return value;
             }

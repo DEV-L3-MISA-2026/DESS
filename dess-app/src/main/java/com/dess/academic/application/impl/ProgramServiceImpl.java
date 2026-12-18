@@ -3,12 +3,14 @@ package com.dess.academic.application.impl;
 import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.CreateProgramVersionCommand;
 import com.dess.academic.application.ProgramService;
+import com.dess.academic.application.spi.PeriodRepository;
 import com.dess.academic.application.spi.ProgramRepository;
 import com.dess.academic.application.spi.ProgramVersionRepository;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.ProgramVersionStatus;
+import com.dess.academic.exception.PeriodNotFoundException;
 import com.dess.academic.exception.ProgramNotFoundException;
 import com.dess.academic.exception.ProgramVersionNotFoundException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -23,12 +25,21 @@ import java.util.Optional;
 public class ProgramServiceImpl implements ProgramService {
     private final ProgramRepository programRepository;
     private final ProgramVersionRepository versionRepository;
+    private final PeriodRepository periodRepository;
 
     @Inject
     public ProgramServiceImpl(ProgramRepository programRepository,
-                              ProgramVersionRepository versionRepository) {
+                              ProgramVersionRepository versionRepository,
+                              PeriodRepository periodRepository) {
         this.programRepository = programRepository;
         this.versionRepository = versionRepository;
+        this.periodRepository = periodRepository;
+    }
+
+    /** Constructeur sans contrôle de période, pour les tests qui n'en ont pas besoin. */
+    public ProgramServiceImpl(ProgramRepository programRepository,
+                              ProgramVersionRepository versionRepository) {
+        this(programRepository, versionRepository, null);
     }
 
     @Override
@@ -57,6 +68,10 @@ public class ProgramServiceImpl implements ProgramService {
         if (command == null) throw new IllegalArgumentException("La commande est obligatoire");
         programRepository.findById(command.programId())
                 .orElseThrow(() -> new ProgramNotFoundException("Programme introuvable : " + command.programId()));
+        if (command.academicPeriodId() != null && periodRepository != null
+                && periodRepository.findById(command.academicPeriodId()).isEmpty()) {
+            throw new PeriodNotFoundException(command.academicPeriodId());
+        }
         return versionRepository.create(command);
     }
 

@@ -36,6 +36,7 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
         try {
             ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(), domain.code(),
                     domain.effectiveFrom(), domain.effectiveTo(), domain.status().name());
+            entity.setAcademicPeriodId(command.academicPeriodId());
             entityManager.persist(entity);
             entityManager.flush();
             return toDomain(entity);
@@ -80,6 +81,6 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
         return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(),
                 entity.getEffectiveFrom(), entity.getEffectiveTo(),
                 ProgramVersionStatus.valueOf(entity.getStatus()),
-                entity.getMinCredits(), entity.getMaxCredits());
+                entity.getMinCredits(), entity.getMaxCredits(), entity.getAcademicPeriodId());
     }
 }
