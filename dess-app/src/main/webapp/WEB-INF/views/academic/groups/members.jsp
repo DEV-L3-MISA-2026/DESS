@@ -20,7 +20,7 @@
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col"><fmt:message key="academic.studentId"/></th>
+                        <th scope="col"><fmt:message key="academic.student"/></th>
                         <th scope="col"><fmt:message key="academic.enrolledAtUtc"/></th>
                         <th scope="col"><fmt:message key="academic.leftAtUtc"/></th>
                         <th scope="col"><fmt:message key="academic.status"/></th>
@@ -30,8 +30,8 @@
                     <tbody>
                     <c:forEach var="member" items="${page.members}">
                         <tr>
-                            <td class="mono"><c:out value="${member.studentId}"/></td>
-                            <td class="mono"><c:out value="${member.enrolledAt}"/></td>
+                            <td><c:out value="${member.studentLabel}"/></td>
+                            <td class="mono"><c:out value="${member.enrolledAtLabel}"/></td>
                             <td class="mono"><c:out value="${member.leftAtLabel}"/></td>
                             <td>
                                 <c:choose>

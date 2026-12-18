@@ -196,14 +196,8 @@ public class StudentGroupsServlet extends HttpServlet
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
 
-        List<GroupMemberRow> members = enrollmentService.listByGroupAndPeriod(groupId, periodId)
-                .stream()
-                .map(enrollment -> new GroupMemberRow(
-                        enrollment.id(), enrollment.studentId(),
-                        enrollment.enrolledAt(), enrollment.leftAt(),
-                        enrollment.isCurrent()))
-                .toList();
         List<Option> students = studentOptions(null);
+        List<GroupMemberRow> members = memberRows(groupId, periodId, students);
         request.setAttribute("students", students);
 
         GroupMembersView view = new GroupMembersView(
@@ -360,7 +354,7 @@ public class StudentGroupsServlet extends HttpServlet
         {
             StudentGroup group = groupService.create(
                     generatedCode, form.get("name"), form.get("owningUnitId"), periodId);
-            Web.flash(request, "success", Messages.get("academic.groupCreated", group.code()));
+            Web.flash(request, "success", Messages.get("academic.groupCreated", group.name()));
             Web.redirect(request, response, PATH + "#groups");
         }
         catch (DuplicateStudentGroupException exception)
@@ -506,7 +500,7 @@ public class StudentGroupsServlet extends HttpServlet
             Course course = courseService.get(offering.courseId());
             Web.flash(request, "success",
                     Messages.get("academic.offeringCreatedWithTeacher", course.code(),
-                            group.code(), teacherLabel(teacherId)));
+                            group.name(), teacherLabel(teacherId)));
             Web.redirect(request, response, offersPath(group) + "#offers");
         }
         catch (RuntimeException exception)
@@ -636,14 +630,8 @@ public class StudentGroupsServlet extends HttpServlet
 
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 
-        List<GroupMemberRow> members = enrollmentService.listByGroupAndPeriod(groupId, periodId)
-                .stream()
-                .map(enrollment -> new GroupMemberRow(
-                        enrollment.id(), enrollment.studentId(),
-                        enrollment.enrolledAt(), enrollment.leftAt(),
-                        enrollment.isCurrent()))
-                .toList();
         List<Option> students = studentOptions(form.get("studentId"));
+        List<GroupMemberRow> members = memberRows(groupId, periodId, students);
         request.setAttribute("students", students);
 
         GroupMembersView view = new GroupMembersView(groupId, periodId, members,
@@ -672,6 +660,8 @@ public class StudentGroupsServlet extends HttpServlet
     private List<GroupRow> loadGroups()
     {
         List<GroupRow> rows = new ArrayList<>();
+        Map<String, String> unitLabels = new HashMap<>();
+        owningUnitOptions(null).forEach(option -> unitLabels.put(option.getValue(), option.getLabel()));
         for (AcademicPeriod period : periodService.listAll())
         {
             for (StudentGroup group : groupService.listByPeriod(period.id()))
@@ -681,6 +671,7 @@ public class StudentGroupsServlet extends HttpServlet
                         group.code(),
                         group.name(),
                         group.owningUnitId(),
+                        unitLabels.get(group.owningUnitId()),
                         group.academicPeriodId(),
                         period.academicYear() + " · "
                                 + PeriodRow.termLabel(period.type(), period.term()),
@@ -766,6 +757,25 @@ public class StudentGroupsServlet extends HttpServlet
         return options;
     }
 
+    /**
+     * @brief Builds the member rows of one group, labelled with the student's name.
+     * @param students the student options; their labels name each student
+     * @return the rows in the order the enrollment service returns them
+     */
+    private List<GroupMemberRow> memberRows(UUID groupId, long periodId, List<Option> students)
+    {
+        Map<String, String> labels = new HashMap<>();
+        students.forEach(option -> labels.put(option.getValue(), option.getLabel()));
+        return enrollmentService.listByGroupAndPeriod(groupId, periodId)
+                .stream()
+                .map(enrollment -> new GroupMemberRow(
+                        enrollment.id(), enrollment.studentId(),
+                        labels.get(String.valueOf(enrollment.studentId())),
+                        enrollment.enrolledAt(), enrollment.leftAt(),
+                        enrollment.isCurrent()))
+                .toList();
+    }
+
     private List<Option> studentOptions(String selected)
     {
         List<Option> options = new ArrayList<>();
@@ -818,7 +828,7 @@ public class StudentGroupsServlet extends HttpServlet
                     : " · " + period.academicYear() + " "
                     + PeriodRow.termLabel(period.type(), period.term(), period.label());
             options.add(Option.of(group.id().toString(),
-                    group.code() + " — " + group.name() + periodLabel,
+                    group.name() + periodLabel,
                     group.id().equals(selected)));
         }
 

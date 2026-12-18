@@ -30,12 +30,12 @@ public final class GroupMembersView implements PageView
                             Map<String, String> enrollForm, Map<String, String> enrollErrors,
                             Map<String, String> leaveForm, Map<String, String> leaveErrors)
     {
-        this.chrome = PageChrome.builder("Group members", "Academic", "academic",
+        this.chrome = PageChrome.builder(Messages.get("academic.groupMembers"),
+                        Messages.get("nav.academic"), "academic",
                         "/WEB-INF/views/academic/groups/members.jsp")
-                .description("Students currently enrolled in the group, with their "
-                        + "entry and exit dates.")
-                .breadcrumb("Groups", "/app/academic/groups")
-                .section("Members", "/app/academic/groups?action=members")
+                .description(Messages.get("academic.groupMembersDescription"))
+                .breadcrumb(Messages.get("academic.groupsLabel"), "/app/academic/groups")
+                .section(Messages.get("academic.members"), "/app/academic/groups?action=members")
                 .writable(canWrite)
                 .build();
         this.groupId = groupId;
