@@ -53,8 +53,8 @@ public final class GroupsView implements PageView
         this.leaveErrors = Map.copyOf(leaveErrors);
         this.groupCountLabel = Messages.count(groups.size(),
                 "academic.groupCount.one", "academic.groupCount.many");
-        this.groupsEmpty = EmptyState.of("No group yet.",
-                "Create the first group for an academic period.");
+        this.groupsEmpty = EmptyState.of(Messages.get("empty.groups.title"),
+                Messages.get("empty.groups.message"));
     }
 
     @Override

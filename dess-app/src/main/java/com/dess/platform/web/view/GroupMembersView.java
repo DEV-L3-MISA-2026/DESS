@@ -49,8 +49,8 @@ public final class GroupMembersView implements PageView
         this.leaveErrors = Map.copyOf(leaveErrors);
         this.memberCountLabel = Messages.count(members.size(),
                 "academic.memberCount.one", "academic.memberCount.many");
-        this.membersEmpty = EmptyState.of("No member yet.",
-                "Enroll the first student in this group.");
+        this.membersEmpty = EmptyState.of(Messages.get("empty.groupMembers.title"),
+                Messages.get("empty.groupMembers.message"));
     }
 
     @Override

@@ -18,6 +18,7 @@ import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.GroupMembersView;
 import com.dess.platform.web.view.GroupsView;
+import com.dess.shared.i18n.Messages;
 import com.dess.platform.web.view.GroupMemberRow;
 import com.dess.platform.web.view.GroupRow;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
@@ -38,6 +39,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -321,6 +323,36 @@ class StudentGroupsServletTest
 
         assertEquals(403, response.status);
         assertTrue(groupRepository.findByPeriod(PERIOD_ID).isEmpty());
+    }
+
+    @Test
+    void emptyGroupPagesSpeakTheChosenLanguage() throws Exception
+    {
+        Map<String, Object> listAttributes = new HashMap<>();
+        Map<String, Object> memberAttributes = new HashMap<>();
+        StudentGroup group = groupRepository.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        Messages.use(Locale.FRENCH);
+        try
+        {
+            servlet.doGet(request(admin(), Map.of(), listAttributes, new HashMap<>(),
+                    new AtomicReference<>()), new FakeResponse().proxy());
+            servlet.doGet(request(admin(), Map.of(
+                    "action", "members",
+                    "groupId", group.id().toString(),
+                    "periodId", String.valueOf(PERIOD_ID)),
+                    memberAttributes, new HashMap<>(), new AtomicReference<>()),
+                    new FakeResponse().proxy());
+        }
+        finally
+        {
+            Messages.clear();
+        }
+
+        assertEquals("Aucun membre pour le moment.",
+                ((GroupMembersView) memberAttributes.get("page")).getMembersEmpty().getTitle());
+        assertEquals("Aucun groupe pour le moment.",
+                ((GroupsView) listAttributes.get("page")).getGroupsEmpty().getTitle());
     }
 
     private static SessionUser professor()
