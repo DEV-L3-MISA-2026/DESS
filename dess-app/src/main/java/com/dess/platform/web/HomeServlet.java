@@ -136,7 +136,7 @@ public class HomeServlet extends HttpServlet
         try
         {
             InstitutionInfo info = institutionService.getInfo();
-            return new DashboardView.Identity(info.name(), info.code(), info.description());
+            return new DashboardView.Identity(info.name(), info.description());
         }
         catch (RuntimeException exception)
         {

@@ -162,11 +162,11 @@ public final class SetupView implements PageView
             List<String> parents = pairs.stream().filter(pair -> pair.child().equals(type.code()))
                                         .map(AllowedParentChildPair::parent).toList();
             String encoded = encode(type.code());
-            // The code identifies the type in the XML file; each line shows an attribute and its key.
-            String sub = type.code();
+            // INST-3 and R1: codes and attribute keys are generated and stay on the server.
+            // Each line shows an attribute by its name only.
+            String sub = "";
             List<String> lines = type.attributes().stream()
-                                     .map(attribute -> attribute.label() + " · " + attribute.key()
-                                                       + (attribute.required() ? " *" : ""))
+                                     .map(attribute -> attribute.label() + (attribute.required() ? " *" : ""))
                                      .toList();
             items.add(new Graph.Item(type.code(), parents.isEmpty() ? null : parents.get(0),
                                      parents.size() > 1 ? parents.subList(1, parents.size()) : List.of(),
