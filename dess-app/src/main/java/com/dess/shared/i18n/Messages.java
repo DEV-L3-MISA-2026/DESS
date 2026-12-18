@@ -77,7 +77,9 @@ public final class Messages
     public static String get(Locale locale, String key, Object... arguments)
     {
         ResourceBundle bundle = ResourceBundle.getBundle(BUNDLE,
-                locale == null ? Locale.ENGLISH : locale);
+                locale == null ? Locale.ENGLISH : locale,
+                ResourceBundle.Control.getNoFallbackControl(
+                        ResourceBundle.Control.FORMAT_PROPERTIES));
         String pattern = bundle.getString(key);
 
         return arguments.length == 0 ? pattern : String.format(pattern, arguments);
