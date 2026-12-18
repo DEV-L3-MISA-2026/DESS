@@ -249,6 +249,17 @@ class InvitationServiceImplTest
         assertThrows(IllegalArgumentException.class, () -> service.revoke("missing"));
     }
 
+    @Test
+    void inviteStoresNormalRoleAndCustomModuleRole()
+    {
+        AccountInvitation invitation = service.invite(
+                "prof@example.org",
+                "PROFESSOR,ACADEMIC_EDITOR",
+                ADMIN);
+
+        assertEquals("PROFESSOR,ACADEMIC_EDITOR", invitation.roleCode());
+    }
+
     /** Minimal in-memory invitation store with the same conditional transitions. */
     private static final class FakeInvitationRepository
             implements AccountInvitationRepository

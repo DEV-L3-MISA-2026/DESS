@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -103,11 +104,16 @@ public class SecurityServlet extends HttpServlet
             case "revoke" -> revoke(request, response);
             case "delete" -> delete(request, response);
             case "propagande" -> propagande(request,response);
+            case "activateAccount" -> setAccountActive(request, response, true);
+            case "deactivateAccount" -> setAccountActive(request, response, false);
+            case "assignRoles" -> assignRoles(request, response);
+            case "deleteAccount" -> deleteAccount(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     Messages.get("security.unknownAction"));
         }
     }
 
+    
     private void propagande(HttpServletRequest request,
                             HttpServletResponse response)
             throws ServletException, IOException
@@ -166,7 +172,7 @@ public class SecurityServlet extends HttpServlet
             {
                 AccountInvitation invitation = invitationService.invite(
                         person.email(),
-                        RoleCatalog.STUDENT,
+                        selectedRoleCode(request, RoleCatalog.STUDENT),
                         Web.currentUser(request).getUsername());
 
                 invitationCount++;
@@ -251,7 +257,7 @@ public class SecurityServlet extends HttpServlet
         try
         {
             AccountInvitation invitation = invitationService.invite(
-                    form.get("email"), form.get("role"),
+                    form.get("email"), selectedRoleCode(request, form.get("role")),
                     Web.currentUser(request).getUsername());
             String link = joinUrl(request, invitation.token());
 
@@ -317,7 +323,7 @@ public class SecurityServlet extends HttpServlet
         try
         {
             userManagementService.create(form.get("username"), password,
-                    form.get("displayName"), Set.of(role));
+                    form.get("displayName"), selectedRoleCodes(request, role));
             Web.flash(request, "success",
                     Messages.get("security.accountCreated", form.get("username")));
             Web.redirect(request, response, LIST_PATH);
@@ -370,6 +376,7 @@ public class SecurityServlet extends HttpServlet
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
         List<AccountRow> accounts = userManagementService.findAll().stream()
                 .map(account -> new AccountRow(
+                        account.id(),
                         account.username(),
                         account.displayName(),
                         account.roles().stream()
@@ -427,13 +434,22 @@ public class SecurityServlet extends HttpServlet
 
     private static String roleLabel(String roleCode)
     {
-        return switch (roleCode)
+        if (roleCode == null || roleCode.isBlank())
         {
-            case RoleCatalog.ADMIN -> Messages.get("role.admin");
-            case RoleCatalog.PROFESSOR -> Messages.get("role.professor");
-            case RoleCatalog.STUDENT -> Messages.get("role.student");
-            default -> RoleCatalog.byCode(roleCode).map(Role::name).orElse(roleCode);
-        };
+            return roleCode == null ? "" : roleCode;
+        }
+
+        return java.util.Arrays.stream(roleCode.split(","))
+                .map(String::trim)
+                .filter(code -> !code.isBlank())
+                .map(code -> switch (code)
+                {
+                    case RoleCatalog.ADMIN -> Messages.get("role.admin");
+                    case RoleCatalog.PROFESSOR -> Messages.get("role.professor");
+                    case RoleCatalog.STUDENT -> Messages.get("role.student");
+                    default -> RoleCatalog.byCode(code).map(Role::name).orElse(code);
+                })
+                .collect(Collectors.joining(", "));
     }
 
     private static String joinUrl(HttpServletRequest request, String token)
@@ -447,5 +463,119 @@ public class SecurityServlet extends HttpServlet
 
         return scheme + "://" + authority + request.getContextPath()
                 + "/join?token=" + token;
+    }
+
+    private static Set<String> selectedRoleCodes(HttpServletRequest request, String baseRole)
+    {
+        Set<String> roleCodes = new LinkedHashSet<>();
+        if (baseRole != null && !baseRole.isBlank())
+        {
+            roleCodes.add(baseRole.trim().toUpperCase(java.util.Locale.ROOT));
+        }
+
+        if ("custom".equals(Web.param(request, "permissionMode")))
+        {
+            String[] modules = request.getParameterValues("permission");
+            if (modules != null)
+            {
+                for (String module : modules)
+                {
+                    if (module != null && !module.isBlank())
+                    {
+                        try
+                        {
+                            roleCodes.add(RoleCatalog.forModule(module.trim(), true).code());
+                        }
+                        catch (IllegalArgumentException ignored)
+                        {
+                            // Unknown custom permissions are ignored.
+                        }
+                    }
+                }
+            }
+        }
+
+        return roleCodes;
+    }
+
+    private static String selectedRoleCode(HttpServletRequest request, String baseRole)
+    {
+        return String.join(",", selectedRoleCodes(request, baseRole));
+    }
+
+    private void setAccountActive(HttpServletRequest request,
+                                  HttpServletResponse response,
+                                  boolean active)
+            throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        if (id.isBlank())
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The account identifier is missing.");
+            return;
+        }
+
+        try
+        {
+            userManagementService.setActive(id, active);
+            Web.flash(request, "success", active
+                    ? "Account activated."
+                    : "Account deactivated.");
+        }
+        catch (IllegalArgumentException exception)
+        {
+            Web.flash(request, "warning", "The account could not be updated.");
+        }
+        Web.redirect(request, response, LIST_PATH);
+    }
+
+    private void assignRoles(HttpServletRequest request,
+                             HttpServletResponse response)
+            throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        String role = Web.param(request, "role");
+        if (id.isBlank() || role.isBlank())
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The account or role is missing.");
+            return;
+        }
+
+        try
+        {
+            userManagementService.assignRoles(id, selectedRoleCodes(request, role));
+            Web.flash(request, "success", "Account roles updated.");
+        }
+        catch (IllegalArgumentException exception)
+        {
+            Web.flash(request, "warning", "The account roles could not be updated.");
+        }
+        Web.redirect(request, response, LIST_PATH);
+    }
+
+    private void deleteAccount(HttpServletRequest request,
+                               HttpServletResponse response)
+            throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        if (id.isBlank())
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The account identifier is missing.");
+            return;
+        }
+
+        try
+        {
+            userManagementService.delete(id);
+            Web.flash(request, "success", "Account deleted.");
+        }
+        catch (IllegalArgumentException exception)
+        {
+            Web.flash(request, "warning", "The account could not be deleted.");
+        }
+        Web.redirect(request, response, LIST_PATH);
     }
 }
