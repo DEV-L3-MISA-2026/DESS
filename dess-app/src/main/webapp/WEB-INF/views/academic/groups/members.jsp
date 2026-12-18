@@ -17,7 +17,7 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.groupMembers'/>">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="academic.student"/></th>
@@ -30,10 +30,10 @@
                     <tbody>
                     <c:forEach var="member" items="${page.members}">
                         <tr>
-                            <td><c:out value="${member.studentLabel}"/></td>
-                            <td class="mono"><c:out value="${member.enrolledAtLabel}"/></td>
-                            <td class="mono"><c:out value="${member.leftAtLabel}"/></td>
-                            <td>
+                            <td class="cell-wrap" data-label="<fmt:message key='academic.student'/>"><c:out value="${member.studentLabel}"/></td>
+                            <td class="mono" data-label="<fmt:message key='academic.enrolledAtUtc'/>"><c:out value="${member.enrolledAtLabel}"/></td>
+                            <td class="mono" data-label="<fmt:message key='academic.leftAtUtc'/>"><c:out value="${member.leftAtLabel}"/></td>
+                            <td data-label="<fmt:message key='academic.status'/>">
                                 <c:choose>
                                     <c:when test="${member.current}">
                                         <span class="badge ok"><fmt:message key="badge.active"/></span>
@@ -43,7 +43,7 @@
                                     </c:otherwise>
                                 </c:choose>
                             </td>
-                            <td>
+                            <td data-label="<fmt:message key='academic.actions'/>">
                                 <c:if test="${page.canWrite and member.current}">
                                     <form method="post" action="${ctx}/app/academic/groups" class="inline" autocomplete="off" data-soft>
                                         <input type="hidden" name="csrfToken" value="${csrfToken}">

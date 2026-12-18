@@ -45,6 +45,19 @@ class GroupPagesMarkupTest
         assertFalse(read("offers.jsp").contains("${page.groupCode}"), "group code printed");
     }
 
+    @Test
+    void groupTablesStackOnNarrowScreensWithACaptionPerCell() throws IOException
+    {
+        for (String name : new String[]{"index.jsp", "members.jsp"})
+        {
+            String page = read(name);
+            String body = page.substring(page.indexOf("<tbody>"), page.indexOf("</tbody>"));
+
+            assertTrue(page.contains("<table class=\"table-stack\">"), name + " does not stack");
+            assertFalse(body.contains("<td>"), name + " has a cell without data-label");
+        }
+    }
+
     private static String read(String name) throws IOException
     {
         return Files.readString(VIEWS.resolve(name), StandardCharsets.UTF_8);
