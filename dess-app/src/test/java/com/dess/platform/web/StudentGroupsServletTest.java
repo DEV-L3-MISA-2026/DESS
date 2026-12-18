@@ -7,6 +7,7 @@ import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.institution.application.ConfigurationStatus;
 import com.dess.institution.application.InstitutionService;
@@ -49,6 +50,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StudentGroupsServletTest
@@ -148,7 +150,7 @@ class StudentGroupsServletTest
     }
 
     @Test
-    void membersPageExposesStudentsForSelect() throws Exception
+    void membersPageDoesNotPreloadTheStudentList() throws Exception
     {
         StudentGroup group = groupRepository.save(
                 new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
@@ -166,9 +168,8 @@ class StudentGroupsServletTest
         assertEquals("/WEB-INF/views/academic/groups/members.jsp", forward.get());
         GroupMembersView view = (GroupMembersView) attributes.get("page");
         assertNotNull(view);
-        assertEquals(2, view.getStudents().size());
-        assertEquals("101", view.getStudents().get(1).getValue());
-        assertTrue(view.getStudents().get(1).getLabel().contains("REG-101"));
+        assertEquals("", view.getSelectedStudentLabel());
+        assertNull(attributes.get("students"));
     }
 
     @Test
@@ -190,8 +191,33 @@ class StudentGroupsServletTest
         assertEquals(400, response.status);
         assertEquals("/WEB-INF/views/academic/groups/members.jsp", forward.get());
         GroupMembersView view = (GroupMembersView) attributes.get("page");
-        assertTrue(view.getEnrollErrors().containsKey("studentId"));
+        assertTrue(view.getEnrollErrors().containsKey("studentId-input"));
         assertTrue(enrollments.isEmpty());
+    }
+
+    @Test
+    void refusedEnrollmentShowsTheChosenStudentAgain() throws Exception
+    {
+        StudentGroup group = groupRepository.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        enrollments.add(new GroupEnrollment(UUID.randomUUID(), 101L, group.id(), PERIOD_ID,
+                Instant.now(), null));
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "action", "enroll",
+                "groupId", group.id().toString(),
+                "periodId", String.valueOf(PERIOD_ID),
+                "studentId", "101"),
+                attributes, new HashMap<>(), new AtomicReference<>()), response.proxy());
+
+        assertEquals(400, response.status);
+        GroupMembersView view = (GroupMembersView) attributes.get("page");
+        assertTrue(view.getEnrollErrors().containsKey("form"));
+        assertEquals("101", view.getEnrollForm().get("studentId"));
+        assertEquals("Lovelace Ada — REG-101", view.getSelectedStudentLabel());
+        assertEquals(1, enrollments.size());
     }
 
     @Test
@@ -392,6 +418,14 @@ class StudentGroupsServletTest
                 (proxy, method, args) -> switch (method.getName())
                 {
                     case "enroll" -> {
+                        if (enrollments.stream().anyMatch(item ->
+                                item.studentId() == (Long) args[0]
+                                        && item.groupId().equals(args[1])
+                                        && item.academicPeriodId() == (Long) args[2]))
+                        {
+                            throw new DuplicateEnrollmentException(
+                                    (Long) args[0], (UUID) args[1], (Long) args[2]);
+                        }
                         GroupEnrollment enrollment = new GroupEnrollment(
                                 UUID.randomUUID(), (Long) args[0], (UUID) args[1],
                                 (Long) args[2], Instant.now(), null);
@@ -414,7 +448,7 @@ class StudentGroupsServletTest
                 new Class<?>[]{PeopleService.class},
                 (proxy, method, args) -> switch (method.getName())
                 {
-                    case "listStudents" -> students;
+                    case "listStudents", "listStudentsIncludingInactive" -> students;
                     case "findById" -> Optional.ofNullable(people.get(args[0]));
                     default -> List.of();
                 });

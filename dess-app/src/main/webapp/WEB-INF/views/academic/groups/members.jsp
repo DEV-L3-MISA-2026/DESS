@@ -75,18 +75,33 @@
             <input type="hidden" name="action" value="enroll">
             <input type="hidden" name="groupId" value="<c:out value='${page.groupId}'/>">
             <input type="hidden" name="periodId" value="<c:out value='${page.periodId}'/>">
-            <div class="field grow">
-                <label for="studentId"><fmt:message key="academic.student"/> *</label>
-                <select id="studentId" name="studentId" required
-                        <c:if test="${not empty page.enrollErrors.studentId}">aria-invalid="true" aria-describedby="studentId-error"</c:if>>
-                    <c:forEach var="option" items="${page.students}">
-                        <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
-                    </c:forEach>
-                </select>
-                <c:if test="${not empty page.enrollErrors.studentId}">
-                    <p class="field-error" id="studentId-error"><c:out value="${page.enrollErrors.studentId}"/></p>
-                </c:if>
-            </div>
+            <c:set var="searchId" value="studentId"/>
+            <c:set var="searchName" value="studentId"/>
+            <c:set var="searchScope" value="students"/>
+            <c:set var="searchBase" value="${ctx}/api/search"/>
+            <c:set var="searchLabel"><fmt:message key="academic.student"/></c:set>
+            <c:set var="searchRequired" value="true"/>
+            <c:set var="searchPlaceholder"><fmt:message key="academic.searchStudentPlaceholder"/></c:set>
+            <c:set var="searchValue" value="${page.enrollForm.studentId}"/>
+            <c:set var="searchValueLabel" value="${page.selectedStudentLabel}"/>
+            <c:set var="searchError" value="${page.enrollErrors['studentId-input']}"/>
+            <c:set var="searchHint" value=""/>
+            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+            <c:set var="searchClass" value="grow"/>
+            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+            <c:remove var="searchId"/>
+            <c:remove var="searchName"/>
+            <c:remove var="searchScope"/>
+            <c:remove var="searchBase"/>
+            <c:remove var="searchLabel"/>
+            <c:remove var="searchRequired"/>
+            <c:remove var="searchPlaceholder"/>
+            <c:remove var="searchValue"/>
+            <c:remove var="searchValueLabel"/>
+            <c:remove var="searchError"/>
+            <c:remove var="searchHint"/>
+            <c:remove var="searchClearLabel"/>
+            <c:remove var="searchClass"/>
             <div class="form-actions compact">
                 <button class="btn" type="submit"><fmt:message key="academic.enrollStudentAction"/></button>
             </div>

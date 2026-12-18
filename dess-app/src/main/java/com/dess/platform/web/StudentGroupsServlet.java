@@ -65,6 +65,9 @@ import java.util.UUID;
 @WebServlet("/app/academic/groups")
 public class StudentGroupsServlet extends HttpServlet
 {
+    /** DOM id of the student search input on the members page. */
+    static final String STUDENT_FIELD_ID = "studentId-input";
+
     private static final String PATH = "/app/academic/groups";
 
     @Inject
@@ -196,12 +199,11 @@ public class StudentGroupsServlet extends HttpServlet
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
 
-        List<Option> students = studentOptions(null);
-        List<GroupMemberRow> members = memberRows(groupId, periodId, students);
-        request.setAttribute("students", students);
+        Map<Long, String> studentLabels = studentLabels();
+        List<GroupMemberRow> members = memberRows(groupId, periodId, studentLabels);
 
         GroupMembersView view = new GroupMembersView(
-                groupId, periodId, members, students, canWrite,
+                groupId, periodId, members, "", canWrite,
                 Web.form(), Web.errors(),
                 Web.form(), Web.errors()
         );
@@ -397,7 +399,8 @@ public class StudentGroupsServlet extends HttpServlet
         }
         catch (NumberFormatException exception)
         {
-            errors.put("studentId", Messages.get("academic.chooseStudent"));
+            // The key is the DOM id of the search input, so the validation summary links to it.
+            errors.put(STUDENT_FIELD_ID, Messages.get("academic.chooseStudent"));
             renderMemberError(request, response, groupId, periodId, form, errors);
             return;
         }
@@ -630,12 +633,11 @@ public class StudentGroupsServlet extends HttpServlet
 
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 
-        List<Option> students = studentOptions(form.get("studentId"));
-        List<GroupMemberRow> members = memberRows(groupId, periodId, students);
-        request.setAttribute("students", students);
+        Map<Long, String> studentLabels = studentLabels();
+        List<GroupMemberRow> members = memberRows(groupId, periodId, studentLabels);
 
         GroupMembersView view = new GroupMembersView(groupId, periodId, members,
-                students,
+                selectedStudentLabel(form.get("studentId"), studentLabels),
                 Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
                 form, errors, Web.form(), Web.errors());
         Views.render(request, response, view);
@@ -759,44 +761,57 @@ public class StudentGroupsServlet extends HttpServlet
 
     /**
      * @brief Builds the member rows of one group, labelled with the student's name.
-     * @param students the student options; their labels name each student
+     * @param labels student labels by person id, from {@link #studentLabels()}
      * @return the rows in the order the enrollment service returns them
      */
-    private List<GroupMemberRow> memberRows(UUID groupId, long periodId, List<Option> students)
+    private List<GroupMemberRow> memberRows(UUID groupId, long periodId, Map<Long, String> labels)
     {
-        Map<String, String> labels = new HashMap<>();
-        students.forEach(option -> labels.put(option.getValue(), option.getLabel()));
         return enrollmentService.listByGroupAndPeriod(groupId, periodId)
                 .stream()
                 .map(enrollment -> new GroupMemberRow(
                         enrollment.id(), enrollment.studentId(),
-                        labels.get(String.valueOf(enrollment.studentId())),
+                        labels.get(enrollment.studentId()),
                         enrollment.enrolledAt(), enrollment.leftAt(),
                         enrollment.isCurrent()))
                 .toList();
     }
 
-    private List<Option> studentOptions(String selected)
+    /**
+     * @brief Names every student, inactive ones included, since a former member stays listed.
+     * @return "Last First — registration number" by person id; the list stays on the server,
+     *         the enrollment form searches students through {@code /api/search/students}
+     */
+    private Map<Long, String> studentLabels()
     {
-        List<Option> options = new ArrayList<>();
-        options.add(Option.of("", Messages.get("academic.chooseStudent"),
-                selected == null || selected.isBlank()));
+        Map<Long, String> labels = new HashMap<>();
+        for (StudentProfile profile : peopleService.listStudentsIncludingInactive())
+        {
+            peopleService.findById(profile.personId()).ifPresent(person -> labels.put(
+                    profile.personId(),
+                    person.lastName() + " " + person.firstName()
+                            + " — " + profile.registrationNumber()));
+        }
+        return labels;
+    }
 
-        List<Option> items = peopleService.listStudents().stream()
-                .map(profile -> {
-                    Person person = peopleService.findById(profile.personId()).orElse(null);
-                    String name = person == null
-                            ? "#" + profile.personId()
-                            : person.lastName() + " " + person.firstName();
-                    String idValue = String.valueOf(profile.personId());
-                    return Option.of(idValue,
-                            name + " — " + profile.registrationNumber(),
-                            idValue.equals(selected));
-                })
-                .sorted(Comparator.comparing(Option::getLabel, String.CASE_INSENSITIVE_ORDER))
-                .toList();
-        options.addAll(items);
-        return options;
+    /**
+     * @param selected the posted student id, possibly blank or malformed
+     * @return the label to show again in the search field after a validation error
+     */
+    private static String selectedStudentLabel(String selected, Map<Long, String> labels)
+    {
+        if (selected == null || selected.isBlank())
+        {
+            return "";
+        }
+        try
+        {
+            return labels.getOrDefault(Long.parseLong(selected.trim()), "");
+        }
+        catch (NumberFormatException e)
+        {
+            return "";
+        }
     }
 
     private String generateGroupCode(String name, long periodId)
