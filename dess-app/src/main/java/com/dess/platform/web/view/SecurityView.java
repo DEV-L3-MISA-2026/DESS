@@ -1,10 +1,11 @@
 package com.dess.platform.web.view;
 
-import com.dess.security.domain.RoleCatalog;
-import com.dess.shared.i18n.Messages;
-
 import java.util.List;
 import java.util.Map;
+
+import com.dess.academic.domain.StudentGroup;
+import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 /**
  * Do not touch it
@@ -16,6 +17,7 @@ public final class SecurityView implements PageView
     private final List<InvitationRow> invitations;
     private final List<Option> inviteRoles;
     private final List<Option> accountRoles;
+    private final List<StudentGroup> groups;
     private final Map<String, String> inviteForm;
     private final Map<String, String> inviteErrors;
     private final Map<String, String> accountForm;
@@ -37,8 +39,9 @@ public final class SecurityView implements PageView
      * @param accountForm submitted direct-creation values
      * @param accountErrors direct-creation field errors
      * @param newInvite invitation created by the last request, or {@code null}
+     * @param groups group enrollments available to the page
      */
-    public SecurityView(List<AccountRow> accounts, List<InvitationRow> invitations, Map<String, String> inviteForm, Map<String, String> inviteErrors, Map<String, String> accountForm, Map<String, String> accountErrors, InvitationRow newInvite)
+    public SecurityView(List<AccountRow> accounts, List<InvitationRow> invitations, Map<String, String> inviteForm, Map<String, String> inviteErrors, Map<String, String> accountForm, Map<String, String> accountErrors, InvitationRow newInvite,List<StudentGroup> groups)
     {
         this.chrome = PageChrome.builder(Messages.get("security.title"),
                         Messages.get("security.context"), "security",
@@ -48,6 +51,7 @@ public final class SecurityView implements PageView
 
         this.accounts = List.copyOf(accounts);
         this.invitations = List.copyOf(invitations);
+        this.groups = List.copyOf(groups);
         this.inviteForm = Map.copyOf(inviteForm);
         this.inviteErrors = Map.copyOf(inviteErrors);
         this.accountForm = Map.copyOf(accountForm);
@@ -75,6 +79,15 @@ public final class SecurityView implements PageView
                 Messages.get("empty.invitations.message"));
     }
 
+    public SecurityView(List<AccountRow> accounts, List<InvitationRow> invitations,
+                        Map<String, String> inviteForm, Map<String, String> inviteErrors,
+                        Map<String, String> accountForm, Map<String, String> accountErrors,
+                        InvitationRow newInvite)
+    {
+        this(accounts, invitations, inviteForm, inviteErrors, accountForm, accountErrors,
+                newInvite, List.of());
+    }
+
     /**
      * Compatibility constructor for the accounts table alone.
      *
@@ -84,7 +97,7 @@ public final class SecurityView implements PageView
      */
     public SecurityView(List<AccountRow> accounts, Map<String, String> form, Map<String, String> errors)
     {
-        this(accounts, List.of(), Map.of(), Map.of(), form, errors, null);
+        this(accounts, List.of(), Map.of(), Map.of(), form, errors, null, List.of());
     }
 
     private static List<Option> roleOptions(String selectedCode)
@@ -192,6 +205,11 @@ public final class SecurityView implements PageView
     public EmptyState getInvitationsEmpty()
     {
         return invitationsEmpty;
+    }
+
+    public List<StudentGroup> getGroups()
+    {
+        return groups;
     }
 
     @Override
