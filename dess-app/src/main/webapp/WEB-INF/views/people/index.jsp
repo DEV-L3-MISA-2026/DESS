@@ -55,7 +55,7 @@
             </c:when>
             <c:otherwise>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='people.listLabel'/>">
-                    <table>
+                    <table class="table-stack">
                         <thead>
                         <tr>
                             <th scope="col"><fmt:message key="people.name"/></th>
@@ -69,10 +69,10 @@
                         <tbody>
                         <c:forEach var="student" items="${page.students}">
                             <tr>
-                                <td><c:out value="${student.name}"/></td>
-                                <td><c:out value="${student.email}"/></td>
-                                <td class="mono"><c:out value="${student.registrationNumber}"/></td>
-                                <td>
+                                <td class="cell-wrap" data-label="<fmt:message key='people.name'/>"><c:out value="${student.name}"/></td>
+                                <td class="cell-wrap" data-label="<fmt:message key='people.email'/>"><c:out value="${student.email}"/></td>
+                                <td class="mono" data-label="<fmt:message key='people.registrationNumber'/>"><c:out value="${student.registrationNumber}"/></td>
+                                <td data-label="<fmt:message key='people.classGroups'/>">
                                     <c:choose>
                                         <c:when test="${empty page.studentGroups[student.id]}">
                                             <fmt:message key="people.noGroup"/>
@@ -80,11 +80,11 @@
                                         <c:otherwise><c:out value="${page.studentGroups[student.id]}"/></c:otherwise>
                                     </c:choose>
                                 </td>
-                                <td>
+                                <td data-label="<fmt:message key='people.status'/>">
                                     <c:set var="badge" value="${student.status}"/>
                                     <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                 </td>
-                                <td>
+                                <td data-label="<fmt:message key='people.actions'/>">
                                     <c:if test="${canWrite}">
                                         <c:if test="${not empty page.groupOptions}">
                                             <details>
@@ -279,7 +279,7 @@
             </c:when>
             <c:otherwise>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='people.teacherListLabel'/>">
-                    <table>
+                    <table class="table-stack">
                         <thead>
                         <tr>
                             <th scope="col"><fmt:message key="people.name"/></th>
@@ -292,14 +292,14 @@
                         <tbody>
                         <c:forEach var="teacher" items="${page.teachers}">
                             <tr>
-                                <td><c:out value="${teacher.name}"/></td>
-                                <td><c:out value="${teacher.email}"/></td>
-                                <td><c:out value="${teacher.academicRank}"/></td>
-                                <td>
+                                <td class="cell-wrap" data-label="<fmt:message key='people.name'/>"><c:out value="${teacher.name}"/></td>
+                                <td class="cell-wrap" data-label="<fmt:message key='people.email'/>"><c:out value="${teacher.email}"/></td>
+                                <td data-label="<fmt:message key='people.academicRank'/>"><c:out value="${teacher.academicRank}"/></td>
+                                <td data-label="<fmt:message key='people.status'/>">
                                     <c:set var="badge" value="${teacher.status}"/>
                                     <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                 </td>
-                                <td>
+                                <td data-label="<fmt:message key='people.actions'/>">
                                     <c:if test="${canWrite}">
                                         <details>
                                             <summary class="btn btn-ghost btn-sm"><fmt:message key="people.edit"/></summary>
