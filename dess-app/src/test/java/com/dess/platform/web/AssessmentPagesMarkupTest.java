@@ -1,0 +1,126 @@
+package com.dess.platform.web;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Assessment, eligibility and result pages (ASM-3): no technical field is printed (R1), every
+ * list table stacks on a phone (R4), and no English text is written in the page itself (R5).
+ */
+class AssessmentPagesMarkupTest
+{
+    private static final Path VIEWS = Path.of("src/main/webapp/WEB-INF/views");
+    private static final String[] PAGES = {
+            "assessments/index.jsp", "eligibility/index.jsp", "results/index.jsp",
+            "results/detail.jsp", "results/entry.jsp"};
+
+    @Test
+    void noTechnicalFieldIsPrinted() throws IOException
+    {
+        String assessments = read("assessments/index.jsp");
+        assertFalse(assessments.contains("${assessment.createdAt}"), "creation date printed");
+        assertFalse(assessments.contains("key=\"assessments.created\""), "creation date column");
+        for (String name : PAGES)
+        {
+            String page = read(name);
+            assertFalse(Pattern.compile("<c:out value=\"\\$\\{[a-z]+\\.studentPersonId\\}\"")
+                    .matcher(page).find(), name + " prints a person id");
+            assertFalse(page.contains("results.entry.personLabel"), name + " prints a person id");
+        }
+    }
+
+    @Test
+    void everyListTableStacksWithACaptionPerCell() throws IOException
+    {
+        Pattern table = Pattern.compile("<table([^>]*)>(.*?)</table>", Pattern.DOTALL);
+        for (String name : PAGES)
+        {
+            Matcher matcher = table.matcher(read(name));
+            while (matcher.find())
+            {
+                String body = matcher.group(2);
+                if (!body.contains("<thead>"))
+                {
+                    // A two-column table of row headers reads well on a phone as it is.
+                    continue;
+                }
+                String attributes = matcher.group(1);
+                assertTrue(attributes.contains("table-stack") || attributes.contains("result-entry-table"),
+                        name + " has a list table that does not stack");
+                String rows = body.substring(body.indexOf("<tbody>"), body.indexOf("</tbody>"));
+                assertFalse(Pattern.compile("<td(?![^>]*data-label)[^>]*>").matcher(rows).find(),
+                        name + " has a cell without data-label");
+            }
+        }
+    }
+
+    @Test
+    void pagesHaveNoHardCodedEnglishText() throws IOException
+    {
+        List<String> found = new ArrayList<>();
+        for (String name : PAGES)
+        {
+            found.addAll(hardCodedText(name, read(name)));
+        }
+        assertEquals(List.of(), found);
+    }
+
+    @Test
+    void theTextCheckFindsAWordBetweenTags()
+    {
+        assertEquals(List.of("x: Edit"), hardCodedText("x", "<button>\n    Edit\n</button>"));
+        assertEquals(List.of(), hardCodedText("x", "<button><fmt:message key=\"a\"/></button>"));
+    }
+
+    @Test
+    void theEditButtonFillsTheSearchSelectCourseField() throws IOException
+    {
+        String assessments = read("assessments/index.jsp");
+
+        // The course field is a search-select: its visible input is "<id>-input" and its
+        // value is a hidden input without an id. Writing to "editCourseId" threw an error
+        // and the edit dialog never opened.
+        assertFalse(assessments.contains("getElementById('editCourseId')"));
+        assertTrue(assessments.contains("data-course-label="));
+        assertTrue(assessments.contains("getElementById('editCourseId-input')"));
+    }
+
+    /** Words written between tags, outside scripts, that the page shows as they are. */
+    private static List<String> hardCodedText(String name, String page)
+    {
+        // JSTL tags may sit inside an HTML attribute, so remove them first; what is left
+        // between two HTML tags is text the browser shows.
+        String markup = page.replaceAll("(?s)<script.*?</script>", "")
+                .replaceAll("(?s)<%.*?%>", "")
+                .replaceAll("(?s)</?(c|fmt|fn):[^>]*>", "");
+        List<String> found = new ArrayList<>();
+        Matcher text = Pattern.compile(">([^<>]*[A-Za-z]{2,}[^<>]*)<").matcher(markup);
+        while (text.find())
+        {
+            String value = text.group(1).trim();
+            if (!value.isEmpty() && !value.startsWith("${") && !value.startsWith("&")
+                    && !value.equals("UTC"))
+            {
+                found.add(name + ": " + value);
+            }
+        }
+        return found;
+    }
+
+    private static String read(String name) throws IOException
+    {
+        return Files.readString(VIEWS.resolve(name), StandardCharsets.UTF_8);
+    }
+}
