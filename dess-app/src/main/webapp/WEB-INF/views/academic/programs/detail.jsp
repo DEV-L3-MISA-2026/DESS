@@ -151,7 +151,6 @@
                     <table>
                         <thead>
                         <tr>
-                            <th scope="col"><fmt:message key="academic.code"/></th>
                             <th scope="col"><fmt:message key="academic.course"/></th>
                             <th scope="col"><fmt:message key="academic.credits"/></th>
                             <th scope="col"><fmt:message key="academic.prerequisites"/></th>
@@ -163,7 +162,6 @@
                         <tbody>
                         <c:forEach var="module" items="${page.modules}">
                             <tr>
-                                <td class="mono"><c:out value="${module.courseCode}"/></td>
                                 <td><c:out value="${module.courseTitle}"/></td>
                                 <td class="mono"><c:out value="${module.credits}"/></td>
                                 <td>

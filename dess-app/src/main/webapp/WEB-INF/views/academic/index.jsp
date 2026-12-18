@@ -246,8 +246,6 @@
                 <table>
                     <thead>
                     <tr>
-                        <th scope="col"><fmt:message key="academic.id"/></th>
-                        <th scope="col"><fmt:message key="academic.code"/></th>
                         <th scope="col"><fmt:message key="academic.titleColumn"/></th>
                         <th scope="col"><fmt:message key="academic.status"/></th>
                     </tr>
@@ -255,8 +253,6 @@
                     <tbody>
                     <c:forEach var="course" items="${page.courses}">
                         <tr>
-                            <td class="mono"><c:out value="${course.id}"/></td>
-                            <td class="mono"><c:out value="${course.code}"/></td>
                             <td><c:out value="${course.title}"/></td>
                             <td>
                                 <c:set var="badge" value="${course.status}"/>
