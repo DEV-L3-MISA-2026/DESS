@@ -119,6 +119,7 @@
                                                 data-assessment-id="<c:out value='${assessment.id}'/>"
                                                 data-title="<c:out value='${assessment.title}'/>"
                                                 data-course-id="<c:out value='${assessment.courseId}'/>"
+                                                data-course-label="<c:out value='${assessment.course}'/>"
                                                 data-student-group-id="<c:out value='${assessment.studentGroupId}'/>"
                                                 data-type="<c:out value='${assessment.typeValue}'/>"
                                                 data-maximum-score="<c:out value='${assessment.maximumScore}'/>"
@@ -514,7 +515,7 @@
             document.querySelectorAll('[data-open-create-dialog]'),
             function (button) {
                 button.addEventListener('click', function () {
-                    openDialog(createDialog, '#courseId');
+                    openDialog(createDialog, '#courseId-input');
                 });
             });
 
@@ -526,8 +527,14 @@
                         button.getAttribute('data-assessment-id') || '';
                     document.getElementById('editTitle').value =
                         button.getAttribute('data-title') || '';
-                    document.getElementById('editCourseId').value =
-                        button.getAttribute('data-course-id') || '';
+                    // The course field is a search-select: set its hidden value,
+                    // the text people see, and its clear button together.
+                    var courseRoot = editDialog.querySelector('[data-search-select]');
+                    var courseId = button.getAttribute('data-course-id') || '';
+                    courseRoot.querySelector('[data-search-value]').value = courseId;
+                    document.getElementById('editCourseId-input').value =
+                        button.getAttribute('data-course-label') || '';
+                    courseRoot.querySelector('[data-search-clear]').hidden = !courseId;
                     document.getElementById('editStudentGroupId').value =
                         button.getAttribute('data-student-group-id') || '';
                     document.getElementById('editType').value =
@@ -536,7 +543,7 @@
                         button.getAttribute('data-maximum-score') || '';
                     document.getElementById('editDurationMinutes').value =
                         button.getAttribute('data-duration-minutes') || '';
-                    openDialog(editDialog, '#editCourseId');
+                    openDialog(editDialog, '#editCourseId-input');
                 });
             });
 
@@ -567,10 +574,10 @@
             });
 
         if (createDialog && createDialog.hasAttribute('data-open-on-load')) {
-            openDialog(createDialog, '#courseId');
+            openDialog(createDialog, '#courseId-input');
         }
         if (editDialog && editDialog.hasAttribute('data-open-on-load')) {
-            openDialog(editDialog, '#editCourseId');
+            openDialog(editDialog, '#editCourseId-input');
         }
     })();
     </script>
