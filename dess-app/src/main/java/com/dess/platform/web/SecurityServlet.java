@@ -475,21 +475,14 @@ public class SecurityServlet extends HttpServlet
 
         if ("custom".equals(Web.param(request, "permissionMode")))
         {
-            String[] modules = request.getParameterValues("permission");
-            if (modules != null)
+            String[] permissions = request.getParameterValues("permission");
+            if (permissions != null)
             {
-                for (String module : modules)
+                for (String permission : permissions)
                 {
-                    if (module != null && !module.isBlank())
+                    if (permission != null && !permission.isBlank())
                     {
-                        try
-                        {
-                            roleCodes.add(RoleCatalog.forModule(module.trim(), true).code());
-                        }
-                        catch (IllegalArgumentException ignored)
-                        {
-                            // Unknown custom permissions are ignored.
-                        }
+                        RoleCatalog.byCode(permission).ifPresent(role -> roleCodes.add(role.code()));
                     }
                 }
             }

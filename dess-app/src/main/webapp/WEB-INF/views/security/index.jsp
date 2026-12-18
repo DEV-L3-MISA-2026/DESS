@@ -30,8 +30,8 @@
                 </select>
             </div>
             <div class="field">
-                <label for="invite-role"><fmt:message key="security.role"/></label>
-                <select id="invite-role" name="role" required
+                <label for="propagande-role"><fmt:message key="security.role"/></label>
+                <select id="propagande-role" name="role" required
                         <c:if test="${not empty page.inviteErrors['invite-role']}">aria-invalid="true" aria-describedby="invite-role-error"</c:if>>
                     <option value=""><fmt:message key="security.chooseRole"/></option>
                     <c:forEach var="role" items="${page.inviteRoles}">
@@ -49,13 +49,8 @@
                     <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
                 </div>
                 <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
-                <div class="security-permissions">
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="institution"> <span><fmt:message key="security.permissionInstitution"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="people"> <span><fmt:message key="security.permissionPeople"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="academic"> <span><fmt:message key="security.permissionAcademic"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="scheduling"> <span><fmt:message key="security.permissionScheduling"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="assessment"> <span><fmt:message key="security.permissionAssessment"/></span></label>
-                </div>
+                <c:set var="permissionPrefix" value="group-invite"/>
+                <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
             </fieldset>
             <div class="form-actions span-2">
                 <button type="submit" class="btn"><fmt:message key="security.sendGroupInvites"/></button>
@@ -105,13 +100,8 @@
                     <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
                 </div>
                 <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
-                <div class="security-permissions">
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="institution"> <span><fmt:message key="security.permissionInstitution"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="people"> <span><fmt:message key="security.permissionPeople"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="academic"> <span><fmt:message key="security.permissionAcademic"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="scheduling"> <span><fmt:message key="security.permissionScheduling"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="assessment"> <span><fmt:message key="security.permissionAssessment"/></span></label>
-                </div>
+                <c:set var="permissionPrefix" value="invite"/>
+                <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
             </fieldset>
             <div class="form-actions span-2">
                 <button type="submit" class="btn"><fmt:message key="security.createInvite"/></button>
@@ -296,13 +286,8 @@
                     <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
                 </div>
                 <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
-                <div class="security-permissions">
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="institution"> <span><fmt:message key="security.permissionInstitution"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="people"> <span><fmt:message key="security.permissionPeople"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="academic"> <span><fmt:message key="security.permissionAcademic"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="scheduling"> <span><fmt:message key="security.permissionScheduling"/></span></label>
-                    <label class="security-permission-option"><input type="checkbox" name="permission" value="assessment"> <span><fmt:message key="security.permissionAssessment"/></span></label>
-                </div>
+                <c:set var="permissionPrefix" value="account"/>
+                <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
             </fieldset>
             <div class="field">
                 <label for="account-password"><fmt:message key="security.initialPassword"/></label>
