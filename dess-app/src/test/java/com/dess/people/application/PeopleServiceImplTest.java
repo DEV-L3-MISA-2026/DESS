@@ -180,6 +180,57 @@ class PeopleServiceImplTest {
     }
 
     @Test
+    void createdPeopleAreActive() {
+        PeopleService service = service(new InMemoryPeopleRepositories());
+
+        StudentProfile student = service.createStudent(
+                new CreateStudentCommand("new.student@dess.mg", "Rakoto", "Jean", "ETU-NEW-1"));
+        TeacherProfile teacher = service.createTeacher(
+                new CreateTeacherCommand("new.teacher@dess.mg", "Rabe", "Paul", "Professeur"));
+
+        assertTrue(service.findById(student.personId()).orElseThrow().active());
+        assertTrue(service.findById(teacher.personId()).orElseThrow().active());
+    }
+
+    @Test
+    void reactivatedStudentIsListedAgain() {
+        PeopleService service = service(new InMemoryPeopleRepositories());
+        StudentProfile student = service.createStudent(
+                new CreateStudentCommand("back@dess.mg", "Rakoto", "Jean", "ETU-BACK-1"));
+        service.deactivateStudent(student.personId());
+
+        service.reactivateStudent(student.personId());
+        service.reactivateStudent(student.personId());
+
+        assertTrue(service.findById(student.personId()).orElseThrow().active());
+        assertEquals(List.of(student), service.listStudents());
+    }
+
+    @Test
+    void reactivatedTeacherIsListedAgain() {
+        PeopleService service = service(new InMemoryPeopleRepositories());
+        TeacherProfile teacher = service.createTeacher(
+                new CreateTeacherCommand("back.teacher@dess.mg", "Rabe", "Paul", "Professeur"));
+        service.deactivateTeacher(teacher.personId());
+
+        service.reactivateTeacher(teacher.personId());
+
+        assertTrue(service.findById(teacher.personId()).orElseThrow().active());
+        assertTrue(service.listTeachers().stream()
+                .anyMatch(profile -> profile.personId() == teacher.personId()));
+    }
+
+    @Test
+    void reactivationRejectsUnknownAndInvalidIds() {
+        PeopleService service = service(new InMemoryPeopleRepositories());
+
+        assertThrows(PersonNotFoundException.class, () -> service.reactivateStudent(999));
+        assertThrows(PersonNotFoundException.class, () -> service.reactivateTeacher(999));
+        assertThrows(IllegalArgumentException.class, () -> service.reactivateStudent(0));
+        assertThrows(IllegalArgumentException.class, () -> service.reactivateTeacher(-1));
+    }
+
+    @Test
     void updatesTeacherAndRejectsAnotherPersonsEmail() {
         InMemoryPeopleRepositories repositories = new InMemoryPeopleRepositories();
         PeopleService service = service(repositories);
@@ -373,6 +424,14 @@ class PeopleServiceImplTest {
         }
 
         @Override
+        public void reactivate(long id) {
+            Person current = data.persons.get(id);
+            if (current == null) throw new PersonNotFoundException("Étudiant introuvable : " + id);
+            data.persons.put(id, new Person(id, current.email(), current.lastName(),
+                    current.firstName(), true));
+        }
+
+        @Override
         public List<StudentProfile> findAll() {
             return data.students.entrySet().stream()
                     .filter(entry -> data.persons.get(entry.getKey()).active())
@@ -468,6 +527,16 @@ class PeopleServiceImplTest {
             }
             data.persons.put(id, new Person(id, current.email(), current.lastName(),
                     current.firstName(), false));
+        }
+
+        @Override
+        public void reactivate(long id) {
+            Person current = data.persons.get(id);
+            if (current == null || !data.teachers.containsKey(id)) {
+                throw new PersonNotFoundException("Enseignant introuvable : " + id);
+            }
+            data.persons.put(id, new Person(id, current.email(), current.lastName(),
+                    current.firstName(), true));
         }
 
         @Override

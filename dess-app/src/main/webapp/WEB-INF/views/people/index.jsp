@@ -125,16 +125,27 @@
                                                 <button class="btn btn-sm" type="submit"><fmt:message key="people.save"/></button>
                                             </form>
                                         </details>
-                                        <c:if test="${student.status.tone == 'ok'}">
-                                            <form method="post" action="${ctx}/app/people" class="inline"
-                                                  data-confirm="<fmt:message key='people.confirmDeactivateStudent'/>">
-                                                <input type="hidden" name="csrfToken" value="${csrfToken}">
-                                                <input type="hidden" name="section" value="students">
-                                                <input type="hidden" name="action" value="deactivate">
-                                                <input type="hidden" name="id" value="${student.id}">
-                                                <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
-                                            </form>
-                                        </c:if>
+                                        <c:choose>
+                                            <c:when test="${student.status.tone == 'ok'}">
+                                                <form method="post" action="${ctx}/app/people" class="inline"
+                                                      data-confirm="<fmt:message key='people.confirmDeactivateStudent'/>">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                    <input type="hidden" name="section" value="students">
+                                                    <input type="hidden" name="action" value="deactivate">
+                                                    <input type="hidden" name="id" value="${student.id}">
+                                                    <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
+                                                </form>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <form method="post" action="${ctx}/app/people" class="inline">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                    <input type="hidden" name="section" value="students">
+                                                    <input type="hidden" name="action" value="reactivate">
+                                                    <input type="hidden" name="id" value="${student.id}">
+                                                    <button class="btn btn-sm" type="submit"><fmt:message key="people.reactivate"/></button>
+                                                </form>
+                                            </c:otherwise>
+                                        </c:choose>
                                     </c:if>
                                 </td>
                             </tr>
@@ -312,16 +323,27 @@
                                                 <button class="btn btn-sm" type="submit"><fmt:message key="people.save"/></button>
                                             </form>
                                         </details>
-                                        <c:if test="${teacher.status.tone == 'ok'}">
-                                            <form method="post" action="${ctx}/app/people" class="inline"
-                                                  data-confirm="<fmt:message key='people.confirmDeactivateTeacher'/>">
-                                                <input type="hidden" name="csrfToken" value="${csrfToken}">
-                                                <input type="hidden" name="section" value="teachers">
-                                                <input type="hidden" name="action" value="deactivate">
-                                                <input type="hidden" name="id" value="${teacher.id}">
-                                                <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
-                                            </form>
-                                        </c:if>
+                                        <c:choose>
+                                            <c:when test="${teacher.status.tone == 'ok'}">
+                                                <form method="post" action="${ctx}/app/people" class="inline"
+                                                      data-confirm="<fmt:message key='people.confirmDeactivateTeacher'/>">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                    <input type="hidden" name="section" value="teachers">
+                                                    <input type="hidden" name="action" value="deactivate">
+                                                    <input type="hidden" name="id" value="${teacher.id}">
+                                                    <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
+                                                </form>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <form method="post" action="${ctx}/app/people" class="inline">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                    <input type="hidden" name="section" value="teachers">
+                                                    <input type="hidden" name="action" value="reactivate">
+                                                    <input type="hidden" name="id" value="${teacher.id}">
+                                                    <button class="btn btn-sm" type="submit"><fmt:message key="people.reactivate"/></button>
+                                                </form>
+                                            </c:otherwise>
+                                        </c:choose>
                                     </c:if>
                                 </td>
                             </tr>

@@ -1,0 +1,283 @@
+package com.dess.platform.web;
+
+import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.GroupEnrollment;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.infrastructure.StudentGroupRepository;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.people.domain.StudentProfile;
+import com.dess.people.domain.TeacherProfile;
+import com.dess.people.exception.PersonNotFoundException;
+import com.dess.platform.web.view.PeopleView;
+import com.dess.security.application.impl.AuthorizationServiceImpl;
+import com.dess.security.domain.RoleCatalog;
+import com.dess.security.domain.UserAccount;
+import com.dess.security.web.SessionUser;
+import com.dess.shared.application.PageResult;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/** People page: reactivation (PPL-3), write guard (R3) and group names (R1). */
+class PeopleServletTest
+{
+    private static final long PERIOD_ID = 7L;
+    private static final long STUDENT_ID = 101L;
+    private static final long TEACHER_ID = 201L;
+
+    private PeopleServlet servlet;
+    private Map<Long, Person> people;
+    private List<GroupEnrollment> enrollments;
+    private InMemoryGroupRepository groups;
+
+    @BeforeEach
+    void setUp() throws Exception
+    {
+        servlet = new PeopleServlet();
+        people = new HashMap<>();
+        people.put(STUDENT_ID, new Person(STUDENT_ID, "ada@example.org", "Lovelace", "Ada", false));
+        people.put(TEACHER_ID, new Person(TEACHER_ID, "alan@example.org", "Turing", "Alan", false));
+        enrollments = new ArrayList<>();
+        groups = new InMemoryGroupRepository();
+
+        setField(servlet, "peopleService", peopleService());
+        setField(servlet, "authorizationService", new AuthorizationServiceImpl());
+        setField(servlet, "groupEnrollmentService", enrollmentService());
+        setField(servlet, "studentGroupService", new StudentGroupService(groups));
+    }
+
+    @Test
+    void reactivatingAStudentMakesTheRecordActiveAgain() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of("section", "students", "action", "reactivate",
+                "id", String.valueOf(STUDENT_ID)), new HashMap<>()), response.proxy());
+
+        assertEquals(302, response.status);
+        assertTrue(people.get(STUDENT_ID).active());
+    }
+
+    @Test
+    void reactivatingATeacherMakesTheRecordActiveAgain() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of("section", "teachers", "action", "reactivate",
+                "id", String.valueOf(TEACHER_ID)), new HashMap<>()), response.proxy());
+
+        assertEquals(302, response.status);
+        assertTrue(response.redirect.endsWith("/app/people?section=teachers"));
+        assertTrue(people.get(TEACHER_ID).active());
+    }
+
+    @Test
+    void reactivatingAnUnknownStudentShowsAnError() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of("section", "students", "action", "reactivate",
+                "id", "999"), attributes), response.proxy());
+
+        assertEquals(400, response.status);
+        assertTrue(((PeopleView) attributes.get("page")).getErrors().containsKey("form"));
+    }
+
+    @Test
+    void reactivatingWithAMalformedIdShowsAnError() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of("section", "students", "action", "reactivate",
+                "id", "abc"), attributes), response.proxy());
+
+        assertEquals(400, response.status);
+        assertFalse(people.get(STUDENT_ID).active());
+    }
+
+    @Test
+    void readOnlyUserCannotReactivate() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(professor(), Map.of("section", "students", "action", "reactivate",
+                "id", String.valueOf(STUDENT_ID)), new HashMap<>()), response.proxy());
+
+        assertEquals(403, response.status);
+        assertFalse(people.get(STUDENT_ID).active());
+    }
+
+    @Test
+    void readOnlyUserSeesTheListWithoutWriteActions() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+
+        servlet.doGet(request(professor(), Map.of(), attributes), new FakeResponse().proxy());
+
+        assertEquals(Boolean.FALSE, attributes.get("canWrite"));
+    }
+
+    private static SessionUser admin()
+    {
+        return SessionUser.from(new UserAccount("u-admin", "admin", "Administrator",
+                "hash", true, Set.of(RoleCatalog.admin())));
+    }
+
+    private static SessionUser professor()
+    {
+        return SessionUser.from(new UserAccount("u-prof", "prof", "Professor",
+                "hash", true, Set.of(RoleCatalog.professor())));
+    }
+
+    private PeopleService peopleService()
+    {
+        return (PeopleService) Proxy.newProxyInstance(PeopleService.class.getClassLoader(),
+                new Class<?>[]{PeopleService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "findById" -> Optional.ofNullable(people.get((Long) args[0]));
+                    case "pageStudents" -> PageResult.of(
+                            List.of(new StudentProfile(STUDENT_ID, "REG-101")),
+                            (Integer) args[2], (Integer) args[3]);
+                    case "pageTeachers" -> PageResult.of(
+                            List.of(new TeacherProfile(TEACHER_ID, "Professeur")),
+                            (Integer) args[2], (Integer) args[3]);
+                    case "reactivateStudent" -> setActive((Long) args[0], STUDENT_ID);
+                    case "reactivateTeacher" -> setActive((Long) args[0], TEACHER_ID);
+                    default -> null;
+                });
+    }
+
+    /** Mirrors the repositories: only the right kind of record can be reactivated. */
+    private Object setActive(long id, long expected)
+    {
+        Person person = people.get(id);
+        if (id != expected || person == null)
+        {
+            throw new PersonNotFoundException("introuvable : " + id);
+        }
+        people.put(id, new Person(id, person.email(), person.lastName(), person.firstName(), true));
+        return null;
+    }
+
+    private GroupEnrollmentService enrollmentService()
+    {
+        return (GroupEnrollmentService) Proxy.newProxyInstance(
+                GroupEnrollmentService.class.getClassLoader(),
+                new Class<?>[]{GroupEnrollmentService.class},
+                (proxy, method, args) -> "listByStudent".equals(method.getName())
+                        ? enrollments.stream().filter(item -> item.studentId() == (Long) args[0]).toList()
+                        : List.of());
+    }
+
+    private static void setField(Object target, String name, Object value) throws Exception
+    {
+        Field field = target.getClass().getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(target, value);
+    }
+
+    private static HttpServletRequest request(SessionUser user, Map<String, String> params,
+                                              Map<String, Object> attributes)
+    {
+        Map<String, Object> sessionData = new HashMap<>();
+        sessionData.put(SessionUser.SESSION_ATTRIBUTE, user);
+        HttpSession session = (HttpSession) Proxy.newProxyInstance(
+                HttpSession.class.getClassLoader(), new Class<?>[]{HttpSession.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getAttribute" -> sessionData.get(args[0]);
+                    case "setAttribute" -> sessionData.put((String) args[0], args[1]);
+                    case "removeAttribute" -> sessionData.remove(args[0]);
+                    default -> null;
+                });
+
+        return (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(), new Class<?>[]{HttpServletRequest.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getParameter" -> params.get(args[0]);
+                    case "getSession" -> session;
+                    case "getAttribute" -> attributes.get(args[0]);
+                    case "setAttribute" -> attributes.put((String) args[0], args[1]);
+                    case "getContextPath" -> "";
+                    case "getRequestDispatcher" -> Proxy.newProxyInstance(
+                            RequestDispatcher.class.getClassLoader(),
+                            new Class<?>[]{RequestDispatcher.class}, (d, m, a) -> null);
+                    default -> null;
+                });
+    }
+
+    private static final class FakeResponse
+    {
+        int status = 200;
+        String redirect;
+
+        HttpServletResponse proxy()
+        {
+            return (HttpServletResponse) Proxy.newProxyInstance(
+                    HttpServletResponse.class.getClassLoader(),
+                    new Class<?>[]{HttpServletResponse.class},
+                    (proxy, method, args) -> switch (method.getName())
+                    {
+                        case "setStatus", "sendError" -> {
+                            status = (Integer) args[0];
+                            yield null;
+                        }
+                        case "sendRedirect" -> {
+                            status = 302;
+                            redirect = (String) args[0];
+                            yield null;
+                        }
+                        default -> null;
+                    });
+        }
+    }
+
+    private static final class InMemoryGroupRepository extends StudentGroupRepository
+    {
+        private final Map<UUID, StudentGroup> values = new LinkedHashMap<>();
+
+        @Override
+        public StudentGroup save(StudentGroup group)
+        {
+            values.put(group.id(), group);
+            return group;
+        }
+
+        @Override
+        public Optional<StudentGroup> findById(UUID id)
+        {
+            return Optional.ofNullable(values.get(id));
+        }
+
+        @Override
+        public List<StudentGroup> findAll()
+        {
+            return List.copyOf(values.values());
+        }
+    }
+}

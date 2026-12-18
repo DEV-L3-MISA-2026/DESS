@@ -119,6 +119,11 @@ public class PeopleServlet extends HttpServlet
             deactivateStudent(request, response);
             return;
         }
+        if ("reactivate".equals(action))
+        {
+            reactivateStudent(request, response);
+            return;
+        }
 
         try
         {
@@ -370,6 +375,30 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    private void reactivateStudent(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        try
+        {
+            long id = Long.parseLong(Web.param(request, "id"));
+            peopleService.reactivateStudent(id);
+            Web.flash(request, "success", Messages.get("people.reactivated"));
+            Web.redirect(request, response, LIST_PATH);
+        }
+        catch (NumberFormatException exception)
+        {
+            Map<String, String> errors = Web.errors();
+            errors.put("form", Messages.get("people.invalidRecord"));
+            renderWithErrors(request, response, Web.form(), errors);
+        }
+        catch (PeopleException exception)
+        {
+            Map<String, String> errors = Web.errors();
+            errors.put("form", ErrorMessages.of(exception));
+            renderWithErrors(request, response, Web.form(), errors);
+        }
+    }
+
     private void handleTeacherPost(HttpServletRequest request, HttpServletResponse response,
                                    Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
@@ -383,6 +412,11 @@ public class PeopleServlet extends HttpServlet
         if ("deactivate".equals(action))
         {
             deactivateTeacher(request, response);
+            return;
+        }
+        if ("reactivate".equals(action))
+        {
+            reactivateTeacher(request, response);
             return;
         }
 
@@ -469,6 +503,30 @@ public class PeopleServlet extends HttpServlet
             long id = Long.parseLong(Web.param(request, "id"));
             peopleService.deactivateTeacher(id);
             Web.flash(request, "success", Messages.get("people.teacherDeactivated"));
+            Web.redirect(request, response, LIST_PATH + "?section=teachers");
+        }
+        catch (NumberFormatException exception)
+        {
+            Map<String, String> errors = Web.errors();
+            errors.put("form", Messages.get("people.invalidTeacherRecord"));
+            renderWithErrors(request, response, Web.form(), errors);
+        }
+        catch (PeopleException exception)
+        {
+            Map<String, String> errors = Web.errors();
+            errors.put("form", ErrorMessages.of(exception));
+            renderWithErrors(request, response, Web.form(), errors);
+        }
+    }
+
+    private void reactivateTeacher(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        try
+        {
+            long id = Long.parseLong(Web.param(request, "id"));
+            peopleService.reactivateTeacher(id);
+            Web.flash(request, "success", Messages.get("people.teacherReactivated"));
             Web.redirect(request, response, LIST_PATH + "?section=teachers");
         }
         catch (NumberFormatException exception)

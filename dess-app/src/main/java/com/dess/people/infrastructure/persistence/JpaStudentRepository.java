@@ -85,6 +85,13 @@ public class JpaStudentRepository implements StudentRepository {
     }
 
     @Override
+    public void reactivate(long id) {
+        AppUserEntity person = findPerson(id);
+        person.setActive(true);
+        entityManager.flush();
+    }
+
+    @Override
     public List<StudentProfile> findAll() {
         TypedQuery<StudentEntity> query = entityManager.createQuery(
                 "select s from StudentEntity s where s.person.active = true", StudentEntity.class);
