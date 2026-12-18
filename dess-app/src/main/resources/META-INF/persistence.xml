@@ -20,6 +20,7 @@
         <class>com.dess.academic.infrastructure.PeriodEntity</class>
         <class>com.dess.academic.infrastructure.AcademicProgramEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionEntity</class>
+        <class>com.dess.academic.infrastructure.ProgramVersionLogEntity</class>
         <class>com.dess.academic.infrastructure.ProgramEnrollmentEntity</class>
         <class>com.dess.academic.infrastructure.CourseEntity</class>
         <class>com.dess.academic.infrastructure.CoursePrerequisiteEntity</class>

@@ -92,6 +92,9 @@ public class ProgramEnrollmentServiceImpl implements ProgramEnrollmentService {
         if (enrollment.status() != EnrollmentStatus.ACTIVE) {
             throw new InvalidEnrollmentException("Seule une inscription ACTIVE peut être terminée ou retirée");
         }
+        if (endDate != null && endDate.isBefore(enrollment.startDate())) {
+            throw new InvalidEnrollmentException("La fin d'inscription ne peut précéder son début");
+        }
 
         ProgramEnrollment updated = new ProgramEnrollment(enrollment.id(), enrollment.studentId(),
                 enrollment.programVersionId(), enrollment.startDate(), endDate, targetStatus);
@@ -155,6 +158,16 @@ public class ProgramEnrollmentServiceImpl implements ProgramEnrollmentService {
         if (startDate == null) throw new InvalidEnrollmentException("La date de début est obligatoire");
         if (endDate != null && endDate.isBefore(startDate)) {
             throw new InvalidEnrollmentException("La fin d'inscription ne peut précéder son début");
+        }
+        LocalDate effectiveFrom = version.effectiveFrom();
+        LocalDate effectiveTo = version.effectiveTo();
+        if (effectiveFrom != null && (startDate.isBefore(effectiveFrom)
+                || (effectiveTo != null && startDate.isAfter(effectiveTo)))) {
+            throw new InvalidEnrollmentException("La date de début est hors de la période d'effet de la version");
+        }
+        if (endDate != null && ((effectiveFrom != null && endDate.isBefore(effectiveFrom))
+                || (effectiveTo != null && endDate.isAfter(effectiveTo)))) {
+            throw new InvalidEnrollmentException("La date de fin est hors de la période d'effet de la version");
         }
     }
 }

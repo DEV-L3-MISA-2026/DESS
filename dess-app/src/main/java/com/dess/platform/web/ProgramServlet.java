@@ -150,7 +150,7 @@ public class ProgramServlet extends HttpServlet
     private void createVersion(HttpServletRequest request, HttpServletResponse response,
                                long programId) throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "code");
+        Map<String, String> form = Web.form(request, "code", "effectiveFrom", "effectiveTo");
         Map<String, String> errors = Web.errors();
         String action = "createVersion";
 
@@ -158,6 +158,12 @@ public class ProgramServlet extends HttpServlet
         {
             errors.put("versionCode", Messages.get("academic.enterVersionCode"));
         }
+        LocalDate effectiveFrom = form.get("effectiveFrom").isBlank()
+                ? null
+                : parseDate(form.get("effectiveFrom"), "effectiveFrom",
+                        errors, "academic.enterEffectiveFrom");
+        LocalDate effectiveTo = parseDate(form.get("effectiveTo"), "effectiveTo",
+                errors, "academic.invalidEffectiveTo");
 
         if (!errors.isEmpty())
         {
@@ -168,7 +174,8 @@ public class ProgramServlet extends HttpServlet
         try
         {
             ProgramVersion version = programService.createVersion(
-                    new CreateProgramVersionCommand(programId, form.get("code")));
+                    new CreateProgramVersionCommand(programId, form.get("code"),
+                            effectiveFrom, effectiveTo));
             Web.flash(request, "success",
                     Messages.get("academic.versionCreated", version.code()));
             Web.redirect(request, response, LIST_PATH + "/programs?programId=" + programId
