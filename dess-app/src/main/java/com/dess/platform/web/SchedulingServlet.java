@@ -15,6 +15,7 @@ import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.institution.application.HierarchyService;
+import com.dess.institution.application.UnitTypeService;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.exception.NotInitializedException;
 import com.dess.platform.web.view.AvailabilityNavigation;
@@ -110,6 +111,9 @@ public class SchedulingServlet extends HttpServlet {
     @Inject
     private ExamSessionService examSessionService;
 
+    @Inject
+    private UnitTypeService unitTypeService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -179,9 +183,10 @@ public class SchedulingServlet extends HttpServlet {
             try {
                 Room room = roomService.activate(
                         UUID.fromString(Web.param(request, "roomId")));
-                Web.flash(request, "success", "Room " + room.code() + " was reactivated.");
+                Web.flash(request, "success",
+                        Messages.get("scheduling.roomReactivated", room.code()));
             } catch (IllegalArgumentException exception) {
-                Web.flash(request, "error", exception.getMessage());
+                Web.flash(request, "error", ErrorMessages.of(exception));
             }
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
             return;
@@ -234,11 +239,11 @@ public class SchedulingServlet extends HttpServlet {
                 teachingSessionService.create(new CreateTeachingSessionCommand(
                         offeringId, roomId, startsAt, endsAt,
                         Web.currentUser(request).getUsername()));
-                Web.flash(request, "success", "Session was planned.");
+                Web.flash(request, "success", Messages.get("scheduling.sessionPlanned"));
                 Web.redirect(request, response, LIST_PATH + "?section=availability");
             } catch (RuntimeException exception) {
-                Web.flash(request, "error",
-                        "Cannot plan this session: " + exception.getMessage());
+                Web.flash(request, "error", Messages.get("scheduling.cannotPlan",
+                        ErrorMessages.of(exception)));
                 Web.redirect(request, response, LIST_PATH + "?section=plan");
             }
             return;
@@ -271,10 +276,10 @@ public class SchedulingServlet extends HttpServlet {
                 } else {
                     throw new IllegalArgumentException("This occupation cannot be moved.");
                 }
-                Web.flash(request, "success", "Occupation was moved.");
+                Web.flash(request, "success", Messages.get("scheduling.occupationMoved"));
             } catch (RuntimeException exception) {
-                Web.flash(request, "error",
-                        "Cannot move this occupation: " + exception.getMessage());
+                Web.flash(request, "error", Messages.get("scheduling.cannotMove",
+                        ErrorMessages.of(exception)));
             }
             String returnRoom = Web.param(request, "returnRoom");
             Web.redirect(request, response, LIST_PATH + "?section=availability"
@@ -373,7 +378,7 @@ public class SchedulingServlet extends HttpServlet {
                         if ("STUDENT_GROUP".equals(slot.resourceType()))
                         {
                             groupLabel = studentGroupRepository.findById(slot.resourceId())
-                                    .map(group -> group.code() + " - " + group.name())
+                                    .map(StudentGroup::name)
                                     .orElse(null);
                         }
                     }
@@ -436,7 +441,7 @@ public class SchedulingServlet extends HttpServlet {
                     UUID groupUuid = UUID.fromString(groupId);
                     selectedGroupIds.add(groupUuid);
                     selectedGroup = studentGroupRepository.findById(groupUuid)
-                            .map(group -> group.code() + " - " + group.name())
+                            .map(StudentGroup::name)
                             .orElse(Messages.get("scheduling.unknownClass"));
                 } else if (unitId != null && !unitId.isBlank()) {
                     collectGroupIds(unitId, groupsByUnit, selectedGroupIds);
@@ -576,7 +581,7 @@ public class SchedulingServlet extends HttpServlet {
                     }
                     if ("STUDENT_GROUP".equals(slot.resourceType())) {
                         occupant = studentGroupRepository.findById(slot.resourceId())
-                                .map(group -> group.code() + " - " + group.name())
+                                .map(StudentGroup::name)
                                 .orElse(null);
                     }
                 }
@@ -631,8 +636,7 @@ public class SchedulingServlet extends HttpServlet {
                         selection.add(buildNode(child, byUnit));
                     }
                     for (StudentGroup group : byUnit.getOrDefault(selectId, List.of())) {
-                        selection.add(new TreeNode(group.code() + " - " + group.name(),
-                                "Class", "group=" + group.id(), true, List.of()));
+                        selection.add(classNode(group));
                     }
                 }
             } catch (NotInitializedException exception) {
@@ -647,14 +651,8 @@ public class SchedulingServlet extends HttpServlet {
         if ("plan".equals(section)) {
             for (var period : periodService.listAll()) {
                 for (var offering : courseOfferingService.findByPeriod(period.id())) {
-                    String courseCode = courseService.get(offering.courseId()).code();
-                    List<String> groupCodes = new ArrayList<>();
-                    for (UUID gid : offering.groupIds()) {
-                        studentGroupRepository.findById(gid)
-                                .ifPresent(group -> groupCodes.add(group.code()));
-                    }
                     offerings.add(new OfferingRow(offering.id().toString(),
-                            courseCode + " - " + String.join(", ", groupCodes)));
+                            offeringLabel(offering)));
                 }
             }
         }
@@ -678,6 +676,16 @@ public class SchedulingServlet extends HttpServlet {
         return url;
     }
 
+    /** "Course title · class names", the way people recognise an offering. */
+    private String offeringLabel(CourseOffering offering) {
+        String course = courseService.get(offering.courseId()).title();
+        List<String> groupNames = new ArrayList<>();
+        for (UUID gid : offering.groupIds()) {
+            studentGroupRepository.findById(gid).ifPresent(group -> groupNames.add(group.name()));
+        }
+        return groupNames.isEmpty() ? course : course + " \u00b7 " + String.join(", ", groupNames);
+    }
+
     private String courseLabel(Booking booking, Map<UUID, String> cache) {
         if (!"SESSION".equals(booking.ownerType())) {
             return "";
@@ -685,7 +693,7 @@ public class SchedulingServlet extends HttpServlet {
         return cache.computeIfAbsent(booking.ownerId(), sessionId -> teachingSessionService.findById(sessionId)
                 .flatMap(session -> courseOfferingService.findById(session.courseOfferingId()))
                 .map(offering -> courseService.get(offering.courseId()))
-                .map(course -> course.code())
+                .map(Course::title)
                 .orElse(""));
     }
 
@@ -702,6 +710,26 @@ public class SchedulingServlet extends HttpServlet {
         return groupsByUnit;
     }
 
+    /** A class in the timetable tree, named by its name; its code is internal (R1). */
+    private static TreeNode classNode(StudentGroup group) {
+        return new TreeNode(group.name(), Messages.get("scheduling.classNode"),
+                "group=" + group.id(), true, List.of());
+    }
+
+    /** The name people gave to a unit type, such as "Faculty"; never its code. */
+    private String unitTypeLabel(String typeCode) {
+        if (unitTypeService == null || typeCode == null) {
+            return "";
+        }
+        try {
+            return unitTypeService.getByCode(typeCode)
+                    .map(type -> type.label())
+                    .orElse("");
+        } catch (RuntimeException exception) {
+            return "";
+        }
+    }
+
     private TreeNode buildNode(OrganizationalUnit unit,
             Map<String, List<StudentGroup>> groupsByUnit) {
         List<TreeNode> children = new ArrayList<>();
@@ -713,11 +741,10 @@ public class SchedulingServlet extends HttpServlet {
             hasGroups = hasGroups || childNode.isHasGroups();
         }
         for (StudentGroup group : ownGroups) {
-            children.add(new TreeNode(group.code() + " - " + group.name(), "Class",
-                    "group=" + group.id(), true, List.of()));
+            children.add(classNode(group));
         }
         boolean leaf = hierarchyService.getChildren(unit.id()).isEmpty();
-        return new TreeNode(unit.name(), unit.code() + " · " + unit.typeCode(),
+        return new TreeNode(unit.name(), unitTypeLabel(unit.typeCode()),
                 leaf ? "unit=" + unit.id() : "select=" + unit.id(), hasGroups, children);
     }
 

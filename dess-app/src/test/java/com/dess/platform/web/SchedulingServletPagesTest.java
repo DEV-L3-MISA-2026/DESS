@@ -1,0 +1,247 @@
+package com.dess.platform.web;
+
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.TeachingSessionService;
+import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.infrastructure.StudentGroupRepository;
+import com.dess.assessment.application.ExamSessionService;
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.application.UnitTypeService;
+import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.institution.domain.UnitTypeDefinition;
+import com.dess.platform.web.view.OfferingRow;
+import com.dess.platform.web.view.SchedulingView;
+import com.dess.platform.web.view.TreeNode;
+import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.Room;
+import com.dess.security.application.impl.AuthorizationServiceImpl;
+import com.dess.security.domain.RoleCatalog;
+import com.dess.security.domain.UserAccount;
+import com.dess.security.web.SessionUser;
+import com.dess.shared.i18n.Messages;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.time.Instant;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+
+/** Scheduling page (SCH-1): names instead of codes (R1) and translated messages (R5). */
+class SchedulingServletPagesTest
+{
+    private static final long PERIOD_ID = 3L;
+
+    private final Course course = Course.create("CRS-8F2A", "Algorithmique");
+    private final StudentGroup group = new StudentGroup("L3-A", "Groupe A", "unit-1", PERIOD_ID);
+    private final Room room = Room.create("A101", "Amphi A", 40);
+    private final Map<String, Object> session = new HashMap<>();
+    private SchedulingServlet servlet;
+
+    @BeforeEach
+    void setUp() throws Exception
+    {
+        servlet = new SchedulingServlet();
+        CourseOffering offering = new CourseOffering(UUID.randomUUID(), course.id(), PERIOD_ID,
+                List.of(group.id()), Instant.now());
+        OrganizationalUnit faculty = new OrganizationalUnit("unit-1", "UNIT-7Q", "Sciences", "",
+                "FACULTY", null, Map.of());
+
+        setField("authorizationService", new AuthorizationServiceImpl());
+        setField("roomService", fake(RoomService.class, Map.of(
+                "findAll", args -> List.of(room),
+                "activate", args -> room)));
+        setField("bookingService", fake(BookingService.class, Map.of()));
+        setField("periodService", fake(PeriodService.class, Map.of(
+                "listAll", args -> List.of(new AcademicPeriod(PERIOD_ID, "2026-2027", 1)))));
+        setField("courseOfferingService", fake(CourseOfferingService.class, Map.of(
+                "findByPeriod", args -> List.of(offering))));
+        setField("courseService", fake(CourseService.class, Map.of("get", args -> course)));
+        setField("teachingSessionService", fake(TeachingSessionService.class, Map.of()));
+        setField("examSessionService", fake(ExamSessionService.class, Map.of()));
+        setField("hierarchyService", fake(HierarchyService.class, Map.of(
+                "getById", args -> Optional.of(faculty),
+                "getRoots", args -> List.of(faculty))));
+        setField("unitTypeService", fake(UnitTypeService.class, Map.of(
+                "getByCode", args -> Optional.of(UnitTypeDefinition.of("FACULTY", "Faculté")))));
+        setField("studentGroupRepository", new StudentGroupRepository()
+        {
+            @Override
+            public Optional<StudentGroup> findById(UUID id)
+            {
+                return group.id().equals(id) ? Optional.of(group) : Optional.empty();
+            }
+
+            @Override
+            public List<StudentGroup> findByPeriod(long periodId)
+            {
+                return List.of(group);
+            }
+        });
+    }
+
+    @AfterEach
+    void resetLocale()
+    {
+        Messages.clear();
+    }
+
+    @Test
+    void anOfferingIsNamedByCourseTitleAndClassNameWithoutCodes() throws Exception
+    {
+        SchedulingView view = get(Map.of("section", "plan"));
+
+        assertEquals(List.of("Algorithmique \u00b7 Groupe A"),
+                view.getOfferings().stream().map(OfferingRow::getLabel).toList());
+    }
+
+    @Test
+    void theTimetableTreeShowsClassNamesAndUnitTypeNames() throws Exception
+    {
+        Messages.use(Locale.FRENCH);
+
+        SchedulingView view = get(Map.of("section", "timetable", "select", "unit-1"));
+
+        List<TreeNode> classes = view.getSelection();
+        assertEquals("Groupe A", classes.get(0).getLabel());
+        assertEquals("Classe", classes.get(0).getSublabel());
+        assertEquals("Faculté", view.getTree().get(0).getSublabel());
+        for (TreeNode node : view.getTree())
+        {
+            assertFalse(node.getSublabel().contains("UNIT-7Q"), "generated unit code shown");
+            assertFalse(node.getSublabel().contains("FACULTY"), "unit type code shown");
+        }
+    }
+
+    @Test
+    void reactivatingARoomSaysSoInFrench() throws Exception
+    {
+        Messages.use(Locale.FRENCH);
+
+        post(Map.of("action", "reactivateRoom", "roomId", room.id().toString()));
+
+        assertEquals("La salle A101 a été réactivée.", session.get("flashMessage"));
+    }
+
+    @Test
+    void aFailedMoveNeverShowsTheTechnicalReason() throws Exception
+    {
+        Messages.use(Locale.ENGLISH);
+
+        post(Map.of("action", "moveOccupation", "bookingId", UUID.randomUUID().toString(),
+                "ownerType", "SESSION", "ownerId", UUID.randomUUID().toString(),
+                "roomId", room.id().toString(), "date", "2027-01-15", "startTime", "09:00"));
+
+        String flash = (String) session.get("flashMessage");
+        assertEquals("The occupation could not be moved: " + Messages.get("error.invalidInput"), flash);
+    }
+
+    private SchedulingView get(Map<String, String> params) throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        servlet.doGet(request(params, attributes), response());
+        return (SchedulingView) attributes.get("page");
+    }
+
+    private void post(Map<String, String> params) throws Exception
+    {
+        servlet.doPost(request(params, new HashMap<>()), response());
+    }
+
+    /** An interface fake: named methods answer, the others return an empty value. */
+    @SuppressWarnings("unchecked")
+    private static <T> T fake(Class<T> type, Map<String, Function<Object[], Object>> answers)
+    {
+        return (T) Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{type},
+                (proxy, method, args) ->
+                {
+                    Function<Object[], Object> answer = answers.get(method.getName());
+                    if (answer != null)
+                    {
+                        return answer.apply(args);
+                    }
+                    Class<?> returns = method.getReturnType();
+                    if (List.class.isAssignableFrom(returns))
+                    {
+                        return List.of();
+                    }
+                    if (Optional.class.equals(returns))
+                    {
+                        return Optional.empty();
+                    }
+                    if (returns == boolean.class)
+                    {
+                        return false;
+                    }
+                    if (returns == int.class || returns == long.class)
+                    {
+                        return 0;
+                    }
+                    return null;
+                });
+    }
+
+    private void setField(String name, Object value) throws Exception
+    {
+        Field field = SchedulingServlet.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(servlet, value);
+    }
+
+    private HttpServletRequest request(Map<String, String> params, Map<String, Object> attributes)
+    {
+        session.put(SessionUser.SESSION_ATTRIBUTE, SessionUser.from(new UserAccount("u-admin",
+                "admin", "Administrator", "hash", true, Set.of(RoleCatalog.admin()))));
+        HttpSession httpSession = (HttpSession) Proxy.newProxyInstance(
+                HttpSession.class.getClassLoader(), new Class<?>[]{HttpSession.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getAttribute" -> session.get(args[0]);
+                    case "setAttribute" -> session.put((String) args[0], args[1]);
+                    case "removeAttribute" -> session.remove(args[0]);
+                    default -> null;
+                });
+        return (HttpServletRequest) Proxy.newProxyInstance(
+                HttpServletRequest.class.getClassLoader(), new Class<?>[]{HttpServletRequest.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getParameter" -> params.get(args[0]);
+                    case "getSession" -> httpSession;
+                    case "getAttribute" -> attributes.get(args[0]);
+                    case "setAttribute" -> attributes.put((String) args[0], args[1]);
+                    case "getContextPath" -> "";
+                    case "getRequestDispatcher" -> Proxy.newProxyInstance(
+                            RequestDispatcher.class.getClassLoader(),
+                            new Class<?>[]{RequestDispatcher.class}, (d, m, a) -> null);
+                    default -> null;
+                });
+    }
+
+    private static HttpServletResponse response()
+    {
+        return (HttpServletResponse) Proxy.newProxyInstance(
+                HttpServletResponse.class.getClassLoader(), new Class<?>[]{HttpServletResponse.class},
+                (proxy, method, args) -> null);
+    }
+}
