@@ -111,6 +111,10 @@ public class SchedulingServlet extends HttpServlet {
     @Inject
     private ExamSessionService examSessionService;
 
+    /** Fields of the plan form, sent back after a refused plan. */
+    private static final List<String> PLAN_FIELDS =
+            List.of("offeringId", "roomId", "date", "startsAt", "endsAt");
+
     @Inject
     private UnitTypeService unitTypeService;
 
@@ -244,7 +248,13 @@ public class SchedulingServlet extends HttpServlet {
             } catch (RuntimeException exception) {
                 Web.flash(request, "error", Messages.get("scheduling.cannotPlan",
                         ErrorMessages.of(exception)));
-                Web.redirect(request, response, LIST_PATH + "?section=plan");
+                // Send the entered values back so the form shows them again.
+                StringBuilder back = new StringBuilder(LIST_PATH + "?section=plan");
+                for (String field : PLAN_FIELDS) {
+                    back.append('&').append(field).append('=').append(URLEncoder.encode(
+                            Web.param(request, field), StandardCharsets.UTF_8));
+                }
+                Web.redirect(request, response, back.toString());
             }
             return;
         }
@@ -649,10 +659,11 @@ public class SchedulingServlet extends HttpServlet {
 
         List<OfferingRow> offerings = new ArrayList<>();
         if ("plan".equals(section)) {
+            Map<Long, String> periodLabels = CatalogLabels.periodLabels(periodService.listAll());
             for (var period : periodService.listAll()) {
                 for (var offering : courseOfferingService.findByPeriod(period.id())) {
                     offerings.add(new OfferingRow(offering.id().toString(),
-                            offeringLabel(offering)));
+                            offeringLabel(offering, periodLabels)));
                 }
             }
         }
@@ -663,6 +674,25 @@ public class SchedulingServlet extends HttpServlet {
                 treeHtml, selectionTitle, selection, roomCalendar, availabilityRange,
                 noRoomAvailable, selectedRoomId, selectedRoomLabel, offerings,
                 availabilityNavigation);
+
+        if ("plan".equals(section)) {
+            Map<String, String> planForm = new HashMap<>();
+            for (String field : PLAN_FIELDS) {
+                String value = Web.param(request, field);
+                if (value != null && !value.isBlank()) {
+                    planForm.put(field, value);
+                }
+            }
+            String offeringLabel = offerings.stream()
+                    .filter(row -> row.getId().equals(planForm.get("offeringId")))
+                    .map(OfferingRow::getLabel)
+                    .findFirst().orElse("");
+            String roomLabel = roomService.findAll().stream()
+                    .filter(room -> room.id().toString().equals(planForm.get("roomId")))
+                    .map(room -> room.code() + " - " + room.name())
+                    .findFirst().orElse("");
+            view.withPlanForm(planForm, offeringLabel, roomLabel);
+        }
 
         Views.render(request, response, view);
 
@@ -676,14 +706,14 @@ public class SchedulingServlet extends HttpServlet {
         return url;
     }
 
-    /** "Course title · class names", the way people recognise an offering. */
-    private String offeringLabel(CourseOffering offering) {
+    /** "Course title · class names · period", the way people recognise an offering. */
+    private String offeringLabel(CourseOffering offering, Map<Long, String> periodLabels) {
         String course = courseService.get(offering.courseId()).title();
         List<String> groupNames = new ArrayList<>();
         for (UUID gid : offering.groupIds()) {
             studentGroupRepository.findById(gid).ifPresent(group -> groupNames.add(group.name()));
         }
-        return groupNames.isEmpty() ? course : course + " \u00b7 " + String.join(", ", groupNames);
+        return CatalogLabels.offering(course, groupNames, periodLabels.get(offering.academicPeriodId()));
     }
 
     private String courseLabel(Booking booking, Map<UUID, String> cache) {

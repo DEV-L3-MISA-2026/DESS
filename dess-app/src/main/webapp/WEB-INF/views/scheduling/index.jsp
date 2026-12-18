@@ -504,40 +504,74 @@
                 <form method="post" action="${ctx}/app/scheduling" class="form-row">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="planSession">
-                    <div class="field grow">
-                        <label for="planOffering"><fmt:message key="scheduling.offering"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <select id="planOffering" name="offeringId" required>
-                            <c:forEach var="offering" items="${page.offerings}">
-                                <option value="${offering.id}">
-                                    <c:out value="${offering.label}" />
-                                </option>
-                            </c:forEach>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="planRoom"><fmt:message key="scheduling.room"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <select id="planRoom" name="roomId" required>
-                            <c:forEach var="room" items="${page.rooms}">
-                                <c:if test="${room.active}">
-                                    <option value="${room.id}">
-                                        <c:out value="${room.code}" /> -
-                                        <c:out value="${room.name}" />
-                                    </option>
-                                </c:if>
-                            </c:forEach>
-                        </select>
-                    </div>
+                    <c:set var="searchId" value="planOffering"/>
+                    <c:set var="searchName" value="offeringId"/>
+                    <c:set var="searchScope" value="offerings"/>
+                    <c:set var="searchBase" value="${ctx}/api/search"/>
+                    <c:set var="searchLabel"><fmt:message key="scheduling.offering"/></c:set>
+                    <c:set var="searchRequired" value="true"/>
+                    <c:set var="searchPlaceholder"><fmt:message key="scheduling.searchOfferingPlaceholder"/></c:set>
+                    <c:set var="searchValue" value="${page.planForm.offeringId}"/>
+                    <c:set var="searchValueLabel" value="${page.planOfferingLabel}"/>
+                    <c:set var="searchError" value=""/>
+                    <c:set var="searchHint" value=""/>
+                    <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                    <c:set var="searchClass" value="grow"/>
+                    <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                    <c:remove var="searchId"/>
+                    <c:remove var="searchName"/>
+                    <c:remove var="searchScope"/>
+                    <c:remove var="searchBase"/>
+                    <c:remove var="searchLabel"/>
+                    <c:remove var="searchRequired"/>
+                    <c:remove var="searchPlaceholder"/>
+                    <c:remove var="searchValue"/>
+                    <c:remove var="searchValueLabel"/>
+                    <c:remove var="searchError"/>
+                    <c:remove var="searchHint"/>
+                    <c:remove var="searchClearLabel"/>
+                    <c:remove var="searchClass"/>
+                    <c:set var="searchId" value="planRoom"/>
+                    <c:set var="searchName" value="roomId"/>
+                    <c:set var="searchScope" value="rooms"/>
+                    <c:set var="searchBase" value="${ctx}/api/search"/>
+                    <c:set var="searchLabel"><fmt:message key="scheduling.room"/></c:set>
+                    <c:set var="searchRequired" value="true"/>
+                    <c:set var="searchPlaceholder"><fmt:message key="scheduling.searchRoomPlaceholder"/></c:set>
+                    <c:set var="searchValue" value="${page.planForm.roomId}"/>
+                    <c:set var="searchValueLabel" value="${page.planRoomLabel}"/>
+                    <c:set var="searchError" value=""/>
+                    <c:set var="searchHint" value=""/>
+                    <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                    <c:set var="searchClass" value="grow"/>
+                    <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                    <c:remove var="searchId"/>
+                    <c:remove var="searchName"/>
+                    <c:remove var="searchScope"/>
+                    <c:remove var="searchBase"/>
+                    <c:remove var="searchLabel"/>
+                    <c:remove var="searchRequired"/>
+                    <c:remove var="searchPlaceholder"/>
+                    <c:remove var="searchValue"/>
+                    <c:remove var="searchValueLabel"/>
+                    <c:remove var="searchError"/>
+                    <c:remove var="searchHint"/>
+                    <c:remove var="searchClearLabel"/>
+                    <c:remove var="searchClass"/>
                     <div class="field">
                         <label for="planDate"><fmt:message key="scheduling.date"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <input id="planDate" name="date" type="date" required>
+                        <input id="planDate" name="date" type="date" required
+                               value="<c:out value='${page.planForm.date}'/>">
                     </div>
                     <div class="field field-small">
                         <label for="planStarts"><fmt:message key="scheduling.planStarts"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <input id="planStarts" name="startsAt" type="time" required>
+                        <input id="planStarts" name="startsAt" type="time" required
+                               value="<c:out value='${page.planForm.startsAt}'/>">
                     </div>
                     <div class="field field-small">
                         <label for="planEnds"><fmt:message key="scheduling.planEnds"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <input id="planEnds" name="endsAt" type="time" required>
+                        <input id="planEnds" name="endsAt" type="time" required
+                               value="<c:out value='${page.planForm.endsAt}'/>">
                     </div>
                     <div class="form-actions compact">
                         <button class="btn" type="submit"><fmt:message key="scheduling.planAction"/></button>

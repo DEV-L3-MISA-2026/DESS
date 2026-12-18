@@ -8,6 +8,7 @@ import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.exception.TeachingSessionConflictException;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.institution.application.HierarchyService;
@@ -58,12 +59,14 @@ class SchedulingServletPagesTest
     private final Room room = Room.create("A101", "Amphi A", 40);
     private final Map<String, Object> session = new HashMap<>();
     private SchedulingServlet servlet;
+    private CourseOffering offering;
+    private String redirect;
 
     @BeforeEach
     void setUp() throws Exception
     {
         servlet = new SchedulingServlet();
-        CourseOffering offering = new CourseOffering(UUID.randomUUID(), course.id(), PERIOD_ID,
+        offering = new CourseOffering(UUID.randomUUID(), course.id(), PERIOD_ID,
                 List.of(group.id()), Instant.now());
         OrganizationalUnit faculty = new OrganizationalUnit("unit-1", "UNIT-7Q", "Sciences", "",
                 "FACULTY", null, Map.of());
@@ -112,7 +115,7 @@ class SchedulingServletPagesTest
     {
         SchedulingView view = get(Map.of("section", "plan"));
 
-        assertEquals(List.of("Algorithmique \u00b7 Groupe A"),
+        assertEquals(List.of("Algorithmique \u00b7 Groupe A \u00b7 2026-2027 " + com.dess.platform.web.view.PeriodRow.termLabel(com.dess.academic.domain.PeriodType.TRIMESTER, 1, null)),
                 view.getOfferings().stream().map(OfferingRow::getLabel).toList());
     }
 
@@ -155,6 +158,40 @@ class SchedulingServletPagesTest
 
         String flash = (String) session.get("flashMessage");
         assertEquals("The occupation could not be moved: " + Messages.get("error.invalidInput"), flash);
+    }
+
+    @Test
+    void aRefusedPlanShowsTheEnteredValuesAgain() throws Exception
+    {
+        Messages.use(Locale.FRENCH);
+        setField("teachingSessionService", fake(TeachingSessionService.class, Map.of(
+                "create", args ->
+                {
+                    throw new TeachingSessionConflictException("room A101 is already booked");
+                })));
+
+        post(Map.of("action", "planSession", "offeringId", offering.id().toString(),
+                "roomId", room.id().toString(), "date", "2027-01-15",
+                "startsAt", "09:00", "endsAt", "11:00"));
+
+        assertEquals("/app/scheduling?section=plan&offeringId=" + offering.id()
+                + "&roomId=" + room.id() + "&date=2027-01-15&startsAt=09%3A00&endsAt=11%3A00",
+                redirect);
+        String flash = (String) session.get("flashMessage");
+        assertFalse(flash.contains("already booked"), flash);
+
+        Map<String, String> back = new HashMap<>();
+        for (String pair : redirect.substring(redirect.indexOf('?') + 1).split("&"))
+        {
+            String[] parts = pair.split("=", 2);
+            back.put(parts[0], java.net.URLDecoder.decode(parts[1], java.nio.charset.StandardCharsets.UTF_8));
+        }
+        SchedulingView view = get(back);
+
+        assertEquals("2027-01-15", view.getPlanForm().get("date"));
+        assertEquals("09:00", view.getPlanForm().get("startsAt"));
+        assertEquals(view.getOfferings().get(0).getLabel(), view.getPlanOfferingLabel());
+        assertEquals("A101 - Amphi A", view.getPlanRoomLabel());
     }
 
     private SchedulingView get(Map<String, String> params) throws Exception
@@ -238,10 +275,17 @@ class SchedulingServletPagesTest
                 });
     }
 
-    private static HttpServletResponse response()
+    private HttpServletResponse response()
     {
         return (HttpServletResponse) Proxy.newProxyInstance(
                 HttpServletResponse.class.getClassLoader(), new Class<?>[]{HttpServletResponse.class},
-                (proxy, method, args) -> null);
+                (proxy, method, args) ->
+                {
+                    if ("sendRedirect".equals(method.getName()))
+                    {
+                        redirect = (String) args[0];
+                    }
+                    return null;
+                });
     }
 }
