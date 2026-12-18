@@ -1,8 +1,11 @@
 package com.dess.platform.web;
 
 import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.GroupEnrollment;
+import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.people.application.PeopleService;
@@ -65,6 +68,7 @@ class PeopleServletTest
         setField(servlet, "authorizationService", new AuthorizationServiceImpl());
         setField(servlet, "groupEnrollmentService", enrollmentService());
         setField(servlet, "studentGroupService", new StudentGroupService(groups));
+        setField(servlet, "periodService", periodService());
     }
 
     @Test
@@ -140,6 +144,26 @@ class PeopleServletTest
         assertEquals(Boolean.FALSE, attributes.get("canWrite"));
     }
 
+    @Test
+    void studentListNamesGroupsInsteadOfShowingTheirCodes() throws Exception
+    {
+        StudentGroup group = groups.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", "unit", PERIOD_ID));
+        enrollments.add(new GroupEnrollment(UUID.randomUUID(), STUDENT_ID, group.id(),
+                PERIOD_ID, Instant.now(), null));
+        Map<String, Object> attributes = new HashMap<>();
+
+        servlet.doGet(request(admin(), Map.of("includeInactive", "true"), attributes),
+                new FakeResponse().proxy());
+
+        PeopleView view = (PeopleView) attributes.get("page");
+        assertEquals("Licence 3 Info", view.getStudentGroups().get(STUDENT_ID));
+        assertEquals(1, view.getGroupOptions().size());
+        String option = view.getGroupOptions().get(0).getLabel();
+        assertTrue(option.startsWith("Licence 3 Info · 2026-2027"), option);
+        assertFalse(option.contains("L3-INFO"), option);
+    }
+
     private static SessionUser admin()
     {
         return SessionUser.from(new UserAccount("u-admin", "admin", "Administrator",
@@ -191,6 +215,15 @@ class PeopleServletTest
                 (proxy, method, args) -> "listByStudent".equals(method.getName())
                         ? enrollments.stream().filter(item -> item.studentId() == (Long) args[0]).toList()
                         : List.of());
+    }
+
+    private static PeriodService periodService()
+    {
+        List<AcademicPeriod> periods = List.of(
+                new AcademicPeriod(PERIOD_ID, "2026-2027", 1, PeriodType.SEMESTER, 2, "S1"));
+        return (PeriodService) Proxy.newProxyInstance(PeriodService.class.getClassLoader(),
+                new Class<?>[]{PeriodService.class},
+                (proxy, method, args) -> "listAll".equals(method.getName()) ? periods : null);
     }
 
     private static void setField(Object target, String name, Object value) throws Exception
