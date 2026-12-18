@@ -1,10 +1,10 @@
 package com.dess.security.application;
 
-import com.dess.security.domain.AccountInvitation;
-import com.dess.security.domain.UserAccount;
-
 import java.util.List;
 import java.util.Optional;
+
+import com.dess.security.domain.AccountInvitation;
+import com.dess.security.domain.UserAccount;
 
 /**
  * Invites people by email and turns an invitation into an account.
@@ -66,4 +66,9 @@ public interface InvitationService
      * @return the new account
      */
     UserAccount accept(String token, String displayName, String password);
+
+    /**
+     * Supprime une invitation et la révoque afin qu'elle n'apparaisse plus dans la liste.
+     */
+    boolean delete(String invitationId);
 }

@@ -15,6 +15,7 @@ public final class GroupMembersView implements PageView
     private final UUID groupId;
     private final long periodId;
     private final List<GroupMemberRow> members;
+    private final List<Option> students;
     private final boolean canWrite;
     private final Map<String, String> enrollForm;
     private final Map<String, String> enrollErrors;
@@ -24,6 +25,7 @@ public final class GroupMembersView implements PageView
     private final EmptyState membersEmpty;
 
     public GroupMembersView(UUID groupId, long periodId, List<GroupMemberRow> members,
+                            List<Option> students,
                             boolean canWrite,
                             Map<String, String> enrollForm, Map<String, String> enrollErrors,
                             Map<String, String> leaveForm, Map<String, String> leaveErrors)
@@ -39,6 +41,7 @@ public final class GroupMembersView implements PageView
         this.groupId = groupId;
         this.periodId = periodId;
         this.members = List.copyOf(members);
+        this.students = List.copyOf(students);
         this.canWrite = canWrite;
         this.enrollForm = Map.copyOf(enrollForm);
         this.enrollErrors = Map.copyOf(enrollErrors);
@@ -69,6 +72,11 @@ public final class GroupMembersView implements PageView
     public List<GroupMemberRow> getMembers()
     {
         return members;
+    }
+
+    public List<Option> getStudents()
+    {
+        return students;
     }
 
     public boolean isCanWrite()

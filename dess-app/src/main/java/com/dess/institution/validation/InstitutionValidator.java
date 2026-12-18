@@ -25,6 +25,9 @@ import java.util.regex.Pattern;
  */
 public final class InstitutionValidator
 {
+    /** Shared message for names: they must read as a name, see {@link Texts#isName(String)}. */
+    static final String NAME_RULE = "the name must contain a letter and no special character";
+
     /**
      * Code pattern for unit types and organizational units. It must stay consistent with
      * {@code institution.xsd}.
@@ -66,9 +69,9 @@ public final class InstitutionValidator
             errors.add(new RuleViolation("institution-code", "institution", "Institution: invalid code"));
         }
 
-        if (Texts.isBlank(config.name()))
+        if (!Texts.isName(config.name()))
         {
-            errors.add(new RuleViolation("institution-name", "institution", "Institution: name required"));
+            errors.add(new RuleViolation("institution-name", "institution", "Institution: " + NAME_RULE));
         }
 
         validateTypes(config, errors);
@@ -133,9 +136,9 @@ public final class InstitutionValidator
                 }
             }
 
-            if (Texts.isBlank(type.label()))
+            if (!Texts.isName(type.label()))
             {
-                errors.add(new RuleViolation("type-label", typeSubject(type), "Type '" + type.code() + "': label required"));
+                errors.add(new RuleViolation("type-label", typeSubject(type), "Type '" + type.code() + "': " + NAME_RULE));
             }
 
             List<String> definitionErrors = new ArrayList<>();
@@ -232,10 +235,10 @@ public final class InstitutionValidator
                     "Unit " + label + ": invalid code"));
             }
 
-            if (Texts.isBlank(unit.name()))
+            if (!Texts.isName(unit.name()))
             {
                 errors.add(new RuleViolation("unit-name", unitSubject(unit),
-                    "Unit " + label + ": name required"));
+                    "Unit " + label + ": " + NAME_RULE));
             }
         }
 

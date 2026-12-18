@@ -58,4 +58,19 @@ public record StudentGroup(
         }
         return value.trim();
     }
+
+    public UUID getId()
+    {
+        return id;
+    }
+
+    public String getCode()
+    {
+        return code;
+    }
+
+    public String getName()
+    {
+        return name;
+    }
 }

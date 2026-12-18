@@ -71,6 +71,14 @@ public class HomeServlet extends HttpServlet
 
         var user = Web.currentUser(request);
 
+        // Students have their own space. The administrative overview and its
+        // figures are never rendered for them.
+        if (Web.isStudentOnly(user))
+        {
+            Web.redirect(request, response, "/app/student");
+            return;
+        }
+
         // First run: an administrator who has not finished the institution setup
         // lands there instead of an empty overview.
         if (user != null && user.isPermitted(RoleCatalog.INSTITUTION_WRITE)

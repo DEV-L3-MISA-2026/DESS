@@ -832,16 +832,6 @@
     color: var(--dess-primary);
 }
 
-.setup-template,
-.setup-add {
-    margin: var(--dess-space-4) 0;
-}
-
-.setup-required {
-    flex: 0 0 auto;
-    align-self: center;
-}
-
 .setup-nav {
     justify-content: flex-end;
     margin-top: var(--dess-space-5);
@@ -851,34 +841,32 @@
     margin-top: var(--dess-space-4);
 }
 
-.setup-matrix th[scope="row"] {
-    white-space: nowrap;
+.setup-attributes {
+    margin: 0 0 var(--dess-space-3);
+    padding: 0;
+    list-style: none;
 }
 
-.setup-matrix td {
-    text-align: center;
-}
-
-.setup-matrix input[type="checkbox"] {
-    width: 20px;
-    height: 20px;
-}
-
-.setup-matrix input[type="checkbox"]:disabled {
-    cursor: not-allowed;
-    opacity: 0.45;
-}
-
-tr.selected td {
-    background: var(--dess-blue-soft);
+.setup-attributes li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--dess-space-2);
+    padding: var(--dess-space-1) 0;
+    border-bottom: var(--dess-border-width) solid var(--dess-border);
 }
 
 /* ---------- Institution tree ---------- */
 
 .inst-layout {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--dess-space-4);
     align-items: start;
+}
+
+.inst-layout > * {
+    min-width: 0;
 }
 
 .inst-layout.with-side {
@@ -886,60 +874,159 @@ tr.selected td {
 }
 
 .inst-side {
+    position: sticky;
+    top: var(--dess-space-4);
     min-width: 0;
 }
 
-.inst-tree {
-    margin: 0;
-    padding: 0;
-    list-style: none;
-}
+/* Node graph of unit types and units */
 
-.inst-tree ul {
-    margin: 0;
-    padding-left: var(--dess-space-6);
-    list-style: none;
-}
-
-.inst-tree li {
-    padding-left: calc(var(--depth, 0) * var(--dess-space-6));
-}
-
-.inst-tree a,
-.inst-tree .inst-node {
-    display: flex;
-    align-items: baseline;
-    gap: var(--dess-space-2);
-    min-height: var(--dess-control-height-sm);
-    padding: var(--dess-space-1) var(--dess-space-2);
-    border-left: 2px solid var(--dess-border);
-    color: var(--dess-text);
-    text-decoration: none;
-}
-
-.inst-tree a:hover {
+.graph-scroll {
+    overflow: auto;
+    max-height: 70vh;
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
     background: var(--dess-background);
 }
 
-.inst-tree a:focus-visible {
+.graph-scroll:focus-visible {
     outline: none;
     box-shadow: var(--dess-focus-ring);
 }
 
-.inst-tree a[aria-current="true"] {
-    border-left-color: var(--dess-primary);
-    background: var(--dess-blue-soft);
+.graph {
+    display: block;
+}
+
+.graph a {
+    text-decoration: none;
+}
+
+.setup-template-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: end;
+    justify-content: space-between;
+    gap: var(--dess-space-3);
+    margin-bottom: var(--dess-space-4);
+}
+
+.setup-template {
+    flex: 1 1 auto;
+}
+
+.setup-template > label {
+    flex: 0 1 320px;
+}
+
+.graph-edge {
+    fill: none;
+    stroke: var(--dess-border-strong);
+    stroke-width: 1.5;
+}
+
+.graph-edge.highlighted {
+    stroke: var(--dess-primary);
+    stroke-width: 2;
+}
+
+.graph-node rect {
+    fill: var(--dess-surface);
+    stroke: var(--dess-border-control);
+    stroke-width: 1;
+}
+
+.graph-node:hover rect {
+    stroke: var(--dess-primary);
+}
+
+.graph-node.selected rect {
+    fill: var(--dess-blue-soft);
+    stroke: var(--dess-primary);
+    stroke-width: 2;
+}
+
+.graph-label {
+    fill: var(--dess-text);
+    font-size: var(--dess-font-size-body);
     font-weight: var(--dess-font-weight-semibold);
 }
 
-.inst-name {
-    min-width: 0;
+.graph-sub {
+    fill: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
 }
 
-.inst-type {
-    color: var(--dess-text-muted);
+.graph-sub,
+.graph-line {
+    font-family: var(--dess-font-family);
+}
+
+.graph-line {
+    fill: var(--dess-text);
+    font-size: var(--dess-font-size-meta);
+}
+
+.graph-divider {
+    stroke: var(--dess-border);
+    stroke-width: 1;
+}
+
+.graph-stem {
+    stroke: var(--dess-border-control);
+    stroke-width: 1.5;
+}
+
+.graph-plus rect {
+    fill: var(--dess-surface);
+    stroke: var(--dess-primary);
+    stroke-width: 1;
+}
+
+.graph-plus text {
+    fill: var(--dess-primary);
     font-size: var(--dess-font-size-label);
-    font-weight: var(--dess-font-weight-regular);
+    font-weight: var(--dess-font-weight-semibold);
+}
+
+.graph-plus:hover rect {
+    fill: var(--dess-blue-soft);
+}
+
+.graph-add rect {
+    fill: none;
+    stroke: var(--dess-border-control);
+    stroke-dasharray: 4 4;
+}
+
+.graph-add text {
+    fill: var(--dess-text-muted);
+    font-size: var(--dess-font-size-body);
+}
+
+.graph-add:hover rect {
+    stroke: var(--dess-primary);
+}
+
+.graph-node:focus-visible,
+.graph-plus:focus-visible,
+.graph-add:focus-visible {
+    outline: none;
+}
+
+.graph-node:focus-visible rect,
+.graph-plus:focus-visible rect,
+.graph-add:focus-visible rect {
+    stroke: var(--dess-primary);
+    stroke-width: 3;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .graph-node rect,
+    .graph-plus rect,
+    .graph-add rect {
+        transition: stroke var(--dess-transition-fast), fill var(--dess-transition-fast);
+    }
 }
 
 .inst-path {
@@ -1493,10 +1580,17 @@ tr.selected td {
     }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1100px) {
     .inst-layout.with-side {
         grid-template-columns: minmax(0, 1fr);
     }
+
+    .inst-side {
+        position: static;
+    }
+}
+
+@media (max-width: 900px) {
 
     .timetable-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));

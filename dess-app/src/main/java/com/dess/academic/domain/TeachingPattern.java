@@ -36,7 +36,7 @@ public record TeachingPattern
         Objects.requireNonNull(dayOfWeek, "dayOfWeek is required");
         Objects.requireNonNull(startTime, "startTime is required");
         Objects.requireNonNull(endTime, "endTime is required");
-        
+
         if (!startTime.isBefore(endTime))
         {
             throw new IllegalArgumentException("startTime must be before endTime");

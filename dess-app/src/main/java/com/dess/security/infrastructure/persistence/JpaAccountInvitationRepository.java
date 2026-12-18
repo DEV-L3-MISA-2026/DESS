@@ -150,6 +150,27 @@ public class JpaAccountInvitationRepository implements AccountInvitationReposito
 
     @Override
     @Transactional
+    public boolean delete(String id)
+    {
+        if (id == null || id.isBlank())
+        {
+            return false;
+        }
+
+        SecurityAccountInvitationEntity invitation =
+                entityManager.find(SecurityAccountInvitationEntity.class, id);
+
+        if (invitation == null)
+        {
+            return false;
+        }
+
+        entityManager.remove(invitation);
+        return true;
+    }
+
+    @Override
+    @Transactional
     public boolean revoke(String id, OffsetDateTime revokedAt)
     {
         if (id == null || id.isBlank() || revokedAt == null)

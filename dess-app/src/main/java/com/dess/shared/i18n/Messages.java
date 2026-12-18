@@ -76,6 +76,8 @@ public final class Messages
      */
     public static String get(Locale locale, String key, Object... arguments)
     {
+        // Without this control, a missing English bundle falls back to the JVM default locale,
+        // so an English request on a French server would get French text.
         ResourceBundle bundle = ResourceBundle.getBundle(BUNDLE,
                 locale == null ? Locale.ENGLISH : locale,
                 ResourceBundle.Control.getNoFallbackControl(

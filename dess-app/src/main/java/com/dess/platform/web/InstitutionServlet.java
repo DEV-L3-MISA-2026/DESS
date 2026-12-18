@@ -7,12 +7,14 @@ import com.dess.institution.application.InstitutionService;
 import com.dess.institution.application.UpdateUnitCommand;
 import com.dess.institution.domain.AttributeDefinition;
 import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.institution.domain.Texts;
 import com.dess.institution.domain.UnitTypeDefinition;
 import com.dess.institution.exception.InstitutionException;
 import com.dess.platform.web.view.InstitutionView;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -23,6 +25,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -75,7 +78,7 @@ public class InstitutionServlet extends HttpServlet
         {
             institutionService.reset();
             request.getSession().removeAttribute(SetupServlet.DRAFT_ATTRIBUTE);
-            Web.flash(request, "success", "Institution reset.");
+            Web.flash(request, "success", Messages.get("institution.flash.reset"));
             Web.redirect(request, response, PATH);
             return;
         }
@@ -88,6 +91,17 @@ public class InstitutionServlet extends HttpServlet
 
         String id = Web.param(request, "id");
         Map<String, String> form = form(request);
+        String parentParam = Web.param(request, "parentId");
+        String addTarget = "addUnit".equals(action) ? (parentParam.isEmpty() ? "root" : parentParam) : null;
+
+        // The module checks names too; checking here first gives a message in the user's language.
+        if (("addUnit".equals(action) || "updateUnit".equals(action)) && !Texts.isName(form.get("name")))
+        {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            render(request, response, addTarget == null ? id : null, addTarget, form,
+                   Messages.get("institution.error.name"));
+            return;
+        }
 
         try
         {
@@ -95,27 +109,33 @@ public class InstitutionServlet extends HttpServlet
             {
                 case "addUnit" ->
                 {
-                    String parentId = Web.param(request, "parentId");
+                    String parentId = parentParam.isEmpty() ? null : parentParam;
                     String typeCode = form.get("typeCode");
+                    List<OrganizationalUnit> siblings = parentId == null
+                        ? hierarchyService.getRoots()
+                        : hierarchyService.getChildren(parentId);
+                    String code = Codes.code(form.get("name"), siblings.stream().map(OrganizationalUnit::code).toList());
                     OrganizationalUnit created = hierarchyService.createUnit(new CreateUnitCommand(
-                        null, form.get("code"), form.get("name"), form.get("description"), typeCode,
-                        parentId.isEmpty() ? null : parentId, values(typeCode, "attr_" + typeCode + "_", form)));
-                    Web.flash(request, "success", "Unit added.");
-                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(created.id()));
+                        null, code, form.get("name"), form.get("description"), typeCode,
+                        parentId, values(typeCode, "attr_" + typeCode + "_", form)));
+                    Web.flash(request, "success", Messages.get("institution.flash.unitAdded"));
+                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(created.id()) + "#panel");
                 }
                 case "updateUnit" ->
                 {
-                    String typeCode = hierarchyService.getById(id).map(OrganizationalUnit::typeCode).orElse("");
+                    OrganizationalUnit current = hierarchyService.getById(id).orElse(null);
+                    String typeCode = current == null ? "" : current.typeCode();
+                    // The code is generated once and kept, so other modules keep finding the unit.
                     hierarchyService.updateUnit(id, new UpdateUnitCommand(
-                        form.get("code"), form.get("name"), form.get("description"),
+                        current == null ? "" : current.code(), form.get("name"), form.get("description"),
                         values(typeCode, "attr_", form)));
-                    Web.flash(request, "success", "Unit saved.");
-                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(id));
+                    Web.flash(request, "success", Messages.get("institution.flash.unitSaved"));
+                    Web.redirect(request, response, PATH + "?unit=" + Web.urlEncode(id) + "#panel");
                 }
                 case "deleteUnit" ->
                 {
                     hierarchyService.deleteUnit(id);
-                    Web.flash(request, "success", "Unit deleted.");
+                    Web.flash(request, "success", Messages.get("institution.flash.unitDeleted"));
                     Web.redirect(request, response, PATH);
                 }
                 default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Unknown action.");
@@ -124,10 +144,7 @@ public class InstitutionServlet extends HttpServlet
         catch (InstitutionException error)
         {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            String add = "addUnit".equals(action)
-                ? (Web.param(request, "parentId").isEmpty() ? "root" : Web.param(request, "parentId"))
-                : null;
-            render(request, response, add == null ? id : null, add, form,
+            render(request, response, addTarget == null ? id : null, addTarget, form,
                     ErrorMessages.of(error));
         }
     }
@@ -137,7 +154,7 @@ public class InstitutionServlet extends HttpServlet
     {
         boolean writable = Web.canWrite(request, authorizationService, RoleCatalog.INSTITUTION_WRITE);
         InstitutionView view = institutionService.getStatus() == ConfigurationStatus.READY
-            ? InstitutionView.ready(institutionService.getConfig(), writable, unitId, add, form, error)
+            ? InstitutionView.ready(request.getContextPath(), institutionService.getConfig(), writable, unitId, add, form, error)
             : InstitutionView.notReady(writable,
                     institutionService.getLoadFailure().orElse(null));
 
