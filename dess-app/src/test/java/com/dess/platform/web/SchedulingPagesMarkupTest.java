@@ -34,6 +34,17 @@ class SchedulingPagesMarkupTest
     }
 
     @Test
+    void theClassTreeSeparatesTheTypeAndWrapsLongNames() throws IOException
+    {
+        String css = Files.readString(Path.of("src/main/webapp/assets/css/pages.css"),
+                StandardCharsets.UTF_8);
+
+        assertTrue(css.contains(".inst-tree {\n    overflow-wrap: anywhere;")
+                || css.contains(".inst-tree {\r\n    overflow-wrap: anywhere;"), "long names wrap");
+        assertTrue(css.contains(".inst-tree .inst-type {"), "the type is set apart");
+    }
+
+    @Test
     void thePlanFormSearchesTheOfferingAndTheRoomByName() throws IOException
     {
         String page = read();
