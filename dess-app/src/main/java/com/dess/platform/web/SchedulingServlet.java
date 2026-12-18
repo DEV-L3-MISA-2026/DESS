@@ -473,7 +473,7 @@ public class SchedulingServlet extends HttpServlet {
 
             if (!selectedGroup.isBlank()) {
                 LocalDate monday = LocalDate.now(ZoneOffset.UTC).with(DayOfWeek.MONDAY);
-                DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Messages.current());
+                DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE d MMMM", Messages.current());
 
                 Map<LocalDate, List<TimetableBlock>> byDay = new HashMap<>();
                 Map<UUID, CourseOffering> offerings = new HashMap<>();
@@ -520,7 +520,7 @@ public class SchedulingServlet extends HttpServlet {
                 }
             }
             LocalDate monday = selectedDay.with(DayOfWeek.MONDAY);
-            DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Messages.current());
+            DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE d MMMM", Messages.current());
             DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm");
 
             OffsetDateTime rangeStart = null;

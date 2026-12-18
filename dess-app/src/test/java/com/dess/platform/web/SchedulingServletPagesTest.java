@@ -256,6 +256,19 @@ class SchedulingServletPagesTest
         assertFalse(flash.contains(groupId), flash);
     }
 
+    @Test
+    void theWeekIsWrittenWithFullMonthNamesSoNoDotIsDoubled() throws Exception
+    {
+        Messages.use(Locale.FRENCH);
+
+        SchedulingView view = get(Map.of("section", "availability", "day", "2026-12-18"));
+
+        assertEquals("lundi 14 décembre - samedi 19 décembre",
+                view.getAvailabilityNavigation().getWeekLabel());
+        assertEquals("vendredi 18 décembre",
+                view.getAvailabilityNavigation().getSelectedDayLabel());
+    }
+
     private void refusePlanWith(BookingConflict conflict) throws Exception
     {
         setField("teachingSessionService", fake(TeachingSessionService.class, Map.of(
