@@ -5,6 +5,17 @@
 
 <fmt:message key="results.listLabel" var="resultsListLabel"/>
 <fmt:message key="results.deliveryHistory" var="deliveryHistoryLabel"/>
+<fmt:message key="results.assessment" var="colAssessment"/>
+<fmt:message key="scheduling.starts" var="colStarts"/>
+<fmt:message key="scheduling.ends" var="colEnds"/>
+<fmt:message key="scheduling.rooms" var="colRoom"/>
+<fmt:message key="examSessions.candidates" var="colCandidates"/>
+<fmt:message key="results.results" var="colResults"/>
+<fmt:message key="results.resultEntry" var="colEntry"/>
+<fmt:message key="results.candidate" var="colCandidate"/>
+<fmt:message key="results.status" var="colStatus"/>
+<fmt:message key="results.attempted" var="colAttempted"/>
+<fmt:message key="results.failureReason" var="colFailure"/>
 
 <section class="panel" aria-labelledby="sessions-title">
     <div class="panel-head">
@@ -21,9 +32,10 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="${resultsListLabel}">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
+                        <th scope="col"><fmt:message key="results.assessment"/></th>
                         <th scope="col"><fmt:message key="scheduling.starts"/></th>
                         <th scope="col"><fmt:message key="scheduling.ends"/></th>
                         <th scope="col"><fmt:message key="scheduling.rooms"/></th>
@@ -37,16 +49,17 @@
                     <tbody>
                     <c:forEach var="session" items="${page.sessions}">
                         <tr>
-                            <td class="mono"><c:out value="${session.startsAt}"/></td>
-                            <td class="mono"><c:out value="${session.endsAt}"/></td>
-                            <td><c:out value="${session.room}"/></td>
-                            <td><c:out value="${session.candidateCount}"/></td>
-                            <td>
+                            <td class="cell-wrap" data-label="${colAssessment}"><c:out value="${session.assessment}"/></td>
+                            <td class="mono" data-label="${colStarts}"><c:out value="${session.startsAt}"/></td>
+                            <td class="mono" data-label="${colEnds}"><c:out value="${session.endsAt}"/></td>
+                            <td data-label="${colRoom}"><c:out value="${session.room}"/></td>
+                            <td data-label="${colCandidates}"><c:out value="${session.candidateCount}"/></td>
+                            <td data-label="${colResults}">
                                 <c:set var="badge" value="${session.result}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
                             <c:if test="${page.canWrite}">
-                                <td>
+                                <td data-label="${colEntry}">
                                     <c:choose>
                                         <c:when test="${session.enterable}">
                                             <a class="btn btn-ghost btn-sm"
@@ -90,7 +103,7 @@
                 </c:when>
                 <c:otherwise>
                     <div class="table-wrap" tabindex="0" role="region" aria-label="${deliveryHistoryLabel}">
-                        <table>
+                        <table class="table-stack">
                             <thead>
                             <tr>
                                 <th scope="col"><fmt:message key="results.candidate"/></th>
@@ -102,10 +115,10 @@
                             <tbody>
                             <c:forEach var="delivery" items="${publication.deliveries}">
                                 <tr>
-                                    <td><c:out value="${delivery.studentPersonId}"/></td>
-                                    <td><c:out value="${delivery.status}"/></td>
-                                    <td class="mono"><c:out value="${delivery.attemptedAt}"/></td>
-                                    <td><c:out value="${delivery.failureReason}"/></td>
+                                    <td class="cell-wrap" data-label="${colCandidate}"><c:out value="${delivery.studentName}"/></td>
+                                    <td data-label="${colStatus}"><c:out value="${delivery.status}"/></td>
+                                    <td class="mono" data-label="${colAttempted}"><c:out value="${delivery.attemptedAt}"/></td>
+                                    <td class="cell-wrap" data-label="${colFailure}"><c:out value="${delivery.failureReason}"/></td>
                                 </tr>
                             </c:forEach>
                             </tbody>

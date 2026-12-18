@@ -21,7 +21,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.academic.application.CreateCourseCommand;
@@ -35,6 +38,7 @@ import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.assessment.domain.AssessmentType;
 import com.dess.platform.web.view.AssessmentsView;
+import com.dess.platform.web.view.PeriodRow;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
@@ -174,7 +178,7 @@ class AssessmentsServletTest
         assertNotNull(view);
         assertEquals(1, view.getAssessments().size());
         assertEquals("Final exam", view.getAssessments().get(0).getTitle());
-        assertEquals("CS101 - Algorithms", view.getAssessments().get(0).getCourse());
+        assertEquals("Algorithms", view.getAssessments().get(0).getCourse());
         assertEquals("Exam", view.getAssessments().get(0).getType());
         assertEquals("20.00", view.getAssessments().get(0).getMaximumScore());
         assertEquals("90 min", view.getAssessments().get(0).getDuration());
@@ -395,7 +399,7 @@ class AssessmentsServletTest
         assertEquals("/dess/app/assessments", response.redirect);
 
         AssessmentsView view = getView(Map.of());
-        assertEquals("L3-A - Licence 3 A",
+        assertEquals("Licence 3 A",
                 view.getAssessments().get(0).getStudentGroup());
         assertEquals(studentGroup.id().toString(),
                 view.getAssessments().get(0).getStudentGroupId());
@@ -404,6 +408,22 @@ class AssessmentsServletTest
                 .getAssessments().size());
         assertEquals(0, getView(Map.of("group", UUID.randomUUID().toString()))
                 .getAssessments().size());
+    }
+
+    @Test
+    void groupChoicesShowTheirPeriodSoSameNamedGroupsStayApart() throws Exception
+    {
+        setField(servlet, "periodService", java.lang.reflect.Proxy.newProxyInstance(
+                PeriodService.class.getClassLoader(), new Class<?>[]{PeriodService.class},
+                (proxy, method, args) -> "listAll".equals(method.getName())
+                        ? List.of(new AcademicPeriod(1L, "2026-2027", 1, PeriodType.SEMESTER))
+                        : null));
+
+        AssessmentsView view = getView(Map.of());
+
+        String period = "2026-2027 " + PeriodRow.termLabel(PeriodType.SEMESTER, 1, null);
+        assertEquals("Licence 3 A \u00b7 " + period, view.getGroupOptions().get(0).getLabel());
+        assertEquals("Licence 3 A \u00b7 " + period, view.getGroupFilterOptions().get(0).getLabel());
     }
 
     @Test
@@ -458,7 +478,7 @@ class AssessmentsServletTest
         servlet.doPost(request(admin(), form, new HashMap<>(), new HashMap<>(),
                 new AtomicReference<>()), response.proxy());
         assertEquals("/dess/app/assessments", response.redirect);
-        assertEquals("L3-A - Licence 3 A",
+        assertEquals("Licence 3 A",
                 getView(Map.of()).getAssessments().get(0).getStudentGroup());
 
         form.put("studentGroupId", "");

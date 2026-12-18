@@ -60,7 +60,9 @@
                                 <td data-label="${candidateLabel}">
                                     <span class="identity">
                                         <strong><c:out value="${row.studentName}"/></strong>
-                                        <span><fmt:message key="results.entry.personLabel"/> <c:out value="${row.studentPersonId}"/></span>
+                                        <c:if test="${not empty row.registrationNumber}">
+                                            <span class="mono"><c:out value="${row.registrationNumber}"/></span>
+                                        </c:if>
                                     </span>
                                 </td>
                                 <c:choose>

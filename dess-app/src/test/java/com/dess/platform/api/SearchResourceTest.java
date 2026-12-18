@@ -62,7 +62,7 @@ class SearchResourceTest
 
         assertEquals(200, outcome.status());
         assertEquals(2, outcome.suggestions().size());
-        assertEquals("CS101 - Algorithms", outcome.suggestions().get(0).label());
+        assertEquals("Algorithms", outcome.suggestions().get(0).label());
     }
 
     @Test
