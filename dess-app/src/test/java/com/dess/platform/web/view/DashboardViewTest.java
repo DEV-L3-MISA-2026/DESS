@@ -54,6 +54,14 @@ class DashboardViewTest
         assertFalse(page.contains("page.bookings"), "the page reads bookings again");
     }
 
+    @Test
+    void theDescriptionNoLongerPromisesBookings()
+    {
+        String description = view(false).getChrome().description();
+
+        assertFalse(description.toLowerCase().contains("booking"), description);
+    }
+
     private static DashboardView view(boolean admin)
     {
         return new DashboardView(admin, 1, 2, 3, 4, 5, 6, 7);
