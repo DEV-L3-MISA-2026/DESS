@@ -81,6 +81,18 @@ public class InvitationServiceImpl implements InvitationService
     }
 
     @Override
+    public boolean delete(String invitationId){
+        if(invitationId == null ){
+            throw new IllegalArgumentException("Invitation not found");
+        }
+
+        AccountInvitation invitation = invitations.findById(invitationId)
+                                        .orElseThrow(
+                                            () -> new IllegalArgumentException("Invitation not found")
+                                        );
+        return invitations.delete(invitationId);
+    }
+    @Override
     public Optional<AccountInvitation> findByToken(String token)
     {
         return invitations.findByToken(token);

@@ -67,4 +67,6 @@ public interface AccountInvitationRepository
      * @return true when this call moved the invitation to revoked
      */
     boolean revoke(String id, OffsetDateTime revokedAt);
+
+    boolean delete(String id);
 }

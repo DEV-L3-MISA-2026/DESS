@@ -7,8 +7,15 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.GroupEnrollment;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
 import com.dess.platform.web.view.AccountRow;
 import com.dess.platform.web.view.InvitationRow;
 import com.dess.platform.web.view.SecurityView;
@@ -45,6 +52,15 @@ import jakarta.servlet.http.HttpServletResponse;
 public class SecurityServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/security";
+
+    @Inject
+    private GroupEnrollmentService groupEnrollmentService;
+
+    @Inject
+    private StudentGroupService studentGroupService;
+
+    @Inject 
+    private PeopleService peopleService;
 
     @Inject
     private SendMailService sendMailService;
@@ -85,9 +101,120 @@ public class SecurityServlet extends HttpServlet
             case "", "createAccount" -> createAccount(request, response);
             case "invite" -> invite(request, response);
             case "revoke" -> revoke(request, response);
+            case "delete" -> delete(request, response);
+            case "propagande" -> propagande(request,response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     Messages.get("security.unknownAction"));
         }
+    }
+
+    private void propagande(HttpServletRequest request,
+                            HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        String groupIdValue = Web.param(request, "groupId");
+
+        if (groupIdValue.isBlank())
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The group identifier is missing.");
+            return;
+        }
+
+        UUID groupId;
+        try
+        {
+            groupId = UUID.fromString(groupIdValue);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The group identifier is malformed.");
+            return;
+        }
+
+        StudentGroup group = studentGroupService.findById(groupId)
+                .orElse(null);
+
+        if (group == null)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The selected group was not found.");
+            return;
+        }
+
+        List<GroupEnrollment> enrollments =
+                groupEnrollmentService.listByGroupAndPeriod(
+                        group.id(),
+                        group.academicPeriodId());
+
+        int invitationCount = 0;
+        int mailCount = 0;
+        int skippedCount = 0;
+
+        for (GroupEnrollment enrollment : enrollments)
+        {
+            Person person = peopleService.findById(enrollment.studentId()).orElse(null);
+
+            if (person == null || !person.active())
+            {
+                skippedCount++;
+                continue;
+            }
+
+            try
+            {
+                AccountInvitation invitation = invitationService.invite(
+                        person.email(),
+                        RoleCatalog.STUDENT,
+                        Web.currentUser(request).getUsername());
+
+                invitationCount++;
+                String link = joinUrl(request, invitation.token());
+                EmailMessage message = new EmailMessage(
+                        invitation.email(),
+                        "Votre invitation à DESS",
+                        "<p>Bonjour,</p>"
+                                + "<p>Vous êtes invité à créer votre compte DESS.</p>"
+                                + "<p><a href=\"" + link
+                                + "\">Créer mon compte</a></p>");
+
+                if (sendMailService.sendEmail(message))
+                {
+                    mailCount++;
+                }
+            }
+            catch (IllegalArgumentException exception)
+            {
+                skippedCount++;
+            }
+        }
+
+        if (mailCount > 0)
+        {
+            Web.flash(request, "success",
+                    mailCount + " invitation email(s) sent.");
+        }
+        else
+        {
+            Web.flash(request, "warning",
+                    "No invitation email was sent.");
+        }
+
+        if (invitationCount > mailCount)
+        {
+            Web.flash(request, "warning",
+                    (invitationCount - mailCount)
+                            + " invitation(s) created but could not be sent.");
+        }
+
+        if (skippedCount > 0)
+        {
+            Web.flash(request, "warning",
+                    skippedCount + " student(s) skipped.");
+        }
+
+        Web.redirect(request, response, LIST_PATH);
     }
 
     private void invite(HttpServletRequest request, HttpServletResponse response)
@@ -263,12 +390,18 @@ public class SecurityServlet extends HttpServlet
                 .orElse(null);
 
         SecurityView view = new SecurityView(accounts, invitations, inviteForm, inviteErrors,
-                accountForm, accountErrors, newInvite);
+                accountForm, accountErrors, newInvite, studentGroupService.listAll() );
 
         response.setHeader("Cache-Control", "no-store");
         Views.render(request, response, view);
     }
 
+    public void delete(HttpServletRequest request,HttpServletResponse response) throws IOException{
+        String invitationId = Web.param(request,"invitationId");
+        invitationService.delete(invitationId);
+
+        response.sendRedirect(request.getContextPath() + "/app/security");
+    }
     private void renderError(HttpServletRequest request, HttpServletResponse response,
                              Map<String, String> inviteForm, Map<String, String> inviteErrors,
                              Map<String, String> accountForm, Map<String, String> accountErrors)
