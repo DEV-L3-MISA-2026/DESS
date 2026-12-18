@@ -22,6 +22,7 @@ import com.dess.platform.web.view.SchedulingView;
 import com.dess.platform.web.view.TreeNode;
 import com.dess.scheduling.application.BookingConflict;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Room;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
@@ -267,6 +268,24 @@ class SchedulingServletPagesTest
                 view.getAvailabilityNavigation().getWeekLabel());
         assertEquals("vendredi 18 décembre",
                 view.getAvailabilityNavigation().getSelectedDayLabel());
+    }
+
+    @Test
+    void aRoomTooSmallForTheClassIsExplainedWithBothSizes() throws Exception
+    {
+        Messages.use(Locale.FRENCH);
+        setField("teachingSessionService", fake(TeachingSessionService.class, Map.of(
+                "create", args ->
+                {
+                    throw new RoomCapacityExceededException("A101", 40, 45);
+                })));
+
+        post(Map.of("action", "planSession", "offeringId", offering.id().toString(),
+                "roomId", room.id().toString(), "date", "2027-01-15",
+                "startsAt", "09:00", "endsAt", "11:00"));
+
+        assertEquals("La séance n'a pas pu être planifiée : La salle A101 est trop petite : "
+                + "elle accueille 40 personnes et 45 sont attendues.", session.get("flashMessage"));
     }
 
     private void refusePlanWith(BookingConflict conflict) throws Exception

@@ -1,5 +1,6 @@
 package com.dess.platform.web;
 
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.AlreadyLeftEnrollmentException;
 import com.dess.academic.exception.CourseNotFoundException;
@@ -96,6 +97,11 @@ public final class ErrorMessages
      */
     public static String of(Throwable failure)
     {
+        if (failure instanceof RoomCapacityExceededException tooSmall)
+        {
+            return Messages.get("error.roomTooSmall", tooSmall.roomCode(),
+                    tooSmall.capacity(), tooSmall.required());
+        }
         if (failure != null)
         {
             for (Map.Entry<Class<? extends Throwable>, String> entry : KEYS)
