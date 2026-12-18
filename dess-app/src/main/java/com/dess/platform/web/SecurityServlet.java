@@ -113,7 +113,6 @@ public class SecurityServlet extends HttpServlet
         }
     }
 
-    
     private void propagande(HttpServletRequest request,
                             HttpServletResponse response)
             throws ServletException, IOException
