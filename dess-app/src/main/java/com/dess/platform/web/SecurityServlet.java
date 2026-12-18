@@ -46,8 +46,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * Account administration.
  *
  * <p>Only the administrator role may open this page. Password hashes are never
- * sent to the view. The page supports three actions: invite an email address,
- * revoke a pending invitation, and create an account with a password directly.</p>
+ * sent to the view. The page supports invitations, account creation, role
+ * assignment, and account activation changes.</p>
  */
 @WebServlet("/app/security")
 public class SecurityServlet extends HttpServlet
@@ -520,12 +520,12 @@ public class SecurityServlet extends HttpServlet
         {
             userManagementService.setActive(id, active);
             Web.flash(request, "success", active
-                    ? "Account activated."
-                    : "Account deactivated.");
+                    ? Messages.get("security.accountActivated")
+                    : Messages.get("security.accountDeactivated"));
         }
         catch (IllegalArgumentException exception)
         {
-            Web.flash(request, "warning", "The account could not be updated.");
+            Web.flash(request, "warning", Messages.get("security.accountUpdateFailed"));
         }
         Web.redirect(request, response, LIST_PATH);
     }
@@ -546,11 +546,11 @@ public class SecurityServlet extends HttpServlet
         try
         {
             userManagementService.assignRoles(id, selectedRoleCodes(request, role));
-            Web.flash(request, "success", "Account roles updated.");
+            Web.flash(request, "success", Messages.get("security.rolesUpdated"));
         }
         catch (IllegalArgumentException exception)
         {
-            Web.flash(request, "warning", "The account roles could not be updated.");
+            Web.flash(request, "warning", Messages.get("security.rolesUpdateFailed"));
         }
         Web.redirect(request, response, LIST_PATH);
     }
@@ -570,11 +570,11 @@ public class SecurityServlet extends HttpServlet
         try
         {
             userManagementService.delete(id);
-            Web.flash(request, "success", "Account deleted.");
+            Web.flash(request, "success", Messages.get("security.accountDeleted"));
         }
         catch (IllegalArgumentException exception)
         {
-            Web.flash(request, "warning", "The account could not be deleted.");
+            Web.flash(request, "warning", Messages.get("security.accountDeleteFailed"));
         }
         Web.redirect(request, response, LIST_PATH);
     }

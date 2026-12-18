@@ -352,4 +352,18 @@ class RolePermissionMatrixTest
                         Set.of(academicEditor)),
                 RoleCatalog.ACADEMIC_WRITE));
     }
+
+    @Test
+    void assignableRolesExposeEveryModuleReaderAndEditor()
+    {
+        Set<String> codes = RoleCatalog.assignableRoles().stream()
+                .map(Role::code)
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertTrue(codes.contains("ACADEMIC_EDITOR"));
+        assertTrue(codes.contains("ACADEMIC_READER"));
+        assertTrue(codes.contains("ASSESSMENT_EDITOR"));
+        assertTrue(codes.contains("SECURITY_MANAGER"));
+        assertEquals(14, codes.size());
+    }
 }

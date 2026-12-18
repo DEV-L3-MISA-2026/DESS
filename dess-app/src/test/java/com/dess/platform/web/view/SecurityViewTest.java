@@ -8,6 +8,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class SecurityViewTest
 {
@@ -55,6 +56,18 @@ class SecurityViewTest
                 Map.of(), Map.of(), null);
 
         assertEquals(RoleCatalog.PROFESSOR, selectedInviteRole(view));
+    }
+
+    @Test
+    void moduleRolesAreAvailableForAccountCreationAndInvitations()
+    {
+        SecurityView view = new SecurityView(List.of(), List.of(), Map.of(), Map.of(),
+                Map.of(), Map.of(), null);
+
+        assertTrue(view.getInviteRoles().stream()
+                .anyMatch(option -> "ACADEMIC_EDITOR".equals(option.getValue())));
+        assertTrue(view.getAccountRoles().stream()
+                .anyMatch(option -> "ASSESSMENT_READER".equals(option.getValue())));
     }
 
     @Test

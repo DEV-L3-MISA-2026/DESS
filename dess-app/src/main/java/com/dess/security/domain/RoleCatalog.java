@@ -1,5 +1,6 @@
 package com.dess.security.domain;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -144,6 +145,21 @@ public final class RoleCatalog
             case STUDENT -> Optional.of(student());
             default -> resolveModuleRole(normalized);
         };
+    }
+
+    /**
+     * @return every standard or module-scoped role that an administrator may grant
+     */
+    public static List<Role> assignableRoles()
+    {
+        return List.of(
+                admin(), professor(), student(),
+                forModule("institution", false), forModule("institution", true),
+                forModule("people", false), forModule("people", true),
+                forModule("academic", false), forModule("academic", true),
+                forModule("scheduling", false), forModule("scheduling", true),
+                forModule("assessment", false), forModule("assessment", true),
+                forModule("security", true));
     }
 
     private static Optional<Role> resolveModuleRole(String code)

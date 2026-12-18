@@ -260,6 +260,19 @@ class InvitationServiceImplTest
         assertEquals("PROFESSOR,ACADEMIC_EDITOR", invitation.roleCode());
     }
 
+    @Test
+    void inviteStoresAndAcceptsAReadOnlyModuleRole()
+    {
+        AccountInvitation invitation = service.invite(
+                "reader@example.org", "academic_reader", ADMIN);
+
+        UserAccount account = service.accept(invitation.token(), "Academic reader", "secret1");
+
+        assertEquals("ACADEMIC_READER", invitation.roleCode());
+        assertTrue(account.roles().stream()
+                .anyMatch(role -> "ACADEMIC_READER".equals(role.code())));
+    }
+
     /** Minimal in-memory invitation store with the same conditional transitions. */
     private static final class FakeInvitationRepository
             implements AccountInvitationRepository
