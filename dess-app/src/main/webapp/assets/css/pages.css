@@ -1804,3 +1804,26 @@
         transition: none;
     }
 }
+
+/* Account management: the role list and the activation button open inside the row. */
+.account-manage-form {
+    display: grid;
+    gap: var(--dess-space-2);
+    margin-top: var(--dess-space-2);
+}
+
+.account-manage-form .checkbox-list {
+    display: grid;
+    gap: var(--dess-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.account-manage-form fieldset {
+    min-width: 0;
+}
+
+.account-manage-form .btn {
+    justify-self: start;
+}

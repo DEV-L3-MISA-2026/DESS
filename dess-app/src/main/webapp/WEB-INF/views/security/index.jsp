@@ -11,104 +11,67 @@
 
 <p class="security-summary"><c:out value="${page.summaryLabel}"/></p>
 
-<div class="security-actions-grid">
-    <section class="panel" aria-labelledby="group-invite-title">
-        <div class="panel-head">
-            <h2 class="section-title" id="group-invite-title"><fmt:message key="security.groupInviteTitle"/></h2>
+<section class="panel" aria-labelledby="group-invite-title">
+    <div class="panel-head">
+        <h2 class="section-title" id="group-invite-title"><fmt:message key="security.groupInviteTitle"/></h2>
+    </div>
+    <form method="post" action="${ctx}/app/security" class="grid">
+        <input type="hidden" name="csrfToken" value="${csrfToken}">
+        <input type="hidden" name="action" value="propagande">
+        <div class="field">
+            <label for="propaganda-group"><fmt:message key="security.group"/></label>
+            <select id="propaganda-group" name="groupId" required>
+                <option value=""><fmt:message key="security.chooseGroup"/></option>
+                <c:forEach var="group" items="${page.groups}">
+                    <option value="<c:out value='${group.id}'/>"><c:out value="${group.code}"/> - <c:out value="${group.name}"/></option>
+                </c:forEach>
+            </select>
         </div>
-        <p class="security-panel-description"><fmt:message key="security.groupInviteNote"/></p>
-        <form method="post" action="${ctx}/app/security" class="grid">
-            <input type="hidden" name="csrfToken" value="${csrfToken}">
-            <input type="hidden" name="action" value="propagande">
-            <div class="field">
-                <label for="propaganda-group"><fmt:message key="security.group"/></label>
-                <select id="propaganda-group" name="groupId" required>
-                    <option value=""><fmt:message key="security.chooseGroup"/></option>
-                    <c:forEach var="group" items="${page.groups}">
-                        <option value="<c:out value='${group.id}'/>"><c:out value="${group.code}"/> - <c:out value="${group.name}"/></option>
-                    </c:forEach>
-                </select>
-            </div>
-            <div class="field">
-                <label for="propagande-role"><fmt:message key="security.role"/></label>
-                <select id="propagande-role" name="role" required
-                        <c:if test="${not empty page.inviteErrors['invite-role']}">aria-invalid="true" aria-describedby="invite-role-error"</c:if>>
-                    <option value=""><fmt:message key="security.chooseRole"/></option>
-                    <c:forEach var="role" items="${page.inviteRoles}">
-                        <option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
-                    </c:forEach>
-                </select>
-                <c:if test="${not empty page.inviteErrors['invite-role']}">
-                    <p class="field-error" id="invite-role-error"><c:out value="${page.inviteErrors['invite-role']}"/></p>
-                </c:if>
-            </div>
-            <fieldset class="span-2">
-                <legend><fmt:message key="security.permissionMode"/></legend>
-                <div class="security-permission-modes">
-                    <label><input type="radio" name="permissionMode" value="normal" checked> <span><fmt:message key="security.permissionNormal"/></span></label>
-                    <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
-                </div>
-                <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
-                <c:set var="permissionPrefix" value="group-invite"/>
-                <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
-            </fieldset>
-            <div class="form-actions span-2">
-                <button type="submit" class="btn"><fmt:message key="security.sendGroupInvites"/></button>
-            </div>
-        </form>
-    </section>
+        <div class="form-actions span-2">
+            <button type="submit" class="btn"><fmt:message key="security.sendGroupInvites"/></button>
+        </div>
+    </form>
+</section>
 
-    <section class="panel" aria-labelledby="invite-title">
-        <div class="panel-head">
-            <h2 class="section-title" id="invite-title"><fmt:message key="security.inviteTitle"/></h2>
+<section class="panel" aria-labelledby="invite-title">
+    <div class="panel-head">
+        <h2 class="section-title" id="invite-title"><fmt:message key="security.inviteTitle"/></h2>
+    </div>
+    <c:if test="${not empty page.inviteErrors.form}">
+        <div class="flash error" role="alert"><p><c:out value="${page.inviteErrors.form}"/></p></div>
+    </c:if>
+    <c:set var="validationErrors" value="${page.inviteErrors}"/>
+    <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
+    <form method="post" action="${ctx}/app/security" class="grid" autocomplete="off">
+        <input type="hidden" name="csrfToken" value="${csrfToken}">
+        <input type="hidden" name="action" value="invite">
+        <div class="field">
+            <label for="invite-email"><fmt:message key="security.email"/></label>
+            <input id="invite-email" name="email" type="email" required maxlength="100"
+                   value="<c:out value='${page.inviteForm.email}'/>"
+                   <c:if test="${not empty page.inviteErrors['invite-email']}">aria-invalid="true" aria-describedby="invite-email-error"</c:if>>
+            <c:if test="${not empty page.inviteErrors['invite-email']}">
+                <p class="field-error" id="invite-email-error"><c:out value="${page.inviteErrors['invite-email']}"/></p>
+            </c:if>
         </div>
-        <p class="security-panel-description"><fmt:message key="security.inviteNote"/></p>
-        <c:if test="${not empty page.inviteErrors.form}">
-            <div class="flash error" role="alert"><p><c:out value="${page.inviteErrors.form}"/></p></div>
-        </c:if>
-        <c:set var="validationErrors" value="${page.inviteErrors}"/>
-        <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
-        <form method="post" action="${ctx}/app/security" class="grid" autocomplete="off">
-            <input type="hidden" name="csrfToken" value="${csrfToken}">
-            <input type="hidden" name="action" value="invite">
-            <div class="field">
-                <label for="invite-email"><fmt:message key="security.email"/></label>
-                <input id="invite-email" name="email" type="email" required maxlength="100"
-                       value="<c:out value='${page.inviteForm.email}'/>"
-                       <c:if test="${not empty page.inviteErrors['invite-email']}">aria-invalid="true" aria-describedby="invite-email-error"</c:if>>
-                <c:if test="${not empty page.inviteErrors['invite-email']}">
-                    <p class="field-error" id="invite-email-error"><c:out value="${page.inviteErrors['invite-email']}"/></p>
-                </c:if>
-            </div>
-            <div class="field">
-                <label for="invite-role"><fmt:message key="security.role"/></label>
-                <select id="invite-role" name="role" required
-                        <c:if test="${not empty page.inviteErrors['invite-role']}">aria-invalid="true" aria-describedby="invite-role-error"</c:if>>
-                    <option value=""><fmt:message key="security.chooseRole"/></option>
-                    <c:forEach var="role" items="${page.inviteRoles}">
-                        <option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
-                    </c:forEach>
-                </select>
-                <c:if test="${not empty page.inviteErrors['invite-role']}">
-                    <p class="field-error" id="invite-role-error"><c:out value="${page.inviteErrors['invite-role']}"/></p>
-                </c:if>
-            </div>
-            <fieldset class="span-2">
-                <legend><fmt:message key="security.permissionMode"/></legend>
-                <div class="security-permission-modes">
-                    <label><input type="radio" name="permissionMode" value="normal" checked> <span><fmt:message key="security.permissionNormal"/></span></label>
-                    <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
-                </div>
-                <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
-                <c:set var="permissionPrefix" value="invite"/>
-                <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
-            </fieldset>
-            <div class="form-actions span-2">
-                <button type="submit" class="btn"><fmt:message key="security.createInvite"/></button>
-            </div>
-        </form>
-    </section>
-</div>
+        <div class="field">
+            <label for="invite-role"><fmt:message key="security.role"/></label>
+            <select id="invite-role" name="role" required
+                    <c:if test="${not empty page.inviteErrors['invite-role']}">aria-invalid="true" aria-describedby="invite-role-error"</c:if>>
+                <option value=""><fmt:message key="security.chooseRole"/></option>
+                <c:forEach var="role" items="${page.inviteRoles}">
+                    <option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
+                </c:forEach>
+            </select>
+            <c:if test="${not empty page.inviteErrors['invite-role']}">
+                <p class="field-error" id="invite-role-error"><c:out value="${page.inviteErrors['invite-role']}"/></p>
+            </c:if>
+        </div>
+        <div class="form-actions span-2">
+            <button type="submit" class="btn"><fmt:message key="security.createInvite"/></button>
+        </div>
+    </form>
+</section>
 
 <c:if test="${not empty page.newInvite}">
     <section class="panel" aria-labelledby="invite-result-title">
@@ -138,7 +101,7 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='security.accountsLabel'/>">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="security.account"/></th>
@@ -150,28 +113,51 @@
                     <tbody>
                     <c:forEach var="account" items="${page.accounts}">
                         <tr>
-                            <td><span class="identity"><strong><c:out value="${account.displayName}"/></strong><span class="mono"><c:out value="${account.username}"/></span></span></td>
-                            <td><c:out value="${account.roles}"/></td>
-                            <td><c:set var="badge" value="${account.status}"/><%@ include file="/WEB-INF/views/components/status-badge.jspf" %></td>
-                            <td>
-                                <div class="security-account-actions">
-                                    <form method="post" action="${ctx}/app/security">
-                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
-                                        <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
-                                        <input type="hidden" name="action" value="${account.active ? 'deactivateAccount' : 'activateAccount'}">
-                                        <button type="submit" class="btn btn-ghost btn-sm"><c:choose><c:when test="${account.active}"><fmt:message key="security.deactivate"/></c:when><c:otherwise><fmt:message key="security.activate"/></c:otherwise></c:choose></button>
-                                    </form>
-                                    <form method="post" action="${ctx}/app/security" class="security-role-form">
+                            <td data-label="<fmt:message key='security.account'/>"><span class="identity"><strong><c:out value="${account.displayName}"/></strong><span class="mono"><c:out value="${account.username}"/></span></span></td>
+                            <td data-label="<fmt:message key='security.roles'/>"><c:out value="${account.roles}"/></td>
+                            <td data-label="<fmt:message key='security.status'/>"><c:set var="badge" value="${account.status}"/><%@ include file="/WEB-INF/views/components/status-badge.jspf" %></td>
+                            <td data-label="<fmt:message key='security.actions'/>">
+                                <details class="account-manage">
+                                    <summary class="btn btn-ghost btn-sm"><fmt:message key="security.manage"/><span class="visually-hidden"> <c:out value="${account.username}"/></span></summary>
+                                    <form method="post" action="${ctx}/app/security" class="account-manage-form">
                                         <input type="hidden" name="csrfToken" value="${csrfToken}">
                                         <input type="hidden" name="action" value="assignRoles">
                                         <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
-                                        <input type="hidden" name="permissionMode" value="normal">
-                                        <select name="role" aria-label="<fmt:message key='security.role'/>">
-                                            <c:forEach var="role" items="${page.accountRoles}"><option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option></c:forEach>
-                                        </select>
-                                        <button type="submit" class="btn btn-ghost btn-sm"><fmt:message key="security.updateRoles"/></button>
+                                        <fieldset>
+                                            <legend><fmt:message key="security.roles"/></legend>
+                                            <ul class="checkbox-list">
+                                                <c:forEach var="choice" items="${account.roleChoices}">
+                                                    <li>
+                                                        <label class="checkbox">
+                                                            <input type="checkbox" name="role" value="<c:out value='${choice.value}'/>" ${choice.selected ? 'checked' : ''}>
+                                                            <c:out value="${choice.label}"/>
+                                                        </label>
+                                                    </li>
+                                                </c:forEach>
+                                            </ul>
+                                        </fieldset>
+                                        <c:if test="${account.self}">
+                                            <p class="hint"><fmt:message key="security.selfHint"/></p>
+                                        </c:if>
+                                        <button type="submit" class="btn btn-sm"><fmt:message key="security.saveRoles"/></button>
                                     </form>
-                                </div>
+                                    <c:if test="${not account.self}">
+                                        <form method="post" action="${ctx}/app/security" class="account-manage-form">
+                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                            <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
+                                            <c:choose>
+                                                <c:when test="${account.active}">
+                                                    <input type="hidden" name="action" value="deactivate">
+                                                    <button type="submit" class="btn btn-ghost btn-sm" data-confirm="<fmt:message key='security.deactivateConfirm'/>"><fmt:message key="security.deactivate"/></button>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <input type="hidden" name="action" value="reactivate">
+                                                    <button type="submit" class="btn btn-ghost btn-sm"><fmt:message key="security.reactivate"/></button>
+                                                </c:otherwise>
+                                            </c:choose>
+                                        </form>
+                                    </c:if>
+                                </details>
                             </td>
                         </tr>
                     </c:forEach>
@@ -197,7 +183,10 @@
                 <table class="table-wide">
                     <thead>
                     <tr>
-                        <th scope="col"><
+                        <th scope="col"><fmt:message key="security.email"/></th>
+                        <th scope="col"><fmt:message key="security.role"/></th>
+                        <th scope="col"><fmt:message key="security.invitedBy"/></th>
+                        <th scope="col"><fmt:message key="security.created"/></th>
                         <th scope="col"><fmt:message key="security.expires"/></th>
                         <th scope="col"><fmt:message key="security.status"/></th>
                         <th scope="col"><fmt:message key="security.actions"/></th>
@@ -279,16 +268,6 @@
                 </select>
                 <c:if test="${not empty page.accountErrors['account-role']}"><p class="field-error" id="account-role-error"><c:out value="${page.accountErrors['account-role']}"/></p></c:if>
             </div>
-            <fieldset class="span-2">
-                <legend><fmt:message key="security.permissionMode"/></legend>
-                <div class="security-permission-modes">
-                    <label><input type="radio" name="permissionMode" value="normal" checked> <span><fmt:message key="security.permissionNormal"/></span></label>
-                    <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
-                </div>
-                <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
-                <c:set var="permissionPrefix" value="account"/>
-                <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
-            </fieldset>
             <div class="field">
                 <label for="account-password"><fmt:message key="security.initialPassword"/></label>
                 <input id="account-password" name="password" type="password" required minlength="6"
