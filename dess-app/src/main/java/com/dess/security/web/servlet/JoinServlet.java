@@ -13,8 +13,7 @@ import com.dess.platform.web.view.JoinView;
 import com.dess.security.application.InvitationService;
 import com.dess.security.domain.AccountInvitation;
 import com.dess.security.domain.PasswordPolicy;
-import com.dess.security.domain.Role;
-import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.RoleLabels;
 import com.dess.security.domain.UserAccount;
 import com.dess.shared.i18n.Messages;
 
@@ -198,22 +197,7 @@ public class JoinServlet extends HttpServlet
 
     private static String roleLabel(String roleCode)
     {
-        if (roleCode == null || roleCode.isBlank())
-        {
-            return roleCode == null ? "" : roleCode;
-        }
-
-        return java.util.Arrays.stream(roleCode.split(","))
-                .map(String::trim)
-                .filter(code -> !code.isBlank())
-                .map(code -> switch (code)
-                {
-                    case RoleCatalog.ADMIN -> Messages.get("role.admin");
-                    case RoleCatalog.PROFESSOR -> Messages.get("role.professor");
-                    case RoleCatalog.STUDENT -> Messages.get("role.student");
-                    default -> RoleCatalog.byCode(code).map(Role::name).orElse(code);
-                })
-                .collect(java.util.stream.Collectors.joining(", "));
+        return RoleLabels.of(roleCode);
     }
 
     private static OffsetDateTime now()

@@ -107,6 +107,14 @@ public final class SessionUser
         {
             return Messages.get("role.student");
         }
+        // An account with module roles only shows its first one in the usual order.
+        for (String code : RoleCatalog.assignableCodes())
+        {
+            if (hasRole(code))
+            {
+                return RoleLabels.of(code);
+            }
+        }
 
         return Messages.get("role.member");
     }
