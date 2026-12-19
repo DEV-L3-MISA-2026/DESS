@@ -1719,7 +1719,7 @@
 .seating-door svg { width: 30px; height: 30px; }
 .seating-row {
     display: grid;
-    grid-template-columns: 76px repeat(var(--seating-columns), minmax(86px, 1fr));
+    grid-template-columns: 76px repeat(var(--seating-columns), minmax(86px, 170px));
     gap: var(--dess-space-2);
     align-items: stretch;
     min-width: 620px;
@@ -1748,7 +1748,7 @@
 }
 .seating-seat:hover { border-color: var(--dess-primary); }
 .seating-seat:focus-visible { box-shadow: var(--dess-focus-ring); }
-.seating-desk-icon { width: 42px; height: 32px; }
+.seating-desk-icon { width: 54px; height: 40px; }
 .seating-desk-icon rect { fill: currentColor; opacity: .18; stroke: currentColor; stroke-width: 2; }
 .seating-desk-icon path { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .seating-seat-number {

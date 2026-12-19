@@ -92,7 +92,8 @@ public class SessionDetailServlet extends HttpServlet
                 case "updateCandidates" -> {
                     ExamSession session = requireSession(sessionId);
                     List<Long> candidates = checked(request, "candidateId");
-                    Set<Long> eligible = eligibleIds(session);
+                    Set<Long> eligible = new java.util.HashSet<>(eligibleIds(session));
+                    eligible.addAll(session.candidatePersonIds());
                     if (!eligible.containsAll(candidates))
                     {
                         throw new IllegalArgumentException("candidate is not eligible");
@@ -167,7 +168,9 @@ public class SessionDetailServlet extends HttpServlet
         String roomLabel = roomService.findById(session.roomId())
                 .map(room -> room.code() + " - " + room.name() + " (" + room.capacity() + ")")
                 .orElse(Messages.get("examSessions.unknownRoom"));
-        List<Option> candidates = eligibleIds(session).stream()
+        java.util.Set<Long> candidateIds = new java.util.HashSet<>(eligibleIds(session));
+        candidateIds.addAll(session.candidatePersonIds());
+        List<Option> candidates = candidateIds.stream()
                 .sorted(Comparator.comparing((Long id) -> groupLabel(id))
                         .thenComparing(this::personName))
                 .map(id -> Option.of(String.valueOf(id),

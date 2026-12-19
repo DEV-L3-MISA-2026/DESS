@@ -7,7 +7,7 @@
     <div class="panel-head">
         <div>
             <h2 class="section-title" id="sessions-title"><fmt:message key="examSessions.listTitle"/></h2>
-            <p class="panel-note"><c:out value="${page.countLabel}"/> · <fmt:message key="examSessions.localTimeNote"/></p>
+            <p class="panel-note"><c:out value="${page.countLabel}"/> - <fmt:message key="examSessions.localTimeNote"/></p>
         </div>
         <c:if test="${canWrite}">
             <a class="btn" href="${ctx}/app/exam-sessions/schedule"><fmt:message key="examSessions.planSession"/></a>

@@ -55,7 +55,7 @@
                     <li>
                         <span class="seating-swatch seating-color-${item.colorIndex}" aria-hidden="true"></span>
                         <span><strong><c:out value="${item.label}"/></strong>
-                        <small><c:out value="${item.detail}"/> ·
+                        <small><c:out value="${item.detail}"/> -
                         <fmt:message key="seating.legendCount">
                             <fmt:param value="${item.seatedCount}"/><fmt:param value="${item.candidateCount}"/>
                         </fmt:message></small></span>
@@ -186,12 +186,12 @@
                 <div class="field">
                     <label for="seating-auto-mode"><fmt:message key="seating.autoMode"/></label>
                     <select id="seating-auto-mode" name="mode">
+                        <c:if test="${page.multiSession or page.multiGroup}">
+                            <option value="ALTERNATE_LEVELS" ${empty page.previewMode or page.previewMode eq 'ALTERNATE_LEVELS' ? 'selected' : ''}><fmt:message key="seating.autoAlternate"/></option>
+                        </c:if>
                         <option value="ALPHABETICAL" ${page.previewMode eq 'ALPHABETICAL' ? 'selected' : ''}><fmt:message key="seating.autoAlphabetical"/></option>
                         <option value="ROW_BY_ROW" ${page.previewMode eq 'ROW_BY_ROW' ? 'selected' : ''}><fmt:message key="seating.autoRowByRow"/></option>
                         <option value="SPACED" ${page.previewMode eq 'SPACED' ? 'selected' : ''}><fmt:message key="seating.autoSpaced"/></option>
-                        <c:if test="${page.multiSession or page.multiGroup}">
-                            <option value="ALTERNATE_LEVELS" ${page.previewMode eq 'ALTERNATE_LEVELS' ? 'selected' : ''}><fmt:message key="seating.autoAlternate"/></option>
-                        </c:if>
                     </select>
                 </div>
                 <label class="checkbox">
