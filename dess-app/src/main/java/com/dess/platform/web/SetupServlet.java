@@ -321,6 +321,7 @@ public class SetupServlet extends HttpServlet
     {
         Map<String, String> templates = new LinkedHashMap<>();
         templates.put("university", "setup.template.university");
+        templates.put("universite-antananarivo-test", "setup.template.uaTest");
         templates.put("high-school", "setup.template.highSchool");
         templates.put("custom-school", "setup.template.customSchool");
 
