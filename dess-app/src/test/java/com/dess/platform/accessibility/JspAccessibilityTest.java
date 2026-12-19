@@ -131,6 +131,23 @@ class JspAccessibilityTest
         assertTrue(violations(html).isEmpty(), () -> violations(html).toString());
     }
 
+    @Test
+    void rejectsALabelledByThatPointsAtAMissingId()
+    {
+        assertRule(VALID_PAGE.replace("<main", "<section aria-labelledby=\"gone\"></section><main"),
+                "labelledby-target");
+    }
+
+    @Test
+    void acceptsALabelledByThatPointsAtAnExistingId()
+    {
+        List<Violation> found = violations(VALID_PAGE.replace("<main",
+                "<h2 id=\"here\">Here</h2><section aria-labelledby=\"here\"></section><main"));
+
+        assertTrue(found.stream().noneMatch(v -> v.rule().equals("labelledby-target")),
+                found.toString());
+    }
+
     private static void assertRule(String html, String rule)
     {
         List<Violation> violations = violations(html);
