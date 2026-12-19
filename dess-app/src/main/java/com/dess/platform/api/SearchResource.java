@@ -80,6 +80,7 @@ public class SearchResource
 
     @Inject
     private PeopleService peopleService;
+    @Inject
     private CourseOfferingService courseOfferingService;
 
     @Inject
