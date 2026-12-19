@@ -284,10 +284,13 @@
     </c:otherwise>
 </c:choose>
 
-<form method="post" action="${setupPath}" class="setup-cancel">
-    <input type="hidden" name="csrfToken" value="${csrfToken}">
-    <input type="hidden" name="action" value="cancel">
-    <button class="btn btn-sm btn-ghost" type="submit"><fmt:message key="setup.cancel"/></button>
-</form>
+<%-- A first setup has no institution page to go back to (SH-3). --%>
+<c:if test="${page.editing}">
+    <form method="post" action="${setupPath}" class="setup-cancel">
+        <input type="hidden" name="csrfToken" value="${csrfToken}">
+        <input type="hidden" name="action" value="cancel">
+        <button class="btn btn-sm btn-ghost" type="submit"><fmt:message key="setup.cancel"/></button>
+    </form>
+</c:if>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

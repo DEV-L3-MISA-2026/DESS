@@ -54,6 +54,7 @@ public final class Views
         request.setAttribute("headerActionHref",
                 absolute(context, chrome.headerActionHref()));
         request.setAttribute("canWrite", chrome.writable());
+        request.setAttribute("standaloneLayout", chrome.standalone());
 
         request.getRequestDispatcher(chrome.viewPath()).forward(request, response);
     }
