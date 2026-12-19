@@ -6,7 +6,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-import com.dess.academic.domain.RetakeRule;
 import com.dess.assessment.domain.ResultStatus;
 
 /**

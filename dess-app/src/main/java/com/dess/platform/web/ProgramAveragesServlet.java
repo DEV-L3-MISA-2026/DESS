@@ -18,7 +18,6 @@ import jakarta.servlet.http.HttpServletResponse;
 import com.dess.academic.application.ProgramService;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.ProgramVersion;
-import com.dess.academic.domain.RetakeRule;
 import com.dess.assessment.application.ProgramAverage;
 import com.dess.assessment.application.ProgramAverageService;
 import com.dess.people.application.PeopleService;
@@ -92,7 +91,7 @@ public class ProgramAveragesServlet extends HttpServlet
         }
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ASSESSMENT_WRITE);
-        RetakeRule rule = chosen == null ? RetakeRule.BEST : retakeRuleOf(chosen);
+        String rule = chosen == null ? "BEST" : retakeRuleOf(chosen);
         Views.render(request, response, new ProgramAveragesView(options, chosen != null, rows,
                 canWrite, retakeOptions(rule), chosen));
     }
@@ -115,13 +114,8 @@ public class ProgramAveragesServlet extends HttpServlet
             return;
         }
 
-        RetakeRule rule;
-        try
-        {
-            rule = RetakeRule.valueOf(
-                    Web.param(request, "retakeRule").trim().toUpperCase(Locale.ROOT));
-        }
-        catch (IllegalArgumentException exception)
+        String rule = Web.param(request, "retakeRule").trim().toUpperCase(Locale.ROOT);
+        if (!List.of("BEST", "REPLACE", "AVERAGE").contains(rule))
         {
             Web.flash(request, "error", Messages.get("averages.retakeInvalid"));
             Web.redirect(request, response, "/app/results/averages?programVersionId=" + chosen);
@@ -135,27 +129,24 @@ public class ProgramAveragesServlet extends HttpServlet
     }
 
     /** The retake rule chosen for the program of this version, BEST when nothing is stored. */
-    private RetakeRule retakeRuleOf(long versionId)
+    private String retakeRuleOf(long versionId)
     {
         return programService.findVersion(versionId)
                 .flatMap(version -> programService.listAll().stream()
                         .filter(program -> program.id() != null
                                 && program.id().equals(version.programId()))
                         .findFirst())
-                .map(program -> program.retakeRule() == null ? RetakeRule.BEST : program.retakeRule())
-                .orElse(RetakeRule.BEST);
+                .map(program -> program.retakeRuleCode() == null ? "BEST" : program.retakeRuleCode())
+                .orElse("BEST");
     }
 
     /** The three rules shown to the professor, the program's current one selected. */
-    private static List<Option> retakeOptions(RetakeRule current)
+    private static List<Option> retakeOptions(String current)
     {
         return List.of(
-                Option.of(RetakeRule.BEST.name(), Messages.get("averages.retakeBest"),
-                        current == RetakeRule.BEST),
-                Option.of(RetakeRule.REPLACE.name(), Messages.get("averages.retakeReplace"),
-                        current == RetakeRule.REPLACE),
-                Option.of(RetakeRule.AVERAGE.name(), Messages.get("averages.retakeAverage"),
-                        current == RetakeRule.AVERAGE));
+                Option.of("BEST", Messages.get("averages.retakeBest"), "BEST".equals(current)),
+                Option.of("REPLACE", Messages.get("averages.retakeReplace"), "REPLACE".equals(current)),
+                Option.of("AVERAGE", Messages.get("averages.retakeAverage"), "AVERAGE".equals(current)));
     }
 
     /** A missing or unreadable id means "nothing chosen yet", not an error. */

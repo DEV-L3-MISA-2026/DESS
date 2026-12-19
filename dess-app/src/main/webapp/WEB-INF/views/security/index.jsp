@@ -59,7 +59,6 @@
             <label for="invite-role"><fmt:message key="security.role"/></label>
             <select id="invite-role" name="role" required
                     <c:if test="${not empty page.inviteErrors['invite-role']}">aria-invalid="true" aria-describedby="invite-role-error"</c:if>>
-                <option value=""><fmt:message key="security.chooseRole"/></option>
                 <c:forEach var="role" items="${page.inviteRoles}">
                     <option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
                 </c:forEach>
@@ -279,7 +278,7 @@
 </section>
 
 <details class="security-details">
-    <summary class="section-title"><fmt:message key="security.createAccountTitle"/></summary>
+    <summary class="section-title" id="create-account-title"><fmt:message key="security.createAccountTitle"/></summary>
     <section class="panel" aria-labelledby="create-account-title">
         <c:if test="${not empty page.accountErrors.form}">
             <div class="flash error" role="alert"><p><c:out value="${page.accountErrors.form}"/></p></div>
@@ -305,7 +304,6 @@
                 <label for="account-role"><fmt:message key="security.role"/></label>
                 <select id="account-role" name="role" required
                         <c:if test="${not empty page.accountErrors['account-role']}">aria-invalid="true" aria-describedby="account-role-error"</c:if>>
-                    <option value=""><fmt:message key="security.chooseRole"/></option>
                     <c:forEach var="role" items="${page.accountRoles}"><option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option></c:forEach>
                 </select>
                 <c:if test="${not empty page.accountErrors['account-role']}"><p class="field-error" id="account-role-error"><c:out value="${page.accountErrors['account-role']}"/></p></c:if>

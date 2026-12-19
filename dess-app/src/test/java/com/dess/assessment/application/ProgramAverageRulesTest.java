@@ -13,7 +13,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import com.dess.assessment.application.ProgramAverageRules.Attempt;
-import com.dess.academic.domain.RetakeRule;
 import com.dess.assessment.domain.ResultStatus;
 
 /**

@@ -33,7 +33,6 @@ import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.ProgramVersionStatus;
-import com.dess.academic.domain.RetakeRule;
 import com.dess.assessment.application.ProgramAverage;
 import com.dess.assessment.application.ProgramAverageLine;
 import com.dess.assessment.application.ProgramAverageService;
@@ -58,7 +57,7 @@ class ProgramAveragesServletTest
 
     private ProgramAveragesServlet servlet;
     private List<ProgramAverage> averages;
-    private RetakeRule updatedRule;
+    private String updatedRule;
     private long updatedProgramId;
 
     @BeforeEach
@@ -107,7 +106,7 @@ class ProgramAveragesServletTest
     private Object recordRetakeRule(Object[] args)
     {
         updatedProgramId = (Long) args[0];
-        updatedRule = (RetakeRule) args[1];
+        updatedRule = (String) args[1];
         return null;
     }
 
@@ -201,7 +200,7 @@ class ProgramAveragesServletTest
                         new HashMap<>(), new AtomicReference<>()),
                 response(status));
 
-        assertEquals(RetakeRule.REPLACE, updatedRule);
+        assertEquals("REPLACE", updatedRule);
         assertEquals(1L, updatedProgramId);
     }
 

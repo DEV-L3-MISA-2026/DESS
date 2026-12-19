@@ -2,7 +2,6 @@ package com.dess.academic.application;
 
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.ProgramVersion;
-import com.dess.academic.domain.RetakeRule;
 import java.util.List;
 import java.util.Optional;
 
@@ -11,7 +10,7 @@ public interface ProgramService {
     AcademicProgram create(CreateProgramCommand command);
     AcademicProgram activate(long programId);
     AcademicProgram deactivate(long programId);
-    AcademicProgram updateRetakeRule(long programId, RetakeRule rule);
+    AcademicProgram updateRetakeRule(long programId, String ruleCode);
     List<AcademicProgram> listAll();
 
     ProgramVersion createVersion(CreateProgramVersionCommand command);

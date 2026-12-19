@@ -12,7 +12,7 @@ import java.util.stream.Collectors;
 
 import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.ProgramService;
-import com.dess.academic.domain.RetakeRule;
+import com.dess.assessment.application.RetakeRule;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.application.ProgramVersionCurriculumService;
 import com.dess.academic.application.ProgramVersionModuleView;
@@ -131,6 +131,18 @@ public class ProgramAverageServiceImpl implements ProgramAverageService
         return new Program(counted, resultsByAssessment, retakeRuleOf(programVersionId));
     }
 
+    private static RetakeRule parseRule(String code)
+    {
+        try
+        {
+            return code == null ? RetakeRule.BEST : RetakeRule.valueOf(code.trim().toUpperCase(java.util.Locale.ROOT));
+        }
+        catch (IllegalArgumentException ignored)
+        {
+            return RetakeRule.BEST;
+        }
+    }
+
     /** The retake rule chosen by the professor for the program of this version. */
     private RetakeRule retakeRuleOf(long programVersionId)
     {
@@ -139,7 +151,7 @@ public class ProgramAverageServiceImpl implements ProgramAverageService
                         .filter(program -> program.id() != null
                                 && program.id().equals(version.programId()))
                         .findFirst())
-                .map(program -> program.retakeRule() == null ? RetakeRule.BEST : program.retakeRule())
+                .map(program -> parseRule(program.retakeRuleCode()))
                 .orElse(RetakeRule.BEST);
     }
 

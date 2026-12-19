@@ -4,7 +4,6 @@ import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.spi.ProgramRepository;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
-import com.dess.academic.domain.RetakeRule;
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.ProgramNotFoundException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -38,7 +37,7 @@ public class JpaProgramRepository implements ProgramRepository {
             }
             AcademicProgramEntity entity = new AcademicProgramEntity(
                     domain.code(), domain.name(), domain.status().name(), command.periodIds());
-            entity.setRetakeRule(domain.retakeRule().name());
+            entity.setRetakeRule(domain.retakeRuleCode());
             entityManager.persist(entity);
             entityManager.flush();
             return toDomain(entity);
@@ -62,10 +61,10 @@ public class JpaProgramRepository implements ProgramRepository {
     }
 
     @Override
-    public AcademicProgram updateRetakeRule(long id, RetakeRule rule) {
+    public AcademicProgram updateRetakeRule(long id, String ruleCode) {
         AcademicProgramEntity entity = entityManager.find(AcademicProgramEntity.class, id);
         if (entity == null) throw new ProgramNotFoundException("Programme introuvable : " + id);
-        entity.setRetakeRule(rule.name());
+        entity.setRetakeRule(ruleCode);
         entityManager.flush();
         return toDomain(entity);
     }
@@ -81,6 +80,6 @@ public class JpaProgramRepository implements ProgramRepository {
         return new AcademicProgram(entity.getId(), entity.getCode(), entity.getName(),
                 AcademicProgramStatus.valueOf(entity.getStatus()),
                 List.copyOf(entity.getPeriodIds()),
-                entity.getRetakeRule() == null ? RetakeRule.BEST : RetakeRule.valueOf(entity.getRetakeRule()));
+                entity.getRetakeRule());
     }
 }

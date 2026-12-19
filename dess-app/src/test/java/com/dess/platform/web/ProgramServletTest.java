@@ -429,7 +429,7 @@ class ProgramServletTest
 
         @Override
         public AcademicProgram updateRetakeRule(long programId,
-                com.dess.academic.domain.RetakeRule rule)
+                String ruleCode)
         {
             throw new UnsupportedOperationException("not used by this test");
         }

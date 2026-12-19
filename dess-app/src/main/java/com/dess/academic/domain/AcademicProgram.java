@@ -6,7 +6,7 @@ import java.util.Objects;
 /** Programme académique immuable. */
 public record AcademicProgram(Long id, String code, String name,
                               AcademicProgramStatus status, List<Long> periodIds,
-                              RetakeRule retakeRule) {
+                              String retakeRuleCode) {
     public AcademicProgram {
         Objects.requireNonNull(code, "code");
         Objects.requireNonNull(name, "name");
@@ -14,15 +14,18 @@ public record AcademicProgram(Long id, String code, String name,
         if (code.isBlank()) throw new IllegalArgumentException("Le code du programme est obligatoire");
         if (name.isBlank()) throw new IllegalArgumentException("Le nom du programme est obligatoire");
         periodIds = periodIds == null ? List.of() : List.copyOf(periodIds);
-        retakeRule = retakeRule == null ? RetakeRule.BEST : retakeRule;
+        retakeRuleCode = retakeRuleCode == null ? "BEST" : retakeRuleCode.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!java.util.Set.of("BEST", "REPLACE", "AVERAGE").contains(retakeRuleCode)) {
+            throw new IllegalArgumentException("Règle de rattrapage inconnue : " + retakeRuleCode);
+        }
     }
 
     public AcademicProgram(Long id, String code, String name, AcademicProgramStatus status,
                            List<Long> periodIds) {
-        this(id, code, name, status, periodIds, RetakeRule.BEST);
+        this(id, code, name, status, periodIds, "BEST");
     }
 
     public AcademicProgram(Long id, String code, String name, AcademicProgramStatus status) {
-        this(id, code, name, status, List.of(), RetakeRule.BEST);
+        this(id, code, name, status, List.of(), "BEST");
     }
 }

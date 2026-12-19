@@ -10,7 +10,6 @@ import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.ProgramVersionStatus;
-import com.dess.academic.domain.RetakeRule;
 import com.dess.academic.exception.PeriodNotFoundException;
 import com.dess.academic.exception.ProgramNotFoundException;
 import com.dess.academic.exception.ProgramVersionNotFoundException;
@@ -70,9 +69,11 @@ public class ProgramServiceImpl implements ProgramService {
     }
 
     @Override
-    public AcademicProgram updateRetakeRule(long programId, RetakeRule rule) {
-        if (rule == null) throw new IllegalArgumentException("La règle de rattrapage est obligatoire");
-        return programRepository.updateRetakeRule(programId, rule);
+    public AcademicProgram updateRetakeRule(long programId, String ruleCode) {
+        if (ruleCode == null || !List.of("BEST", "REPLACE", "AVERAGE").contains(ruleCode.trim().toUpperCase(java.util.Locale.ROOT))) {
+            throw new IllegalArgumentException("La règle de rattrapage est obligatoire");
+        }
+        return programRepository.updateRetakeRule(programId, ruleCode.trim().toUpperCase(java.util.Locale.ROOT));
     }
 
     @Override
