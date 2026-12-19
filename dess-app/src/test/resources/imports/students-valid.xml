@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Same students as students-valid.csv, as an XML list (task PPL-1). -->
+<etudiants>
+  <etudiant>
+    <nom>Randria</nom>
+    <prenom>Éloïse</prenom>
+    <email>eloise.e2e@example.org</email>
+    <matricule>E2E-0001</matricule>
+  </etudiant>
+  <etudiant>
+    <nom>Rakoto</nom>
+    <prenom>Hery</prenom>
+    <email>hery.e2e@example.org</email>
+    <matricule>E2E-0002</matricule>
+  </etudiant>
+  <etudiant>
+    <nom>Rabe</nom>
+    <prenom>Soa</prenom>
+    <email>soa.e2e@example.org</email>
+    <matricule>E2E-0003</matricule>
+  </etudiant>
+</etudiants>

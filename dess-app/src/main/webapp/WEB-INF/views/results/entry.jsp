@@ -108,7 +108,7 @@
             <input type="hidden" name="action" value="importSheet">
             <div class="field">
                 <label for="result-sheet"><fmt:message key="resultSheet.fileLabel"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                <input id="result-sheet" name="sheet" type="file" accept=".csv,text/csv" required
+                <input id="result-sheet" name="sheet" type="file" accept=".csv,.xlsx,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required
                        aria-describedby="result-sheet-hint"
                        <c:if test="${not empty page.sheetError}">aria-invalid="true"</c:if>>
                 <p class="hint" id="result-sheet-hint"><fmt:message key="resultSheet.fileHint"/></p>

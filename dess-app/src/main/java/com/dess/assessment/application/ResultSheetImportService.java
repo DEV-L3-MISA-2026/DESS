@@ -5,9 +5,10 @@ import java.util.UUID;
 /**
  * Imports the result sheet a professor sends for one exam session (task ASM-2, point 2).
  *
- * <p>The sheet is a CSV file with a registration number column and a note column. A note is
- * a score, {@code ABS} for absent or {@code EXC} for excused. Every line goes through the same
- * checks as the manual entry form; nothing is saved unless the whole sheet is valid.</p>
+ * <p>The sheet is a CSV or XLSX file with a registration number column and a note column. A
+ * note is a score, {@code ABS} for absent or {@code EXC} for excused. Every line goes through
+ * the same checks as the manual entry form; nothing is saved unless the whole sheet is
+ * valid.</p>
  */
 public interface ResultSheetImportService
 {

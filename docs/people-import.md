@@ -1,11 +1,16 @@
-# Student import (CSV)
+# Student import (CSV, XLSX, XML)
 
 Task PPL-1. People writers open **Personnes → Importer un fichier**
 (`/app/people/import`) to create many students from one file.
 
 ## File format
 
-- CSV (comma-separated values), 1 MB and 2,000 student lines at most.
+The file may be CSV, XLSX or XML; 1 MB and 2,000 student lines at most. The format comes
+from the first bytes of the file, not from its name.
+
+### CSV
+
+- CSV (comma-separated values).
 - Separator: comma, semicolon or tab. The first line decides.
 - Encoding: UTF-8, with or without a byte order mark, or the Windows-1252 file that
   Excel saves as "CSV (séparateur : point-virgule)".
@@ -21,6 +26,39 @@ Task PPL-1. People writers open **Personnes → Importer un fichier**
 
 - Quoted fields may hold separators, doubled quotes (`""`) and line breaks.
 - An unknown column is refused instead of being ignored silently.
+
+### XLSX
+
+- An Excel workbook (`.xlsx`). Only the **first sheet** is read; its first non-blank row
+  names the columns, with the same names as in CSV.
+- The line numbers in the report are the row numbers the spreadsheet shows. Blank rows are
+  skipped.
+- Cells are read as saved: a formula gives its last saved value, and a number loses its
+  trailing zeros. A registration number typed as a number keeps its digits, but leading
+  zeros are already lost in the spreadsheet; type such numbers as text.
+- The old binary format (`.xls`) is refused with a message asking for `.xlsx` or CSV.
+
+### XML
+
+- A root element holds one element per student; each student holds one element per column.
+  Attributes of the student element count as columns too. Element names follow the same
+  rules as CSV column names:
+
+  ```xml
+  <etudiants>
+    <etudiant>
+      <nom>Rakoto</nom>
+      <prenom>Hery</prenom>
+      <email>hery.rakoto@example.org</email>
+      <matricule>2026-0001</matricule>
+    </etudiant>
+  </etudiants>
+  ```
+
+- The report names the line where each student element starts.
+- Document type declarations and external entities are not read (protection against XXE,
+  XML external entity attacks). Deeper nesting and a column repeated in one student are
+  refused.
 
 The page offers a sample file (`etudiants.csv`).
 
@@ -44,7 +82,9 @@ whole file is rolled back and the page names the line. A file is never half impo
 ## Code
 
 - `people.application.StudentImportService` and `StudentImportServiceImpl`.
-- `people.application.impl.StudentCsvReader` reads the bytes.
+- `shared.text.TableFile` finds the format and reads the bytes: `CsvText` for CSV,
+  `XlsxSheet` for XLSX and `XmlTable` for XML. They use the JDK only (zip and the streaming
+  XML parser); no library was added.
 - `platform.web.StudentImportServlet` and `WEB-INF/views/people/import.jsp`.
 
-XLSX and XML import are not done yet.
+The result sheet import (task ASM-2) uses the same reader and accepts CSV and XLSX.

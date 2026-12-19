@@ -26,6 +26,8 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -106,7 +108,9 @@ import com.dess.shared.i18n.Messages;
  * services and JPA repositories, from a fixture file in {@code src/test/resources/imports} to
  * the rows in the database. For each import: a valid file creates exactly its lines, an invalid
  * file is refused line by line with a reason and writes nothing, and importing again never
- * makes a silent duplicate. The unit tests of each service cover the rules in detail.</p>
+ * makes a silent duplicate. Valid files are tried in every format the import accepts: CSV,
+ * XLSX (saved by a real spreadsheet library) and, for students, XML. The unit tests of each
+ * service cover the rules in detail.</p>
  */
 @Tag("container")
 @Testcontainers(disabledWithoutDocker = true)
@@ -177,12 +181,13 @@ class ImportIntegrationTest
 
     // ---------------------------------------------------------------- students (PPL-1)
 
-    @Test
-    void validStudentFileCreatesEveryLineOnce() throws IOException
+    @ParameterizedTest
+    @ValueSource(strings = {"students-valid.csv", "students-valid.xlsx", "students-valid.xml"})
+    void validStudentFileCreatesEveryLineOnce(String file) throws IOException
     {
         long before = count("student");
 
-        StudentImportReport report = studentImport.importStudents(fixture("students-valid.csv"));
+        StudentImportReport report = studentImport.importStudents(fixture(file));
         entityManager.flush();
 
         assertTrue(report.imported());
@@ -245,13 +250,14 @@ class ImportIntegrationTest
 
     // ---------------------------------------------------------------- results (ASM-2)
 
-    @Test
-    void validResultSheetSavesOneResultPerCandidate() throws IOException
+    @ParameterizedTest
+    @ValueSource(strings = {"grades-valid.csv", "grades-valid.xlsx"})
+    void validResultSheetSavesOneResultPerCandidate(String file) throws IOException
     {
         Sheet sheet = examWithThreeCandidates();
 
         ResultSheetReport report = sheet.service.importSheet(sheet.sessionId,
-                fixture("grades-valid.csv"), "e2e@example.org");
+                fixture(file), "e2e@example.org");
         entityManager.flush();
 
         assertTrue(report.imported());
