@@ -8,6 +8,7 @@ import com.dess.academic.application.ProgramService;
 import com.dess.academic.application.impl.ProgramServiceImpl;
 import com.dess.academic.application.spi.PeriodRepository;
 import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.ProgramVersion;
@@ -28,6 +29,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,9 +76,11 @@ class AcademicJpaRepositoryIntegrationTest {
         entityManager.getTransaction().begin();
         try {
             PeriodRepository periods = new JpaPeriodRepository(entityManager);
-            AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
+            AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1,
+                    PeriodType.TRIMESTER, 3, null, "root-unit"));
 
             assertEquals("2026-2027", period.academicYear());
+            assertEquals("root-unit", period.owningUnitId());
             assertTrue(periods.findAll().stream().anyMatch(p -> p.id().equals(period.id())));
             assertThrows(DuplicatePeriodException.class,
                     () -> periods.create(new CreatePeriodCommand("2026-2027", 1)));
@@ -97,8 +101,11 @@ class AcademicJpaRepositoryIntegrationTest {
         try {
             JpaProgramRepository programs = new JpaProgramRepository(entityManager);
             JpaProgramVersionRepository versions = new JpaProgramVersionRepository(entityManager);
+            JpaPeriodRepository periods = new JpaPeriodRepository(entityManager);
+            AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
 
-            AcademicProgram program = programs.create(new CreateProgramCommand("L3-INF", "Licence Informatique"));
+            AcademicProgram program = programs.create(new CreateProgramCommand(
+                    "L3-INF", "Licence Informatique", List.of(period.id())));
             assertEquals(AcademicProgramStatus.ACTIVE, program.status());
 
             ProgramVersion draft = versions.create(new CreateProgramVersionCommand(
@@ -124,6 +131,38 @@ class AcademicJpaRepositoryIntegrationTest {
     }
 
     @Test
+    void storesTheVersionPeriodAndRefusesAnUnknownOne() {
+        EntityManager entityManager = entityManagerFactory.createEntityManager();
+        entityManager.getTransaction().begin();
+        try {
+            PeriodRepository periods = new JpaPeriodRepository(entityManager);
+            JpaProgramRepository programs = new JpaProgramRepository(entityManager);
+            JpaProgramVersionRepository versions = new JpaProgramVersionRepository(entityManager);
+            AcademicPeriod period = periods.create(new CreatePeriodCommand("2031-2032", 1));
+            AcademicProgram program = programs.create(new CreateProgramCommand("M1-PER", "Master periode"));
+
+            ProgramVersion draft = versions.create(new CreateProgramVersionCommand(
+                    program.id(), "2031-M1", LocalDate.of(2031, 9, 1), null, period.id()));
+            entityManager.flush();
+            entityManager.clear();
+
+            assertEquals(period.id(), versions.findById(draft.id()).orElseThrow().academicPeriodId());
+            assertThrows(RuntimeException.class, () -> {
+                versions.create(new CreateProgramVersionCommand(
+                        program.id(), "2031-M1-B", LocalDate.of(2031, 9, 1), null, 987654L));
+                entityManager.flush();
+            });
+
+            entityManager.getTransaction().rollback();
+        } catch (RuntimeException exception) {
+            if (entityManager.getTransaction().isActive()) entityManager.getTransaction().rollback();
+            throw exception;
+        } finally {
+            entityManager.close();
+        }
+    }
+
+    @Test
     void programVersionLifecycle() {
         EntityManager entityManager = entityManagerFactory.createEntityManager();
         entityManager.getTransaction().begin();
@@ -131,9 +170,11 @@ class AcademicJpaRepositoryIntegrationTest {
             JpaProgramRepository programs = new JpaProgramRepository(entityManager);
             JpaProgramVersionRepository versions = new JpaProgramVersionRepository(entityManager);
             ProgramService service = new ProgramServiceImpl(programs, versions);
+            JpaPeriodRepository periods = new JpaPeriodRepository(entityManager);
+            AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
 
             AcademicProgram program = service.create(new CreateProgramCommand(
-                    "L3-LIFECYCLE-54", "Licence cycle 54"));
+                    "L3-LIFECYCLE-54", "Licence cycle 54", List.of(period.id())));
             ProgramVersion draft = service.createVersion(new CreateProgramVersionCommand(
                     program.id(), "2026-L3-LIFECYCLE-54",
                     LocalDate.of(2026, 9, 1), null));

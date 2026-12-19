@@ -67,6 +67,20 @@ public interface UserManagementService
     UserAccount assignRoles(String id, Set<String> roleCodes);
 
     /**
+     * @brief Limits an account to one unit of the institution tree, or lifts the limit (PPL-4).
+     *
+     * <p>The caller checks that the unit exists: units live in the institution module, which
+     * the security module does not read. The new scope applies at the next sign-in.</p>
+     *
+     * @param id          account identifier
+     * @param scopeUnitId unit identifier, or null or blank for the whole institution
+     * @return the updated account
+     * @throws ScopedAccountManagementException when the account manages accounts (ADMIN or
+     *         SECURITY_MANAGER) and a unit is given
+     */
+    UserAccount assignScope(String id, String scopeUnitId);
+
+    /**
      * Replaces the password of an account.
      *
      * @param id account identifier

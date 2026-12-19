@@ -6,48 +6,38 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Overview page model: summary figures and the next active bookings.
+ * Overview page model: the institution banner and the summary figures.
  */
 public final class DashboardView implements PageView
 {
     private final PageChrome chrome;
     private final List<StatCard> stats;
-    private final List<BookingRow> bookings;
-    private final EmptyState bookingsEmpty;
     private final Identity institution;
 
     /**
      * Institution details available to the overview banner.
      *
-     * <p>Only stored values are exposed. The banner hides the gold region when the
-     * configuration has no code, so the page never shows placeholder identity.</p>
+     * <p>Only stored values are exposed. The institution code is generated and never
+     * shown (INST-3), so the banner carries the name and the description only.</p>
      */
     public static final class Identity
     {
         private final String name;
-        private final String code;
         private final String description;
 
         /**
          * @param name        institution display name
-         * @param code        institution business code, may be empty
          * @param description institution description, may be empty
          */
-        public Identity(String name, String code, String description)
+        public Identity(String name, String description)
         {
             this.name = name == null ? "" : name;
-            this.code = code == null ? "" : code;
             this.description = description == null ? "" : description;
         }
 
         public String getName()
         {
             return name;
-        }
-
-        public String getCode()
-        {
-            return code;
         }
 
         public String getDescription()
@@ -65,14 +55,12 @@ public final class DashboardView implements PageView
      * @param roomCount number of rooms
      * @param bookingCount number of bookings
      * @param accountCount number of sign-in accounts
-     * @param bookings next active bookings
      */
     public DashboardView(boolean admin, int studentCount, int courseCount, int periodCount,
-                         int programCount, int roomCount, int bookingCount, int accountCount,
-                         List<BookingRow> bookings)
+                         int programCount, int roomCount, int bookingCount, int accountCount)
     {
         this(admin, studentCount, courseCount, periodCount, programCount, roomCount,
-                bookingCount, accountCount, bookings, null);
+                bookingCount, accountCount, null);
     }
 
     /**
@@ -84,12 +72,11 @@ public final class DashboardView implements PageView
      * @param roomCount number of rooms
      * @param bookingCount number of bookings
      * @param accountCount number of sign-in accounts
-     * @param bookings next active bookings
      * @param institution stored institution identity, or {@code null} when unavailable
      */
     public DashboardView(boolean admin, int studentCount, int courseCount, int periodCount,
                          int programCount, int roomCount, int bookingCount, int accountCount,
-                         List<BookingRow> bookings, Identity institution)
+                         Identity institution)
     {
         this.chrome = PageChrome.builder(Messages.get("overview.title"),
                         Messages.get("overview.context"), "overview",
@@ -118,9 +105,6 @@ public final class DashboardView implements PageView
         }
 
         this.stats = List.copyOf(cards);
-        this.bookings = List.copyOf(bookings);
-        this.bookingsEmpty = EmptyState.of(Messages.get("empty.bookings.title"),
-                Messages.get("empty.bookings.message"));
         this.institution = institution;
     }
 
@@ -133,16 +117,6 @@ public final class DashboardView implements PageView
     public List<StatCard> getStats()
     {
         return stats;
-    }
-
-    public List<BookingRow> getBookings()
-    {
-        return bookings;
-    }
-
-    public EmptyState getBookingsEmpty()
-    {
-        return bookingsEmpty;
     }
 
     /**

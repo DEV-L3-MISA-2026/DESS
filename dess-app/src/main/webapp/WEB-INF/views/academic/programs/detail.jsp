@@ -1,3 +1,5 @@
+<%@ page pageEncoding="UTF-8" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
@@ -24,12 +26,11 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.programVersionsLabel'/>">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="academic.versionCode"/></th>
-                        <th scope="col"><fmt:message key="academic.effectiveFrom"/></th>
-                        <th scope="col"><fmt:message key="academic.effectiveTo"/></th>
+<                        <th scope="col"><fmt:message key="academic.period"/></th>
                         <th scope="col"><fmt:message key="academic.credits"/></th>
                         <th scope="col"><fmt:message key="academic.status"/></th>
                         <th scope="col"><fmt:message key="people.actions"/></th>
@@ -38,20 +39,19 @@
                     <tbody>
                     <c:forEach var="version" items="${page.versions}">
                         <tr>
-                            <td class="mono">
+                            <td class="mono" data-label="<fmt:message key='academic.versionCode'/>">
                                 <a href="${ctx}/app/academic/programs?programId=${page.programId}&amp;versionId=${version.id}"
                                    <c:if test="${version.selected}">aria-current="true"</c:if>>
                                     <c:out value="${version.code}"/>
                                 </a>
                             </td>
-                            <td class="mono"><c:out value="${version.effectiveFromLabel}"/></td>
-                            <td class="mono"><c:out value="${version.effectiveToLabel}"/></td>
-                            <td class="mono"><c:out value="${version.creditsLabel}"/></td>
-                            <td>
+<                            <td data-label="<fmt:message key='academic.period'/>"><c:out value="${version.periodLabel}"/></td>
+                            <td class="mono" data-label="<fmt:message key='academic.credits'/>"><c:out value="${version.creditsLabel}"/></td>
+                            <td data-label="<fmt:message key='academic.status'/>">
                                 <c:set var="badge" value="${version.statusBadge}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
-                            <td>
+                            <td data-label="<fmt:message key='people.actions'/>">
                                 <c:if test="${page.canWrite and version.activatable}">
                                     <fmt:message key="academic.confirmActivateVersion" var="activateConfirm"/>
                                     <form method="post" action="${ctx}/app/academic/programs" class="inline"
@@ -63,6 +63,17 @@
                                         <button class="btn btn-sm" type="submit"><fmt:message key="academic.activateVersion"/></button>
                                     </form>
                                 </c:if>
+                                <c:if test="${page.canWrite and version.deactivatable}">
+                                    <fmt:message key="academic.confirmDeactivateVersion" var="deactivateConfirm"/>
+                                    <form method="post" action="${ctx}/app/academic/programs" class="inline"
+                                          data-confirm="<c:out value='${deactivateConfirm}'/>">
+                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                        <input type="hidden" name="programId" value="${page.programId}">
+                                        <input type="hidden" name="versionId" value="${version.id}">
+                                        <input type="hidden" name="action" value="deactivateVersion">
+                                        <button class="btn btn-ghost btn-sm" type="submit"><fmt:message key="academic.deactivateVersion"/></button>
+                                    </form>
+                                </c:if>
                                 <c:if test="${page.canWrite and version.archivable}">
                                     <fmt:message key="academic.confirmArchiveVersion" var="archiveConfirm"/>
                                     <form method="post" action="${ctx}/app/academic/programs" class="inline"
@@ -72,6 +83,17 @@
                                         <input type="hidden" name="versionId" value="${version.id}">
                                         <input type="hidden" name="action" value="archiveVersion">
                                         <button class="btn btn-ghost btn-sm" type="submit"><fmt:message key="academic.archiveVersion"/></button>
+                                    </form>
+                                </c:if>
+                                <c:if test="${page.canWrite and version.unarchivable}">
+                                    <fmt:message key="academic.confirmUnarchiveVersion" var="unarchiveConfirm"/>
+                                    <form method="post" action="${ctx}/app/academic/programs" class="inline"
+                                          data-confirm="<c:out value='${unarchiveConfirm}'/>">
+                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                        <input type="hidden" name="programId" value="${page.programId}">
+                                        <input type="hidden" name="versionId" value="${version.id}">
+                                        <input type="hidden" name="action" value="unarchiveVersion">
+                                        <button class="btn btn-sm" type="submit"><fmt:message key="academic.unarchiveVersion"/></button>
                                     </form>
                                 </c:if>
                             </td>
@@ -103,22 +125,23 @@
                     <p class="field-error" id="versionCode-error"><c:out value="${page.versionErrors.versionCode}"/></p>
                 </c:if>
             </div>
-            <div class="field">
-                <label for="effectiveFrom"><fmt:message key="academic.effectiveFrom"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                <input id="effectiveFrom" name="effectiveFrom" type="date" required
-                       value="<c:out value='${page.versionForm.effectiveFrom}'/>"
-                       <c:if test="${not empty page.versionErrors.effectiveFrom}">aria-invalid="true" aria-describedby="effectiveFrom-error"</c:if>>
-                <c:if test="${not empty page.versionErrors.effectiveFrom}">
-                    <p class="field-error" id="effectiveFrom-error"><c:out value="${page.versionErrors.effectiveFrom}"/></p>
-                </c:if>
-            </div>
-            <div class="field">
-                <label for="effectiveTo"><fmt:message key="academic.effectiveTo"/></label>
-                <input id="effectiveTo" name="effectiveTo" type="date"
-                       value="<c:out value='${page.versionForm.effectiveTo}'/>"
-                       <c:if test="${not empty page.versionErrors.effectiveTo}">aria-invalid="true" aria-describedby="effectiveTo-error"</c:if>>
-                <c:if test="${not empty page.versionErrors.effectiveTo}">
-                    <p class="field-error" id="effectiveTo-error"><c:out value="${page.versionErrors.effectiveTo}"/></p>
+            <div class="field grow">
+                <c:choose>
+                    <c:when test="${fn:length(page.periodOptions) > 1}">
+                        <label for="versionPeriod"><fmt:message key="academic.period"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                        <select id="versionPeriod" name="periodId" required
+                                <c:if test="${not empty page.versionErrors.versionPeriod}">aria-invalid="true" aria-describedby="versionPeriod-error"</c:if>>
+                            <c:forEach var="option" items="${page.periodOptions}">
+                                <option value="<c:out value='${option.value}'/>" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
+                            </c:forEach>
+                        </select>
+                    </c:when>
+                    <c:otherwise>
+                        <p class="hint"><fmt:message key="academic.versionNeedsPeriod"/> <a href="${ctx}/app/academic#periods"><fmt:message key="academic.addPeriodLink"/></a></p>
+                    </c:otherwise>
+                </c:choose>
+                <c:if test="${not empty page.versionErrors.versionPeriod}">
+                    <p class="field-error" id="versionPeriod-error"><c:out value="${page.versionErrors.versionPeriod}"/></p>
                 </c:if>
             </div>
             <div class="form-actions compact">
@@ -148,10 +171,9 @@
             </c:when>
             <c:otherwise>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.curriculumLabel'/>">
-                    <table>
+                    <table class="table-stack">
                         <thead>
                         <tr>
-                            <th scope="col"><fmt:message key="academic.code"/></th>
                             <th scope="col"><fmt:message key="academic.course"/></th>
                             <th scope="col"><fmt:message key="academic.credits"/></th>
                             <th scope="col"><fmt:message key="academic.prerequisites"/></th>
@@ -163,10 +185,9 @@
                         <tbody>
                         <c:forEach var="module" items="${page.modules}">
                             <tr>
-                                <td class="mono"><c:out value="${module.courseCode}"/></td>
-                                <td><c:out value="${module.courseTitle}"/></td>
-                                <td class="mono"><c:out value="${module.credits}"/></td>
-                                <td>
+                                <td data-label="<fmt:message key='academic.course'/>"><c:out value="${module.courseTitle}"/></td>
+                                <td class="mono" data-label="<fmt:message key='academic.credits'/>"><c:out value="${module.credits}"/></td>
+                                <td data-label="<fmt:message key='academic.prerequisites'/>">
                                     <c:choose>
                                         <c:when test="${module.hasPrerequisites}">
                                             <c:forEach var="prerequisite" items="${module.prerequisites}" varStatus="status"><c:out value="${prerequisite}"/><c:if test="${not status.last}">; </c:if></c:forEach>
@@ -175,7 +196,7 @@
                                     </c:choose>
                                 </td>
                                 <c:if test="${page.canManageCurriculum}">
-                                    <td>
+                                    <td data-label="<fmt:message key='people.actions'/>">
                                         <fmt:message key="academic.confirmRemoveModule" var="removeConfirm"/>
                                         <form method="post" action="${ctx}/app/academic/programs" class="inline"
                                               data-confirm="<c:out value='${removeConfirm}'/>">
@@ -290,7 +311,7 @@
             </c:when>
             <c:otherwise>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.programEnrollmentsLabel'/>">
-                    <table>
+                    <table class="table-stack">
                         <thead>
                         <tr>
                             <th scope="col"><fmt:message key="people.name"/></th>
@@ -303,11 +324,11 @@
                         <tbody>
                         <c:forEach var="enrollment" items="${page.enrollments}">
                             <tr>
-                                <td><c:out value="${enrollment.studentName}"/></td>
-                                <td class="mono"><c:out value="${enrollment.registrationNumber}"/></td>
-                                <td class="mono"><c:out value="${enrollment.startDateLabel}"/></td>
-                                <td class="mono"><c:out value="${enrollment.endDateLabel}"/></td>
-                                <td>
+                                <td data-label="<fmt:message key='people.name'/>"><c:out value="${enrollment.studentName}"/></td>
+                                <td class="mono" data-label="<fmt:message key='people.registrationNumber'/>"><c:out value="${enrollment.registrationNumber}"/></td>
+                                <td class="mono" data-label="<fmt:message key='academic.startDate'/>"><c:out value="${enrollment.startDateLabel}"/></td>
+                                <td class="mono" data-label="<fmt:message key='academic.endDate'/>"><c:out value="${enrollment.endDateLabel}"/></td>
+                                <td data-label="<fmt:message key='academic.status'/>">
                                     <c:set var="badge" value="${enrollment.statusBadge}"/>
                                     <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                 </td>

@@ -1,5 +1,6 @@
 package com.dess.platform.web;
 
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.AlreadyLeftEnrollmentException;
 import com.dess.academic.exception.CourseNotFoundException;
@@ -7,6 +8,9 @@ import com.dess.academic.exception.CourseOfferingNotFoundException;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.DuplicateProgramVersionModuleException;
 import com.dess.academic.exception.DuplicateStudentGroupException;
+import com.dess.academic.exception.GroupNotLeafException;
+import com.dess.academic.exception.GroupUnitNotLastEntityException;
+import com.dess.academic.exception.InvalidParentGroupException;
 import com.dess.academic.exception.DuplicateTeachingAssignmentException;
 import com.dess.academic.exception.EnrollmentConflictException;
 import com.dess.academic.exception.InvalidEnrollmentException;
@@ -23,6 +27,8 @@ import com.dess.assessment.exception.IneligibleCandidateException;
 import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.assessment.exception.InvalidResultException;
 import com.dess.assessment.exception.ResultNotFoundException;
+import com.dess.assessment.exception.RetakeOfRetakeException;
+import com.dess.assessment.exception.RetakeWithoutNormalSessionException;
 import com.dess.institution.exception.InstitutionException;
 import com.dess.institution.exception.NotInitializedException;
 import com.dess.institution.exception.NotFoundException;
@@ -58,6 +64,8 @@ public final class ErrorMessages
             Map.entry(PersonNotFoundException.class, "error.personNotFound"),
             Map.entry(PeopleException.class, "error.people"),
             Map.entry(AssessmentNotFoundException.class, "error.assessmentNotFound"),
+            Map.entry(RetakeWithoutNormalSessionException.class, "error.retakeWithoutSession"),
+            Map.entry(RetakeOfRetakeException.class, "error.retakeOfRetake"),
             Map.entry(InvalidAssessmentException.class, "error.invalidAssessment"),
             Map.entry(ExamSessionConflictException.class, "error.examSessionConflict"),
             Map.entry(InvalidResultException.class, "error.invalidResult"),
@@ -68,10 +76,13 @@ public final class ErrorMessages
             Map.entry(TeachingSessionNotFoundException.class, "error.teachingSessionNotFound"),
             Map.entry(CourseOfferingNotFoundException.class, "error.offeringNotFound"),
             Map.entry(DuplicateStudentGroupException.class, "error.duplicateGroup"),
+            Map.entry(GroupUnitNotLastEntityException.class, "error.groupUnitNotLastEntity"),
+            Map.entry(InvalidParentGroupException.class, "error.parentGroup"),
             Map.entry(DuplicateTeachingAssignmentException.class,
                     "error.duplicateTeachingAssignment"),
             Map.entry(TeachingAssignmentNotFoundException.class,
                     "error.teachingAssignmentNotFound"),
+            Map.entry(GroupNotLeafException.class, "error.groupNotLeaf"),
             Map.entry(InvalidEnrollmentException.class, "error.invalidEnrollment"),
             Map.entry(DuplicateEnrollmentException.class, "error.duplicateEnrollment"),
             Map.entry(EnrollmentConflictException.class, "error.enrollmentConflict"),
@@ -98,6 +109,16 @@ public final class ErrorMessages
      */
     public static String of(Throwable failure)
     {
+        if (failure instanceof RoomCapacityExceededException tooSmall)
+        {
+            if (tooSmall.alreadyUsed() > 0)
+            {
+                return Messages.get("error.capacityDetail", tooSmall.roomCode(),
+                        tooSmall.capacity(), tooSmall.alreadyUsed(), tooSmall.required());
+            }
+            return Messages.get("error.roomTooSmall", tooSmall.roomCode(),
+                    tooSmall.capacity(), tooSmall.required());
+        }
         if (failure instanceof ExamSessionConflictException conflict
                 && conflict.hasConflictDetail())
         {

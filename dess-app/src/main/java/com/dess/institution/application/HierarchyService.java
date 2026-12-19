@@ -54,6 +54,18 @@ public interface HierarchyService
     List<OrganizationalUnit> getChildren(String id);
 
     /**
+     * Tells whether a unit is a "last entity" of the structure: it exists and has no child.
+     * Student groups attach to such units only (decision DEC-3, task GRP-3).
+     *
+     * @param id unit identifier, may be null
+     * @return true when the unit exists and has no child unit
+     */
+    default boolean isLastEntity(String id)
+    {
+        return id != null && getById(id).isPresent() && getChildren(id).isEmpty();
+    }
+
+    /**
      * Returns the parent of a unit.
      *
      * @param id unit identifier

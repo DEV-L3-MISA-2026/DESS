@@ -12,6 +12,10 @@
        <c:if test="${page.section == 'teachers'}">aria-current="page"</c:if>><fmt:message key="people.teachers"/></a>
 </nav>
 
+<c:if test="${not empty page.scopeNote}">
+    <div class="flash info" role="note"><c:out value="${page.scopeNote}"/></div>
+</c:if>
+
 <c:if test="${page.section == 'students'}">
     <section class="panel" aria-labelledby="student-list-title">
         <div class="panel-head">
@@ -55,7 +59,7 @@
             </c:when>
             <c:otherwise>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='people.listLabel'/>">
-                    <table>
+                    <table class="table-stack">
                         <thead>
                         <tr>
                             <th scope="col"><fmt:message key="people.name"/></th>
@@ -69,10 +73,10 @@
                         <tbody>
                         <c:forEach var="student" items="${page.students}">
                             <tr>
-                                <td><c:out value="${student.name}"/></td>
-                                <td><c:out value="${student.email}"/></td>
-                                <td class="mono"><c:out value="${student.registrationNumber}"/></td>
-                                <td>
+                                <td class="cell-wrap" data-label="<fmt:message key='people.name'/>"><c:out value="${student.name}"/></td>
+                                <td class="cell-wrap" data-label="<fmt:message key='people.email'/>"><c:out value="${student.email}"/></td>
+                                <td class="mono" data-label="<fmt:message key='people.registrationNumber'/>"><c:out value="${student.registrationNumber}"/></td>
+                                <td data-label="<fmt:message key='people.classGroups'/>">
                                     <c:choose>
                                         <c:when test="${empty page.studentGroups[student.id]}">
                                             <fmt:message key="people.noGroup"/>
@@ -80,11 +84,11 @@
                                         <c:otherwise><c:out value="${page.studentGroups[student.id]}"/></c:otherwise>
                                     </c:choose>
                                 </td>
-                                <td>
+                                <td data-label="<fmt:message key='people.status'/>">
                                     <c:set var="badge" value="${student.status}"/>
                                     <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                 </td>
-                                <td>
+                                <td data-label="<fmt:message key='people.actions'/>">
                                     <c:if test="${canWrite}">
                                         <c:if test="${not empty page.groupOptions}">
                                             <details>
@@ -125,16 +129,27 @@
                                                 <button class="btn btn-sm" type="submit"><fmt:message key="people.save"/></button>
                                             </form>
                                         </details>
-                                        <c:if test="${student.status.tone == 'ok'}">
-                                            <form method="post" action="${ctx}/app/people" class="inline"
-                                                  data-confirm="<fmt:message key='people.confirmDeactivateStudent'/>">
-                                                <input type="hidden" name="csrfToken" value="${csrfToken}">
-                                                <input type="hidden" name="section" value="students">
-                                                <input type="hidden" name="action" value="deactivate">
-                                                <input type="hidden" name="id" value="${student.id}">
-                                                <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
-                                            </form>
-                                        </c:if>
+                                        <c:choose>
+                                            <c:when test="${student.status.tone == 'ok'}">
+                                                <form method="post" action="${ctx}/app/people" class="inline"
+                                                      data-confirm="<fmt:message key='people.confirmDeactivateStudent'/>">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                    <input type="hidden" name="section" value="students">
+                                                    <input type="hidden" name="action" value="deactivate">
+                                                    <input type="hidden" name="id" value="${student.id}">
+                                                    <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
+                                                </form>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <form method="post" action="${ctx}/app/people" class="inline">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                    <input type="hidden" name="section" value="students">
+                                                    <input type="hidden" name="action" value="reactivate">
+                                                    <input type="hidden" name="id" value="${student.id}">
+                                                    <button class="btn btn-sm" type="submit"><fmt:message key="people.reactivate"/></button>
+                                                </form>
+                                            </c:otherwise>
+                                        </c:choose>
                                     </c:if>
                                 </td>
                             </tr>
@@ -157,6 +172,7 @@
                     <h2 class="section-title" id="create-student-title"><fmt:message key="people.addStudentTitle"/></h2>
                     <p class="panel-note"><fmt:message key="people.uniqueNote"/></p>
                 </div>
+                <a class="btn btn-ghost btn-sm" href="${ctx}/app/people/import"><fmt:message key="studentImport.link"/></a>
             </div>
 
             <c:if test="${not empty page.errors.form}">
@@ -210,6 +226,24 @@
                             <p class="field-error" id="registrationNumber-error"><c:out value="${page.errors.registrationNumber}"/></p>
                         </c:if>
                     </div>
+
+                    <c:if test="${not empty page.scopeNote}">
+                        <div class="field">
+                            <label for="create-group"><fmt:message key="people.scopeClass"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                            <select id="create-group" name="groupId" required
+                                    aria-describedby="create-group-hint<c:if test='${not empty page.errors.groupId}'> create-group-error</c:if>"
+                                    <c:if test="${not empty page.errors.groupId}">aria-invalid="true"</c:if>>
+                                <option value=""><fmt:message key="people.scopeChooseClass"/></option>
+                                <c:forEach var="group" items="${page.groupOptions}">
+                                    <option value="<c:out value='${group.value}'/>" <c:if test="${group.value == page.form.groupId}">selected</c:if>><c:out value="${group.label}"/></option>
+                                </c:forEach>
+                            </select>
+                            <p class="hint" id="create-group-hint"><fmt:message key="people.scopeClassHint"/></p>
+                            <c:if test="${not empty page.errors.groupId}">
+                                <p class="field-error" id="create-group-error"><c:out value="${page.errors.groupId}"/></p>
+                            </c:if>
+                        </div>
+                    </c:if>
                 </div>
 
                 <p class="hint"><fmt:message key="people.allRequired"/></p>
@@ -268,7 +302,7 @@
             </c:when>
             <c:otherwise>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='people.teacherListLabel'/>">
-                    <table>
+                    <table class="table-stack">
                         <thead>
                         <tr>
                             <th scope="col"><fmt:message key="people.name"/></th>
@@ -281,14 +315,14 @@
                         <tbody>
                         <c:forEach var="teacher" items="${page.teachers}">
                             <tr>
-                                <td><c:out value="${teacher.name}"/></td>
-                                <td><c:out value="${teacher.email}"/></td>
-                                <td><c:out value="${teacher.academicRank}"/></td>
-                                <td>
+                                <td class="cell-wrap" data-label="<fmt:message key='people.name'/>"><c:out value="${teacher.name}"/></td>
+                                <td class="cell-wrap" data-label="<fmt:message key='people.email'/>"><c:out value="${teacher.email}"/></td>
+                                <td data-label="<fmt:message key='people.academicRank'/>"><c:out value="${teacher.academicRank}"/></td>
+                                <td data-label="<fmt:message key='people.status'/>">
                                     <c:set var="badge" value="${teacher.status}"/>
                                     <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                 </td>
-                                <td>
+                                <td data-label="<fmt:message key='people.actions'/>">
                                     <c:if test="${canWrite}">
                                         <details>
                                             <summary class="btn btn-ghost btn-sm"><fmt:message key="people.edit"/></summary>
@@ -312,16 +346,27 @@
                                                 <button class="btn btn-sm" type="submit"><fmt:message key="people.save"/></button>
                                             </form>
                                         </details>
-                                        <c:if test="${teacher.status.tone == 'ok'}">
-                                            <form method="post" action="${ctx}/app/people" class="inline"
-                                                  data-confirm="<fmt:message key='people.confirmDeactivateTeacher'/>">
-                                                <input type="hidden" name="csrfToken" value="${csrfToken}">
-                                                <input type="hidden" name="section" value="teachers">
-                                                <input type="hidden" name="action" value="deactivate">
-                                                <input type="hidden" name="id" value="${teacher.id}">
-                                                <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
-                                            </form>
-                                        </c:if>
+                                        <c:choose>
+                                            <c:when test="${teacher.status.tone == 'ok'}">
+                                                <form method="post" action="${ctx}/app/people" class="inline"
+                                                      data-confirm="<fmt:message key='people.confirmDeactivateTeacher'/>">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                    <input type="hidden" name="section" value="teachers">
+                                                    <input type="hidden" name="action" value="deactivate">
+                                                    <input type="hidden" name="id" value="${teacher.id}">
+                                                    <button class="btn btn-danger btn-sm" type="submit"><fmt:message key="people.deactivate"/></button>
+                                                </form>
+                                            </c:when>
+                                            <c:otherwise>
+                                                <form method="post" action="${ctx}/app/people" class="inline">
+                                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                    <input type="hidden" name="section" value="teachers">
+                                                    <input type="hidden" name="action" value="reactivate">
+                                                    <input type="hidden" name="id" value="${teacher.id}">
+                                                    <button class="btn btn-sm" type="submit"><fmt:message key="people.reactivate"/></button>
+                                                </form>
+                                            </c:otherwise>
+                                        </c:choose>
                                     </c:if>
                                 </td>
                             </tr>

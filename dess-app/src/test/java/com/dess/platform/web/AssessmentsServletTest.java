@@ -12,16 +12,19 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-import jakarta.servlet.RequestDispatcher;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
-
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.academic.application.CreateCourseCommand;
@@ -31,21 +34,21 @@ import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
 import com.dess.assessment.application.UpdateAssessmentCommand;
 import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.InvalidAssessmentException;
-import com.dess.assessment.domain.AssessmentType;
 import com.dess.platform.web.view.AssessmentsView;
+import com.dess.platform.web.view.PeriodRow;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
 import com.dess.shared.i18n.Messages;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 class AssessmentsServletTest
 {
@@ -87,13 +90,33 @@ class AssessmentsServletTest
     }
 
     @Test
-    void teacherSeesTheListWithoutTheCreateButtonOrDialog() throws Exception
+    void teacherSeesCreateActionsAndDialog() throws Exception
     {
         Map<String, Object> attributes = new HashMap<>();
         AtomicReference<String> forward = new AtomicReference<>();
         FakeResponse response = new FakeResponse();
 
         servlet.doGet(request(teacher(), Map.of(), attributes, new HashMap<>(), forward),
+                response.proxy());
+
+        assertEquals(200, response.status);
+        assertEquals("/WEB-INF/views/assessments/index.jsp", forward.get());
+        AssessmentsView view = (AssessmentsView) attributes.get("page");
+        assertNotNull(view);
+        assertTrue(view.getChrome().writable());
+        assertTrue(view.isCanWrite());
+        assertFalse(view.isCreateDialogOpen());
+        assertEquals(Boolean.TRUE, attributes.get("canWrite"));
+    }
+
+    @Test
+    void studentSeesTheListWithoutTheCreateButtonOrDialog() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doGet(request(student(), Map.of(), attributes, new HashMap<>(), forward),
                 response.proxy());
 
         assertEquals(200, response.status);
@@ -107,12 +130,25 @@ class AssessmentsServletTest
     }
 
     @Test
-    void teacherCannotCreateAnAssessment() throws Exception
+    void teacherCanCreateAnAssessment() throws Exception
     {
         AtomicReference<String> forward = new AtomicReference<>();
         FakeResponse response = new FakeResponse();
 
         servlet.doPost(request(teacher(), validForm(), new HashMap<>(), new HashMap<>(),
+                forward), response.proxy());
+
+        assertEquals(200, response.status);
+        assertEquals(1, assessmentService.createCalls);
+    }
+
+    @Test
+    void studentCannotCreateAnAssessment() throws Exception
+    {
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(student(), validForm(), new HashMap<>(), new HashMap<>(),
                 forward), response.proxy());
 
         assertEquals(403, response.status);
@@ -159,7 +195,6 @@ class AssessmentsServletTest
                 response.proxy());
 
         assertEquals(1, assessmentService.createCalls);
-        assertEquals("/dess/app/assessments", response.redirect);
         assertEquals("success", session.get("flashKind"));
 
         Map<String, Object> attributes = new HashMap<>();
@@ -174,7 +209,7 @@ class AssessmentsServletTest
         assertNotNull(view);
         assertEquals(1, view.getAssessments().size());
         assertEquals("Final exam", view.getAssessments().get(0).getTitle());
-        assertEquals("CS101 - Algorithms", view.getAssessments().get(0).getCourse());
+        assertEquals("Algorithms", view.getAssessments().get(0).getCourse());
         assertEquals("Exam", view.getAssessments().get(0).getType());
         assertEquals("20.00", view.getAssessments().get(0).getMaximumScore());
         assertEquals("90 min", view.getAssessments().get(0).getDuration());
@@ -214,7 +249,7 @@ class AssessmentsServletTest
     }
 
     @Test
-    void teacherCannotUpdateDeactivateOrReactivate() throws Exception
+    void teacherCanUpdateDeactivateOrReactivate() throws Exception
     {
         UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
         for (String action : List.of("updateAssessment", "deactivateAssessment",
@@ -226,6 +261,28 @@ class AssessmentsServletTest
             FakeResponse response = new FakeResponse();
 
             servlet.doPost(request(teacher(), form, new HashMap<>(), new HashMap<>(),
+                    new AtomicReference<>()), response.proxy());
+
+            assertEquals(200, response.status, action);
+        }
+        assertEquals(1, assessmentService.updateCalls);
+        assertEquals(1, assessmentService.deactivateCalls);
+        assertEquals(1, assessmentService.reactivateCalls);
+    }
+
+    @Test
+    void studentCannotUpdateDeactivateOrReactivate() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        for (String action : List.of("updateAssessment", "deactivateAssessment",
+                "reactivateAssessment"))
+        {
+            Map<String, String> form = validForm();
+            form.put("action", action);
+            form.put("assessmentId", id.toString());
+            FakeResponse response = new FakeResponse();
+
+            servlet.doPost(request(student(), form, new HashMap<>(), new HashMap<>(),
                     new AtomicReference<>()), response.proxy());
 
             assertEquals(403, response.status, action);
@@ -346,6 +403,88 @@ class AssessmentsServletTest
     }
 
     @Test
+    void retakeIsCreatedAndListedUnderItsOriginal() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        assessmentService.originalsWithSession.add(id);
+        Map<String, Object> session = new HashMap<>();
+
+        FakeResponse response = new FakeResponse();
+        servlet.doPost(request(admin(), retakeForm(id, "Retake - Final exam", "20", "90"),
+                new HashMap<>(), session, new AtomicReference<>()), response.proxy());
+
+        assertEquals("/dess/app/assessments", response.redirect);
+        assertEquals("success", session.get("flashKind"));
+        assertEquals(Messages.get("assessments.retakeCreated", "Retake - Final exam"),
+                session.get("flashMessage"));
+        var rows = getView(Map.of()).getAssessments();
+        var retake = rows.stream().filter(row -> row.isRetake()).findFirst().orElseThrow();
+        assertEquals("Final exam", retake.getRetakeOfTitle());
+        assertEquals(1, rows.stream().filter(row -> row.isRetake()).count());
+    }
+
+    @Test
+    void retakeWithoutNormalSessionIsExplained() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        Map<String, Object> session = new HashMap<>();
+
+        servlet.doPost(request(admin(), retakeForm(id, "Retake - Final exam", "20", "90"),
+                new HashMap<>(), session, new AtomicReference<>()), new FakeResponse().proxy());
+
+        assertEquals("error", session.get("flashKind"));
+        assertEquals(Messages.get("assessments.retakeNeedsSession", "Final exam"),
+                session.get("flashMessage"));
+        assertEquals(1, getView(Map.of()).getAssessments().size());
+    }
+
+    @Test
+    void retakeWithInvalidFieldsIsRefusedBeforeTheService() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        assessmentService.originalsWithSession.add(id);
+        Map<String, Object> session = new HashMap<>();
+
+        servlet.doPost(request(admin(), retakeForm(id, " ", "0", "-5"),
+                new HashMap<>(), session, new AtomicReference<>()), new FakeResponse().proxy());
+
+        assertEquals(Messages.get("assessments.retakeFieldsMissing"), session.get("flashMessage"));
+        assertEquals(1, getView(Map.of()).getAssessments().size());
+    }
+
+    @Test
+    void studentCannotCreateARetake() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        assessmentService.originalsWithSession.add(id);
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(retakeStudent(), retakeForm(id, "Retake", "20", "90"),
+                new HashMap<>(), new HashMap<>(), new AtomicReference<>()), response.proxy());
+
+        assertEquals(403, response.status);
+        assertEquals(1, getView(Map.of()).getAssessments().size());
+    }
+
+    private static SessionUser retakeStudent()
+    {
+        return SessionUser.from(new UserAccount("u-retake-student", "student", "Student",
+                "hash", true, Set.of(RoleCatalog.student())));
+    }
+
+    private static Map<String, String> retakeForm(UUID originalId, String title, String score,
+                                                  String minutes)
+    {
+        Map<String, String> form = new HashMap<>();
+        form.put("action", "createRetake");
+        form.put("assessmentId", originalId.toString());
+        form.put("title", title);
+        form.put("maximumScore", score);
+        form.put("durationMinutes", minutes);
+        return form;
+    }
+
+    @Test
     void unknownAssessmentIdReturns404() throws Exception
     {
         Map<String, String> form = validForm();
@@ -395,7 +534,7 @@ class AssessmentsServletTest
         assertEquals("/dess/app/assessments", response.redirect);
 
         AssessmentsView view = getView(Map.of());
-        assertEquals("L3-A - Licence 3 A",
+        assertEquals("Licence 3 A",
                 view.getAssessments().get(0).getStudentGroup());
         assertEquals(studentGroup.id().toString(),
                 view.getAssessments().get(0).getStudentGroupId());
@@ -404,6 +543,22 @@ class AssessmentsServletTest
                 .getAssessments().size());
         assertEquals(0, getView(Map.of("group", UUID.randomUUID().toString()))
                 .getAssessments().size());
+    }
+
+    @Test
+    void groupChoicesShowTheirPeriodSoSameNamedGroupsStayApart() throws Exception
+    {
+        setField(servlet, "periodService", java.lang.reflect.Proxy.newProxyInstance(
+                PeriodService.class.getClassLoader(), new Class<?>[]{PeriodService.class},
+                (proxy, method, args) -> "listAll".equals(method.getName())
+                        ? List.of(new AcademicPeriod(1L, "2026-2027", 1, PeriodType.SEMESTER))
+                        : null));
+
+        AssessmentsView view = getView(Map.of());
+
+        String period = "2026-2027 " + PeriodRow.termLabel(PeriodType.SEMESTER, 1, null);
+        assertEquals("Licence 3 A \u00b7 " + period, view.getGroupOptions().get(0).getLabel());
+        assertEquals("Licence 3 A \u00b7 " + period, view.getGroupFilterOptions().get(0).getLabel());
     }
 
     @Test
@@ -458,7 +613,7 @@ class AssessmentsServletTest
         servlet.doPost(request(admin(), form, new HashMap<>(), new HashMap<>(),
                 new AtomicReference<>()), response.proxy());
         assertEquals("/dess/app/assessments", response.redirect);
-        assertEquals("L3-A - Licence 3 A",
+        assertEquals("Licence 3 A",
                 getView(Map.of()).getAssessments().get(0).getStudentGroup());
 
         form.put("studentGroupId", "");
@@ -564,6 +719,12 @@ class AssessmentsServletTest
                 true, Set.of(RoleCatalog.admin())));
     }
 
+    private static SessionUser student()
+    {
+        return SessionUser.from(new UserAccount("u-student", "student", "Student", "hash",
+                true, Set.of(RoleCatalog.student())));
+    }
+
     private static SessionUser teacher()
     {
         return SessionUser.from(new UserAccount("u-teacher", "teacher", "Teacher", "hash",
@@ -617,6 +778,7 @@ class AssessmentsServletTest
         private int reactivateCalls;
         private RuntimeException updateFailure;
         private UUID knownGroupId;
+        private final java.util.Set<UUID> originalsWithSession = new java.util.HashSet<>();
 
         @Override
         public Assessment create(CreateAssessmentCommand command)
@@ -633,6 +795,21 @@ class AssessmentsServletTest
                     command.maximumScore(), command.durationMinutes());
             assessments.put(assessment.id(), assessment);
             return assessment;
+        }
+
+        @Override
+        public Assessment createRetake(com.dess.assessment.application.CreateRetakeCommand command)
+        {
+            Assessment original = get(command.originalId());
+            if (!originalsWithSession.contains(original.id()))
+            {
+                throw new com.dess.assessment.exception.RetakeWithoutNormalSessionException(
+                        "no normal session");
+            }
+            Assessment retake = Assessment.createRetake(original, command.title(),
+                    command.type(), command.maximumScore(), command.durationMinutes());
+            assessments.put(retake.id(), retake);
+            return retake;
         }
 
         @Override

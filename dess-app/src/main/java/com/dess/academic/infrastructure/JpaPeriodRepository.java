@@ -31,11 +31,11 @@ public class JpaPeriodRepository implements PeriodRepository
     public AcademicPeriod create(CreatePeriodCommand command)
     {
         AcademicPeriod domain = new AcademicPeriod(null, command.academicYear(), command.term(),
-                command.type(), command.periodCount(), command.label());
+                command.type(), command.periodCount(), command.label(), command.owningUnitId());
         try
         {
             PeriodEntity entity = new PeriodEntity(domain.academicYear(), domain.term(),
-                    domain.type(), domain.periodCount(), domain.label());
+                    domain.type(), domain.periodCount(), domain.label(), domain.owningUnitId());
             entityManager.persist(entity);
             entityManager.flush();
             return toDomain(entity);
@@ -73,6 +73,7 @@ public class JpaPeriodRepository implements PeriodRepository
     private AcademicPeriod toDomain(PeriodEntity entity)
     {
         return new AcademicPeriod(entity.getId(), entity.getAcademicYear(), entity.getTerm(),
-                entity.getPeriodType(), entity.getPeriodCount(), entity.getLabel());
+                entity.getPeriodType(), entity.getPeriodCount(), entity.getLabel(),
+                entity.getOwningUnitId());
     }
 }

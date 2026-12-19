@@ -15,6 +15,8 @@ import java.util.Set;
  * @param passwordHash hashed password; never the plain password
  * @param active true when the account may log in
  * @param roles roles granted to the account
+ * @param scopeUnitId unit the account is limited to, with the units below it (task PPL-4);
+ *                    null for the whole institution
  */
 public record UserAccount(
     String id,
@@ -22,7 +24,8 @@ public record UserAccount(
     String displayName,
     String passwordHash,
     boolean active,
-    Set<Role> roles)
+    Set<Role> roles,
+    String scopeUnitId)
 {
     /** Matches {@code security_account.username}. */
     public static final int MAX_USERNAME_LENGTH = 100;
@@ -47,5 +50,47 @@ public record UserAccount(
             throw new IllegalArgumentException("A display name must be 255 characters or fewer");
         }
         roles = roles == null ? Set.of() : Set.copyOf(roles);
+        scopeUnitId = scopeUnitId == null || scopeUnitId.isBlank() ? null : scopeUnitId.trim();
+    }
+
+    /**
+     * @brief Account for the whole institution, the usual case.
+     */
+    public UserAccount(String id, String username, String displayName, String passwordHash,
+                       boolean active, Set<Role> roles)
+    {
+        this(id, username, displayName, passwordHash, active, roles, null);
+    }
+
+    /**
+     * @return true when the account is limited to one unit of the institution tree
+     */
+    public boolean scoped()
+    {
+        return scopeUnitId != null;
+    }
+
+    /**
+     * @brief An account that manages accounts cannot be limited to a unit: it could lift its
+     *        own limit. This covers ADMIN and SECURITY_MANAGER.
+     * @param roles roles to check
+     * @return true when one of them grants every permission or the management of accounts
+     */
+    public static boolean grantsAccountManagement(Set<Role> roles)
+    {
+        return roles.stream().flatMap(role -> role.permissions().stream())
+                .map(Permission::code)
+                .anyMatch(code -> RoleCatalog.PERMISSION_ALL.equals(code)
+                        || RoleCatalog.SECURITY_MANAGE.equals(code));
+    }
+
+    /**
+     * @param newScopeUnitId unit to limit the account to, or null for the whole institution
+     * @return a copy of this account with the new scope
+     */
+    public UserAccount withScope(String newScopeUnitId)
+    {
+        return new UserAccount(id, username, displayName, passwordHash, active, roles,
+                newScopeUnitId);
     }
 }

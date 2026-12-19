@@ -12,6 +12,7 @@ public final class ResultDetailView implements PageView
     private final String resultId;
     private final String assessmentTitle;
     private final String studentName;
+    private String registrationNumber = "";
     private final long studentPersonId;
     private final Badge status;
     private final String scoreLabel;
@@ -72,6 +73,26 @@ public final class ResultDetailView implements PageView
     public String getAssessmentTitle()
     {
         return assessmentTitle;
+    }
+
+    /**
+     * @brief Registration number shown under the candidate name.
+     * @return the number, or an empty string when unknown
+     */
+    public String getRegistrationNumber()
+    {
+        return registrationNumber;
+    }
+
+    /**
+     * @brief Sets the registration number shown under the candidate name.
+     * @param registrationNumber the number, or null when unknown
+     * @return this view
+     */
+    public ResultDetailView withRegistrationNumber(String registrationNumber)
+    {
+        this.registrationNumber = registrationNumber == null ? "" : registrationNumber;
+        return this;
     }
 
     public String getStudentName()

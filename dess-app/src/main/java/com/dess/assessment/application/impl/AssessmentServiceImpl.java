@@ -13,13 +13,17 @@ import com.dess.academic.application.spi.StudentGroupLookup;
 import com.dess.academic.exception.CourseNotFoundException;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
+import com.dess.assessment.application.CreateRetakeCommand;
 import com.dess.assessment.application.UpdateAssessmentCommand;
 import com.dess.assessment.application.spi.AssessmentRepository;
+import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.application.spi.ResultRepository;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.Result;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.InvalidAssessmentException;
+import com.dess.assessment.exception.RetakeOfRetakeException;
+import com.dess.assessment.exception.RetakeWithoutNormalSessionException;
 
 /**
  * @brief Application rules of the assessment definitions.
@@ -36,17 +40,29 @@ public class AssessmentServiceImpl implements AssessmentService
     private final ResultRepository resultRepository;
     private final CourseService courseService;
     private final StudentGroupLookup studentGroupLookup;
+    private final ExamSessionRepository examSessions;
 
     @Inject
     public AssessmentServiceImpl(AssessmentRepository repository,
                                  ResultRepository resultRepository,
                                  CourseService courseService,
-                                 StudentGroupLookup studentGroupLookup)
+                                 StudentGroupLookup studentGroupLookup,
+                                 ExamSessionRepository examSessions)
     {
         this.repository = repository;
         this.resultRepository = resultRepository;
         this.courseService = courseService;
         this.studentGroupLookup = studentGroupLookup;
+        this.examSessions = examSessions;
+    }
+
+    /** Without exam sessions: every retake is refused, as no normal session exists. */
+    public AssessmentServiceImpl(AssessmentRepository repository,
+                                 ResultRepository resultRepository,
+                                 CourseService courseService,
+                                 StudentGroupLookup studentGroupLookup)
+    {
+        this(repository, resultRepository, courseService, studentGroupLookup, null);
     }
 
     /** Kept for tests that do not exercise the class group link. */
@@ -69,6 +85,39 @@ public class AssessmentServiceImpl implements AssessmentService
         return repository.save(Assessment.create(command.courseId(),
                 command.studentGroupId(), command.title(), command.type(),
                 command.maximumScore(), command.durationMinutes()));
+    }
+
+    @Override
+    public Assessment createRetake(CreateRetakeCommand command)
+    {
+        if (command == null)
+        {
+            throw new IllegalArgumentException("command is required");
+        }
+        Assessment original = get(command.originalId());
+        if (original.isRetake())
+        {
+            throw new RetakeOfRetakeException(
+                    "assessment " + original.id() + " is already a retake");
+        }
+        if (!hasKeptSession(original.id()))
+        {
+            throw new RetakeWithoutNormalSessionException(
+                    "assessment " + original.id() + " has no normal exam session");
+        }
+        return repository.save(Assessment.createRetake(original, command.title(),
+                command.type(), command.maximumScore(), command.durationMinutes()));
+    }
+
+    /**
+     * @return true when the assessment has an exam session that was not cancelled. A
+     *         cancelled session never took place, so there is nothing to retake.
+     */
+    private boolean hasKeptSession(UUID assessmentId)
+    {
+        return examSessions != null && examSessions.findAll().stream()
+                .anyMatch(session -> session.assessmentId().equals(assessmentId)
+                        && !session.isCancelled());
     }
 
     @Override

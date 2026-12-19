@@ -28,6 +28,7 @@ public final class PeopleView implements PageView
     private final int pageSize;
     private final long totalItems;
     private final EmptyState pageEmpty;
+    private String scopeNote;
 
     public PeopleView(List<PersonRow> students, String query, boolean canWrite,
                       Map<String, String> form, Map<String, String> errors)
@@ -156,6 +157,28 @@ public final class PeopleView implements PageView
             this.teachersEmpty = EmptyState.of(Messages.get("empty.teachers.title"),
                     Messages.get("empty.teachers.firstMessage"));
         }
+    }
+
+    /**
+     * @brief Marks the page as seen by an account limited to one unit (task PPL-4).
+     * @param unitName name of the unit, shown to the user
+     * @return this view
+     */
+    public PeopleView limitedTo(String unitName)
+    {
+        String note = Messages.get("people.scopeNote", unitName);
+        this.scopeNote = "teachers".equals(section)
+                ? note + " " + Messages.get("people.scopeTeachers")
+                : note;
+        return this;
+    }
+
+    /**
+     * @return the sentence that explains the unit limit, or null when the account has none
+     */
+    public String getScopeNote()
+    {
+        return scopeNote;
     }
 
     @Override

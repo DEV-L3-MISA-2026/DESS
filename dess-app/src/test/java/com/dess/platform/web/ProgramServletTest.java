@@ -9,24 +9,29 @@ import com.dess.academic.application.CreateCourseCommand;
 import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.CreateProgramVersionCommand;
 import com.dess.academic.application.EnrollStudentCommand;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.application.ProgramService;
 import com.dess.academic.application.ProgramVersionCurriculumService;
 import com.dess.academic.application.ProgramVersionModuleView;
 import com.dess.academic.application.SetProgramVersionCreditRangeCommand;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.Course;
+import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.ProgramVersionStatus;
 import com.dess.academic.exception.InvalidProgramVersionCreditsException;
+import com.dess.academic.exception.PeriodNotFoundException;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
+import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ProgramDetailView;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
 import com.dess.security.domain.RoleCatalog;
@@ -41,6 +46,8 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -53,12 +60,15 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgramServletTest
 {
     private ProgramServlet servlet;
     private FakeProgramService programService;
     private FakeCurriculumService curriculumService;
+    private FakeCourseService courseService;
+    private FakePrerequisiteService prerequisiteService;
 
     @BeforeEach
     void setUp() throws Exception
@@ -69,10 +79,17 @@ class ProgramServletTest
         setField(servlet, "programService", programService);
         setField(servlet, "enrollmentService", new FakeEnrollmentService());
         setField(servlet, "curriculumService", curriculumService);
-        setField(servlet, "courseService", new FakeCourseService());
-        setField(servlet, "prerequisiteService", new FakePrerequisiteService());
+        courseService = new FakeCourseService();
+        prerequisiteService = new FakePrerequisiteService();
+        setField(servlet, "courseService", courseService);
+        setField(servlet, "prerequisiteService", prerequisiteService);
         setField(servlet, "peopleService", new FakePeopleService());
         setField(servlet, "authorizationService", new AuthorizationServiceImpl());
+        setField(servlet, "periodService", (PeriodService) Proxy.newProxyInstance(
+                PeriodService.class.getClassLoader(), new Class<?>[]{PeriodService.class},
+                (proxy, method, args) -> "listAll".equals(method.getName())
+                        ? List.of(new AcademicPeriod(3L, "2026-2027", 1, PeriodType.SEMESTER, 2, "S1"))
+                        : null));
     }
 
     @Test
@@ -84,16 +101,18 @@ class ProgramServletTest
                 "programId", "10",
                 "action", "createVersion",
                 "code", "2026",
-                "effectiveFrom", "2026-09-01",
-                "effectiveTo", "")), response.proxy());
+                "periodId", "3")), response.proxy());
 
         assertEquals(1, programService.createVersionCalls);
+        assertEquals(3L, programService.lastCommand.academicPeriodId());
+        assertEquals(LocalDate.now(), programService.lastCommand.effectiveFrom());
+        assertNull(programService.lastCommand.effectiveTo());
         assertEquals("/dess/app/academic/programs?programId=10&versionId=7",
                 response.redirect);
     }
 
     @Test
-    void anInvalidDateReturns400AndKeepsTheEnteredValue() throws Exception
+    void aVersionWithoutAPeriodReturns400AndKeepsTheCode() throws Exception
     {
         Map<String, Object> attributes = new HashMap<>();
         FakeResponse response = new FakeResponse();
@@ -102,14 +121,53 @@ class ProgramServletTest
                 "programId", "10",
                 "action", "createVersion",
                 "code", "2026",
-                "effectiveFrom", "not-a-date"), attributes, response), response.proxy());
+                "periodId", ""), attributes, response), response.proxy());
 
         assertEquals(400, response.status);
         ProgramDetailView view = (ProgramDetailView) attributes.get("page");
         assertNotNull(view);
-        assertEquals("not-a-date", view.getVersionForm().get("effectiveFrom"));
-        assertNotNull(view.getVersionErrors().get("effectiveFrom"));
+        assertEquals("2026", view.getVersionForm().get("code"));
+        assertNotNull(view.getVersionErrors().get("versionPeriod"));
         assertEquals(0, programService.createVersionCalls);
+    }
+
+    @Test
+    void aVersionForAnUnknownPeriodIsRefusedOnThePeriodField() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "programId", "10",
+                "action", "createVersion",
+                "code", "2026",
+                "periodId", "99"), attributes, response), response.proxy());
+
+        assertEquals(400, response.status);
+        ProgramDetailView view = (ProgramDetailView) attributes.get("page");
+        assertNotNull(view.getVersionErrors().get("versionPeriod"));
+        assertEquals("99", view.getVersionForm().get("periodId"));
+    }
+
+    @Test
+    void theVersionFormOffersExistingPeriodsAndVersionsShowTheirPeriod() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "programId", "10",
+                "action", "createVersion",
+                "code", "",
+                "periodId", "3"), attributes, response), response.proxy());
+
+        ProgramDetailView view = (ProgramDetailView) attributes.get("page");
+        assertEquals(List.of("", "3"), view.getPeriodOptions().stream()
+                .map(Option::getValue).toList());
+        assertTrue(view.getPeriodOptions().get(1).getLabel().startsWith("2026-2027 · "));
+        assertTrue(view.getPeriodOptions().get(1).isSelected());
+        assertEquals(view.getPeriodOptions().get(1).getLabel(),
+                view.getVersions().get(0).getPeriodLabel());
     }
 
     @Test
@@ -121,7 +179,7 @@ class ProgramServletTest
                 "programId", "10",
                 "action", "createVersion",
                 "code", "2026",
-                "effectiveFrom", "2026-09-01")), response.proxy());
+                "periodId", "3")), response.proxy());
 
         assertEquals(403, response.status);
         assertEquals(0, programService.createVersionCalls);
@@ -187,6 +245,38 @@ class ProgramServletTest
         assertNotNull(view);
         assertEquals("6", view.getModuleForm().get("credits"));
         assertNotNull(view.getModuleErrors().get("form"));
+    }
+
+    @Test
+    void coursesAreNamedByTitleWithoutTheirGeneratedCode() throws Exception
+    {
+        UUID algorithms = UUID.randomUUID();
+        UUID databases = UUID.randomUUID();
+        Instant created = Instant.parse("2026-01-01T00:00:00Z");
+        courseService.courses = List.of(
+                new Course(algorithms, "CRS-ALGORITHMS", "Algorithms", true, created),
+                new Course(databases, "CRS-DATABASES", "Databases", true, created));
+        curriculumService.modules = List.of(
+                new ProgramVersionModuleView(7L, databases, "CRS-DATABASES", "Databases", 6));
+        prerequisiteService.prerequisites = List.of(new CoursePrerequisiteView(databases,
+                algorithms, "CRS-ALGORITHMS", "Algorithms", new BigDecimal("10.00")));
+        curriculumService.addModuleFailure = new InvalidProgramVersionCreditsException(7L, 200L, 0, 120);
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "programId", "10",
+                "versionId", "7",
+                "action", "addModule",
+                "courseId", algorithms.toString(),
+                "credits", "6"), attributes, response), response.proxy());
+
+        ProgramDetailView view = (ProgramDetailView) attributes.get("page");
+        assertEquals(List.of("Algorithms"), view.getCourseOptions().stream()
+                .filter(option -> !option.getValue().isEmpty())
+                .map(Option::getLabel).toList());
+        assertEquals(List.of("Algorithms (minimum 10)"),
+                view.getModules().get(0).getPrerequisites());
     }
 
     private HttpServletRequest request(SessionUser user, Map<String, String> params)
@@ -289,6 +379,7 @@ class ProgramServletTest
     private static final class FakeProgramService implements ProgramService
     {
         private int createVersionCalls;
+        private CreateProgramVersionCommand lastCommand;
 
         @Override
         public List<AcademicProgram> listAll()
@@ -301,13 +392,18 @@ class ProgramServletTest
         public List<ProgramVersion> listVersions(long programId)
         {
             return List.of(new ProgramVersion(7L, programId, "2026",
-                    LocalDate.of(2026, 9, 1), null, ProgramVersionStatus.DRAFT));
+                    LocalDate.of(2026, 9, 1), null, ProgramVersionStatus.DRAFT, 0, null, 3L));
         }
 
         @Override
         public ProgramVersion createVersion(CreateProgramVersionCommand command)
         {
             createVersionCalls++;
+            lastCommand = command;
+            if (Long.valueOf(99L).equals(command.academicPeriodId()))
+            {
+                throw new PeriodNotFoundException(99L);
+            }
             return new ProgramVersion(7L, command.programId(), command.code(),
                     command.effectiveFrom(), command.effectiveTo(),
                     ProgramVersionStatus.DRAFT);
@@ -332,13 +428,32 @@ class ProgramServletTest
         }
 
         @Override
+        public AcademicProgram updateRetakeRule(long programId,
+                String ruleCode)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
         public ProgramVersion activateVersion(long programVersionId)
         {
             throw new UnsupportedOperationException("not used by this test");
         }
 
         @Override
+        public ProgramVersion deactivateVersion(long programVersionId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
         public ProgramVersion archiveVersion(long programVersionId)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public ProgramVersion unarchiveVersion(long programVersionId)
         {
             throw new UnsupportedOperationException("not used by this test");
         }
@@ -458,10 +573,12 @@ class ProgramServletTest
             throw new UnsupportedOperationException("not used by this test");
         }
 
+        private List<ProgramVersionModuleView> modules = List.of();
+
         @Override
         public List<ProgramVersionModuleView> listModules(long programVersionId)
         {
-            return List.of();
+            return modules;
         }
 
         @Override
@@ -485,10 +602,12 @@ class ProgramServletTest
             throw new UnsupportedOperationException("not used by this test");
         }
 
+        private List<Course> courses = List.of();
+
         @Override
         public List<Course> list()
         {
-            return List.of();
+            return courses;
         }
     }
 
@@ -506,10 +625,12 @@ class ProgramServletTest
             throw new UnsupportedOperationException("not used by this test");
         }
 
+        private List<CoursePrerequisiteView> prerequisites = List.of();
+
         @Override
         public List<CoursePrerequisiteView> listForCourse(UUID courseId)
         {
-            return List.of();
+            return prerequisites;
         }
     }
 }

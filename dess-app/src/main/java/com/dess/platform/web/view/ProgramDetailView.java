@@ -23,6 +23,7 @@ public final class ProgramDetailView implements PageView
     private final List<ProgramEnrollmentRow> enrollments;
     private final List<Option> studentOptions;
     private final List<Option> courseOptions;
+    private final List<Option> periodOptions;
     private final boolean canWrite;
     private final Map<String, String> versionForm;
     private final Map<String, String> versionErrors;
@@ -73,6 +74,29 @@ public final class ProgramDetailView implements PageView
                              Map<String, String> moduleForm, Map<String, String> moduleErrors,
                              Map<String, String> enrollForm, Map<String, String> enrollErrors)
     {
+        this(programId, programCode, programName, programActive, versions, selectedVersion,
+                modules, totalCredits, enrollments, studentOptions, courseOptions, List.of(),
+                canWrite, versionForm, versionErrors, creditForm, creditErrors, moduleForm,
+                moduleErrors, enrollForm, enrollErrors);
+    }
+
+    /**
+     * @param periodOptions existing academic periods a new version can be created for
+     */
+    public ProgramDetailView(long programId, String programCode, String programName,
+                             boolean programActive, List<ProgramVersionRow> versions,
+                             ProgramVersionRow selectedVersion,
+                             List<ProgramModuleRow> modules, long totalCredits,
+                             List<ProgramEnrollmentRow> enrollments,
+                             List<Option> studentOptions, List<Option> courseOptions,
+                             List<Option> periodOptions,
+                             boolean canWrite,
+                             Map<String, String> versionForm, Map<String, String> versionErrors,
+                             Map<String, String> creditForm, Map<String, String> creditErrors,
+                             Map<String, String> moduleForm, Map<String, String> moduleErrors,
+                             Map<String, String> enrollForm, Map<String, String> enrollErrors)
+    {
+        this.periodOptions = List.copyOf(periodOptions);
         this.chrome = PageChrome.builder(programCode + " " + programName,
                         Messages.get("academic.context"), "academic",
                         "/WEB-INF/views/academic/programs/detail.jsp")
@@ -199,6 +223,11 @@ public final class ProgramDetailView implements PageView
     public List<Option> getStudentOptions()
     {
         return studentOptions;
+    }
+
+    public List<Option> getPeriodOptions()
+    {
+        return periodOptions;
     }
 
     public List<Option> getCourseOptions()

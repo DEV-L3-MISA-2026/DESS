@@ -1,6 +1,7 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,22 +12,29 @@ import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.MultipartConfig;
 import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.Part;
 
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.ExamSessionService;
+import com.dess.assessment.application.ResultBatchService;
 import com.dess.assessment.application.ResultService;
+import com.dess.assessment.application.ResultSheetImportService;
+import com.dess.assessment.application.ResultSheetReport;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.Result;
 import com.dess.assessment.domain.ResultStatus;
 import com.dess.assessment.exception.AssessmentNotFoundException;
+import com.dess.assessment.exception.ResultBatchFailedException;
 import com.dess.assessment.presentation.EligibilityPresentation;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ResultEntryRow;
 import com.dess.platform.web.view.ResultEntryView;
@@ -45,9 +53,21 @@ import com.dess.shared.i18n.Messages;
  * leaves the other rows in place.</p>
  */
 @WebServlet("/app/results/entry")
+// The container limit is twice the page limit, so a slightly too large sheet still reaches
+// the servlet and gets a readable message.
+@MultipartConfig(maxFileSize = 2L * ResultEntryServlet.MAX_SHEET_BYTES,
+        maxRequestSize = 2L * ResultEntryServlet.MAX_SHEET_BYTES + 64 * 1024)
 public class ResultEntryServlet extends HttpServlet
 {
     private static final String ENTRY_PATH = "/app/results/entry";
+
+    static final int MAX_SHEET_BYTES = 1024 * 1024;
+
+    @Inject
+    private ResultBatchService resultBatchService;
+
+    @Inject
+    private ResultSheetImportService sheetImportService;
 
     @Inject
     private ExamSessionService examSessionService;
@@ -88,7 +108,7 @@ public class ResultEntryServlet extends HttpServlet
             return;
         }
 
-        renderPage(request, response, context, Map.of(), Map.of(), null);
+        renderPage(request, response, context, Map.of(), Map.of(), null, null, null);
     }
 
     @Override
@@ -109,6 +129,12 @@ public class ResultEntryServlet extends HttpServlet
             return;
         }
 
+        if ("importSheet".equals(Web.param(request, "action")))
+        {
+            importSheet(request, response, context);
+            return;
+        }
+
         Map<Long, String> statusValues = new LinkedHashMap<>();
         Map<Long, String> scoreValues = new LinkedHashMap<>();
         List<ResultEntryBatch.SubmittedRow> submitted = new ArrayList<>();
@@ -123,7 +149,7 @@ public class ResultEntryServlet extends HttpServlet
             submitted.add(new ResultEntryBatch.SubmittedRow(studentPersonId, status, score));
         }
 
-        ResultEntryBatch.Outcome outcome = ResultEntryBatch.save(resultService,
+        ResultEntryBatch.Outcome outcome = ResultEntryBatch.save(resultBatchService,
                 context.assessment().id(), context.session().id(),
                 context.assessment().maximumScore(), submitted,
                 Web.currentUser(request).getUsername());
@@ -137,7 +163,75 @@ public class ResultEntryServlet extends HttpServlet
         }
 
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        renderPage(request, response, context, statusValues, scoreValues, outcome);
+        renderPage(request, response, context, statusValues, scoreValues, outcome, null, null);
+    }
+
+    /**
+     * Imports the professor's sheet (ASM-2, point 2): the report is shown line by line, and
+     * the results are saved only when every line is accepted.
+     */
+    private void importSheet(HttpServletRequest request, HttpServletResponse response,
+                             EntryContext context)
+            throws ServletException, IOException
+    {
+        byte[] content;
+        try
+        {
+            content = readSheet(request);
+        }
+        catch (IllegalStateException exception)
+        {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            renderPage(request, response, context, Map.of(), Map.of(), null, null,
+                    Messages.get("resultSheet.tooLarge"));
+            return;
+        }
+        if (content == null)
+        {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            renderPage(request, response, context, Map.of(), Map.of(), null, null,
+                    Messages.get("resultSheet.noFile"));
+            return;
+        }
+
+        boolean checkOnly = "check".equals(Web.param(request, "mode"));
+        try
+        {
+            ResultSheetReport report = checkOnly
+                    ? sheetImportService.check(context.session().id(), content)
+                    : sheetImportService.importSheet(context.session().id(), content,
+                            Web.currentUser(request).getUsername());
+            response.setStatus(report.valid() ? HttpServletResponse.SC_OK
+                    : HttpServletResponse.SC_BAD_REQUEST);
+            renderPage(request, response, context, Map.of(), Map.of(), null, report, null);
+        }
+        catch (ResultBatchFailedException failure)
+        {
+            response.setStatus(HttpServletResponse.SC_CONFLICT);
+            renderPage(request, response, context, Map.of(), Map.of(), null, null,
+                    Messages.get("resultSheet.failed", studentName(failure.getStudentPersonId())));
+        }
+    }
+
+    /**
+     * @return the uploaded bytes, or null when no file was chosen
+     * @throws IllegalStateException when the file is over the page limit
+     */
+    private static byte[] readSheet(HttpServletRequest request) throws IOException, ServletException
+    {
+        Part part = request.getPart("sheet");
+        if (part == null || part.getSize() == 0)
+        {
+            return null;
+        }
+        if (part.getSize() > MAX_SHEET_BYTES)
+        {
+            throw new IllegalStateException("sheet too large");
+        }
+        try (InputStream input = part.getInputStream())
+        {
+            return input.readAllBytes();
+        }
     }
 
     private EntryContext loadContext(HttpServletRequest request, HttpServletResponse response)
@@ -200,7 +294,8 @@ public class ResultEntryServlet extends HttpServlet
     private void renderPage(HttpServletRequest request, HttpServletResponse response,
                             EntryContext context, Map<Long, String> statusValues,
                             Map<Long, String> scoreValues,
-                            ResultEntryBatch.Outcome outcome)
+                            ResultEntryBatch.Outcome outcome,
+                            ResultSheetReport sheetReport, String sheetError)
             throws ServletException, IOException
     {
         Map<Long, Result> existing = resultService.listByAssessment(context.assessment().id())
@@ -208,6 +303,7 @@ public class ResultEntryServlet extends HttpServlet
                 .collect(Collectors.toMap(Result::studentPersonId, Function.identity()));
 
         List<ResultEntryRow> rows = new ArrayList<>();
+        Map<Long, String> registrations = registrationNumbers();
 
         for (long studentPersonId : context.session().candidatePersonIds())
         {
@@ -258,16 +354,30 @@ public class ResultEntryServlet extends HttpServlet
                     error == null ? "" : error.scoreMessage(),
                     error == null ? "" : error.message(),
                     note,
-                    existingResult == null ? "" : existingResult.id().toString()));
+                    existingResult == null ? "" : existingResult.id().toString())
+                    .withRegistrationNumber(registrations.get(studentPersonId)));
         }
 
         ResultEntryView view = new ResultEntryView(context.session().id().toString(),
                 sessionLabel(context), ResultPresentation.plain(context.assessment().maximumScore()),
                 rows,
                 outcome == null ? 0 : outcome.saved().size(),
-                outcome == null ? 0 : outcome.errors().size());
+                outcome == null ? 0 : outcome.errors().size())
+                .withSheet(sheetReport, sheetError);
 
         Views.render(request, response, view);
+    }
+
+    /** Registration numbers by person id, read once per page. */
+    private Map<Long, String> registrationNumbers()
+    {
+        if (peopleService == null)
+        {
+            return Map.of();
+        }
+        return peopleService.listStudentsIncludingInactive().stream()
+                .collect(Collectors.toMap(StudentProfile::personId,
+                        StudentProfile::registrationNumber, (first, second) -> first));
     }
 
     private String studentName(long studentPersonId)

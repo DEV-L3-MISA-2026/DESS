@@ -11,5 +11,6 @@ public interface ProgramRepository {
     AcademicProgram create(CreateProgramCommand command);
     Optional<AcademicProgram> findById(long id);
     AcademicProgram updateStatus(long id, AcademicProgramStatus status);
+    AcademicProgram updateRetakeRule(long id, String ruleCode);
     List<AcademicProgram> findAll();
 }

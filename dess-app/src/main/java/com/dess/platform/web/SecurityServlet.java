@@ -1,9 +1,17 @@
 package com.dess.platform.web;
 
+import com.dess.security.application.LastAdministratorException;
+import com.dess.security.application.ScopedAccountManagementException;
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.platform.web.view.Option;
+import com.dess.platform.web.view.Badge;
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -31,6 +39,7 @@ import com.dess.security.domain.InvitationStatus;
 import com.dess.security.domain.PasswordPolicy;
 import com.dess.security.domain.Role;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.RoleLabels;
 import com.dess.security.domain.UserAccount;
 import com.dess.shared.i18n.Messages;
 
@@ -45,8 +54,8 @@ import jakarta.servlet.http.HttpServletResponse;
  * Account administration.
  *
  * <p>Only the administrator role may open this page. Password hashes are never
- * sent to the view. The page supports three actions: invite an email address,
- * revoke a pending invitation, and create an account with a password directly.</p>
+ * sent to the view. The page supports invitations, account creation, role
+ * assignment, and account activation changes.</p>
  */
 @WebServlet("/app/security")
 public class SecurityServlet extends HttpServlet
@@ -59,7 +68,7 @@ public class SecurityServlet extends HttpServlet
     @Inject
     private StudentGroupService studentGroupService;
 
-    @Inject 
+    @Inject
     private PeopleService peopleService;
 
     @Inject
@@ -73,6 +82,9 @@ public class SecurityServlet extends HttpServlet
 
     @Inject
     private AuthorizationService authorizationService;
+
+    @Inject
+    private HierarchyService hierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -102,7 +114,14 @@ public class SecurityServlet extends HttpServlet
             case "invite" -> invite(request, response);
             case "revoke" -> revoke(request, response);
             case "delete" -> delete(request, response);
+            case "assignRoles" -> assignRoles(request, response);
+            case "assignScope" -> assignScope(request, response);
+            case "deactivate" -> setActive(request, response, false);
+            case "reactivate" -> setActive(request, response, true);
             case "propagande" -> propagande(request,response);
+            case "activateAccount" -> setAccountActive(request, response, true);
+            case "deactivateAccount" -> setAccountActive(request, response, false);
+            case "deleteAccount" -> deleteAccount(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     Messages.get("security.unknownAction"));
         }
@@ -166,7 +185,7 @@ public class SecurityServlet extends HttpServlet
             {
                 AccountInvitation invitation = invitationService.invite(
                         person.email(),
-                        RoleCatalog.STUDENT,
+                        selectedRoleCode(request, RoleCatalog.STUDENT),
                         Web.currentUser(request).getUsername());
 
                 invitationCount++;
@@ -220,9 +239,14 @@ public class SecurityServlet extends HttpServlet
     private void invite(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "email", "role");
+        Map<String, String> form = Web.form(request, "email", "role", "scopeUnitId");
         Map<String, String> errors = Web.errors();
         String email = form.get("email").trim();
+        String scope = form.get("scopeUnitId").trim();
+        if (!scope.isEmpty() && unitName(scope) == null)
+        {
+            errors.put("invite-scope", Messages.get("security.scopeUnknown"));
+        }
 
         if (email.isEmpty())
         {
@@ -251,8 +275,8 @@ public class SecurityServlet extends HttpServlet
         try
         {
             AccountInvitation invitation = invitationService.invite(
-                    form.get("email"), form.get("role"),
-                    Web.currentUser(request).getUsername());
+                    form.get("email"), selectedRoleCode(request, form.get("role")),
+                    Web.currentUser(request).getUsername(), scope);
             String link = joinUrl(request, invitation.token());
 
             EmailMessage message = new EmailMessage(
@@ -270,6 +294,11 @@ public class SecurityServlet extends HttpServlet
                 Web.flash(request, "warning", Messages.get("security.mailFailed"));
             }
             Web.redirect(request, response, LIST_PATH + "?invite=" + invitation.id());
+        }
+        catch (ScopedAccountManagementException exception)
+        {
+            errors.put("invite-scope", Messages.get("security.scopeNotForManagers"));
+            renderError(request, response, form, errors, Web.form(), Map.of());
         }
         catch (IllegalArgumentException exception)
         {
@@ -317,7 +346,7 @@ public class SecurityServlet extends HttpServlet
         try
         {
             userManagementService.create(form.get("username"), password,
-                    form.get("displayName"), Set.of(role));
+                    form.get("displayName"), selectedRoleCodes(request, role));
             Web.flash(request, "success",
                     Messages.get("security.accountCreated", form.get("username")));
             Web.redirect(request, response, LIST_PATH);
@@ -368,15 +397,23 @@ public class SecurityServlet extends HttpServlet
             throws ServletException, IOException
     {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        String currentId = Web.currentUser(request).getId();
         List<AccountRow> accounts = userManagementService.findAll().stream()
                 .map(account -> new AccountRow(
+                        account.id(),
                         account.username(),
                         account.displayName(),
                         account.roles().stream()
                                 .sorted(Comparator.comparing(Role::code))
                                 .map(role -> roleLabel(role.code()))
                                 .collect(Collectors.joining(", ")),
-                        account.active()))
+                        Badge.active(account.active()),
+                        account.active(),
+                        account.id().equals(currentId),
+                        roleChoices(account),
+                        account.scoped() ? scopeLabel(account.scopeUnitId()) : "",
+                        !UserAccount.grantsAccountManagement(account.roles()),
+                        unitOptions(account.scopeUnitId())))
                 .toList();
 
         List<InvitationRow> invitations = invitationService.findAll().stream()
@@ -390,10 +427,210 @@ public class SecurityServlet extends HttpServlet
                 .orElse(null);
 
         SecurityView view = new SecurityView(accounts, invitations, inviteForm, inviteErrors,
-                accountForm, accountErrors, newInvite, studentGroupService.listAll() );
+                accountForm, accountErrors, newInvite, studentGroupService.listAll())
+                .withInviteScopes(unitOptions(inviteForm.getOrDefault("scopeUnitId", "")));
 
         response.setHeader("Cache-Control", "no-store");
         Views.render(request, response, view);
+    }
+
+    /**
+     * @brief Replaces the roles of an account with the checked ones.
+     *
+     * <p>An administrator cannot take the administrator role from their own account, and the
+     * service refuses to take it from the last active administrator.</p>
+     */
+    private void assignRoles(HttpServletRequest request, HttpServletResponse response)
+            throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        String[] checked = request.getParameterValues("role");
+        Set<String> codes = checked == null ? Set.of() : Set.of(checked);
+        UserAccount account = userManagementService.findById(id).orElse(null);
+
+        if (account == null)
+        {
+            Web.flash(request, "error", Messages.get("security.accountNotFound"));
+        }
+        else if (codes.isEmpty())
+        {
+            Web.flash(request, "error", Messages.get("security.chooseOneRole"));
+        }
+        else if (isSelf(request, account) && !codes.contains(RoleCatalog.ADMIN))
+        {
+            Web.flash(request, "error", Messages.get("security.cannotDropOwnAdmin"));
+        }
+        else
+        {
+            try
+            {
+                userManagementService.assignRoles(id, codes);
+                Web.flash(request, "success",
+                        Messages.get("security.rolesChanged", account.username()));
+            }
+            catch (LastAdministratorException exception)
+            {
+                Web.flash(request, "error", Messages.get("security.lastAdministrator"));
+            }
+            catch (IllegalArgumentException exception)
+            {
+                Web.flash(request, "error", Messages.get("security.chooseOneRole"));
+            }
+        }
+        Web.redirect(request, response, LIST_PATH);
+    }
+
+    /**
+     * @brief Deactivates or reactivates an account. A deactivated account cannot sign in;
+     *        its history stays.
+     */
+    private void setActive(HttpServletRequest request, HttpServletResponse response,
+                           boolean active) throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        UserAccount account = userManagementService.findById(id).orElse(null);
+
+        if (account == null)
+        {
+            Web.flash(request, "error", Messages.get("security.accountNotFound"));
+        }
+        else if (!active && isSelf(request, account))
+        {
+            Web.flash(request, "error", Messages.get("security.cannotDeactivateSelf"));
+        }
+        else
+        {
+            try
+            {
+                userManagementService.setActive(id, active);
+                Web.flash(request, "success", Messages.get(active
+                        ? "security.accountReactivated" : "security.accountDeactivated",
+                        account.username()));
+            }
+            catch (LastAdministratorException exception)
+            {
+                Web.flash(request, "error", Messages.get("security.lastAdministrator"));
+            }
+        }
+        Web.redirect(request, response, LIST_PATH);
+    }
+
+    /**
+     * @brief Limits an account to one unit of the institution, or lifts the limit (PPL-4).
+     *
+     * <p>An empty choice means the whole institution. The unit must exist in the current
+     * configuration. Accounts that manage accounts cannot be limited.</p>
+     */
+    private void assignScope(HttpServletRequest request, HttpServletResponse response)
+            throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        String scope = Web.param(request, "scopeUnitId").trim();
+        UserAccount account = userManagementService.findById(id).orElse(null);
+
+        if (account == null)
+        {
+            Web.flash(request, "error", Messages.get("security.accountNotFound"));
+        }
+        else if (!scope.isEmpty() && unitName(scope) == null)
+        {
+            Web.flash(request, "error", Messages.get("security.scopeUnknown"));
+        }
+        else
+        {
+            try
+            {
+                userManagementService.assignScope(id, scope);
+                Web.flash(request, "success", scope.isEmpty()
+                        ? Messages.get("security.scopeCleared", account.username())
+                        : Messages.get("security.scopeChanged", account.username(),
+                        scopeLabel(scope)));
+            }
+            catch (ScopedAccountManagementException exception)
+            {
+                Web.flash(request, "error", Messages.get("security.scopeNotForManagers"));
+            }
+        }
+        Web.redirect(request, response, LIST_PATH);
+    }
+
+    /**
+     * @param selected unit identifier to select, or empty for the whole institution
+     * @return the whole institution, then every unit in tree order, labelled with its path
+     */
+    private List<Option> unitOptions(String selected)
+    {
+        String current = selected == null ? "" : selected;
+        List<Option> options = new ArrayList<>();
+        options.add(Option.of("", Messages.get("security.scopeWhole"), current.isEmpty()));
+        try
+        {
+            for (OrganizationalUnit root : hierarchyService.getRoots())
+            {
+                for (OrganizationalUnit unit : hierarchyService.getSubtree(root.id()))
+                {
+                    options.add(Option.of(unit.id(), scopeLabel(unit.id()),
+                            unit.id().equals(current)));
+                }
+            }
+        }
+        catch (RuntimeException exception)
+        {
+            // No institution configured yet: only the whole institution can be chosen.
+            return List.of(options.get(0));
+        }
+        return options;
+    }
+
+    /**
+     * @return the unit path such as "Université › Faculté des sciences", or the identifier
+     *         when the configuration no longer has the unit
+     */
+    private String scopeLabel(String unitId)
+    {
+        String name = unitName(unitId);
+        if (name == null)
+        {
+            return unitId;
+        }
+        try
+        {
+            return hierarchyService.getPath(unitId).stream().map(OrganizationalUnit::name)
+                    .collect(Collectors.joining(" › "));
+        }
+        catch (RuntimeException exception)
+        {
+            return name;
+        }
+    }
+
+    /**
+     * @return the unit name, or null when the unit does not exist
+     */
+    private String unitName(String unitId)
+    {
+        try
+        {
+            return hierarchyService.getById(unitId).map(OrganizationalUnit::name).orElse(null);
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
+        }
+    }
+
+    private static boolean isSelf(HttpServletRequest request, UserAccount account)
+    {
+        return account.id().equals(Web.currentUser(request).getId());
+    }
+
+    private static List<Option> roleChoices(UserAccount account)
+    {
+        Set<String> held = account.roles().stream().map(Role::code)
+                .collect(Collectors.toSet());
+        return RoleCatalog.assignableCodes().stream()
+                .map(code -> Option.of(code, roleLabel(code), held.contains(code)))
+                .toList();
     }
 
     public void delete(HttpServletRequest request,HttpServletResponse response) throws IOException{
@@ -411,13 +648,16 @@ public class SecurityServlet extends HttpServlet
         render(request, response, inviteForm, inviteErrors, accountForm, accountErrors);
     }
 
-    private static InvitationRow toRow(HttpServletRequest request,
-                                       AccountInvitation invitation, OffsetDateTime now)
+    private InvitationRow toRow(HttpServletRequest request,
+                                AccountInvitation invitation, OffsetDateTime now)
     {
+        String role = roleLabel(invitation.roleCode());
         return new InvitationRow(
                 invitation.id(),
                 invitation.email(),
-                roleLabel(invitation.roleCode()),
+                invitation.scopeUnitId() == null ? role
+                        : Messages.get("security.roleInUnit", role,
+                        scopeLabel(invitation.scopeUnitId())),
                 invitation.invitedBy(),
                 Web.moment(invitation.createdAt()),
                 Web.moment(invitation.expiresAt()),
@@ -427,13 +667,7 @@ public class SecurityServlet extends HttpServlet
 
     private static String roleLabel(String roleCode)
     {
-        return switch (roleCode)
-        {
-            case RoleCatalog.ADMIN -> Messages.get("role.admin");
-            case RoleCatalog.PROFESSOR -> Messages.get("role.professor");
-            case RoleCatalog.STUDENT -> Messages.get("role.student");
-            default -> RoleCatalog.byCode(roleCode).map(Role::name).orElse(roleCode);
-        };
+        return RoleLabels.of(roleCode);
     }
 
     private static String joinUrl(HttpServletRequest request, String token)
@@ -447,5 +681,87 @@ public class SecurityServlet extends HttpServlet
 
         return scheme + "://" + authority + request.getContextPath()
                 + "/join?token=" + token;
+    }
+
+    private static Set<String> selectedRoleCodes(HttpServletRequest request, String baseRole)
+    {
+        Set<String> roleCodes = new LinkedHashSet<>();
+        if (baseRole != null && !baseRole.isBlank())
+        {
+            roleCodes.add(baseRole.trim().toUpperCase(java.util.Locale.ROOT));
+        }
+
+        if ("custom".equals(Web.param(request, "permissionMode")))
+        {
+            String[] permissions = request.getParameterValues("permission");
+            if (permissions != null)
+            {
+                for (String permission : permissions)
+                {
+                    if (permission != null && !permission.isBlank())
+                    {
+                        RoleCatalog.byCode(permission).ifPresent(role -> roleCodes.add(role.code()));
+                    }
+                }
+            }
+        }
+
+        return roleCodes;
+    }
+
+    private static String selectedRoleCode(HttpServletRequest request, String baseRole)
+    {
+        return String.join(",", selectedRoleCodes(request, baseRole));
+    }
+
+    private void setAccountActive(HttpServletRequest request,
+                                  HttpServletResponse response,
+                                  boolean active)
+            throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        if (id.isBlank())
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The account identifier is missing.");
+            return;
+        }
+
+        try
+        {
+            userManagementService.setActive(id, active);
+            Web.flash(request, "success", active
+                    ? Messages.get("security.accountActivated")
+                    : Messages.get("security.accountDeactivated"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            Web.flash(request, "warning", Messages.get("security.accountUpdateFailed"));
+        }
+        Web.redirect(request, response, LIST_PATH);
+    }
+
+    private void deleteAccount(HttpServletRequest request,
+                               HttpServletResponse response)
+            throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        if (id.isBlank())
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The account identifier is missing.");
+            return;
+        }
+
+        try
+        {
+            userManagementService.delete(id);
+            Web.flash(request, "success", Messages.get("security.accountDeleted"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            Web.flash(request, "warning", Messages.get("security.accountDeleteFailed"));
+        }
+        Web.redirect(request, response, LIST_PATH);
     }
 }

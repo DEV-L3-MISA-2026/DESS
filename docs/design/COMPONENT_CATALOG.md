@@ -145,7 +145,7 @@ when the larger list makes it necessary and the interaction remains
 accessible.
 
 ### Search select
-A combobox that loads its options from the server as the user types (`GET /api/search/<scope>?q=...&limit=...`), implemented once in `WEB-INF/views/components/search-select.jspf` with page-scoped vanilla JavaScript. The page never preloads the catalogue: an empty query returns no row, results are capped, and choosing a row writes a hidden input that the form posts, so server-side validation is unchanged. States: typing hint, searching, no match, failure, and clear. Keyboard: arrows move, Enter chooses, Escape closes. Always pair the icon-free listbox with a visible label; never use the typed text as the only value.
+A combobox that loads its options from the server as the user types (`GET /api/search/<scope>?q=...&limit=...`), implemented once in `WEB-INF/views/components/search-select.jspf` with page-scoped vanilla JavaScript. The page never preloads the catalogue: an empty query returns no row, results are capped, and choosing a row writes a hidden input that the form posts, so server-side validation is unchanged. States: typing hint, searching, no match, failure, and clear. Keyboard: arrows move, Enter chooses, Escape closes. Always pair the icon-free listbox with a visible label; never use the typed text as the only value. In a form row, set the optional `searchClass` to `grow` so the field takes the free width like a growing native field. The component wires itself again on the `dess:content` event, so it keeps working after a soft form swaps the page.
 
 ### Date picker
 Date first, times second. At step 3 of the exam scheduling wizard, after

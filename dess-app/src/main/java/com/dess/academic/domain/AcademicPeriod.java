@@ -16,9 +16,11 @@ import java.util.regex.Pattern;
  * @param type period type
  * @param periodCount number of periods in the year
  * @param label optional custom label, used by custom and untyped periods
+ * @param owningUnitId identifier of the institution unit the period belongs to,
+ *                     or {@code null} for a legacy period
  */
 public record AcademicPeriod(Long id, String academicYear, int term, PeriodType type,
-                             int periodCount, String label)
+                             int periodCount, String label, String owningUnitId)
 {
     private static final Pattern YEAR_PATTERN = Pattern.compile("[0-9]{4}-[0-9]{4}");
     private static final int MAX_LABEL_LENGTH = 100;
@@ -67,6 +69,28 @@ public record AcademicPeriod(Long id, String academicYear, int term, PeriodType 
             throw new IllegalArgumentException("Le nom de la période ne doit pas dépasser "
                     + MAX_LABEL_LENGTH + " caractères");
         }
+
+        owningUnitId = owningUnitId == null ? null : owningUnitId.trim();
+        if (owningUnitId != null && owningUnitId.isEmpty())
+        {
+            owningUnitId = null;
+        }
+    }
+
+    /**
+     * Builds a period without an owning institution unit, for legacy rows.
+     *
+     * @param id period identifier, or {@code null}
+     * @param academicYear academic year label
+     * @param term period number
+     * @param type period type
+     * @param periodCount number of periods in the year
+     * @param label optional custom label
+     */
+    public AcademicPeriod(Long id, String academicYear, int term, PeriodType type,
+                          int periodCount, String label)
+    {
+        this(id, academicYear, term, type, periodCount, label, null);
     }
 
     /**

@@ -1,5 +1,6 @@
 package com.dess.platform.web.view;
 
+import com.dess.assessment.application.ResultSheetReport;
 import com.dess.shared.i18n.Messages;
 
 import java.util.List;
@@ -17,6 +18,8 @@ public final class ResultEntryView implements PageView
     private final EmptyState rowsEmpty;
     private final int savedCount;
     private final int errorCount;
+    private ResultSheetReport sheetReport;
+    private String sheetError = "";
 
     /**
      * @param sessionId session id
@@ -97,6 +100,104 @@ public final class ResultEntryView implements PageView
     public int getErrorCount()
     {
         return errorCount;
+    }
+
+    /**
+     * @brief Adds the report of an imported sheet, or an error about the upload itself.
+     * @param report sheet report, or null
+     * @param error  upload error, or null
+     * @return this view
+     */
+    public ResultEntryView withSheet(ResultSheetReport report, String error)
+    {
+        this.sheetReport = report;
+        this.sheetError = error == null ? "" : error;
+        return this;
+    }
+
+    public boolean isHasSheetReport()
+    {
+        return sheetReport != null;
+    }
+
+    public String getSheetError()
+    {
+        return sheetError;
+    }
+
+    public List<ResultSheetRow> getSheetRows()
+    {
+        if (sheetReport == null)
+        {
+            return List.of();
+        }
+        return sheetReport.lines().stream()
+                .map(line -> new ResultSheetRow(line, sheetReport.imported(),
+                        line.studentPersonId() != null
+                                && sheetReport.saved().contains(line.studentPersonId())))
+                .toList();
+    }
+
+    public List<String> getSheetFileProblems()
+    {
+        return sheetReport == null ? List.of() : sheetReport.fileProblems();
+    }
+
+    public boolean isSheetValid()
+    {
+        return sheetReport != null && sheetReport.valid();
+    }
+
+    public boolean isSheetImported()
+    {
+        return sheetReport != null && sheetReport.imported();
+    }
+
+    /**
+     * @return counts of the sheet, or what the import saved
+     */
+    public String getSheetSummary()
+    {
+        if (sheetReport == null || sheetReport.lines().isEmpty())
+        {
+            return "";
+        }
+        if (sheetReport.imported())
+        {
+            return Messages.get("resultSheet.saved", sheetReport.saved().size(),
+                    sheetReport.unchanged().size());
+        }
+        return Messages.get("resultSheet.summary", sheetReport.readyCount(),
+                sheetReport.refusedCount());
+    }
+
+    /**
+     * @return what to do next, candidates left out of the sheet and unread columns
+     */
+    public List<String> getSheetNotes()
+    {
+        if (sheetReport == null)
+        {
+            return List.of();
+        }
+        List<String> notes = new java.util.ArrayList<>();
+        if (!sheetReport.imported() && !sheetReport.lines().isEmpty()
+                && sheetReport.fileProblems().isEmpty())
+        {
+            notes.add(Messages.get(sheetReport.valid() ? "resultSheet.summaryReady"
+                    : "resultSheet.summaryRefused"));
+        }
+        if (sheetReport.missingCount() > 0)
+        {
+            notes.add(Messages.count(sheetReport.missingCount(), "resultSheet.missing.one",
+                    "resultSheet.missing.many"));
+        }
+        if (!sheetReport.unusedColumns().isEmpty())
+        {
+            notes.add(Messages.get("resultSheet.unused",
+                    String.join(", ", sheetReport.unusedColumns())));
+        }
+        return notes;
     }
 
     /**

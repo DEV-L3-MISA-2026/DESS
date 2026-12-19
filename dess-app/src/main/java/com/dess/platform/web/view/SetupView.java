@@ -121,12 +121,19 @@ public final class SetupView implements PageView
                      String selectedType, String addParent, List<Option> templates, Map<String, String> form,
                      Map<String, String> errors, List<String> problems)
     {
-        this.chrome = PageChrome.builder(Messages.get(editing ? "setup.title.edit" : "setup.title.create"),
-                                         Messages.get("setup.context"), "institution",
-                                         "/WEB-INF/views/institution/setup.jsp")
-                                .breadcrumb(Messages.get("institution.page.title"), "/app/institution")
-                                .writable(true)
-                                .build();
+        // SH-3: the first setup comes before anything else can be used, so it shows no
+        // sidebar and no link back to an institution page that does not exist yet.
+        PageChrome.Builder builder = PageChrome.builder(
+                        Messages.get(editing ? "setup.title.edit" : "setup.title.create"),
+                        Messages.get("setup.context"), "institution",
+                        "/WEB-INF/views/institution/setup.jsp")
+                .writable(true)
+                .standalone(!editing);
+        if (editing)
+        {
+            builder.breadcrumb(Messages.get("institution.page.title"), "/app/institution");
+        }
+        this.chrome = builder.build();
         this.step = step;
         this.editing = editing;
         this.code = code;
@@ -162,11 +169,11 @@ public final class SetupView implements PageView
             List<String> parents = pairs.stream().filter(pair -> pair.child().equals(type.code()))
                                         .map(AllowedParentChildPair::parent).toList();
             String encoded = encode(type.code());
-            // The code identifies the type in the XML file; each line shows an attribute and its key.
-            String sub = type.code();
+            // INST-3 and R1: codes and attribute keys are generated and stay on the server.
+            // Each line shows an attribute by its name only.
+            String sub = "";
             List<String> lines = type.attributes().stream()
-                                     .map(attribute -> attribute.label() + " · " + attribute.key()
-                                                       + (attribute.required() ? " *" : ""))
+                                     .map(attribute -> attribute.label() + (attribute.required() ? " *" : ""))
                                      .toList();
             items.add(new Graph.Item(type.code(), parents.isEmpty() ? null : parents.get(0),
                                      parents.size() > 1 ? parents.subList(1, parents.size()) : List.of(),

@@ -1,0 +1,66 @@
+package com.dess.platform.web.view;
+
+import org.junit.jupiter.api.Test;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * @brief Keeps the parts of the sidebar that the compact rail needs.
+ *
+ * <p>A merge once dropped the rail toggle, the label wrappers and the tooltips while
+ * the CSS and the script still expected them. On wide screens the sidebar could then
+ * no longer be collapsed, and a rail restored from a previous visit could not be
+ * expanded again.</p>
+ */
+class SidebarMarkupTest
+{
+    private static final Path SIDEBAR =
+            Path.of("src/main/webapp/WEB-INF/views/components/sidebar.jsp");
+
+    @Test
+    void theSidebarHasTheRailToggleWithItsAccessibleState() throws IOException
+    {
+        String sidebar = Files.readString(SIDEBAR);
+        Matcher toggle = Pattern.compile("<button[^>]*class=\"dess-sidebar-toggle\"[^>]*>",
+                Pattern.DOTALL).matcher(sidebar);
+
+        assertTrue(toggle.find(), "the rail toggle is missing from the sidebar");
+        String tag = toggle.group();
+        assertTrue(tag.contains("data-nav-toggle"), tag);
+        assertTrue(tag.contains("aria-controls=\"dess-sidebar\""), tag);
+        assertTrue(tag.contains("aria-expanded="), tag);
+        assertTrue(tag.contains("aria-label="), tag);
+    }
+
+    @Test
+    void everyNavigationLinkKeepsATooltipAndAHiddenLabel() throws IOException
+    {
+        String sidebar = Files.readString(SIDEBAR);
+        Matcher link = Pattern.compile("<a class=\"dess-nav-link\".*?</a>", Pattern.DOTALL)
+                .matcher(sidebar);
+        int links = 0;
+
+        while (link.find())
+        {
+            links++;
+            String markup = link.group();
+            assertTrue(markup.contains("data-tooltip="), "no tooltip: " + markup);
+            assertTrue(markup.contains("class=\"dess-nav-label\""), "no label wrapper: " + markup);
+        }
+
+        assertTrue(links > 0, "no navigation link found");
+        assertEquals(links, count(sidebar, "class=\"dess-nav-label\""));
+    }
+
+    private static int count(String text, String part)
+    {
+        return text.split(Pattern.quote(part), -1).length - 1;
+    }
+}

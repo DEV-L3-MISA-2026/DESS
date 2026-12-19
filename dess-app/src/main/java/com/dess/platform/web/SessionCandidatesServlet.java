@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -25,11 +26,12 @@ import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 /**
  * @brief Eligible students of one exam session.
  *
- * <p>Read-only: linking happens from the management page. Reading is open to
+ * <p>Read-only here: linking happens from the session detail page. Reading is open to
  * every signed-in user with the assessment read permission.</p>
  */
 @WebServlet("/app/exam-sessions/candidates")
@@ -64,13 +66,6 @@ public class SessionCandidatesServlet extends HttpServlet
         }
 
         Web.exposeFlash(request);
-        String sessionId = Web.param(request, "sessionId");
-        if (!sessionId.isBlank())
-        {
-            Web.redirect(request, response,
-                    "/app/exam-sessions/detail?sessionId=" + sessionId + "#candidates");
-            return;
-        }
         showPage(request, response);
     }
 
@@ -88,7 +83,8 @@ public class SessionCandidatesServlet extends HttpServlet
 
         if (session == null)
         {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND, com.dess.shared.i18n.Messages.get("results.entry.unknownSession"));
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    Messages.get("results.entry.unknownSession"));
             return;
         }
 
@@ -96,19 +92,22 @@ public class SessionCandidatesServlet extends HttpServlet
                 AssessmentPresentation.labels(assessmentService.list());
         String roomLabel = roomService.findById(session.roomId())
                 .map(room -> room.code() + " - " + room.name())
-                .orElse(com.dess.shared.i18n.Messages.get("examSessions.unknownRoom"));
-        String sessionLabel = AssessmentPresentation.label(session.assessmentId(),
-                assessmentLabels) + " - " + roomLabel + " - "
-                + Web.moment(session.startsAt()) + " - "
-                + Web.moment(session.endsAt());
+                .orElse(Messages.get("seating.unknownRoom"));
+        String sessionLabel = Messages.get("results.entry.sessionLabel",
+                AssessmentPresentation.label(session.assessmentId(), assessmentLabels),
+                roomLabel, Web.moment(session.startsAt()), Web.moment(session.endsAt()));
 
-        List<Long> studentIds = peopleService.listStudents().stream()
-                .map(StudentProfile::personId)
-                .toList();
+        // The registration number tells two students with the same name apart; the internal
+        // person number is never shown.
+        Map<Long, String> registrations = peopleService.listStudents().stream()
+                .collect(Collectors.toMap(StudentProfile::personId,
+                        StudentProfile::registrationNumber, (first, second) -> first));
+        List<Long> studentIds = List.copyOf(registrations.keySet());
         List<Long> eligible =
                 eligibilityService.eligibleStudents(session.assessmentId(), studentIds);
         List<Option> candidates = eligible.stream()
-                .map(personId -> Option.of(String.valueOf(personId), candidateLabel(personId),
+                .map(personId -> Option.of(String.valueOf(personId),
+                        candidateLabel(personId, registrations.get(personId)),
                         session.candidatePersonIds().contains(personId)))
                 .toList();
 
@@ -120,12 +119,13 @@ public class SessionCandidatesServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
-    private String candidateLabel(long personId)
+    private String candidateLabel(long personId, String registrationNumber)
     {
+        String suffix = registrationNumber == null ? "" : " (" + registrationNumber + ")";
         return peopleService.findById(personId)
-                .map(person -> (person.firstName() + " " + person.lastName()).trim())
-                .filter(name -> !name.isBlank())
-                .orElse(com.dess.shared.i18n.Messages.get("seating.candidate", personId));
+                .map(person -> person.firstName() + " " + person.lastName() + suffix)
+                .orElse(Messages.get("seating.candidate", registrationNumber == null
+                        ? "" : registrationNumber).trim());
     }
 
     private UUID parseSessionId(HttpServletRequest request, HttpServletResponse response)

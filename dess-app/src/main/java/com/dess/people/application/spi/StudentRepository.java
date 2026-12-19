@@ -14,6 +14,9 @@ public interface StudentRepository {
 
     void deactivate(long id);
 
+    /** Makes an inactive student active again; an active student stays active. */
+    void reactivate(long id);
+
     List<StudentProfile> findAll();
 
     List<StudentProfile> findAllIncludingInactive();

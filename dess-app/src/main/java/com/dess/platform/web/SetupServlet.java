@@ -226,6 +226,8 @@ public class SetupServlet extends HttpServlet
 
         if (!TEMPLATES.containsKey(template))
         {
+            // INST-1: an unknown template used to be ignored without a word.
+            Web.flash(request, "error", Messages.get("setup.templateUnknown"));
             return;
         }
 
@@ -233,7 +235,8 @@ public class SetupServlet extends HttpServlet
         {
             if (stream != null)
             {
-                draft.useTemplate(institutionService.readXml(stream.readAllBytes(), template + ".xml"));
+                draft.useTemplate(template,
+                        institutionService.readXml(stream.readAllBytes(), template + ".xml"));
             }
         }
         catch (IOException | InstitutionException error)
@@ -262,7 +265,8 @@ public class SetupServlet extends HttpServlet
     {
         SetupDraft draft = draft(request);
         List<Option> templates = TEMPLATES.entrySet().stream()
-                                          .map(entry -> Option.of(entry.getKey(), Messages.get(entry.getValue())))
+                                          .map(entry -> Option.of(entry.getKey(), Messages.get(entry.getValue()),
+                                                                  entry.getKey().equals(draft.getTemplate())))
                                           .toList();
 
         Web.exposeFlash(request);

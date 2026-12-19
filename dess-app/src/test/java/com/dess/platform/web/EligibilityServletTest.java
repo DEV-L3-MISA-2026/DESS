@@ -101,7 +101,7 @@ class EligibilityServletTest
                 "returnCourse", course.id().toString()));
 
         assertEquals("Final exam", view.getAssessmentTitle());
-        assertEquals("CS101 - Algorithms", view.getCourse());
+        assertEquals("Algorithms", view.getCourse());
         assertEquals("Exam", view.getType());
         assertEquals("20.00", view.getMaximumScore());
         assertEquals("90 min", view.getDuration());
@@ -120,7 +120,7 @@ class EligibilityServletTest
                 view.getIneligibleStudents().get(0).getStatus().getLabel());
         assertEquals("student has no active program enrollment",
                 view.getIneligibleStudents().get(0).getReason());
-        assertEquals(List.of("CS100 - Introduction (minimum grade 10.00)"),
+        assertEquals(List.of("Introduction (minimum grade 10.00)"),
                 view.getPrerequisites());
         assertEquals("/app/assessments?type=EXAM&course=" + course.id(),
                 view.getChrome().headerActionHref());
@@ -157,10 +157,10 @@ class EligibilityServletTest
         EligibilityView view = getView(teacher(),
                 Map.of("assessment", assessment.id().toString()));
 
-        assertEquals("L3-A - Licence 3 A", view.getStudentGroup());
-        assertEquals("In class group",
+        assertEquals("Licence 3 A", view.getStudentGroup());
+        assertEquals("In the class group",
                 view.getEligibleStudents().get(0).getClassGroup());
-        assertEquals("Not in class group",
+        assertEquals("Not in the class group",
                 view.getEligibleStudents().get(1).getClassGroup());
     }
 
@@ -399,6 +399,12 @@ class EligibilityServletTest
 
         @Override
         public Assessment create(CreateAssessmentCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
+        public Assessment createRetake(com.dess.assessment.application.CreateRetakeCommand command)
         {
             throw new UnsupportedOperationException("not used by this test");
         }

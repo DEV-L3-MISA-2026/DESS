@@ -15,8 +15,11 @@ import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.institution.application.HierarchyService;
+import com.dess.institution.application.UnitTypeService;
 import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.institution.exception.NotInitializedException;
+import com.dess.academic.exception.TeachingSessionConflictException;
+import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.AvailabilityNavigation;
 import com.dess.platform.web.view.BookingRow;
 import com.dess.platform.web.view.OfferingRow;
@@ -30,6 +33,7 @@ import com.dess.platform.web.view.TreeHtml;
 import com.dess.platform.web.view.TreeNode;
 import com.dess.platform.web.view.UpcomingBooking;
 import com.dess.platform.web.view.Views;
+import com.dess.scheduling.application.BookingConflict;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
@@ -110,6 +114,16 @@ public class SchedulingServlet extends HttpServlet {
 
     @Inject
     private ExamSessionService examSessionService;
+
+    /** Fields of the plan form, sent back after a refused plan. */
+    private static final List<String> PLAN_FIELDS =
+            List.of("offeringId", "roomId", "date", "startsAt", "endsAt");
+
+    @Inject
+    private UnitTypeService unitTypeService;
+
+    @Inject
+    private PeopleService peopleService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -207,9 +221,10 @@ public class SchedulingServlet extends HttpServlet {
             try {
                 Room room = roomService.activate(
                         UUID.fromString(Web.param(request, "roomId")));
-                Web.flash(request, "success", Messages.get("scheduling.roomReactivated", room.code()));
+                Web.flash(request, "success",
+                        Messages.get("scheduling.roomReactivated", room.code()));
             } catch (IllegalArgumentException exception) {
-                Web.flash(request, "error", exception.getMessage());
+                Web.flash(request, "error", ErrorMessages.of(exception));
             }
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
             return;
@@ -260,12 +275,18 @@ public class SchedulingServlet extends HttpServlet {
                 teachingSessionService.create(new CreateTeachingSessionCommand(
                         offeringId, roomId, startsAt, endsAt,
                         Web.currentUser(request).getUsername()));
-                Web.flash(request, "success", "Session was planned.");
+                Web.flash(request, "success", Messages.get("scheduling.sessionPlanned"));
                 Web.redirect(request, response, LIST_PATH + "?section=availability");
             } catch (RuntimeException exception) {
-                Web.flash(request, "error",
-                        "Cannot plan this session: " + exception.getMessage());
-                Web.redirect(request, response, LIST_PATH + "?section=plan");
+                Web.flash(request, "error", Messages.get("scheduling.cannotPlan",
+                        refusalReason(exception)));
+                // Send the entered values back so the form shows them again.
+                StringBuilder back = new StringBuilder(LIST_PATH + "?section=plan");
+                for (String field : PLAN_FIELDS) {
+                    back.append('&').append(field).append('=').append(URLEncoder.encode(
+                            Web.param(request, field), StandardCharsets.UTF_8));
+                }
+                Web.redirect(request, response, back.toString());
             }
             return;
         }
@@ -295,10 +316,10 @@ public class SchedulingServlet extends HttpServlet {
                 } else {
                     throw new IllegalArgumentException("This occupation cannot be moved.");
                 }
-                Web.flash(request, "success", "Occupation was moved.");
+                Web.flash(request, "success", Messages.get("scheduling.occupationMoved"));
             } catch (RuntimeException exception) {
-                Web.flash(request, "error",
-                        "Cannot move this occupation: " + exception.getMessage());
+                Web.flash(request, "error", Messages.get("scheduling.cannotMove",
+                        refusalReason(exception)));
             }
             String returnRoom = Web.param(request, "returnRoom");
             Web.redirect(request, response, LIST_PATH + "?section=availability"
@@ -417,7 +438,7 @@ public class SchedulingServlet extends HttpServlet {
                         if ("STUDENT_GROUP".equals(slot.resourceType()))
                         {
                             groupLabel = studentGroupRepository.findById(slot.resourceId())
-                                    .map(group -> group.code() + " - " + group.name())
+                                    .map(StudentGroup::name)
                                     .orElse(null);
                         }
                     }
@@ -482,7 +503,7 @@ public class SchedulingServlet extends HttpServlet {
                     UUID groupUuid = UUID.fromString(groupId);
                     selectedGroupIds.add(groupUuid);
                     selectedGroup = studentGroupRepository.findById(groupUuid)
-                            .map(group -> group.code() + " - " + group.name())
+                            .map(StudentGroup::name)
                             .orElse(Messages.get("scheduling.unknownClass"));
                 } else if (unitId != null && !unitId.isBlank()) {
                     collectGroupIds(unitId, groupsByUnit, selectedGroupIds);
@@ -498,7 +519,7 @@ public class SchedulingServlet extends HttpServlet {
 
             if (!selectedGroup.isBlank()) {
                 LocalDate monday = Web.today().with(DayOfWeek.MONDAY);
-                DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Messages.current());
+                DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE d MMMM", Messages.current());
 
                 Map<LocalDate, List<TimetableBlock>> byDay = new HashMap<>();
                 Map<UUID, CourseOffering> offerings = new HashMap<>();
@@ -545,7 +566,7 @@ public class SchedulingServlet extends HttpServlet {
                 }
             }
             LocalDate monday = selectedDay.with(DayOfWeek.MONDAY);
-            DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Messages.current());
+            DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE d MMMM", Messages.current());
             DateTimeFormatter timeFormat = DateTimeFormatter.ofPattern("HH:mm");
 
             OffsetDateTime rangeStart = null;
@@ -622,7 +643,7 @@ public class SchedulingServlet extends HttpServlet {
                     }
                     if ("STUDENT_GROUP".equals(slot.resourceType())) {
                         occupant = studentGroupRepository.findById(slot.resourceId())
-                                .map(group -> group.code() + " - " + group.name())
+                                .map(StudentGroup::name)
                                 .orElse(null);
                     }
                 }
@@ -679,8 +700,7 @@ public class SchedulingServlet extends HttpServlet {
                         selection.add(buildNode(child, byUnit));
                     }
                     for (StudentGroup group : byUnit.getOrDefault(selectId, List.of())) {
-                        selection.add(new TreeNode(group.code() + " - " + group.name(),
-                                "Class", "group=" + group.id(), true, List.of()));
+                        selection.add(classNode(group));
                     }
                 }
             } catch (NotInitializedException exception) {
@@ -693,16 +713,11 @@ public class SchedulingServlet extends HttpServlet {
 
         List<OfferingRow> offerings = new ArrayList<>();
         if ("plan".equals(section)) {
+            Map<Long, String> periodLabels = CatalogLabels.periodLabels(periodService.listAll());
             for (var period : periodService.listAll()) {
                 for (var offering : courseOfferingService.findByPeriod(period.id())) {
-                    String courseCode = courseService.get(offering.courseId()).code();
-                    List<String> groupCodes = new ArrayList<>();
-                    for (UUID gid : offering.groupIds()) {
-                        studentGroupRepository.findById(gid)
-                                .ifPresent(group -> groupCodes.add(group.code()));
-                    }
                     offerings.add(new OfferingRow(offering.id().toString(),
-                            courseCode + " - " + String.join(", ", groupCodes)));
+                            offeringLabel(offering, periodLabels)));
                 }
             }
         }
@@ -713,6 +728,25 @@ public class SchedulingServlet extends HttpServlet {
                 treeHtml, selectionTitle, selection, roomCalendar, availabilityRange,
                 noRoomAvailable, selectedRoomId, selectedRoomLabel, offerings,
                 availabilityNavigation);
+
+        if ("plan".equals(section)) {
+            Map<String, String> planForm = new HashMap<>();
+            for (String field : PLAN_FIELDS) {
+                String value = Web.param(request, field);
+                if (value != null && !value.isBlank()) {
+                    planForm.put(field, value);
+                }
+            }
+            String offeringLabel = offerings.stream()
+                    .filter(row -> row.getId().equals(planForm.get("offeringId")))
+                    .map(OfferingRow::getLabel)
+                    .findFirst().orElse("");
+            String roomLabel = roomService.findAll().stream()
+                    .filter(room -> room.id().toString().equals(planForm.get("roomId")))
+                    .map(room -> room.code() + " - " + room.name())
+                    .findFirst().orElse("");
+            view.withPlanForm(planForm, offeringLabel, roomLabel);
+        }
 
         Views.render(request, response, view);
 
@@ -726,6 +760,16 @@ public class SchedulingServlet extends HttpServlet {
         return url;
     }
 
+    /** "Course title · class names · period", the way people recognise an offering. */
+    private String offeringLabel(CourseOffering offering, Map<Long, String> periodLabels) {
+        String course = courseService.get(offering.courseId()).title();
+        List<String> groupNames = new ArrayList<>();
+        for (UUID gid : offering.groupIds()) {
+            studentGroupRepository.findById(gid).ifPresent(group -> groupNames.add(group.name()));
+        }
+        return CatalogLabels.offering(course, groupNames, periodLabels.get(offering.academicPeriodId()));
+    }
+
     private String courseLabel(Booking booking, Map<UUID, String> cache) {
         if (!"SESSION".equals(booking.ownerType())) {
             return "";
@@ -733,7 +777,7 @@ public class SchedulingServlet extends HttpServlet {
         return cache.computeIfAbsent(booking.ownerId(), sessionId -> teachingSessionService.findById(sessionId)
                 .flatMap(session -> courseOfferingService.findById(session.courseOfferingId()))
                 .map(offering -> courseService.get(offering.courseId()))
-                .map(course -> course.code())
+                .map(Course::title)
                 .orElse(""));
     }
 
@@ -750,6 +794,26 @@ public class SchedulingServlet extends HttpServlet {
         return groupsByUnit;
     }
 
+    /** A class in the timetable tree, named by its name; its code is internal (R1). */
+    private static TreeNode classNode(StudentGroup group) {
+        return new TreeNode(group.name(), Messages.get("scheduling.classNode"),
+                "group=" + group.id(), true, List.of());
+    }
+
+    /** The name people gave to a unit type, such as "Faculty"; never its code. */
+    private String unitTypeLabel(String typeCode) {
+        if (unitTypeService == null || typeCode == null) {
+            return "";
+        }
+        try {
+            return unitTypeService.getByCode(typeCode)
+                    .map(type -> type.label())
+                    .orElse("");
+        } catch (RuntimeException exception) {
+            return "";
+        }
+    }
+
     private TreeNode buildNode(OrganizationalUnit unit,
             Map<String, List<StudentGroup>> groupsByUnit) {
         List<TreeNode> children = new ArrayList<>();
@@ -761,11 +825,10 @@ public class SchedulingServlet extends HttpServlet {
             hasGroups = hasGroups || childNode.isHasGroups();
         }
         for (StudentGroup group : ownGroups) {
-            children.add(new TreeNode(group.code() + " - " + group.name(), "Class",
-                    "group=" + group.id(), true, List.of()));
+            children.add(classNode(group));
         }
         boolean leaf = hierarchyService.getChildren(unit.id()).isEmpty();
-        return new TreeNode(unit.name(), unit.code() + " · " + unit.typeCode(),
+        return new TreeNode(unit.name(), unitTypeLabel(unit.typeCode()),
                 leaf ? "unit=" + unit.id() : "select=" + unit.id(), hasGroups, children);
     }
 
@@ -785,5 +848,49 @@ public class SchedulingServlet extends HttpServlet {
             throws ServletException, IOException {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
         render(request, response, form, errors, "add", "", "", "", "");
+    }
+
+    /**
+     * @brief Explains why a plan or a move was refused, in the reader's language.
+     * @param exception the refusal
+     * @return a sentence that names the room, teacher or class already taken, when known
+     */
+    private String refusalReason(RuntimeException exception) {
+        if (exception instanceof TeachingSessionConflictException conflictException
+                && conflictException.conflict().isPresent()) {
+            return conflictSentence(conflictException.conflict().get());
+        }
+        return ErrorMessages.of(exception);
+    }
+
+    private String conflictSentence(BookingConflict conflict) {
+        DateTimeFormatter day = DateTimeFormatter.ISO_LOCAL_DATE;
+        DateTimeFormatter time = DateTimeFormatter.ofPattern("HH:mm");
+        OffsetDateTime startsAt = conflict.startsAt()
+                .atZoneSameInstant(Web.INSTITUTION_ZONE).toOffsetDateTime();
+        OffsetDateTime endsAt = conflict.endsAt()
+                .atZoneSameInstant(Web.INSTITUTION_ZONE).toOffsetDateTime();
+        String key = switch (conflict.kind()) {
+            case ROOM -> "scheduling.conflict.room";
+            case TEACHER -> "scheduling.conflict.teacher";
+            case STUDENT_GROUP -> "scheduling.conflict.group";
+        };
+        return Messages.get(key, conflictName(conflict), startsAt.format(day),
+                startsAt.format(time), endsAt.format(time),
+                BookingPresentation.ownerLabel(conflict.ownerType()));
+    }
+
+    private String conflictName(BookingConflict conflict) {
+        if (conflict.kind() == BookingConflict.Kind.TEACHER) {
+            try {
+                return peopleService.findById(Long.parseLong(conflict.resourceId()))
+                        .map(person -> (person.firstName() + " " + person.lastName()).trim())
+                        .filter(name -> !name.isEmpty())
+                        .orElse(Messages.get("scheduling.conflict.unknownTeacher"));
+            } catch (NumberFormatException exception) {
+                return Messages.get("scheduling.conflict.unknownTeacher");
+            }
+        }
+        return conflict.resourceName();
     }
 }

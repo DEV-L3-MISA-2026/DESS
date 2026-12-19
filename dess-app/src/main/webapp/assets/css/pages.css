@@ -183,12 +183,11 @@
     font-weight: var(--dess-font-weight-semibold);
 }
 
+/* The note wraps instead of being cut: a narrow card must still say what it counts. */
 .stat-note {
-    overflow: hidden;
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-meta);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .stat-icon {
@@ -207,7 +206,7 @@
     height: 20px;
 }
 
-/* The bookings table keeps the width; the shortcuts column stays narrow. */
+/* Two columns: the main panel keeps the width, the side panel stays narrow. */
 .overview-grid {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -218,39 +217,6 @@
 
 .overview-grid .panel {
     margin-top: 0;
-}
-
-.overview-grid-single {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.overview-bookings table td:first-child {
-    font-weight: var(--dess-font-weight-semibold);
-}
-
-.overview-bookings .mono {
-    white-space: nowrap;
-}
-
-.overview-side {
-    min-width: 0;
-}
-
-.quick-panel {
-    background: var(--dess-surface);
-}
-
-.quick-actions {
-    display: grid;
-    gap: var(--dess-space-2);
-    margin: var(--dess-space-4) 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-.quick-actions .btn {
-    justify-content: flex-start;
-    width: 100%;
 }
 
 /* ---------- Shared page navigation tiles ---------- */
@@ -615,6 +581,126 @@
     font-size: var(--dess-font-size-label);
 }
 
+.security-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--dess-space-4);
+}
+
+.security-actions-grid > .panel,
+.security-actions-grid + .panel {
+    margin-top: 0;
+}
+
+.security-workflow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    align-items: start;
+    gap: var(--dess-space-5);
+}
+
+.security-panel-description {
+    max-width: 52rem;
+    margin: calc(-1 * var(--dess-space-2)) 0 var(--dess-space-4);
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    line-height: var(--dess-line-height-body);
+}
+
+.security-permissions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--dess-space-2);
+    margin-top: var(--dess-space-3);
+}
+
+.security-permission-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    min-height: 44px;
+    padding: var(--dess-space-2) var(--dess-space-3);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-surface);
+}
+
+.security-permission-option input {
+    width: 18px;
+    height: 18px;
+}
+
+.security-permission-option:has(input:disabled) {
+    color: var(--dess-text-muted);
+    background: var(--dess-background);
+    cursor: not-allowed;
+}
+
+.security-permission-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dess-space-2);
+}
+
+.security-permission-modes label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: var(--dess-space-2);
+    padding: var(--dess-space-2) var(--dess-space-3);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.security-permission-modes input:checked + span {
+    color: var(--dess-primary);
+    font-weight: var(--dess-font-weight-semibold);
+}
+
+.security-details {
+    margin-top: var(--dess-space-5);
+}
+
+.security-details > summary {
+    min-height: 44px;
+    padding: var(--dess-space-3) var(--dess-space-4);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-md);
+    background: var(--dess-surface);
+    cursor: pointer;
+}
+
+.security-details[open] > summary {
+    border-radius: var(--dess-radius-md) var(--dess-radius-md) 0 0;
+}
+
+.security-details > .panel {
+    margin-top: 0;
+    border-radius: 0 0 var(--dess-radius-md) var(--dess-radius-md);
+}
+
+.security-account-actions {
+    display: grid;
+    gap: var(--dess-space-2);
+    min-width: 180px;
+}
+
+.security-role-form {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) auto;
+    gap: var(--dess-space-2);
+}
+
+.security-role-form select {
+    min-width: 120px;
+}
+
+.security-table-email {
+    max-width: 280px;
+    overflow-wrap: anywhere;
+}
+
 .invite-result {
     margin-top: var(--dess-space-4);
     padding: var(--dess-space-4);
@@ -661,14 +747,6 @@
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-label);
     overflow-wrap: anywhere;
-}
-
-/* Seven columns do not fit a phone, so the invitations table keeps its
-   readable width and the documented .table-wrap scrolls instead of squeezing
-   every cell into a tall column. */
-.table-wide .identity strong {
-    overflow-wrap: normal;
-    white-space: nowrap;
 }
 
 .row-actions {
@@ -898,6 +976,50 @@
     display: block;
 }
 
+/* INST-2: list read on small screens instead of the graph; same links and texts. */
+.graph-list {
+    display: none;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.graph-list li {
+    padding-block: var(--dess-space-2);
+    border-bottom: var(--dess-border-width) solid var(--dess-border);
+}
+
+.graph-list a:not(.btn) {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    min-height: var(--dess-touch-target);
+}
+
+.graph-list-label {
+    font-weight: var(--dess-font-weight-semibold);
+}
+
+.graph-list-sub,
+.graph-list-line {
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+}
+
+.graph-list-line {
+    margin: 0;
+}
+
+@media (max-width: 767px) {
+    .graph-scroll {
+        display: none;
+    }
+
+    .graph-list {
+        display: block;
+    }
+}
+
 .graph a {
     text-decoration: none;
 }
@@ -1059,6 +1181,18 @@
 }
 
 /* ---------- Scheduling ---------- */
+
+/* Class tree on the timetable page: the unit type follows the name in a
+   quieter tone, and a long name wraps instead of leaving the card. */
+.inst-tree {
+    overflow-wrap: anywhere;
+}
+
+.inst-tree .inst-type {
+    margin-left: var(--dess-space-2);
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+}
 
 .inline-form {
     display: flex;
@@ -1548,8 +1682,15 @@
     .table-stack td::before {
         content: attr(data-label);
         color: var(--dess-text-muted);
+        /* A caption is plain text even when its value is monospaced. */
+        font-family: var(--dess-font-family);
         font-size: var(--dess-font-size-label);
         font-weight: 600;
+    }
+
+    /* The cell is a column flex box; keep badges at their natural width. */
+    .table-stack td > .badge {
+        align-self: flex-start;
     }
 
     .table-stack .inline-form {
@@ -1562,15 +1703,17 @@
     }
 }
 
+/* Names typed by users can be one long word: wrap them inside their cell so they do not
+   widen the whole table. */
+.cell-wrap {
+    overflow-wrap: anywhere;
+}
+
 /* ---------- Responsive ---------- */
 
 @media (max-width: 1024px) {
     .overview-grid {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .quick-actions {
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     }
 
     .timetable-grid {
@@ -1597,7 +1740,7 @@
 @media (max-width: 900px) {
 
     .timetable-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -1630,6 +1773,10 @@
     .menu-grid {
         grid-template-columns: minmax(0, 1fr);
     }
+
+    .security-permissions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 560px) {
@@ -1649,6 +1796,58 @@
     .timetable-grid {
         grid-template-columns: minmax(0, 1fr);
     }
+
+    .security-permissions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Student import (PPL-1) */
+
+.import-sample {
+    margin: 0;
+    padding: var(--dess-space-3);
+    overflow-x: auto;
+    background: var(--dess-background);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+}
+
+.import-problems {
+    margin: 0;
+    padding-left: var(--dess-space-4);
+}
+
+/* Student group tree (GRP-3): each level is indented by one spacing step. */
+
+.group-tree-name {
+    display: flex;
+    flex-direction: column;
+    gap: var(--dess-space-1);
+}
+
+.group-tree-depth-1 { padding-left: var(--dess-space-4); }
+.group-tree-depth-2 { padding-left: calc(var(--dess-space-4) * 2); }
+.group-tree-depth-3 { padding-left: calc(var(--dess-space-4) * 3); }
+.group-tree-depth-4 { padding-left: calc(var(--dess-space-4) * 4); }
+
+.group-tree-depth-1,
+.group-tree-depth-2,
+.group-tree-depth-3,
+.group-tree-depth-4 {
+    border-left: var(--dess-border-width) solid var(--dess-border);
+}
+
+.group-tree-note {
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-meta);
+}
+
+/* Line-by-line reasons of an import report (PPL-1, ASM-2) */
+
+.import-problems {
+    margin: 0;
+    padding-left: var(--dess-space-4);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1901,3 +2100,25 @@ img, svg { max-width: 100%; }
 .invigilator-state-badge.state-blocked { color: var(--dess-danger-strong); background: var(--dess-danger-soft); }
 .invigilator-choice-detail { display: block; font-size: var(--dess-font-size-table); }
 .invigilator-choice-load { display: block; color: var(--dess-text-muted); font-size: var(--dess-font-size-label); }
+/* Account management: the role list and the activation button open inside the row. */
+.account-manage-form {
+    display: grid;
+    gap: var(--dess-space-2);
+    margin-top: var(--dess-space-2);
+}
+
+.account-manage-form .checkbox-list {
+    display: grid;
+    gap: var(--dess-space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.account-manage-form fieldset {
+    min-width: 0;
+}
+
+.account-manage-form .btn {
+    justify-self: start;
+}

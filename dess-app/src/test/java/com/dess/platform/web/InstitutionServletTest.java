@@ -66,6 +66,40 @@ class InstitutionServletTest
         assertEquals("", view.getChrome().headerActionLabel());
     }
 
+    /**
+     * INST-3 and R1: a unit node shows attribute names and values, never the unit code nor
+     * an attribute key.
+     */
+    @Test
+    void unitNodesShowAttributeNamesWithoutCodesOrKeys() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        servlet.doGet(request(professor(), Map.of(), attributes), new Response().proxy());
+
+        InstitutionView view = (InstitutionView) attributes.get("page");
+        var config = module.institutionService().getConfig();
+        java.util.Set<String> unitCodes = new java.util.HashSet<>();
+        java.util.Set<String> keys = new java.util.HashSet<>();
+        java.util.Set<String> labels = new java.util.HashSet<>();
+        config.units().forEach(unit -> unitCodes.add(unit.code()));
+        config.unitTypes().forEach(type -> type.attributes().forEach(attribute ->
+        {
+            keys.add(attribute.key());
+            labels.add(attribute.label());
+        }));
+
+        java.util.List<String> lines = view.getGraph().getNodes().stream()
+                .flatMap(node -> node.lines().stream()).toList();
+        assertFalse(lines.isEmpty(), "the example units carry attribute values");
+        for (String line : lines)
+        {
+            assertFalse(unitCodes.contains(line), "unit code shown: " + line);
+            String name = line.substring(0, line.indexOf(" : "));
+            assertTrue(labels.contains(name), "not an attribute name: " + line);
+            assertFalse(keys.contains(name) && !labels.contains(name), "attribute key shown: " + line);
+        }
+    }
+
     @Test
     void professorCannotResetOrChangeUnits() throws Exception
     {

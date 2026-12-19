@@ -3,7 +3,9 @@ package com.dess.security.application.impl;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -12,12 +14,14 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.dess.security.application.InvitationService;
+import com.dess.security.application.ScopedAccountManagementException;
 import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.AccountInvitation;
 import com.dess.security.domain.AccountInvitationRepository;
 import com.dess.security.domain.EmailAddress;
 import com.dess.security.domain.InvitationStatus;
 import com.dess.security.domain.PasswordPolicy;
+import com.dess.security.domain.Role;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 
@@ -101,6 +105,13 @@ public class InvitationServiceImpl implements InvitationService
     @Override
     public AccountInvitation invite(String email, String roleCode, String invitedBy)
     {
+        return invite(email, roleCode, invitedBy, null);
+    }
+
+    @Override
+    public AccountInvitation invite(String email, String roleCode, String invitedBy,
+                                    String scopeUnitId)
+    {
         String address = normalizeEmail(email);
         String role = requireRole(roleCode);
         String author = requireText(invitedBy, "The inviting administrator is required");
@@ -135,6 +146,13 @@ public class InvitationServiceImpl implements InvitationService
             invitations.revoke(open.get().id(), now);
         }
 
+        String scope = scopeUnitId == null || scopeUnitId.isBlank() ? null : scopeUnitId.trim();
+        if (scope != null && UserAccount.grantsAccountManagement(
+                RoleCatalog.byCode(role).map(Set::of).orElse(Set.of())))
+        {
+            throw new ScopedAccountManagementException();
+        }
+
         AccountInvitation invitation = new AccountInvitation(
                 UUID.randomUUID().toString(),
                 address,
@@ -144,7 +162,8 @@ public class InvitationServiceImpl implements InvitationService
                 now,
                 now.plusDays(VALIDITY_DAYS),
                 null,
-                null);
+                null,
+                scope);
 
         invitations.save(invitation);
         return invitation;
@@ -207,8 +226,15 @@ public class InvitationServiceImpl implements InvitationService
             throw new IllegalArgumentException("This invitation is no longer available");
         }
 
-        return users.create(invitation.email(), password, name,
-                Set.of(invitation.roleCode()));
+        Set<String> roleCodes = Arrays.stream(invitation.roleCode().split(","))
+                .map(String::trim)
+                .filter(code -> !code.isBlank())
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+
+        UserAccount account = users.create(invitation.email(), password, name, roleCodes);
+        // PPL-4: the account starts with the scope of its invitation, never wider.
+        return invitation.scopeUnitId() == null ? account
+                : users.assignScope(account.id(), invitation.scopeUnitId());
     }
 
     /**
@@ -235,9 +261,24 @@ public class InvitationServiceImpl implements InvitationService
      */
     public static String requireRole(String roleCode)
     {
-        return RoleCatalog.byCode(roleCode)
-                .map(role -> role.code())
-                .orElseThrow(() -> new IllegalArgumentException("Choose a valid role"));
+        if (roleCode == null || roleCode.isBlank())
+        {
+            throw new IllegalArgumentException("Choose a valid role");
+        }
+
+        Set<String> canonical = Arrays.stream(roleCode.split(","))
+                .map(String::trim)
+                .filter(code -> !code.isBlank())
+                .map(code -> RoleCatalog.byCode(code)
+                        .map(Role::code)
+                        .orElseThrow(() -> new IllegalArgumentException("Choose a valid role")))
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+
+        if (canonical.isEmpty())
+        {
+            throw new IllegalArgumentException("Choose a valid role");
+        }
+        return String.join(",", canonical);
     }
 
     private static String newToken()

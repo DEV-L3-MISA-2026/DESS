@@ -15,6 +15,8 @@ import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingAssignment;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.DuplicateStudentGroupException;
+import com.dess.academic.exception.GroupUnitNotLastEntityException;
+import com.dess.academic.exception.InvalidParentGroupException;
 import com.dess.academic.exception.InvalidEnrollmentException;
 import com.dess.institution.application.ConfigurationStatus;
 import com.dess.institution.application.InstitutionService;
@@ -65,6 +67,9 @@ import java.util.UUID;
 @WebServlet("/app/academic/groups")
 public class StudentGroupsServlet extends HttpServlet
 {
+    /** DOM id of the student search input on the members page. */
+    static final String STUDENT_FIELD_ID = "studentId-input";
+
     private static final String PATH = "/app/academic/groups";
 
     @Inject
@@ -150,7 +155,7 @@ public class StudentGroupsServlet extends HttpServlet
             throws ServletException, IOException
     {
         List<GroupRow> groups = loadGroups();
-        List<Option> owningUnits = owningUnitOptions(null);
+        List<Option> owningUnits = owningUnitOptions(null, true);
         List<Option> periods = periodOptions(periodService.listAll(), 0);
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
@@ -162,6 +167,7 @@ public class StudentGroupsServlet extends HttpServlet
                 groups,
                 owningUnits,
                 periods,
+                parentGroupOptions(null),
                 canWrite,
                 Web.form(), Web.errors(),
                 Web.form(), Web.errors(),
@@ -196,21 +202,15 @@ public class StudentGroupsServlet extends HttpServlet
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ACADEMIC_WRITE);
 
-        List<GroupMemberRow> members = enrollmentService.listByGroupAndPeriod(groupId, periodId)
-                .stream()
-                .map(enrollment -> new GroupMemberRow(
-                        enrollment.id(), enrollment.studentId(),
-                        enrollment.enrolledAt(), enrollment.leftAt(),
-                        enrollment.isCurrent()))
-                .toList();
-        List<Option> students = studentOptions(null);
-        request.setAttribute("students", students);
+        Map<Long, String> studentLabels = studentLabels();
+        List<GroupMemberRow> members = memberRows(groupId, periodId, studentLabels);
 
         GroupMembersView view = new GroupMembersView(
-                groupId, periodId, members, students, canWrite,
+                groupId, periodId, members, "", canWrite,
                 Web.form(), Web.errors(),
                 Web.form(), Web.errors()
         );
+        blockEnrollmentOfParentGroup(view, groupId);
 
         Views.render(request, response, view);
     }
@@ -322,12 +322,30 @@ public class StudentGroupsServlet extends HttpServlet
     private void createGroup(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "name", "owningUnitId", "periodId");
+        Map<String, String> form = Web.form(request, "name", "owningUnitId", "periodId",
+                "parentId");
         Map<String, String> errors = Web.errors();
+
+        UUID parentId = null;
+        if (!form.get("parentId").isBlank())
+        {
+            try
+            {
+                parentId = UUID.fromString(form.get("parentId"));
+            }
+            catch (IllegalArgumentException exception)
+            {
+                errors.put("parentId", Messages.get("academic.parentGroupNotFound"));
+            }
+        }
 
         if (form.get("name").isBlank())
         {
             errors.put("groupName", Messages.get("academic.enterGroupName"));
+        }
+        else if (form.get("name").trim().length() > StudentGroup.NAME_MAX_LENGTH)
+        {
+            errors.put("groupName", Messages.get("academic.groupNameTooLong", StudentGroup.NAME_MAX_LENGTH));
         }
         if (form.get("owningUnitId").isBlank())
         {
@@ -359,13 +377,29 @@ public class StudentGroupsServlet extends HttpServlet
         try
         {
             StudentGroup group = groupService.create(
-                    generatedCode, form.get("name"), form.get("owningUnitId"), periodId);
-            Web.flash(request, "success", Messages.get("academic.groupCreated", group.code()));
+                    generatedCode, form.get("name"), form.get("owningUnitId"), periodId, parentId);
+            Web.flash(request, "success", Messages.get("academic.groupCreated", group.name()));
             Web.redirect(request, response, PATH + "#groups");
         }
         catch (DuplicateStudentGroupException exception)
         {
             errors.put("form", Messages.get("academic.duplicateGroup"));
+            renderGroupError(request, response, form, errors);
+        }
+        catch (GroupUnitNotLastEntityException exception)
+        {
+            errors.put("owningUnitId", Messages.get("academic.unitNotLastEntity",
+                    unitLabel(exception.getUnitId())));
+            renderGroupError(request, response, form, errors);
+        }
+        catch (InvalidParentGroupException exception)
+        {
+            errors.put("parentId", Messages.get(switch (exception.getReason())
+            {
+                case NOT_FOUND -> "academic.parentGroupNotFound";
+                case OTHER_PERIOD -> "academic.parentGroupOtherPeriod";
+                case HAS_MEMBERS -> "academic.parentGroupHasMembers";
+            }));
             renderGroupError(request, response, form, errors);
         }
         catch (IllegalArgumentException exception)
@@ -403,7 +437,8 @@ public class StudentGroupsServlet extends HttpServlet
         }
         catch (NumberFormatException exception)
         {
-            errors.put("studentId", Messages.get("academic.chooseStudent"));
+            // The key is the DOM id of the search input, so the validation summary links to it.
+            errors.put(STUDENT_FIELD_ID, Messages.get("academic.chooseStudent"));
             renderMemberError(request, response, groupId, periodId, form, errors);
             return;
         }
@@ -506,7 +541,7 @@ public class StudentGroupsServlet extends HttpServlet
             Course course = courseService.get(offering.courseId());
             Web.flash(request, "success",
                     Messages.get("academic.offeringCreatedWithTeacher", course.code(),
-                            group.code(), teacherLabel(teacherId)));
+                            group.name(), teacherLabel(teacherId)));
             Web.redirect(request, response, offersPath(group) + "#offers");
         }
         catch (RuntimeException exception)
@@ -610,7 +645,7 @@ public class StudentGroupsServlet extends HttpServlet
     {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 
-        List<Option> owningUnits = owningUnitOptions(form.get("owningUnitId"));
+        List<Option> owningUnits = owningUnitOptions(form.get("owningUnitId"), true);
         List<Option> periods = periodOptions(periodService.listAll(), periodIdOrZero(form));
         request.setAttribute("owningUnits", owningUnits);
         request.setAttribute("periods", periods);
@@ -618,6 +653,7 @@ public class StudentGroupsServlet extends HttpServlet
         GroupsView view = new GroupsView(loadGroups(),
                 owningUnits,
                 periods,
+                parentGroupOptions(form.get("parentId")),
                 Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
                 form, errors, Web.form(), Web.errors(), Web.form(), Web.errors());
         Views.render(request, response, view);
@@ -636,20 +672,14 @@ public class StudentGroupsServlet extends HttpServlet
 
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
 
-        List<GroupMemberRow> members = enrollmentService.listByGroupAndPeriod(groupId, periodId)
-                .stream()
-                .map(enrollment -> new GroupMemberRow(
-                        enrollment.id(), enrollment.studentId(),
-                        enrollment.enrolledAt(), enrollment.leftAt(),
-                        enrollment.isCurrent()))
-                .toList();
-        List<Option> students = studentOptions(form.get("studentId"));
-        request.setAttribute("students", students);
+        Map<Long, String> studentLabels = studentLabels();
+        List<GroupMemberRow> members = memberRows(groupId, periodId, studentLabels);
 
-        GroupMembersView view = new GroupMembersView(groupId, periodId, members,
-                students,
+        GroupMembersView view = blockEnrollmentOfParentGroup(new GroupMembersView(groupId,
+                periodId, members,
+                selectedStudentLabel(form.get("studentId"), studentLabels),
                 Web.canWrite(request, authorizationService, RoleCatalog.ACADEMIC_WRITE),
-                form, errors, Web.form(), Web.errors());
+                form, errors, Web.form(), Web.errors()), groupId);
         Views.render(request, response, view);
     }
 
@@ -672,19 +702,26 @@ public class StudentGroupsServlet extends HttpServlet
     private List<GroupRow> loadGroups()
     {
         List<GroupRow> rows = new ArrayList<>();
+        Map<String, String> unitLabels = new HashMap<>();
+        owningUnitOptions(null, false).forEach(option -> unitLabels.put(option.getValue(), option.getLabel()));
         for (AcademicPeriod period : periodService.listAll())
         {
-            for (StudentGroup group : groupService.listByPeriod(period.id()))
+            for (GroupTree.Node node : GroupTree.ordered(groupService.listByPeriod(period.id())))
             {
+                StudentGroup group = node.group();
                 rows.add(new GroupRow(
                         group.id(),
                         group.code(),
                         group.name(),
                         group.owningUnitId(),
+                        unitLabels.get(group.owningUnitId()),
                         group.academicPeriodId(),
                         period.academicYear() + " · "
                                 + PeriodRow.termLabel(period.type(), period.term()),
-                        group.active()
+                        group.active(),
+                        node.depth(),
+                        node.parentName(),
+                        node.childCount()
                 ));
             }
         }
@@ -739,7 +776,63 @@ public class StudentGroupsServlet extends HttpServlet
         return options;
     }
 
-    private List<Option> owningUnitOptions(String selected)
+    /**
+     * @brief Lists the groups that can hold a new child group, as "A › A2 · 2026-2027 S1".
+     * @param selected group id to keep selected after a validation error
+     * @return an empty "no parent" choice followed by the active groups in tree order
+     */
+    private List<Option> parentGroupOptions(String selected)
+    {
+        List<Option> options = new ArrayList<>();
+        options.add(Option.of("", Messages.get("academic.noParentGroup"),
+                selected == null || selected.isBlank()));
+        for (AcademicPeriod period : periodService.listAll())
+        {
+            String periodLabel = period.academicYear() + " "
+                    + PeriodRow.termLabel(period.type(), period.term(), period.label());
+            for (GroupTree.Node node : GroupTree.ordered(groupService.listByPeriod(period.id())))
+            {
+                if (!node.group().active())
+                {
+                    continue;
+                }
+                String id = node.group().id().toString();
+                options.add(Option.of(id, node.path() + " · " + periodLabel, id.equals(selected)));
+            }
+        }
+        return options;
+    }
+
+    /**
+     * Hides the enrollment form of a group that has child groups: a student's class is a leaf
+     * group (decision DEC-3).
+     */
+    private GroupMembersView blockEnrollmentOfParentGroup(GroupMembersView view, UUID groupId)
+    {
+        if (!groupService.isLeaf(groupId))
+        {
+            view.blockEnrollment(Messages.get("academic.enrollInLeafGroup"));
+        }
+        return view;
+    }
+
+    /**
+     * @return the path of a unit, such as "Faculté / Département", or its id when unknown
+     */
+    private String unitLabel(String unitId)
+    {
+        return owningUnitOptions(null, false).stream()
+                .filter(option -> option.getValue().equals(unitId))
+                .map(Option::getLabel)
+                .findFirst()
+                .orElse(unitId);
+    }
+
+    /**
+     * @param lastEntitiesOnly true to offer only units without child, where a new group can
+     *                         attach (decision DEC-3)
+     */
+    private List<Option> owningUnitOptions(String selected, boolean lastEntitiesOnly)
     {
         List<Option> options = new ArrayList<>();
         options.add(Option.of("", Messages.get("academic.owningUnit"),
@@ -753,6 +846,7 @@ public class StudentGroupsServlet extends HttpServlet
 
         InstitutionConfig config = institutionService.getConfig();
         List<Option> unitOptions = config.units().stream()
+                .filter(unit -> !lastEntitiesOnly || config.childrenOf(unit.id()).isEmpty())
                 .map(unit -> {
                     String path = String.join(" / ", config.pathOf(unit).stream()
                             .map(OrganizationalUnit::name)
@@ -766,27 +860,59 @@ public class StudentGroupsServlet extends HttpServlet
         return options;
     }
 
-    private List<Option> studentOptions(String selected)
+    /**
+     * @brief Builds the member rows of one group, labelled with the student's name.
+     * @param labels student labels by person id, from {@link #studentLabels()}
+     * @return the rows in the order the enrollment service returns them
+     */
+    private List<GroupMemberRow> memberRows(UUID groupId, long periodId, Map<Long, String> labels)
     {
-        List<Option> options = new ArrayList<>();
-        options.add(Option.of("", Messages.get("academic.chooseStudent"),
-                selected == null || selected.isBlank()));
-
-        List<Option> items = peopleService.listStudents().stream()
-                .map(profile -> {
-                    Person person = peopleService.findById(profile.personId()).orElse(null);
-                    String name = person == null
-                            ? "#" + profile.personId()
-                            : person.lastName() + " " + person.firstName();
-                    String idValue = String.valueOf(profile.personId());
-                    return Option.of(idValue,
-                            name + " — " + profile.registrationNumber(),
-                            idValue.equals(selected));
-                })
-                .sorted(Comparator.comparing(Option::getLabel, String.CASE_INSENSITIVE_ORDER))
+        return enrollmentService.listByGroupAndPeriod(groupId, periodId)
+                .stream()
+                .map(enrollment -> new GroupMemberRow(
+                        enrollment.id(), enrollment.studentId(),
+                        labels.get(enrollment.studentId()),
+                        enrollment.enrolledAt(), enrollment.leftAt(),
+                        enrollment.isCurrent()))
                 .toList();
-        options.addAll(items);
-        return options;
+    }
+
+    /**
+     * @brief Names every student, inactive ones included, since a former member stays listed.
+     * @return "Last First — registration number" by person id; the list stays on the server,
+     *         the enrollment form searches students through {@code /api/search/students}
+     */
+    private Map<Long, String> studentLabels()
+    {
+        Map<Long, String> labels = new HashMap<>();
+        for (StudentProfile profile : peopleService.listStudentsIncludingInactive())
+        {
+            peopleService.findById(profile.personId()).ifPresent(person -> labels.put(
+                    profile.personId(),
+                    person.lastName() + " " + person.firstName()
+                            + " — " + profile.registrationNumber()));
+        }
+        return labels;
+    }
+
+    /**
+     * @param selected the posted student id, possibly blank or malformed
+     * @return the label to show again in the search field after a validation error
+     */
+    private static String selectedStudentLabel(String selected, Map<Long, String> labels)
+    {
+        if (selected == null || selected.isBlank())
+        {
+            return "";
+        }
+        try
+        {
+            return labels.getOrDefault(Long.parseLong(selected.trim()), "");
+        }
+        catch (NumberFormatException e)
+        {
+            return "";
+        }
     }
 
     private String generateGroupCode(String name, long periodId)
@@ -818,7 +944,7 @@ public class StudentGroupsServlet extends HttpServlet
                     : " · " + period.academicYear() + " "
                     + PeriodRow.termLabel(period.type(), period.term(), period.label());
             options.add(Option.of(group.id().toString(),
-                    group.code() + " — " + group.name() + periodLabel,
+                    group.name() + periodLabel,
                     group.id().equals(selected)));
         }
 

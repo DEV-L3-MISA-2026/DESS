@@ -138,10 +138,9 @@
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="currentStep" value="3">
                 <div class="field">
-                    <label id="wizardDateLabel" for="wizardDateText"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                    <label for="wizardDateText" id="wizardDateLabel"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                     <div class="date-picker" data-date-picker hidden>
                         <input id="wizardDateText" type="text" readonly autocomplete="off"
-                               aria-labelledby="wizardDateLabel"
                                placeholder="<fmt:message key='examSessions.wizardPickDate'/>">
                         <button type="button" class="btn btn-ghost btn-sm" data-open-calendar
                                 aria-label="<fmt:message key='examSessions.wizardPickDate'/>"
@@ -168,10 +167,10 @@
                     </div>
                     <noscript>
                         <p class="hint"><fmt:message key="examSessions.noJsDate"/></p>
-                        <label for="wizardStartsAtNoJs"><fmt:message key="examSessions.wizardStarts"/></label>
+                        <label for="wizardStartsAtNoJs"><fmt:message key="examSessions.wizardStartTime"/></label>
                         <input id="wizardStartsAtNoJs" name="startsAt" type="datetime-local" required
                                value="<c:out value='${page.form.startsAt}'/>">
-                        <label for="wizardEndsAtNoJs"><fmt:message key="examSessions.wizardEnds"/></label>
+                        <label for="wizardEndsAtNoJs"><fmt:message key="examSessions.wizardEndTime"/></label>
                         <input id="wizardEndsAtNoJs" name="endsAt" type="datetime-local" required
                                value="<c:out value='${page.form.endsAt}'/>">
                     </noscript>

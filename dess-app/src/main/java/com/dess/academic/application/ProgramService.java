@@ -10,11 +10,14 @@ public interface ProgramService {
     AcademicProgram create(CreateProgramCommand command);
     AcademicProgram activate(long programId);
     AcademicProgram deactivate(long programId);
+    AcademicProgram updateRetakeRule(long programId, String ruleCode);
     List<AcademicProgram> listAll();
 
     ProgramVersion createVersion(CreateProgramVersionCommand command);
     ProgramVersion activateVersion(long programVersionId);
+    ProgramVersion deactivateVersion(long programVersionId);
     ProgramVersion archiveVersion(long programVersionId);
+    ProgramVersion unarchiveVersion(long programVersionId);
     List<ProgramVersion> listVersions(long programId);
     Optional<ProgramVersion> findVersion(long programVersionId);
 }

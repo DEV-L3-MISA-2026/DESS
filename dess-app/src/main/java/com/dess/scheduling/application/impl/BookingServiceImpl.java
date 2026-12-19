@@ -15,6 +15,7 @@ import jakarta.transaction.Transactional;
 
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.scheduling.application.DayAvailability;
 import com.dess.scheduling.application.RoomAvailability;
 import com.dess.scheduling.application.spi.BookingRepository;
@@ -380,8 +381,8 @@ public class BookingServiceImpl implements BookingService
         }
         if (resource.requiredCapacity() > room.capacity())
         {
-            throw new IllegalArgumentException("room capacity is insufficient: room " + room.code()
-                    + " holds " + room.capacity() + ", " + resource.requiredCapacity() + " requested");
+            throw new RoomCapacityExceededException(room.code(), room.capacity(),
+                    resource.requiredCapacity());
         }
     }
 

@@ -16,6 +16,7 @@ import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.SeatAssignment;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.SeatingLegendItem;
 import com.dess.platform.web.view.SeatingRow;
@@ -37,6 +38,7 @@ import com.dess.shared.i18n.Messages;
 final class SeatingPlanBuilder
 {
     private final PeopleService peopleService;
+    private Map<Long, String> registrations;
     private final GroupEnrollmentService groupEnrollmentService;
     private final StudentGroupService studentGroupService;
 
@@ -254,14 +256,34 @@ final class SeatingPlanBuilder
 
     String personName(long personId)
     {
+        // The registration number tells two students with the same name apart;
+        // the internal person number is never shown.
+        String registration = registrations().get(personId);
+        String fallback = Messages.get("seating.candidate",
+                registration == null ? "" : registration).trim();
         if (peopleService == null)
         {
-            return Messages.get("seating.candidate", personId);
+            return fallback;
         }
+        String suffix = registration == null ? "" : " (" + registration + ")";
         return peopleService.findById(personId)
-                .map(person -> (person.firstName() + " " + person.lastName()).trim())
+                .map(person -> (person.firstName() + " " + person.lastName()).trim() + suffix)
                 .filter(name -> !name.isBlank())
-                .orElse(Messages.get("seating.candidate", personId));
+                .orElse(fallback);
+    }
+
+    private Map<Long, String> registrations()
+    {
+        if (registrations == null)
+        {
+            registrations = peopleService == null ? Map.of()
+                    : peopleService.listStudents().stream()
+                            .collect(java.util.stream.Collectors.toMap(
+                                    StudentProfile::personId,
+                                    StudentProfile::registrationNumber,
+                                    (first, second) -> first));
+        }
+        return registrations;
     }
 
     private CandidateInfo candidateInfo(ExamSession session, long personId, String sessionLabel,

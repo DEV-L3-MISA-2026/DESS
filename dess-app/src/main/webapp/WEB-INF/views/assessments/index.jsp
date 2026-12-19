@@ -78,8 +78,16 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
+            <fmt:message key="assessments.titleColumn" var="colTitle"/>
+            <fmt:message key="assessments.course" var="colCourse"/>
+            <fmt:message key="assessments.classGroup" var="colGroup"/>
+            <fmt:message key="assessments.type" var="colType"/>
+            <fmt:message key="assessments.maximumScore" var="colMaximum"/>
+            <fmt:message key="assessments.duration" var="colDuration"/>
+            <fmt:message key="assessments.status" var="colStatus"/>
+            <fmt:message key="assessments.actions" var="colActions"/>
             <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='assessments.listLabel'/>">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="assessments.titleColumn"/></th>
@@ -89,25 +97,28 @@
                         <th scope="col"><fmt:message key="assessments.maximumScore"/></th>
                         <th scope="col"><fmt:message key="assessments.duration"/></th>
                         <th scope="col"><fmt:message key="assessments.status"/></th>
-                        <th scope="col"><fmt:message key="assessments.created"/></th>
                         <th scope="col"><fmt:message key="assessments.actions"/></th>
                     </tr>
                     </thead>
                     <tbody>
                     <c:forEach var="assessment" items="${page.assessments}">
                         <tr>
-                            <td><a href="${ctx}/app/exam-sessions/exam?assessmentId=${assessment.id}"><c:out value="${assessment.title}"/></a></td>
-                            <td><c:out value="${assessment.course}"/></td>
-                            <td><c:out value="${assessment.studentGroup}"/></td>
-                            <td><c:out value="${assessment.type}"/></td>
-                            <td class="mono"><c:out value="${assessment.maximumScore}"/></td>
-                            <td><c:out value="${assessment.duration}"/></td>
-                            <td>
+                            <td class="cell-wrap" data-label="${colTitle}">
+                                <a href="${ctx}/app/exam-sessions/exam?assessmentId=${assessment.id}"><c:out value="${assessment.title}"/></a>
+                                <c:if test="${assessment.retake}">
+                                    <br><span class="hint"><fmt:message key="assessments.retakeOf"><fmt:param><c:out value="${assessment.retakeOfTitle}"/></fmt:param></fmt:message></span>
+                                </c:if>
+                            </td>
+                            <td class="cell-wrap" data-label="${colCourse}"><c:out value="${assessment.course}"/></td>
+                            <td data-label="${colGroup}"><c:out value="${assessment.studentGroup}"/></td>
+                            <td data-label="${colType}"><c:out value="${assessment.type}"/></td>
+                            <td class="mono" data-label="${colMaximum}"><c:out value="${assessment.maximumScore}"/></td>
+                            <td data-label="${colDuration}"><c:out value="${assessment.duration}"/></td>
+                            <td data-label="${colStatus}">
                                 <c:set var="badge" value="${assessment.status}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
-                            <td class="mono"><c:out value="${assessment.createdAt}"/></td>
-                            <td>
+                            <td data-label="${colActions}">
                                 <div class="row-actions">
                                     <a class="btn btn-ghost btn-sm"
                                        href="${ctx}/app/exam-sessions/exam?assessmentId=${assessment.id}"><fmt:message key="examSessions.sessionsOfExam"/></a>
@@ -121,11 +132,12 @@
                                                 data-assessment-id="<c:out value='${assessment.id}'/>"
                                                 data-title="<c:out value='${assessment.title}'/>"
                                                 data-course-id="<c:out value='${assessment.courseId}'/>"
+                                                data-course-label="<c:out value='${assessment.course}'/>"
                                                 data-student-group-id="<c:out value='${assessment.studentGroupId}'/>"
                                                 data-type="<c:out value='${assessment.typeValue}'/>"
                                                 data-maximum-score="<c:out value='${assessment.maximumScore}'/>"
                                                 data-duration-minutes="<c:out value='${assessment.durationMinutes}'/>">
-                                            Edit
+                                            <fmt:message key="assessments.edit"/>
                                         </button>
                                         <c:choose>
                                             <c:when test="${assessment.active}">
@@ -136,7 +148,7 @@
                                                         data-action="deactivateAssessment"
                                                         data-assessment-id="<c:out value='${assessment.id}'/>"
                                                         data-title="<c:out value='${assessment.title}'/>">
-                                                    Deactivate
+                                                    <fmt:message key="assessments.deactivate"/>
                                                 </button>
                                             </c:when>
                                             <c:otherwise>
@@ -147,10 +159,24 @@
                                                         data-action="reactivateAssessment"
                                                         data-assessment-id="<c:out value='${assessment.id}'/>"
                                                         data-title="<c:out value='${assessment.title}'/>">
-                                                    Reactivate
+                                                    <fmt:message key="assessments.reactivateAction"/>
                                                 </button>
                                             </c:otherwise>
                                         </c:choose>
+                                        <c:if test="${not assessment.retake}">
+                                            <fmt:message key="assessments.retakeDefaultTitle" var="retakeTitle"><fmt:param value="${assessment.title}"/></fmt:message>
+                                            <button class="btn btn-ghost btn-sm" type="button"
+                                                    data-open-retake-dialog
+                                                    aria-haspopup="dialog"
+                                                    aria-controls="retake-assessment-dialog"
+                                                    data-assessment-id="<c:out value='${assessment.id}'/>"
+                                                    data-original="<c:out value='${assessment.title}'/>"
+                                                    data-title="<c:out value='${retakeTitle}'/>"
+                                                    data-maximum-score="<c:out value='${assessment.maximumScore}'/>"
+                                                    data-duration-minutes="<c:out value='${assessment.durationMinutes}'/>">
+                                                <fmt:message key="assessments.createRetake"/>
+                                            </button>
+                                        </c:if>
                                     </c:if>
                                 </div>
                             </td>
@@ -318,8 +344,7 @@
             <div class="dialog-head">
                 <div>
                     <h2 id="edit-assessment-title"><fmt:message key="assessments.editTitle"/></h2>
-                    <p>Update the definition. Existing results are kept, and the
-                        maximum score cannot go below the highest existing result.</p>
+                    <p><fmt:message key="assessments.editNote"/></p>
                 </div>
                 <button type="button" class="icon-btn" data-close-dialog
                         aria-label="<fmt:message key='common.closeDialog'/>">&times;</button>
@@ -432,6 +457,44 @@
         </form>
     </dialog>
 
+    <dialog id="retake-assessment-dialog" aria-labelledby="retake-assessment-title">
+        <form method="post" action="${ctx}/app/assessments" class="dialog-form">
+            <input type="hidden" name="csrfToken" value="${csrfToken}">
+            <input type="hidden" name="action" value="createRetake">
+            <input type="hidden" name="assessmentId" id="retakeAssessmentId" value="">
+            <input type="hidden" name="returnType" value="<c:out value='${page.filterType}'/>">
+            <input type="hidden" name="returnCourse" value="<c:out value='${page.filterCourse}'/>">
+            <input type="hidden" name="returnGroup" value="<c:out value='${page.filterGroup}'/>">
+            <div class="dialog-head">
+                <div>
+                    <h2 id="retake-assessment-title"><fmt:message key="assessments.createRetake"/></h2>
+                    <p id="retake-original"></p>
+                </div>
+                <button type="button" class="icon-btn" data-close-dialog
+                        aria-label="<fmt:message key='common.closeDialog'/>">&times;</button>
+            </div>
+            <div class="dialog-body">
+                <p class="hint"><fmt:message key="assessments.retakeHint"/></p>
+                <div class="field">
+                    <label for="retakeTitle"><fmt:message key="assessments.titleColumn"/></label>
+                    <input id="retakeTitle" name="title" required maxlength="200">
+                </div>
+                <div class="field">
+                    <label for="retakeMaximumScore"><fmt:message key="assessments.maximumScore"/></label>
+                    <input id="retakeMaximumScore" name="maximumScore" inputmode="decimal" required>
+                </div>
+                <div class="field">
+                    <label for="retakeDurationMinutes"><fmt:message key="assessments.durationMinutes"/></label>
+                    <input id="retakeDurationMinutes" name="durationMinutes" type="number" min="1" required>
+                </div>
+            </div>
+            <div class="dialog-foot">
+                <button type="button" class="btn btn-ghost" data-close-dialog><fmt:message key="common.cancel"/></button>
+                <button class="btn" type="submit"><fmt:message key="assessments.createRetakeAction"/></button>
+            </div>
+        </form>
+    </dialog>
+
     <dialog id="confirm-assessment-dialog" aria-labelledby="confirm-assessment-title">
         <form method="post" action="${ctx}/app/assessments" class="dialog-form">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
@@ -460,6 +523,7 @@
     </dialog>
 
     <div hidden>
+        <span id="msg-retake-of"><fmt:message key="assessments.retakeOf"><fmt:param value="@@TITLE@@"/></fmt:message></span>
         <span id="msg-reactivate-title"><fmt:message key="assessments.reactivateTitle"/></span>
         <span id="msg-deactivate-title"><fmt:message key="assessments.deactivateTitle"/></span>
         <span id="msg-reactivate"><fmt:message key="assessments.reactivateAction"/></span>
@@ -508,6 +572,8 @@
         var createDialog = document.getElementById('create-assessment-dialog');
         var editDialog = document.getElementById('edit-assessment-dialog');
         var confirmDialog = document.getElementById('confirm-assessment-dialog');
+        var retakeDialog = document.getElementById('retake-assessment-dialog');
+        wireDialog(retakeDialog);
         wireDialog(createDialog);
         wireDialog(editDialog);
         wireDialog(confirmDialog);
@@ -516,7 +582,7 @@
             document.querySelectorAll('[data-open-create-dialog]'),
             function (button) {
                 button.addEventListener('click', function () {
-                    openDialog(createDialog, '#courseId');
+                    openDialog(createDialog, '#courseId-input');
                 });
             });
 
@@ -528,8 +594,14 @@
                         button.getAttribute('data-assessment-id') || '';
                     document.getElementById('editTitle').value =
                         button.getAttribute('data-title') || '';
-                    document.getElementById('editCourseId').value =
-                        button.getAttribute('data-course-id') || '';
+                    // The course field is a search-select: set its hidden value,
+                    // the text people see, and its clear button together.
+                    var courseRoot = editDialog.querySelector('[data-search-select]');
+                    var courseId = button.getAttribute('data-course-id') || '';
+                    courseRoot.querySelector('[data-search-value]').value = courseId;
+                    document.getElementById('editCourseId-input').value =
+                        button.getAttribute('data-course-label') || '';
+                    courseRoot.querySelector('[data-search-clear]').hidden = !courseId;
                     document.getElementById('editStudentGroupId').value =
                         button.getAttribute('data-student-group-id') || '';
                     document.getElementById('editType').value =
@@ -538,7 +610,26 @@
                         button.getAttribute('data-maximum-score') || '';
                     document.getElementById('editDurationMinutes').value =
                         button.getAttribute('data-duration-minutes') || '';
-                    openDialog(editDialog, '#editCourseId');
+                    openDialog(editDialog, '#editCourseId-input');
+                });
+            });
+
+        Array.prototype.forEach.call(
+            document.querySelectorAll('[data-open-retake-dialog]'),
+            function (button) {
+                button.addEventListener('click', function () {
+                    document.getElementById('retakeAssessmentId').value =
+                        button.getAttribute('data-assessment-id') || '';
+                    document.getElementById('retake-original').textContent =
+                        document.getElementById('msg-retake-of').textContent
+                            .replace('@@TITLE@@', button.getAttribute('data-original') || '');
+                    document.getElementById('retakeTitle').value =
+                        button.getAttribute('data-title') || '';
+                    document.getElementById('retakeMaximumScore').value =
+                        button.getAttribute('data-maximum-score') || '';
+                    document.getElementById('retakeDurationMinutes').value =
+                        button.getAttribute('data-duration-minutes') || '';
+                    openDialog(retakeDialog, '#retakeTitle');
                 });
             });
 
@@ -569,10 +660,10 @@
             });
 
         if (createDialog && createDialog.hasAttribute('data-open-on-load')) {
-            openDialog(createDialog, '#courseId');
+            openDialog(createDialog, '#courseId-input');
         }
         if (editDialog && editDialog.hasAttribute('data-open-on-load')) {
-            openDialog(editDialog, '#editCourseId');
+            openDialog(editDialog, '#editCourseId-input');
         }
     })();
     </script>

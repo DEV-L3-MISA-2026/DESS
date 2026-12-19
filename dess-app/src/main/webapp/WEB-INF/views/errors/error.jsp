@@ -3,7 +3,6 @@
 <%@ taglib prefix="fmt" uri="jakarta.tags.fmt" %>
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <c:set var="status" value="${requestScope['jakarta.servlet.error.status_code']}"/>
-<c:set var="message" value="${requestScope['jakarta.servlet.error.message']}"/>
 <c:choose>
     <c:when test="${status == 400}">
         <fmt:message key="error.invalidTitle" var="title"/>
@@ -51,10 +50,8 @@
         <h1 class="auth-title" id="error-title"><c:out value="${title}"/></h1>
         <p class="auth-description"><c:out value="${description}"/></p>
 
-        <c:if test="${not empty message and status != 500}">
-            <p class="auth-note"><c:out value="${message}"/></p>
-        </c:if>
-
+        <%-- The servlet's own reason ("Forbidden", "Unknown action.") is English text for
+             developers, so the page shows only its translated title and description. --%>
         <div class="form-actions">
             <c:choose>
                 <c:when test="${not empty sessionScope.sessionUser}">

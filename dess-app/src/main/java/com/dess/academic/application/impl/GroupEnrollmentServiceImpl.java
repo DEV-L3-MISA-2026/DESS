@@ -8,6 +8,7 @@ import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.AlreadyLeftEnrollmentException;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.EnrollmentNotFoundException;
+import com.dess.academic.exception.GroupNotLeafException;
 import com.dess.academic.exception.InvalidEnrollmentException;
 import com.dess.people.application.PeopleService;
 
@@ -74,6 +75,11 @@ public class GroupEnrollmentServiceImpl implements GroupEnrollmentService
             throw new InvalidEnrollmentException("Le groupe " + group.code()
                     + " appartient à la période " + group.academicPeriodId()
                     + ", pas à " + periodId);
+        }
+        if (groupLookup.hasChildren(groupId))
+        {
+            // DEC-3: the class of a student is a leaf group.
+            throw new GroupNotLeafException(group.name());
         }
 
         if (repository.exists(studentId, groupId, periodId))

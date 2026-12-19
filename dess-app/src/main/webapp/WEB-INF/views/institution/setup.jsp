@@ -105,7 +105,7 @@
                             <label for="setup-template"><fmt:message key="setup.template.title"/>
                                 <select id="setup-template" name="template">
                                     <c:forEach var="template" items="${page.templates}">
-                                        <option value="${template.value}"><c:out value="${template.label}"/></option>
+                                        <option value="<c:out value='${template.value}'/>" ${template.selectedAttribute}><c:out value="${template.label}"/></option>
                                     </c:forEach>
                                 </select>
                             </label>
@@ -167,7 +167,6 @@
                             <h2 class="section-title" id="side-title"><c:out value="${type.label()}"/></h2>
                             <a href="${setupPath}?step=2"><fmt:message key="setup.close"/></a>
                         </div>
-                        <p class="muted flush-top"><fmt:message key="setup.code"/> : <span class="mono"><c:out value="${type.code()}"/></span></p>
 
                         <form method="post" action="${setupPath}" class="row">
                             <input type="hidden" name="csrfToken" value="${csrfToken}">
@@ -217,8 +216,7 @@
                                 <c:forEach var="attribute" items="${type.attributes()}">
                                     <li>
                                         <span>
-                                            <c:out value="${attribute.label()}"/>
-                                            <span class="muted mono"> · <c:out value="${attribute.key()}"/></span><c:if test="${attribute.required()}"><span class="muted"> · <fmt:message key="setup.required"/></span></c:if>
+                                            <c:out value="${attribute.label()}"/><c:if test="${attribute.required()}"><span class="muted"> · <fmt:message key="setup.required"/></span></c:if>
                                         </span>
                                         <form method="post" action="${setupPath}" class="inline">
                                             <input type="hidden" name="csrfToken" value="${csrfToken}">
@@ -284,10 +282,13 @@
     </c:otherwise>
 </c:choose>
 
-<form method="post" action="${setupPath}" class="setup-cancel">
-    <input type="hidden" name="csrfToken" value="${csrfToken}">
-    <input type="hidden" name="action" value="cancel">
-    <button class="btn btn-sm btn-ghost" type="submit"><fmt:message key="setup.cancel"/></button>
-</form>
+<%-- A first setup has no institution page to go back to (SH-3). --%>
+<c:if test="${page.editing}">
+    <form method="post" action="${setupPath}" class="setup-cancel">
+        <input type="hidden" name="csrfToken" value="${csrfToken}">
+        <input type="hidden" name="action" value="cancel">
+        <button class="btn btn-sm btn-ghost" type="submit"><fmt:message key="setup.cancel"/></button>
+    </form>
+</c:if>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

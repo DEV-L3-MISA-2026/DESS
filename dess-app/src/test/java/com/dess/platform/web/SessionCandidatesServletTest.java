@@ -1,6 +1,7 @@
 package com.dess.platform.web;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Proxy;
@@ -96,14 +97,21 @@ class SessionCandidatesServletTest
     }
 
     @Test
-    void eligibleStudentsRedirectToEditableSessionDetail() throws Exception
+    void eligibleStudentsShowRegistrationNumberNotInternalId() throws Exception
     {
         params.put("sessionId", SESSION_ID.toString());
 
         servlet.doGet(request(), response());
 
-        assertTrue(forwarded.get().contains("/app/exam-sessions/detail?sessionId="));
-        assertTrue(forwarded.get().contains("#candidates"));
+        assertTrue(forwarded.get().contains("session-candidates"));
+        SessionCandidatesView view = (SessionCandidatesView) attributes.get("page");
+        assertEquals(1, view.getGroup().getCandidates().size());
+        // The registration number is shown, never the internal person number.
+        assertEquals("Miora Ranaivo (UA-TEST-001)",
+                view.getGroup().getCandidates().get(0).getLabel());
+        assertFalse(view.getGroup().getSessionLabel().contains(SESSION_ID.toString()));
+        assertEquals("selected",
+                view.getGroup().getCandidates().get(0).getSelectedAttribute());
     }
 
     @Test

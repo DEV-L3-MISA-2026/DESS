@@ -1,5 +1,7 @@
 package com.dess.security.application.impl;
 
+import com.dess.security.application.LastAdministratorException;
+import com.dess.security.application.ScopedAccountManagementException;
 import com.dess.security.application.UserManagementService;
 import com.dess.security.application.spi.PasswordEncoder;
 import com.dess.security.domain.PasswordPolicy;
@@ -94,7 +96,8 @@ public class UserManagementServiceImpl implements UserManagementService
         UserAccount account = requireAccount(id);
         UserAccount updated = new UserAccount(account.id(), account.username(),
                 requireText(displayName, "A display name is required"),
-                account.passwordHash(), account.active(), account.roles());
+                account.passwordHash(), account.active(), account.roles(),
+                account.scopeUnitId());
         repository.save(updated);
         return updated;
     }
@@ -103,9 +106,32 @@ public class UserManagementServiceImpl implements UserManagementService
     public UserAccount assignRoles(String id, Set<String> roleCodes)
     {
         UserAccount account = requireAccount(id);
+        Set<Role> roles = resolveRoles(roleCodes);
+        boolean staysAdmin = roles.stream().anyMatch(role -> RoleCatalog.ADMIN.equals(role.code()));
+        if (!staysAdmin)
+        {
+            requireAnotherActiveAdmin(account);
+        }
+        if (account.scoped() && UserAccount.grantsAccountManagement(roles))
+        {
+            throw new ScopedAccountManagementException();
+        }
         UserAccount updated = new UserAccount(account.id(), account.username(),
-                account.displayName(), account.passwordHash(), account.active(),
-                resolveRoles(roleCodes));
+                account.displayName(), account.passwordHash(), account.active(), roles,
+                account.scopeUnitId());
+        repository.save(updated);
+        return updated;
+    }
+
+    @Override
+    public UserAccount assignScope(String id, String scopeUnitId)
+    {
+        UserAccount account = requireAccount(id);
+        UserAccount updated = account.withScope(scopeUnitId);
+        if (updated.scoped() && UserAccount.grantsAccountManagement(account.roles()))
+        {
+            throw new ScopedAccountManagementException();
+        }
         repository.save(updated);
         return updated;
     }
@@ -118,7 +144,7 @@ public class UserManagementServiceImpl implements UserManagementService
 
         repository.save(new UserAccount(account.id(), account.username(),
                 account.displayName(), passwordEncoder.encode(rawPassword),
-                account.active(), account.roles()));
+                account.active(), account.roles(), account.scopeUnitId()));
     }
 
     @Override
@@ -135,15 +161,46 @@ public class UserManagementServiceImpl implements UserManagementService
 
         repository.save(new UserAccount(account.id(), account.username(),
                 account.displayName(), passwordEncoder.encode(newPassword),
-                account.active(), account.roles()));
+                account.active(), account.roles(), account.scopeUnitId()));
     }
 
     @Override
     public void setActive(String id, boolean active)
     {
         UserAccount account = requireAccount(id);
+        if (!active)
+        {
+            requireAnotherActiveAdmin(account);
+        }
         repository.save(new UserAccount(account.id(), account.username(),
-                account.displayName(), account.passwordHash(), active, account.roles()));
+                account.displayName(), account.passwordHash(), active, account.roles(),
+                account.scopeUnitId()));
+    }
+
+    /**
+     * @brief Refuses to take the last active administrator away.
+     *
+     * @param account the account about to lose its administrator role or be deactivated
+     * @throws LastAdministratorException when no other active administrator exists
+     */
+    private void requireAnotherActiveAdmin(UserAccount account)
+    {
+        if (!account.active() || !isAdmin(account))
+        {
+            return;
+        }
+        boolean another = repository.findAll().stream()
+                .anyMatch(other -> !other.id().equals(account.id()) && other.active()
+                        && isAdmin(other));
+        if (!another)
+        {
+            throw new LastAdministratorException();
+        }
+    }
+
+    private static boolean isAdmin(UserAccount account)
+    {
+        return account.roles().stream().anyMatch(role -> RoleCatalog.ADMIN.equals(role.code()));
     }
 
     @Override

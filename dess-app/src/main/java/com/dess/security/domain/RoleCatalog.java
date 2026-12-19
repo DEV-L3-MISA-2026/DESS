@@ -1,5 +1,7 @@
 package com.dess.security.domain;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -34,6 +36,10 @@ public final class RoleCatalog
     public static final String ASSESSMENT_WRITE = "assessment:write";
     public static final String SECURITY_MANAGE = "security:manage";
 
+    /** Modules that have a reader and an editor role. Security has only a manager role. */
+    private static final List<String> MODULES =
+            List.of("institution", "people", "academic", "scheduling", "assessment");
+
     private RoleCatalog()
     {
     }
@@ -48,7 +54,9 @@ public final class RoleCatalog
 
     /**
      * @return le rôle professeur, qui peut consulter l'institution, les personnes,
-     *         les données académiques, les horaires, les évaluations et les résultats
+     *         les données académiques et les horaires, et qui gère les évaluations,
+     *         les sessions d'examen et les résultats (DEC-4 : le droit existant
+     *         {@code assessment:write}, sans nouveau code de permission)
      */
     public static Role professor()
     {
@@ -57,7 +65,8 @@ public final class RoleCatalog
                 new Permission(PEOPLE_READ, "View people"),
                 new Permission(ACADEMIC_READ, "View academic data"),
                 new Permission(SCHEDULING_READ, "View the timetable"),
-                new Permission(ASSESSMENT_READ, "View assessments and results")));
+                new Permission(ASSESSMENT_READ, "View assessments and results"),
+                new Permission(ASSESSMENT_WRITE, "Manage assessments and results")));
     }
 
     /**
@@ -115,19 +124,18 @@ public final class RoleCatalog
             default -> throw new IllegalArgumentException("Unknown module: " + module);
         };
 
-        String upper = normalized.toUpperCase(java.util.Locale.ROOT);
         String suffix = "security".equals(normalized) ? "MANAGER" : (canWrite ? "EDITOR" : "READER");
         String capitalized = Character.toUpperCase(normalized.charAt(0)) + normalized.substring(1);
-        return new Role(upper + "_" + suffix, capitalized + " "
+        return new Role(normalized.toUpperCase(java.util.Locale.ROOT) + "_" + suffix, capitalized + " "
                 + ("security".equals(normalized) ? "Manager" : (canWrite ? "Editor" : "Reader")),
                 permissions);
     }
 
     /**
-        * Recherche un rôle à partir de son code.
+     * Recherche un rôle à partir de son code.
      *
-        * @param code code du rôle, sans distinction entre majuscules et minuscules
-        * @return le rôle correspondant, ou un résultat vide si le code est inconnu
+     * @param code code du rôle, sans distinction entre majuscules et minuscules
+     * @return le rôle correspondant, ou un résultat vide si le code est inconnu
      */
     public static Optional<Role> byCode(String code)
     {
@@ -136,12 +144,66 @@ public final class RoleCatalog
             return Optional.empty();
         }
 
-        return switch (code.trim().toUpperCase())
+        String normalized = code.trim().toUpperCase(java.util.Locale.ROOT);
+        return switch (normalized)
         {
             case ADMIN -> Optional.of(admin());
             case PROFESSOR -> Optional.of(professor());
             case STUDENT -> Optional.of(student());
-            default -> Optional.empty();
+            default -> moduleRole(normalized);
         };
+    }
+
+    /**
+     * Codes that an administrator may give to an account or an invitation: the three main
+     * roles, then a reader and an editor role for each module, then the security manager.
+     *
+     * @return every assignable role code, in display order
+     */
+    public static List<String> assignableCodes()
+    {
+        List<String> codes = new ArrayList<>(List.of(STUDENT, PROFESSOR, ADMIN));
+        for (String module : MODULES)
+        {
+            codes.add(forModule(module, false).code());
+            codes.add(forModule(module, true).code());
+        }
+        codes.add(forModule("security", true).code());
+        return List.copyOf(codes);
+    }
+
+    /**
+     * Every role an administrator may give to an account or an invitation.
+     *
+     * @return the assignable roles, in display order
+     */
+    public static List<Role> assignableRoles()
+    {
+        return assignableCodes().stream()
+                .map(RoleCatalog::byCode)
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    /**
+     * Reads a module role code such as {@code ACADEMIC_EDITOR}. Only the exact codes that
+     * {@link #forModule(String, boolean)} produces are accepted, so {@code SECURITY_READER}
+     * or {@code ACADEMIC_ADMIN} stay unknown.
+     */
+    private static Optional<Role> moduleRole(String code)
+    {
+        int separator = code.lastIndexOf('_');
+        if (separator <= 0)
+        {
+            return Optional.empty();
+        }
+        String module = code.substring(0, separator).toLowerCase(java.util.Locale.ROOT);
+        if (!MODULES.contains(module) && !"security".equals(module))
+        {
+            return Optional.empty();
+        }
+        boolean canWrite = !code.endsWith("_READER");
+        Role role = forModule(module, canWrite);
+        return role.code().equals(code) ? Optional.of(role) : Optional.empty();
     }
 }

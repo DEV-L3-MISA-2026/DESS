@@ -79,6 +79,7 @@
                         <th scope="col"><fmt:message key="examSessions.candidates"/></th>
                         <th scope="col"><fmt:message key="examSessions.invigilators"/></th>
                         <th scope="col"><fmt:message key="examSessions.booking"/></th>
+                        <th scope="col"><fmt:message key="examSessions.audit"/></th>
                         <th scope="col"><fmt:message key="examSessions.actions"/></th>
                     </tr></thead>
                     <tbody>
@@ -87,10 +88,6 @@
                             <td data-label="<fmt:message key='examSessions.exam'/>">
                                 <a href="${ctx}/app/exam-sessions/exam?assessmentId=${session.assessmentId}"><strong><c:out value="${session.assessment}"/></strong></a>
                                 <c:if test="${not empty session.course}"><br><span class="muted"><c:out value="${session.course}"/></span></c:if>
-                                <br><span class="mono muted session-id-small"><c:out value="${session.id}"/></span>
-                                <button type="button" class="btn btn-ghost btn-sm" data-copy-id="${session.id}">
-                                    <fmt:message key="examSessions.copyId"/>
-                                </button>
                             </td>
                             <td class="mono" data-label="<fmt:message key='scheduling.starts'/>"><c:out value="${session.startsAt}"/></td>
                             <td class="mono" data-label="<fmt:message key='scheduling.ends'/>"><c:out value="${session.endsAt}"/></td>
@@ -102,12 +99,21 @@
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                 <c:if test="${session.cancelled}"><br><span class="muted"><c:out value="${session.cancelledLabel}"/></span></c:if>
                             </td>
+                            <td data-label="<fmt:message key='examSessions.audit'/>">
+                                <fmt:message key="examSessions.createdBy"/> <c:out value="${session.createdBy}"/>
+                                <c:if test="${session.cancelled}">
+                                    <br><c:out value="${session.cancelledLabel}"/>
+                                </c:if>
+                            </td>
                             <td data-label="<fmt:message key='examSessions.actions'/>" class="session-actions">
                                 <a class="btn btn-sm" href="${ctx}/app/exam-sessions/detail?sessionId=${session.id}"><fmt:message key="examSessions.detail"/></a>
+                                <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions/candidates?sessionId=${session.id}"><fmt:message key="examSessions.candidates"/></a>
                                 <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions/seating?sessionId=${session.id}"><fmt:message key="examSessions.seatingPlan"/></a>
                                 <a class="btn btn-ghost btn-sm" href="${ctx}/app/results/entry?sessionId=${session.id}"><fmt:message key="examSessions.results"/></a>
                                 <c:if test="${canWrite and not session.cancelled}">
-                                    <button type="button" class="btn btn-danger btn-sm" data-cancel-session="${session.id}">
+                                    <button type="button" class="btn btn-danger btn-sm"
+                                            data-cancel-session="<c:out value='${session.id}'/>"
+                                            data-cancel-label="<c:out value='${session.assessment}'/> &middot; <c:out value='${session.startsAt}'/> &middot; <c:out value='${session.room}'/>">
                                         <fmt:message key="examSessions.cancelSession"/>
                                     </button>
                                 </c:if>
@@ -133,10 +139,16 @@
 <c:if test="${canWrite}">
     <dialog id="cancel-session-dialog" aria-labelledby="cancel-session-title">
         <div class="dialog-form">
-            <div class="dialog-head"><div>
-                <h2 id="cancel-session-title"><fmt:message key="examSessions.cancelTitle"/></h2>
-                <p><fmt:message key="examSessions.confirmCancel"/></p>
-            </div></div>
+            <div class="dialog-head">
+                <div>
+                    <h2 id="cancel-session-title"><fmt:message key="examSessions.cancelTitle"/></h2>
+                    <p><fmt:message key="examSessions.cancelDescription"/></p>
+                </div>
+            </div>
+            <div class="dialog-body">
+                <p><strong id="cancel-session-label"></strong></p>
+                <p class="hint"><fmt:message key="examSessions.cancelHint"/></p>
+            </div>
             <div class="dialog-foot">
                 <button type="button" class="btn btn-ghost" data-close-dialog><fmt:message key="examSessions.keepSession"/></button>
                 <form method="post" action="${ctx}/app/exam-sessions/sessions">
@@ -152,18 +164,15 @@
 
 <script>
 (function () {
-    document.querySelectorAll('[data-copy-id]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            if (navigator.clipboard) navigator.clipboard.writeText(button.getAttribute('data-copy-id'));
-            button.textContent = '<fmt:message key="examSessions.copied"/>';
-        });
-    });
     var dialog = document.getElementById('cancel-session-dialog');
     if (!dialog) return;
     var idField = document.getElementById('cancel-session-id');
+    var label = document.getElementById('cancel-session-label');
     document.querySelectorAll('[data-cancel-session]').forEach(function (button) {
         button.addEventListener('click', function () {
-            idField.value = button.getAttribute('data-cancel-session');
+            var id = button.getAttribute('data-cancel-session');
+            idField.value = id;
+            label.textContent = button.getAttribute('data-cancel-label');
             dialog.showModal();
         });
     });

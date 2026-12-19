@@ -225,6 +225,38 @@ class PeopleJpaRepositoryIntegrationTest {
     }
 
     @Test
+    void reactivatesStudentAndTeacher() {
+        EntityManager entityManager = entityManagerFactory.createEntityManager();
+        entityManager.getTransaction().begin();
+        try {
+            JpaPersonRepository people = new JpaPersonRepository(entityManager);
+            JpaStudentRepository students = new JpaStudentRepository(entityManager);
+            JpaTeacherRepository teachers = new JpaTeacherRepository(entityManager);
+            var student = students.create(new CreateStudentCommand("reactivate.student@dess.mg", "Rakoto", "Jean", "INT-STUDENT-R1"));
+            var teacher = teachers.create(new CreateTeacherCommand("reactivate.teacher@dess.mg", "Rabe", "Paul", "Professeur"));
+            students.deactivate(student.personId());
+            teachers.deactivate(teacher.personId());
+
+            students.reactivate(student.personId());
+            teachers.reactivate(teacher.personId());
+
+            assertTrue(people.findById(student.personId()).orElseThrow().active());
+            assertTrue(people.findById(teacher.personId()).orElseThrow().active());
+            assertEquals(1, students.findAll().stream()
+                    .filter(profile -> profile.personId() == student.personId()).count());
+            assertThrows(PersonNotFoundException.class, () -> students.reactivate(999_999L));
+            assertThrows(PersonNotFoundException.class, () -> teachers.reactivate(student.personId()));
+
+            entityManager.getTransaction().rollback();
+        } catch (RuntimeException exception) {
+            if (entityManager.getTransaction().isActive()) entityManager.getTransaction().rollback();
+            throw exception;
+        } finally {
+            entityManager.close();
+        }
+    }
+
+    @Test
     void rejectsUpdateForNonExistentStudent() {
         EntityManager entityManager = entityManagerFactory.createEntityManager();
         entityManager.getTransaction().begin();
@@ -265,8 +297,8 @@ class PeopleJpaRepositoryIntegrationTest {
                             "SELECT id FROM academic_program WHERE code = 'HIST'")
                     .getSingleResult()).longValue();
             entityManager.createNativeQuery(
-                            "INSERT INTO program_version (program_id, code, effective_from, status) "
-                                    + "VALUES (:programId, 'HIST-V1', DATE '2026-01-01', 'ACTIVE')")
+                            "INSERT INTO program_version (program_id, code, status) "
+                                    + "VALUES (:programId, 'HIST-V1', 'ACTIVE')")
                     .setParameter("programId", programId)
                     .executeUpdate();
             Long versionId = ((Number) entityManager.createNativeQuery(

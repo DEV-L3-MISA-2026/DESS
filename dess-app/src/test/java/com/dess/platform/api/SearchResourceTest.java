@@ -3,12 +3,14 @@ package com.dess.platform.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -16,13 +18,23 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.application.CreateCourseCommand;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.people.domain.StudentProfile;
 import com.dess.platform.api.SearchResource.SearchOutcome;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Room;
@@ -43,7 +55,7 @@ class SearchResourceTest
         courses = new FakeCourseService();
         assessments = new FakeAssessmentService();
         rooms = new FakeRoomService();
-        resource = new SearchResource(courses, assessments, rooms, null);
+        resource = new SearchResource(courses, assessments, rooms, people(), null);
     }
 
     @Test
@@ -62,7 +74,7 @@ class SearchResourceTest
 
         assertEquals(200, outcome.status());
         assertEquals(2, outcome.suggestions().size());
-        assertEquals("CS101 - Algorithms", outcome.suggestions().get(0).label());
+        assertEquals("Algorithms", outcome.suggestions().get(0).label());
     }
 
     @Test
@@ -156,6 +168,142 @@ class SearchResourceTest
         assertEquals(200, resource.searchRooms("exam", 20, scheduler).status());
     }
 
+    @Test
+    void studentsMatchEveryTypedWordInAnyOrder()
+    {
+        SearchOutcome outcome = resource.searchStudents("ada lovel", 20, professor());
+        SearchOutcome reversed = resource.searchStudents("Lovelace Ada", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(List.of(new SearchResource.Suggestion("101", "Lovelace Ada — REG-101")),
+                outcome.suggestions());
+        assertEquals(outcome.suggestions(), reversed.suggestions());
+    }
+
+    @Test
+    void studentsMatchTheRegistrationNumber()
+    {
+        SearchOutcome outcome = resource.searchStudents("reg-10", 20, professor());
+
+        assertEquals(List.of("Hopper Grace — REG-102", "Lovelace Ada — REG-101"),
+                outcome.suggestions().stream().map(SearchResource.Suggestion::label).toList());
+    }
+
+    @Test
+    void inactiveStudentsAreNotSuggested()
+    {
+        assertTrue(resource.searchStudents("turing", 20, professor()).suggestions().isEmpty());
+    }
+
+    @Test
+    void emptyStudentQueryReturnsNoRow()
+    {
+        assertTrue(resource.searchStudents("  ", 20, professor()).suggestions().isEmpty());
+    }
+
+    @Test
+    void studentAccountCannotListOtherStudents()
+    {
+        SessionUser student = SessionUser.from(new UserAccount("u-6", "stud", "Stud",
+                "hash", true, Set.of(RoleCatalog.student())));
+
+        SearchOutcome outcome = resource.searchStudents("ada", 20, student);
+
+        assertEquals(403, outcome.status());
+        assertTrue(outcome.suggestions().isEmpty());
+    }
+
+    @Test
+    void academicWriterMaySearchStudentsToEnrollThem()
+    {
+        SessionUser academicWriter = SessionUser.from(new UserAccount("u-7", "acadw",
+                "AcadW", "hash", true, Set.of(RoleCatalog.forModule("academic", true))));
+
+        assertEquals(200, resource.searchStudents("ada", 20, academicWriter).status());
+    }
+
+    private static PeopleService people()
+    {
+        Map<Long, Person> persons = Map.of(
+                101L, new Person(101L, "ada@example.org", "Lovelace", "Ada", true),
+                102L, new Person(102L, "grace@example.org", "Hopper", "Grace", true),
+                103L, new Person(103L, "alan@example.org", "Turing", "Alan", false));
+        List<StudentProfile> profiles = List.of(new StudentProfile(101L, "REG-101"),
+                new StudentProfile(102L, "REG-102"), new StudentProfile(103L, "REG-103"));
+
+        return (PeopleService) Proxy.newProxyInstance(PeopleService.class.getClassLoader(),
+                new Class<?>[]{PeopleService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "listStudents" -> profiles;
+                    case "findById" -> Optional.ofNullable(persons.get((Long) args[0]));
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    @Test
+    void anInactiveRoomIsNeverSuggested()
+    {
+        SearchOutcome outcome = resource.searchRooms("fermée", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(List.of(), outcome.suggestions());
+    }
+
+    @Test
+    void offeringsMatchEveryTypedWordAndShowNamesNotCodes()
+    {
+        SearchResource search = offeringSearch();
+
+        SearchOutcome outcome = search.searchOfferings("algorithms groupe", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(1, outcome.suggestions().size());
+        assertTrue(outcome.suggestions().get(0).label().startsWith("Algorithms \u00b7 Groupe A \u00b7 2026-2027"),
+                outcome.suggestions().get(0).label());
+        assertEquals(List.of(), search.searchOfferings("algorithms zzz", 20, professor()).suggestions());
+        assertEquals(List.of(), search.searchOfferings("CS101", 20, professor()).suggestions());
+    }
+
+    @Test
+    void offeringsNeedSchedulingOrAcademicRead()
+    {
+        SessionUser guard = SessionUser.from(new UserAccount("u-3", "guard",
+                "Guard", "hash", true,
+                Set.of(RoleCatalog.forModule("security", false))));
+        SessionUser scheduler = SessionUser.from(new UserAccount("u-5", "sched",
+                "Sched", "hash", true,
+                Set.of(RoleCatalog.forModule("scheduling", false))));
+
+        assertEquals(403, offeringSearch().searchOfferings("algo", 20, guard).status());
+        assertEquals(200, offeringSearch().searchOfferings("algo", 20, scheduler).status());
+    }
+
+    private SearchResource offeringSearch()
+    {
+        StudentGroup group = new StudentGroup("L3-A", "Groupe A", "unit-1", 1L);
+        Course algorithms = courses.list().get(0);
+        CourseOffering offering = new CourseOffering(UUID.randomUUID(), algorithms.id(), 1L,
+                List.of(group.id()), Instant.now());
+        CourseOfferingService offerings = (CourseOfferingService) Proxy.newProxyInstance(
+                CourseOfferingService.class.getClassLoader(), new Class<?>[]{CourseOfferingService.class},
+                (proxy, method, args) -> "findByPeriod".equals(method.getName())
+                        ? List.of(offering) : null);
+        PeriodService periods = (PeriodService) Proxy.newProxyInstance(
+                PeriodService.class.getClassLoader(), new Class<?>[]{PeriodService.class},
+                (proxy, method, args) -> "listAll".equals(method.getName())
+                        ? List.of(new AcademicPeriod(1L, "2026-2027", 1)) : null);
+        StudentGroupService groups = new StudentGroupService(new StudentGroupRepository()
+        {
+            @Override
+            public Optional<StudentGroup> findById(UUID id)
+            {
+                return group.id().equals(id) ? Optional.of(group) : Optional.empty();
+            }
+        });
+        return new SearchResource(courses, offerings, periods, groups, null);
+    }
+
     private static SessionUser professor()
     {
         return SessionUser.from(new UserAccount("u-1", "prof", "Prof",
@@ -219,6 +367,12 @@ class SearchResourceTest
         }
 
         @Override
+        public Assessment createRetake(com.dess.assessment.application.CreateRetakeCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
         public Assessment get(UUID id)
         {
             return assessments.stream().filter(a -> a.id().equals(id))
@@ -262,7 +416,8 @@ class SearchResourceTest
         private final List<Room> rooms = List.of(
                 new Room(UUID.randomUUID(), "UA-EXAM-01", "Salle examen 01", 30),
                 new Room(UUID.randomUUID(), "UA-EXAM-02", "Salle examen 02", 30),
-                new Room(UUID.randomUUID(), "UA-SC101", "Salle Sciences 101", 120));
+                new Room(UUID.randomUUID(), "UA-SC101", "Salle Sciences 101", 120),
+                new Room(UUID.randomUUID(), "UA-EXAM-03", "Salle examen fermée", 30, false));
 
         @Override
         public Room create(String code, String name, int capacity)

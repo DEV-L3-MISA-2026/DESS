@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.dess.academic.domain.StudentGroup;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.RoleLabels;
 import com.dess.shared.i18n.Messages;
 
 /**
@@ -28,6 +29,7 @@ public final class SecurityView implements PageView
     private final String summaryLabel;
     private final EmptyState accountsEmpty;
     private final EmptyState invitationsEmpty;
+    private List<Option> inviteScopes = List.of();
 
     /**
      * Creates the page.
@@ -100,16 +102,35 @@ public final class SecurityView implements PageView
         this(accounts, List.of(), Map.of(), Map.of(), form, errors, null, List.of());
     }
 
+    /**
+     * @brief Offers a unit scope on the invitation form (task PPL-4).
+     * @param units units of the institution, labelled with their path; the first option is the
+     *              whole institution
+     * @return this view
+     */
+    public SecurityView withInviteScopes(List<Option> units)
+    {
+        this.inviteScopes = List.copyOf(units);
+        return this;
+    }
+
+    /**
+     * @return the scope choices of the invitation form; empty when no institution is set up
+     */
+    public List<Option> getInviteScopes()
+    {
+        return inviteScopes;
+    }
+
     private static List<Option> roleOptions(String selectedCode)
     {
-        return List.of(
-                Option.of("", Messages.get("security.chooseRole"), selectedCode.isBlank()),
-                Option.of(RoleCatalog.STUDENT, Messages.get("role.student"),
-                        RoleCatalog.STUDENT.equals(selectedCode)),
-                Option.of(RoleCatalog.PROFESSOR, Messages.get("role.professor"),
-                        RoleCatalog.PROFESSOR.equals(selectedCode)),
-                Option.of(RoleCatalog.ADMIN, Messages.get("role.admin"),
-                        RoleCatalog.ADMIN.equals(selectedCode)));
+        List<Option> options = new java.util.ArrayList<>();
+        options.add(Option.of("", Messages.get("security.chooseRole"), selectedCode.isBlank()));
+        for (String code : RoleCatalog.assignableCodes())
+        {
+            options.add(Option.of(code, RoleLabels.of(code), code.equals(selectedCode)));
+        }
+        return List.copyOf(options);
     }
 
 

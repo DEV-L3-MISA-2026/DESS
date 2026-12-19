@@ -3,9 +3,11 @@ package com.dess.assessment.domain;
 /**
  * @brief The status of a result.
  *
- * <p>From the MVP plan: basic results carry a status and audit fields.
- * Grade averages, weights, retakes and ranking are out of the MVP
- * scope, so this type records only the outcome of one attempt.</p>
+ * <p>A result records the outcome of one attempt. The program average
+ * (ASM-1, DEC-2) is computed from these outcomes by
+ * {@code ProgramAverageRules}: ABSENT and EXCUSED count as 0 with their
+ * credits kept, and a retake counts only when it is better than the
+ * normal grade. Ranking is not part of the project for now.</p>
  */
 public enum ResultStatus
 {

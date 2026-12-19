@@ -65,6 +65,15 @@ class AcademicPeriodTest
     }
 
     @Test
+    void aPeriodKeepsItsOwningInstitutionUnit()
+    {
+        AcademicPeriod period = new AcademicPeriod(3L, "2026-2027", 1,
+                PeriodType.SEMESTER, 2, null, " root-unit ");
+
+        assertEquals("root-unit", period.owningUnitId());
+    }
+
+    @Test
     void aCustomCountMustStayInsideTheAllowedRange()
     {
         assertThrows(IllegalArgumentException.class,

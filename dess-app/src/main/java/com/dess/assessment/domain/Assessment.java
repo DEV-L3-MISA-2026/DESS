@@ -42,10 +42,14 @@ import java.util.UUID;
 public record Assessment(UUID id, UUID courseId, UUID studentGroupId, String title,
                          AssessmentType type,
                          BigDecimal maximumScore, int durationMinutes, boolean active,
-                         OffsetDateTime createdAt)
+                         OffsetDateTime createdAt, UUID retakeOf)
 {
     public Assessment
     {
+        if (retakeOf != null && retakeOf.equals(id))
+        {
+            throw new IllegalArgumentException("an assessment cannot be a retake of itself");
+        }
         Objects.requireNonNull(id, "id is required");
         Objects.requireNonNull(courseId, "courseId is required");
         if (title == null || title.isBlank())
@@ -94,7 +98,51 @@ public record Assessment(UUID id, UUID courseId, UUID studentGroupId, String tit
                       OffsetDateTime createdAt)
     {
         this(id, courseId, null, title, type, maximumScore, durationMinutes,
-                active, createdAt);
+                active, createdAt, null);
+    }
+
+    /** A normal assessment, not a retake, for a class group. */
+    public Assessment(UUID id, UUID courseId, UUID studentGroupId, String title,
+                      AssessmentType type, BigDecimal maximumScore, int durationMinutes,
+                      boolean active, OffsetDateTime createdAt)
+    {
+        this(id, courseId, studentGroupId, title, type, maximumScore, durationMinutes,
+                active, createdAt, null);
+    }
+
+    /**
+     * @brief Creates an active retake of a normal assessment (DEC-2).
+     *
+     * <p>A retake is a new assessment for the same course and class group. The caller
+     * checks that the original already had a normal exam session.</p>
+     *
+     * @param original the normal assessment this one retakes
+     * @param title the title shown to teachers and students
+     * @param type the kind of evaluation
+     * @param maximumScore the highest score a result can carry
+     * @param durationMinutes the duration, in minutes, greater than zero
+     * @return the new retake
+     */
+    public static Assessment createRetake(Assessment original, String title,
+                                          AssessmentType type, BigDecimal maximumScore,
+                                          int durationMinutes)
+    {
+        Objects.requireNonNull(original, "original is required");
+        if (original.isRetake())
+        {
+            throw new IllegalArgumentException("a retake cannot be retaken");
+        }
+        return new Assessment(UUID.randomUUID(), original.courseId(), original.studentGroupId(),
+                title, type, maximumScore, durationMinutes, true,
+                OffsetDateTime.now(ZoneOffset.UTC), original.id());
+    }
+
+    /**
+     * @return true when this assessment retakes another one
+     */
+    public boolean isRetake()
+    {
+        return retakeOf != null;
     }
 
     public static Assessment create(UUID courseId, String title, AssessmentType type,
@@ -133,7 +181,7 @@ public record Assessment(UUID id, UUID courseId, UUID studentGroupId, String tit
     public Assessment deactivated()
     {
         return new Assessment(id, courseId, studentGroupId, title, type, maximumScore,
-                durationMinutes, false, createdAt);
+                durationMinutes, false, createdAt, retakeOf);
     }
 
     /**
@@ -146,7 +194,7 @@ public record Assessment(UUID id, UUID courseId, UUID studentGroupId, String tit
     public Assessment reactivated()
     {
         return new Assessment(id, courseId, studentGroupId, title, type, maximumScore,
-                durationMinutes, true, createdAt);
+                durationMinutes, true, createdAt, retakeOf);
     }
 
     /**
@@ -186,6 +234,6 @@ public record Assessment(UUID id, UUID courseId, UUID studentGroupId, String tit
                               int durationMinutes)
     {
         return new Assessment(id, courseId, studentGroupId, title, type, maximumScore,
-                durationMinutes, active, createdAt);
+                durationMinutes, active, createdAt, retakeOf);
     }
 }

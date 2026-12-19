@@ -24,6 +24,7 @@ public final class GroupsView implements PageView
     private final Map<String, String> leaveErrors;
     private final String groupCountLabel;
     private final EmptyState groupsEmpty;
+    private final List<Option> parentGroups;
 
     public GroupsView(List<GroupRow> groups,
                       List<Option> owningUnits,
@@ -33,17 +34,34 @@ public final class GroupsView implements PageView
                       Map<String, String> enrollForm, Map<String, String> enrollErrors,
                       Map<String, String> leaveForm, Map<String, String> leaveErrors)
     {
-        this.chrome = PageChrome.builder("Student groups", "Academic", "academic",
+        this(groups, owningUnits, periods, List.of(), canWrite, groupForm, groupErrors,
+                enrollForm, enrollErrors, leaveForm, leaveErrors);
+    }
+
+    /**
+     * @param parentGroups choices for the optional parent group of a new group
+     */
+    public GroupsView(List<GroupRow> groups,
+                      List<Option> owningUnits,
+                      List<Option> periods,
+                      List<Option> parentGroups,
+                      boolean canWrite,
+                      Map<String, String> groupForm, Map<String, String> groupErrors,
+                      Map<String, String> enrollForm, Map<String, String> enrollErrors,
+                      Map<String, String> leaveForm, Map<String, String> leaveErrors)
+    {
+        this.chrome = PageChrome.builder(Messages.get("academic.groupsPage"),
+                        Messages.get("nav.academic"), "academic",
                         "/WEB-INF/views/academic/groups/index.jsp")
-                .description("Cohorts taught and examined together within an "
-                        + "academic period.")
-                .breadcrumb("Overview", "/app")
-                .section("Groups", "/app/academic/groups")
+                .description(Messages.get("academic.groupsDescription"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("academic.groupsLabel"), "/app/academic/groups")
                 .writable(canWrite)
                 .build();
         this.groups = List.copyOf(groups);
         this.owningUnits = List.copyOf(owningUnits);
         this.periods = List.copyOf(periods);
+        this.parentGroups = List.copyOf(parentGroups);
         this.canWrite = canWrite;
         this.groupForm = Map.copyOf(groupForm);
         this.groupErrors = Map.copyOf(groupErrors);
@@ -53,8 +71,8 @@ public final class GroupsView implements PageView
         this.leaveErrors = Map.copyOf(leaveErrors);
         this.groupCountLabel = Messages.count(groups.size(),
                 "academic.groupCount.one", "academic.groupCount.many");
-        this.groupsEmpty = EmptyState.of("No group yet.",
-                "Create the first group for an academic period.");
+        this.groupsEmpty = EmptyState.of(Messages.get("empty.groups.title"),
+                Messages.get("empty.groups.message"));
     }
 
     @Override
@@ -71,6 +89,11 @@ public final class GroupsView implements PageView
     public List<Option> getOwningUnits()
     {
         return owningUnits;
+    }
+
+    public List<Option> getParentGroups()
+    {
+        return parentGroups;
     }
 
     public List<Option> getPeriods()

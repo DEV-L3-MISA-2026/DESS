@@ -28,10 +28,13 @@ public class InMemoryProgramService implements ProgramService {
     @Override public AcademicProgram create(CreateProgramCommand command) { throw new UnsupportedOperationException(); }
     @Override public AcademicProgram activate(long programId) { throw new UnsupportedOperationException(); }
     @Override public AcademicProgram deactivate(long programId) { throw new UnsupportedOperationException(); }
+    @Override public AcademicProgram updateRetakeRule(long programId, String ruleCode) { throw new UnsupportedOperationException(); }
     @Override public List<AcademicProgram> listAll() { return List.of(program); }
     @Override public ProgramVersion createVersion(CreateProgramVersionCommand command) { throw new UnsupportedOperationException(); }
     @Override public ProgramVersion activateVersion(long programVersionId) { throw new UnsupportedOperationException(); }
+    @Override public ProgramVersion deactivateVersion(long programVersionId) { throw new UnsupportedOperationException(); }
     @Override public ProgramVersion archiveVersion(long programVersionId) { throw new UnsupportedOperationException(); }
+    @Override public ProgramVersion unarchiveVersion(long programVersionId) { throw new UnsupportedOperationException(); }
     @Override public List<ProgramVersion> listVersions(long programId) { return List.of(version); }
     @Override public Optional<ProgramVersion> findVersion(long programVersionId) {
         return programVersionId == version.id() ? Optional.of(version) : Optional.empty();

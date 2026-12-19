@@ -30,8 +30,14 @@ public class JpaProgramRepository implements ProgramRepository {
         AcademicProgram domain = new AcademicProgram(null, command.code().trim(),
                 command.name().trim(), AcademicProgramStatus.ACTIVE);
         try {
+            for (Long periodId : command.periodIds()) {
+                if (entityManager.find(PeriodEntity.class, periodId) == null) {
+                    throw new AcademicException("Période académique introuvable : " + periodId);
+                }
+            }
             AcademicProgramEntity entity = new AcademicProgramEntity(
-                    domain.code(), domain.name(), domain.status().name());
+                    domain.code(), domain.name(), domain.status().name(), command.periodIds());
+            entity.setRetakeRule(domain.retakeRuleCode());
             entityManager.persist(entity);
             entityManager.flush();
             return toDomain(entity);
@@ -55,6 +61,15 @@ public class JpaProgramRepository implements ProgramRepository {
     }
 
     @Override
+    public AcademicProgram updateRetakeRule(long id, String ruleCode) {
+        AcademicProgramEntity entity = entityManager.find(AcademicProgramEntity.class, id);
+        if (entity == null) throw new ProgramNotFoundException("Programme introuvable : " + id);
+        entity.setRetakeRule(ruleCode);
+        entityManager.flush();
+        return toDomain(entity);
+    }
+
+    @Override
     public List<AcademicProgram> findAll() {
         return entityManager.createQuery("select p from AcademicProgramEntity p", AcademicProgramEntity.class)
                 .setHint("org.hibernate.cacheable", true)
@@ -63,6 +78,8 @@ public class JpaProgramRepository implements ProgramRepository {
 
     private AcademicProgram toDomain(AcademicProgramEntity entity) {
         return new AcademicProgram(entity.getId(), entity.getCode(), entity.getName(),
-                AcademicProgramStatus.valueOf(entity.getStatus()));
+                AcademicProgramStatus.valueOf(entity.getStatus()),
+                List.copyOf(entity.getPeriodIds()),
+                entity.getRetakeRule());
     }
 }

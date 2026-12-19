@@ -51,6 +51,22 @@ public interface InvitationService
     AccountInvitation invite(String email, String roleCode, String invitedBy);
 
     /**
+     * @brief Invites an address with a role limited to one unit of the institution (PPL-4).
+     *
+     * <p>The caller checks that the unit exists. The account created from this invitation
+     * keeps the unit as its scope.</p>
+     *
+     * @param email       address to invite
+     * @param roleCode    role granted on acceptance
+     * @param invitedBy   username of the inviting administrator
+     * @param scopeUnitId unit identifier, or null or blank for the whole institution
+     * @return the new invitation
+     * @throws com.dess.security.application.ScopedAccountManagementException when the role
+     *         manages accounts and a unit is given
+     */
+    AccountInvitation invite(String email, String roleCode, String invitedBy, String scopeUnitId);
+
+    /**
      * Revokes an invitation that has not been accepted yet.
      *
      * @param id invitation identifier
@@ -68,9 +84,7 @@ public interface InvitationService
     UserAccount accept(String token, String displayName, String password);
 
     /**
-     * Supprimer et revoker une invitation 
-     * pourque celle ci ne s'affiche pas dans colonne
-     * 
+     * Supprime une invitation et la révoque afin qu'elle n'apparaisse plus dans la liste.
      */
     boolean delete(String invitationId);
 }

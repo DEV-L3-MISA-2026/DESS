@@ -1,5 +1,6 @@
 package com.dess.assessment.application;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.Test;
 import com.dess.assessment.application.impl.ExamSessionServiceImpl;
 import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.application.spi.SeatAssignmentRepository;
+import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.domain.ExamSessionStatus;
@@ -34,6 +37,7 @@ import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
@@ -138,6 +142,60 @@ class ExamSessionServiceTest {
                 assertEquals(List.of(11L),
                                 service.findById(created.id()).orElseThrow().invigilatorPersonIds());
                 assertEquals(BookingStatus.ACTIVE, bookingService.bookings.get(bookingId).status());
+        }
+
+        /** SCH-2: a retake session goes through the same booking contract as a normal one. */
+        @Test
+        void retakeSessionIsBookedLikeANormalSession() {
+                Assessment original = Assessment.create(UUID.randomUUID(), "Algorithmique",
+                                AssessmentType.EXAM, new BigDecimal("20"), 120);
+                Assessment retake = Assessment.createRetake(original, "Rattrapage - Algorithmique",
+                                AssessmentType.EXAM, new BigDecimal("20"), 120);
+                UUID roomId = UUID.randomUUID();
+
+                ExamSession normal = service.create(original.id(), roomId,
+                                date("2027-01-15T09:00:00Z"), date("2027-01-15T11:00:00Z"), List.of(11L),
+                                CREATED_BY);
+                ExamSession second = service.create(retake.id(), roomId,
+                                date("2027-02-15T09:00:00Z"), date("2027-02-15T11:00:00Z"), List.of(11L),
+                                CREATED_BY);
+
+                Booking normalBooking = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                                normal.id()).get(0);
+                Booking retakeBooking = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                                second.id()).get(0);
+                assertEquals(normalBooking.ownerType(), retakeBooking.ownerType());
+                assertEquals(BookingStatus.ACTIVE, retakeBooking.status());
+                assertEquals(bookingService.findSlotsByBookingId(normalBooking.id()).size(),
+                                bookingService.findSlotsByBookingId(retakeBooking.id()).size());
+                assertEquals(retake.id(), second.assessmentId());
+        }
+
+        @Test
+        void retakeSessionMeetsTheSameRoomConflictAsANormalSession() {
+                // Exam sessions may share a room while the combined candidate
+                // count fits. Here the normal session fills the room, so the
+                // retake overlapping it is refused like any other session.
+                Assessment original = Assessment.create(UUID.randomUUID(), "Algorithmique",
+                                AssessmentType.EXAM, new BigDecimal("20"), 120);
+                Assessment retake = Assessment.createRetake(original, "Rattrapage - Algorithmique",
+                                AssessmentType.EXAM, new BigDecimal("20"), 120);
+                UUID roomId = UUID.randomUUID();
+                roomService.room(roomId, "A101", 2);
+                service.createWithCandidates(original.id(), roomId, date("2027-01-15T09:00:00Z"),
+                                date("2027-01-15T11:00:00Z"), List.of(21L, 22L), List.of(),
+                                CREATED_BY, null);
+
+                RoomCapacityExceededException exception = assertThrows(
+                                RoomCapacityExceededException.class,
+                                () -> service.createWithCandidates(retake.id(), roomId,
+                                                date("2027-01-15T10:00:00Z"),
+                                                date("2027-01-15T12:00:00Z"),
+                                                List.of(31L), List.of(), CREATED_BY, null));
+                assertEquals(2, exception.alreadyUsed());
+
+                assertEquals(1, service.findAll().size());
+                assertEquals(1, bookingService.bookings.size());
         }
 
         @Test
@@ -437,8 +495,10 @@ class ExamSessionServiceTest {
                 UUID bookingId = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
                                 created.id()).get(0).id();
 
-                IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                RoomCapacityExceededException exception = assertThrows(
+                                RoomCapacityExceededException.class,
                                 () -> service.withCandidates(created.id(), List.of(21L, 22L, 23L)));
+                assertEquals(3, exception.required());
 
                 assertEquals("room capacity is insufficient: room A101 holds 2, 0 places already used by overlapping exam sessions, 3 candidates requested",
                                 exception.getMessage());

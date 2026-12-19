@@ -1,17 +1,18 @@
 package com.dess.security.domain;
 
-import com.dess.security.application.AuthorizationService;
-import com.dess.security.application.impl.AuthorizationServiceImpl;
+import java.util.List;
+import java.util.Optional;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.*;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
-import java.util.Optional;
-import java.util.Set;
-
-import static org.junit.jupiter.api.Assertions.*;
+import com.dess.security.application.AuthorizationService;
+import com.dess.security.application.impl.AuthorizationServiceImpl;
 
 /**
  * Tests de la matrice des rôles et des permissions (Issue #67).
@@ -112,6 +113,14 @@ class RolePermissionMatrixTest
                 "Le professeur doit avoir accès en lecture à : " + permissionCode);
     }
 
+    @Test
+    @DisplayName("DEC-4 : le professeur gère les évaluations et les sessions d'examen")
+    void professeur_gere_les_evaluations()
+    {
+        assertTrue(authzService.isPermitted(professorUser, RoleCatalog.ASSESSMENT_WRITE));
+        assertFalse(authzService.isPermitted(studentUser, RoleCatalog.ASSESSMENT_WRITE));
+    }
+
     // =========================================================================
     // 3. Matrice pour le rôle PROFESSOR : Écriture et administration INTERDITES
     // =========================================================================
@@ -122,7 +131,6 @@ class RolePermissionMatrixTest
             RoleCatalog.PEOPLE_WRITE,
             RoleCatalog.ACADEMIC_WRITE,
             RoleCatalog.SCHEDULING_WRITE,
-            RoleCatalog.ASSESSMENT_WRITE,
             RoleCatalog.SECURITY_MANAGE,
             "action:inconnue"
     })
@@ -130,6 +138,12 @@ class RolePermissionMatrixTest
     {
         assertFalse(authzService.isPermitted(professorUser, permissionCode),
                 "Le professeur ne doit PAS avoir accès à : " + permissionCode);
+    }
+
+    @Test
+    void professeur_peut_creer_des_examens()
+    {
+        assertTrue(authzService.isPermitted(professorUser, RoleCatalog.ASSESSMENT_WRITE));
     }
 
     // =========================================================================
@@ -324,11 +338,73 @@ class RolePermissionMatrixTest
     }
 
     @Test
+    @DisplayName("byCode lit les rôles par module, sans distinction de casse")
+    void byCode_lit_les_roles_par_module()
+    {
+        Role editor = RoleCatalog.byCode("academic_editor").orElseThrow();
+        UserAccount account = new UserAccount("u-acad", "acad", "Acad", "hash", true, Set.of(editor));
+
+        assertEquals("ACADEMIC_EDITOR", editor.code());
+        assertTrue(authzService.isPermitted(account, RoleCatalog.ACADEMIC_WRITE));
+        assertFalse(authzService.isPermitted(account, RoleCatalog.PEOPLE_READ));
+        assertEquals("SCHEDULING_READER", RoleCatalog.byCode(" Scheduling_Reader ").orElseThrow().code());
+        assertTrue(RoleCatalog.byCode("SECURITY_MANAGER").orElseThrow().permissions().stream()
+                .anyMatch(permission -> RoleCatalog.SECURITY_MANAGE.equals(permission.code())));
+    }
+
+    @ParameterizedTest(name = "byCode refuse le code inventé {0}")
+    @ValueSource(strings = {"ACADEMIC_ADMIN", "SECURITY_READER", "SECURITY_EDITOR", "_EDITOR",
+            "PEOPLE", "FINANCE_EDITOR", "ACADEMIC_EDITOR_EXTRA"})
+    void byCode_refuse_un_role_de_module_invente(String code)
+    {
+        assertTrue(RoleCatalog.byCode(code).isEmpty());
+    }
+
+    @Test
+    @DisplayName("Chaque code attribuable se relit en un rôle du même code")
+    void chaque_code_attribuable_se_relit()
+    {
+        List<String> codes = RoleCatalog.assignableCodes();
+
+        assertEquals(14, codes.size());
+        for (String code : codes)
+        {
+            assertEquals(code, RoleCatalog.byCode(code).orElseThrow().code());
+        }
+    }
+
+    @Test
     @DisplayName("forModule rejette un nom de module inconnu ou vide")
     void for_module_rejette_module_invalide()
     {
         assertThrows(IllegalArgumentException.class, () -> RoleCatalog.forModule(null, false));
         assertThrows(IllegalArgumentException.class, () -> RoleCatalog.forModule("  ", true));
         assertThrows(IllegalArgumentException.class, () -> RoleCatalog.forModule("unknown", false));
+    }
+
+    @Test
+    void role_module_personnalise_resout_les_permissions_d_ecriture()
+    {
+        Role academicEditor = RoleCatalog.byCode("ACADEMIC_EDITOR")
+                .orElseThrow();
+
+        assertTrue(authzService.isPermitted(
+                new UserAccount("u-custom", "custom", "Compte personnalisé", "hash", true,
+                        Set.of(academicEditor)),
+                RoleCatalog.ACADEMIC_WRITE));
+    }
+
+    @Test
+    void assignableRolesExposeEveryModuleReaderAndEditor()
+    {
+        Set<String> codes = RoleCatalog.assignableRoles().stream()
+                .map(Role::code)
+                .collect(java.util.stream.Collectors.toSet());
+
+        assertTrue(codes.contains("ACADEMIC_EDITOR"));
+        assertTrue(codes.contains("ACADEMIC_READER"));
+        assertTrue(codes.contains("ASSESSMENT_EDITOR"));
+        assertTrue(codes.contains("SECURITY_MANAGER"));
+        assertEquals(14, codes.size());
     }
 }

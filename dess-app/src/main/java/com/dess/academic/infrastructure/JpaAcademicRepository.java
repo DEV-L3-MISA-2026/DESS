@@ -28,11 +28,13 @@ public class JpaAcademicRepository implements AcademicRepository {
     public AcademicPeriod createPeriod(CreatePeriodCommand command) {
         try {
             PeriodEntity entity = new PeriodEntity(command.academicYear(), command.term(),
-                    command.type(), command.periodCount(), command.label());
+                    command.type(), command.periodCount(), command.label(),
+                    command.owningUnitId());
             entityManager.persist(entity);
             entityManager.flush();
             return new AcademicPeriod(entity.getId(), entity.getAcademicYear(), entity.getTerm(),
-                    entity.getPeriodType(), entity.getPeriodCount(), entity.getLabel());
+                    entity.getPeriodType(), entity.getPeriodCount(), entity.getLabel(),
+                    entity.getOwningUnitId());
         } catch (PersistenceException e) {
             throw new DuplicatePeriodException("Cette période académique existe déjà", e);
         }
@@ -42,13 +44,14 @@ public class JpaAcademicRepository implements AcademicRepository {
     public List<AcademicPeriod> listPeriods() {
         return entityManager.createQuery("select p from PeriodEntity p", PeriodEntity.class).getResultStream()
                 .map(p -> new AcademicPeriod(p.getId(), p.getAcademicYear(), p.getTerm(),
-                        p.getPeriodType(), p.getPeriodCount(), p.getLabel())).toList();
+                        p.getPeriodType(), p.getPeriodCount(), p.getLabel(),
+                        p.getOwningUnitId())).toList();
     }
 
     @Override
     public AcademicProgram createProgram(CreateProgramCommand command) {
         try {
-            AcademicProgramEntity entity = new AcademicProgramEntity(command.code().trim(), command.name().trim(), "ACTIVE");
+            AcademicProgramEntity entity = new AcademicProgramEntity(command.code().trim(), command.name().trim(), "ACTIVE", command.periodIds());
             entityManager.persist(entity);
             entityManager.flush();
             return toProgram(entity);
@@ -80,9 +83,8 @@ public class JpaAcademicRepository implements AcademicRepository {
     @Override
     public ProgramVersion createVersion(CreateProgramVersionCommand command) {
         try {
-            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(), command.code().trim(),
-                    command.effectiveFrom(), command.effectiveTo(), "DRAFT");
-            new ProgramVersion(null, command.programId(), command.code(), command.effectiveFrom(), command.effectiveTo(), ProgramVersionStatus.DRAFT);
+            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(), command.code().trim(), "DRAFT");
+            entity.setAcademicPeriodId(command.academicPeriodId());
             entityManager.persist(entity);
             entityManager.flush();
             return toVersion(entity);
@@ -155,13 +157,15 @@ public class JpaAcademicRepository implements AcademicRepository {
 
     private AcademicProgram toProgram(AcademicProgramEntity entity) {
         return new AcademicProgram(entity.getId(), entity.getCode(), entity.getName(),
-                AcademicProgramStatus.valueOf(entity.getStatus()));
+                AcademicProgramStatus.valueOf(entity.getStatus()),
+                java.util.List.copyOf(entity.getPeriodIds()),
+                entity.getRetakeRule());
     }
 
     private ProgramVersion toVersion(ProgramVersionEntity entity) {
-        return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(), entity.getEffectiveFrom(),
-                entity.getEffectiveTo(), ProgramVersionStatus.valueOf(entity.getStatus()),
-                entity.getMinCredits(), entity.getMaxCredits());
+        return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(), null, null,
+                ProgramVersionStatus.valueOf(entity.getStatus()),
+                entity.getMinCredits(), entity.getMaxCredits(), entity.getAcademicPeriodId());
     }
 
     private ProgramEnrollment toEnrollment(ProgramEnrollmentEntity entity) {

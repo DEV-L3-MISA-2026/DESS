@@ -10,6 +10,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -117,8 +118,14 @@ public class SessionListServlet extends HttpServlet
         try
         {
             examSessionService.cancel(sessionId, Web.currentUser(request).getUsername());
-            Web.flash(request, "success",
-                    Messages.get("examSessions.cancelledMessage"));
+            // Name the session as the list shows it; its id is never displayed.
+            String label = examSessionService.findById(sessionId)
+                    .map(session -> Messages.get("examSessions.cancelledMessage",
+                            AssessmentPresentation.label(session.assessmentId(),
+                                    AssessmentPresentation.labels(assessmentService.list())),
+                            Web.moment(session.startsAt())))
+                    .orElse(Messages.get("examSessions.cancelledShort"));
+            Web.flash(request, "success", label);
         }
         catch (IllegalArgumentException exception)
         {
@@ -265,10 +272,27 @@ public class SessionListServlet extends HttpServlet
                 : courseLabels.getOrDefault(assessment.courseId(), "");
         String invigilators = session.invigilatorPersonIds().stream()
                 .map(this::personName).collect(Collectors.joining(" "));
-        return (session.id() + " " + AssessmentPresentation.label(session.assessmentId(),
+        return (AssessmentPresentation.label(session.assessmentId(),
                 assessmentLabels) + " " + course + " "
                 + roomLabels.getOrDefault(session.roomId(), "") + " " + invigilators)
                 .toLowerCase(Locale.ROOT);
+    }
+
+    /**
+     * @brief Matches what a person reads on the row: exam, room, start time or invigilator.
+     *        The session id is not shown, so it is not searched either.
+     */
+    static boolean matches(ManagedSessionRow session, String query)
+    {
+        if (query == null || query.isBlank())
+        {
+            return true;
+        }
+        String wanted = query.trim().toLowerCase(Locale.ROOT);
+        return Stream.of(session.getAssessment(), session.getRoom(),
+                        session.getStartsAt(), session.getInvigilators())
+                .anyMatch(text -> text != null
+                        && text.toLowerCase(Locale.ROOT).contains(wanted));
     }
 
     private String personName(long personId)
@@ -276,6 +300,6 @@ public class SessionListServlet extends HttpServlet
         return peopleService.findById(personId)
                 .map(person -> (person.firstName() + " " + person.lastName()).trim())
                 .filter(name -> !name.isBlank())
-                .orElse(Messages.get("seating.candidate", personId));
+                .orElse(Messages.get("seating.candidate", "").trim());
     }
 }

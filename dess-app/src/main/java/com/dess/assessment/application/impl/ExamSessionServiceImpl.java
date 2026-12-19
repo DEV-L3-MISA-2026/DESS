@@ -25,6 +25,7 @@ import com.dess.people.application.PeopleService;
 import com.dess.scheduling.application.BookingConflictMessage;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
@@ -445,10 +446,8 @@ public class ExamSessionServiceImpl implements ExamSessionService
                     session.startsAt(), session.endsAt(), session.id());
             if (used + candidateCount > room.capacity())
             {
-                throw new IllegalArgumentException("room capacity is insufficient: room "
-                        + room.code() + " holds " + room.capacity() + ", " + used
-                        + " places already used by overlapping exam sessions, "
-                        + candidateCount + " candidates requested");
+                throw new RoomCapacityExceededException(room.code(), room.capacity(),
+                        used, candidateCount);
             }
         });
     }

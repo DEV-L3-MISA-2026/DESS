@@ -61,7 +61,8 @@ class TeachingPatternServiceImplTest
         rooms = new TeachingPathFakes.FakeTeachingRoomService();
 
         TeachingSessionServiceImpl sessionService = new TeachingSessionServiceImpl(sessions,
-                offerings, assignments, groups, bookings, rooms);
+                offerings, assignments, groups, bookings, rooms,
+                new TeachingPathFakes.InMemoryGroupEnrollmentRepository());
         service = new TeachingPatternServiceImpl(patterns, offerings, rooms, sessionService);
 
         StudentGroup group = new StudentGroup("G1", "Group G1", "unit-1", 7L);

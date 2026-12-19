@@ -1,4 +1,5 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
@@ -58,7 +59,6 @@
             <label for="invite-role"><fmt:message key="security.role"/></label>
             <select id="invite-role" name="role" required
                     <c:if test="${not empty page.inviteErrors['invite-role']}">aria-invalid="true" aria-describedby="invite-role-error"</c:if>>
-                <option value=""><fmt:message key="security.chooseRole"/></option>
                 <c:forEach var="role" items="${page.inviteRoles}">
                     <option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
                 </c:forEach>
@@ -67,6 +67,22 @@
                 <p class="field-error" id="invite-role-error"><c:out value="${page.inviteErrors['invite-role']}"/></p>
             </c:if>
         </div>
+        <c:if test="${fn:length(page.inviteScopes) > 1}">
+            <div class="field">
+                <label for="invite-scope"><fmt:message key="security.scope"/></label>
+                <select id="invite-scope" name="scopeUnitId"
+                        aria-describedby="invite-scope-hint<c:if test='${not empty page.inviteErrors["invite-scope"]}'> invite-scope-error</c:if>"
+                        <c:if test="${not empty page.inviteErrors['invite-scope']}">aria-invalid="true"</c:if>>
+                    <c:forEach var="unit" items="${page.inviteScopes}">
+                        <option value="<c:out value='${unit.value}'/>" ${unit.selectedAttribute}><c:out value="${unit.label}"/></option>
+                    </c:forEach>
+                </select>
+                <p class="hint" id="invite-scope-hint"><fmt:message key="security.scopeHint"/></p>
+                <c:if test="${not empty page.inviteErrors['invite-scope']}">
+                    <p class="field-error" id="invite-scope-error"><c:out value="${page.inviteErrors['invite-scope']}"/></p>
+                </c:if>
+            </div>
+        </c:if>
         <div class="form-actions span-2">
             <button type="submit" class="btn"><fmt:message key="security.createInvite"/></button>
         </div>
@@ -101,20 +117,89 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='security.accountsLabel'/>">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="security.account"/></th>
                         <th scope="col"><fmt:message key="security.roles"/></th>
+                        <th scope="col"><fmt:message key="security.scope"/></th>
                         <th scope="col"><fmt:message key="security.status"/></th>
+                        <th scope="col"><fmt:message key="security.actions"/></th>
                     </tr>
                     </thead>
                     <tbody>
                     <c:forEach var="account" items="${page.accounts}">
                         <tr>
-                            <td><span class="identity"><strong><c:out value="${account.displayName}"/></strong><span class="mono"><c:out value="${account.username}"/></span></span></td>
-                            <td><c:out value="${account.roles}"/></td>
-                            <td><c:set var="badge" value="${account.status}"/><%@ include file="/WEB-INF/views/components/status-badge.jspf" %></td>
+                            <td data-label="<fmt:message key='security.account'/>"><span class="identity"><strong><c:out value="${account.displayName}"/></strong><span class="mono"><c:out value="${account.username}"/></span></span></td>
+                            <td data-label="<fmt:message key='security.roles'/>"><c:out value="${account.roles}"/></td>
+                            <td data-label="<fmt:message key='security.scope'/>"><c:choose><c:when test="${empty account.scopeName}"><fmt:message key="security.scopeWhole"/></c:when><c:otherwise><c:out value="${account.scopeName}"/></c:otherwise></c:choose></td>
+                            <td data-label="<fmt:message key='security.status'/>"><c:set var="badge" value="${account.status}"/><%@ include file="/WEB-INF/views/components/status-badge.jspf" %></td>
+                            <td data-label="<fmt:message key='security.actions'/>">
+                                <details class="account-manage">
+                                    <summary class="btn btn-ghost btn-sm"><fmt:message key="security.manage"/><span class="visually-hidden"> <c:out value="${account.username}"/></span></summary>
+                                    <form method="post" action="${ctx}/app/security" class="account-manage-form">
+                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                        <input type="hidden" name="action" value="assignRoles">
+                                        <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
+                                        <fieldset>
+                                            <legend><fmt:message key="security.roles"/></legend>
+                                            <ul class="checkbox-list">
+                                                <c:forEach var="choice" items="${account.roleChoices}">
+                                                    <li>
+                                                        <label class="checkbox">
+                                                            <input type="checkbox" name="role" value="<c:out value='${choice.value}'/>" ${choice.selected ? 'checked' : ''}>
+                                                            <c:out value="${choice.label}"/>
+                                                        </label>
+                                                    </li>
+                                                </c:forEach>
+                                            </ul>
+                                        </fieldset>
+                                        <c:if test="${account.self}">
+                                            <p class="hint"><fmt:message key="security.selfHint"/></p>
+                                        </c:if>
+                                        <button type="submit" class="btn btn-sm"><fmt:message key="security.saveRoles"/></button>
+                                    </form>
+                                    <c:choose>
+                                        <c:when test="${account.scopeAllowed and fn:length(account.scopeChoices) > 1}">
+                                            <form method="post" action="${ctx}/app/security" class="account-manage-form">
+                                                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                <input type="hidden" name="action" value="assignScope">
+                                                <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
+                                                <div class="field">
+                                                    <label for="scope-<c:out value='${account.id}'/>"><fmt:message key="security.scope"/></label>
+                                                    <select id="scope-<c:out value='${account.id}'/>" name="scopeUnitId"
+                                                            aria-describedby="scope-hint-<c:out value='${account.id}'/>">
+                                                        <c:forEach var="unit" items="${account.scopeChoices}">
+                                                            <option value="<c:out value='${unit.value}'/>" ${unit.selectedAttribute}><c:out value="${unit.label}"/></option>
+                                                        </c:forEach>
+                                                    </select>
+                                                    <p class="hint" id="scope-hint-<c:out value='${account.id}'/>"><fmt:message key="security.scopeHint"/></p>
+                                                </div>
+                                                <button type="submit" class="btn btn-sm"><fmt:message key="security.saveScope"/></button>
+                                            </form>
+                                        </c:when>
+                                        <c:when test="${not account.scopeAllowed}">
+                                            <p class="hint"><fmt:message key="security.scopeManagerHint"/></p>
+                                        </c:when>
+                                    </c:choose>
+                                    <c:if test="${not account.self}">
+                                        <form method="post" action="${ctx}/app/security" class="account-manage-form">
+                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                            <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
+                                            <c:choose>
+                                                <c:when test="${account.active}">
+                                                    <input type="hidden" name="action" value="deactivate">
+                                                    <button type="submit" class="btn btn-ghost btn-sm" data-confirm="<fmt:message key='security.deactivateConfirm'/>"><fmt:message key="security.deactivate"/></button>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <input type="hidden" name="action" value="reactivate">
+                                                    <button type="submit" class="btn btn-ghost btn-sm"><fmt:message key="security.reactivate"/></button>
+                                                </c:otherwise>
+                                            </c:choose>
+                                        </form>
+                                    </c:if>
+                                </details>
+                            </td>
                         </tr>
                     </c:forEach>
                     </tbody>
@@ -193,7 +278,7 @@
 </section>
 
 <details class="security-details">
-    <summary class="section-title"><fmt:message key="security.createAccountTitle"/></summary>
+    <summary class="section-title" id="create-account-title"><fmt:message key="security.createAccountTitle"/></summary>
     <section class="panel" aria-labelledby="create-account-title">
         <c:if test="${not empty page.accountErrors.form}">
             <div class="flash error" role="alert"><p><c:out value="${page.accountErrors.form}"/></p></div>
@@ -219,7 +304,6 @@
                 <label for="account-role"><fmt:message key="security.role"/></label>
                 <select id="account-role" name="role" required
                         <c:if test="${not empty page.accountErrors['account-role']}">aria-invalid="true" aria-describedby="account-role-error"</c:if>>
-                    <option value=""><fmt:message key="security.chooseRole"/></option>
                     <c:forEach var="role" items="${page.accountRoles}"><option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option></c:forEach>
                 </select>
                 <c:if test="${not empty page.accountErrors['account-role']}"><p class="field-error" id="account-role-error"><c:out value="${page.accountErrors['account-role']}"/></p></c:if>

@@ -21,6 +21,7 @@ import com.dess.assessment.domain.ResultDelivery;
 import com.dess.assessment.domain.ResultDeliveryStatus;
 import com.dess.assessment.domain.ResultPublication;
 import com.dess.assessment.exception.AssessmentNotFoundException;
+import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.Badge;
 import com.dess.platform.web.view.DeliveryRow;
 import com.dess.platform.web.view.PublicationRow;
@@ -62,6 +63,9 @@ public class ResultsServlet extends HttpServlet
 
     @Inject
     private AuthorizationService authorizationService;
+
+    @Inject
+    private PeopleService peopleService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -152,12 +156,17 @@ public class ResultsServlet extends HttpServlet
                 .collect(Collectors.toMap(id -> id,
                         id -> resultService.listByAssessment(id).size()));
 
+        Map<UUID, String> assessmentLabels =
+                AssessmentPresentation.labels(assessmentService.list());
+
         List<ResultRow> sessions = allSessions.stream()
                 .map(session -> {
                     ResultProgress progress = ResultProgress.of(
                             session.candidatePersonIds().size(),
                             recordedByAssessment.get(session.assessmentId()));
                     return new ResultRow(
+                            AssessmentPresentation.label(session.assessmentId(),
+                                    assessmentLabels),
                             Web.moment(session.startsAt()),
                             Web.moment(session.endsAt()),
                             roomLabels.getOrDefault(session.roomId(),
@@ -168,9 +177,6 @@ public class ResultsServlet extends HttpServlet
                             !session.isCancelled());
                 })
                 .toList();
-
-        Map<UUID, String> assessmentLabels =
-                AssessmentPresentation.labels(assessmentService.list());
 
         List<PublicationRow> publications = distinctAssessmentIds(allSessions).stream()
                 .map(assessmentId -> publicationRow(assessmentId, assessmentLabels,
@@ -190,6 +196,19 @@ public class ResultsServlet extends HttpServlet
     private static List<UUID> distinctAssessmentIds(List<ExamSession> sessions)
     {
         return sessions.stream().map(ExamSession::assessmentId).distinct().toList();
+    }
+
+    private String studentName(long studentPersonId)
+    {
+        String fallback = Messages.get("results.entry.person", studentPersonId);
+        if (peopleService == null)
+        {
+            return fallback;
+        }
+        return peopleService.findById(studentPersonId)
+                .map(person -> (person.firstName() + " " + person.lastName()).trim())
+                .filter(name -> !name.isEmpty())
+                .orElse(fallback);
     }
 
     private PublicationRow publicationRow(UUID assessmentId, Map<UUID, String> assessmentLabels,
@@ -213,6 +232,7 @@ public class ResultsServlet extends HttpServlet
 
         List<DeliveryRow> rows = deliveries.stream()
                 .map(delivery -> new DeliveryRow(delivery.studentPersonId(),
+                        studentName(delivery.studentPersonId()),
                         deliveryLabel(delivery.status()),
                         delivery.attemptedAt() == null ? ""
                                 : Web.moment(delivery.attemptedAt()),

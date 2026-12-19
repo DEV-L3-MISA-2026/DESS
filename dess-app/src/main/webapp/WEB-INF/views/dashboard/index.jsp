@@ -7,7 +7,7 @@
 <c:if test="${not empty page.institution}">
     <c:set var="institutionInitial"
            value="${fn:toUpperCase(fn:substring(page.institution.name, 0, 1))}"/>
-    <section class="dess-banner ${empty page.institution.code ? 'is-single' : ''}"
+    <section class="dess-banner is-single"
              aria-labelledby="institution-name">
         <div class="dess-banner-identity">
             <span class="dess-banner-mark" aria-hidden="true"><c:out value="${institutionInitial}"/></span>
@@ -19,24 +19,8 @@
                 </c:if>
             </div>
         </div>
-        <c:if test="${not empty page.institution.code}">
-            <div class="dess-banner-context">
-                <p><fmt:message key="overview.institutionCode"/>
-                    <strong><c:out value="${page.institution.code}"/></strong></p>
-            </div>
-        </c:if>
     </section>
 </c:if>
-
-<fmt:message key="overview.upcomingBookingsLabel" var="bookingsLabel"/>
-<fmt:message key="overview.shortcuts" var="shortcutsLabel"/>
-
-<c:set var="quickActionsAvailable"
-       value="${sessionUser.isPermitted('people:write')
-               or sessionUser.isPermitted('academic:write')
-               or sessionUser.isPermitted('scheduling:write')
-               or sessionUser.isPermitted('assessment:write')
-               or sessionUser.admin}"/>
 
 <section class="overview-section" aria-labelledby="counts-title">
     <h2 class="section-title" id="counts-title"><fmt:message key="overview.currentData"/></h2>
@@ -120,75 +104,5 @@
         </c:forEach>
     </ul>
 </section>
-
-<div class="overview-grid ${quickActionsAvailable ? '' : 'overview-grid-single'}">
-    <section class="panel overview-bookings" aria-labelledby="bookings-title">
-        <div class="panel-head">
-            <div>
-                <h2 class="section-title" id="bookings-title"><fmt:message key="overview.upcomingBookings"/></h2>
-                <p class="panel-note"><fmt:message key="overview.bookingsNote"/></p>
-            </div>
-            <a class="btn btn-sm" href="${ctx}/app/scheduling"><fmt:message key="overview.openScheduling"/></a>
-        </div>
-
-        <c:choose>
-            <c:when test="${empty page.bookings}">
-                <c:set var="emptyState" value="${page.bookingsEmpty}"/>
-                <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
-            </c:when>
-            <c:otherwise>
-                <div class="table-wrap" tabindex="0" role="region" aria-label="${bookingsLabel}">
-                    <table>
-                        <thead>
-                        <tr>
-                            <th scope="col"><fmt:message key="overview.owner"/></th>
-                            <th scope="col"><fmt:message key="overview.resources"/></th>
-                            <th scope="col"><fmt:message key="overview.starts"/></th>
-                            <th scope="col"><fmt:message key="overview.ends"/></th>
-                        </tr>
-                        </thead>
-                        <tbody>
-                        <c:forEach var="booking" items="${page.bookings}">
-                            <tr>
-                                <td><c:out value="${booking.ownerType}"/></td>
-                                <td><c:out value="${booking.resources}"/></td>
-                                <td class="mono"><c:out value="${booking.startsAt}"/></td>
-                                <td class="mono"><c:out value="${booking.endsAt}"/></td>
-                            </tr>
-                        </c:forEach>
-                        </tbody>
-                    </table>
-                </div>
-            </c:otherwise>
-        </c:choose>
-    </section>
-
-    <c:if test="${quickActionsAvailable}">
-        <aside class="overview-side" aria-label="${shortcutsLabel}">
-            <section class="panel quick-panel" aria-labelledby="quick-title">
-                <h2 class="section-title" id="quick-title"><fmt:message key="overview.quickActions"/></h2>
-                <p class="panel-note"><fmt:message key="overview.quickNote"/></p>
-                <ul class="quick-actions">
-                    <c:if test="${sessionUser.isPermitted('people:write')}">
-                        <li><a class="btn" href="${ctx}/app/people"><fmt:message key="overview.addPerson"/></a></li>
-                    </c:if>
-                    <c:if test="${sessionUser.isPermitted('academic:write')}">
-                        <li><a class="btn" href="${ctx}/app/academic"><fmt:message key="overview.addCourse"/></a></li>
-                        <li><a class="btn" href="${ctx}/app/academic"><fmt:message key="overview.addPeriod"/></a></li>
-                    </c:if>
-                    <c:if test="${sessionUser.isPermitted('scheduling:write')}">
-                        <li><a class="btn" href="${ctx}/app/scheduling"><fmt:message key="overview.addRoom"/></a></li>
-                    </c:if>
-                    <c:if test="${sessionUser.isPermitted('assessment:write')}">
-                        <li><a class="btn" href="${ctx}/app/assessments"><fmt:message key="overview.createAssessment"/></a></li>
-                    </c:if>
-                    <c:if test="${sessionUser.admin}">
-                        <li><a class="btn btn-ghost" href="${ctx}/app/security"><fmt:message key="overview.inviteAccount"/></a></li>
-                    </c:if>
-                </ul>
-            </section>
-        </aside>
-    </c:if>
-</div>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

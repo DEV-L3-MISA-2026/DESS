@@ -15,7 +15,7 @@ public final class GroupMembersView implements PageView
     private final UUID groupId;
     private final long periodId;
     private final List<GroupMemberRow> members;
-    private final List<Option> students;
+    private final String selectedStudentLabel;
     private final boolean canWrite;
     private final Map<String, String> enrollForm;
     private final Map<String, String> enrollErrors;
@@ -23,25 +23,30 @@ public final class GroupMembersView implements PageView
     private final Map<String, String> leaveErrors;
     private final String memberCountLabel;
     private final EmptyState membersEmpty;
+    private String enrollmentBlockedNote = "";
 
+    /**
+     * @param selectedStudentLabel label of the student chosen before a validation error, shown
+     *                             again in the search field; empty otherwise
+     */
     public GroupMembersView(UUID groupId, long periodId, List<GroupMemberRow> members,
-                            List<Option> students,
+                            String selectedStudentLabel,
                             boolean canWrite,
                             Map<String, String> enrollForm, Map<String, String> enrollErrors,
                             Map<String, String> leaveForm, Map<String, String> leaveErrors)
     {
-        this.chrome = PageChrome.builder("Group members", "Academic", "academic",
+        this.chrome = PageChrome.builder(Messages.get("academic.groupMembers"),
+                        Messages.get("nav.academic"), "academic",
                         "/WEB-INF/views/academic/groups/members.jsp")
-                .description("Students currently enrolled in the group, with their "
-                        + "entry and exit dates.")
-                .breadcrumb("Groups", "/app/academic/groups")
-                .section("Members", "/app/academic/groups?action=members")
+                .description(Messages.get("academic.groupMembersDescription"))
+                .breadcrumb(Messages.get("academic.groupsLabel"), "/app/academic/groups")
+                .section(Messages.get("academic.members"), "/app/academic/groups?action=members")
                 .writable(canWrite)
                 .build();
         this.groupId = groupId;
         this.periodId = periodId;
         this.members = List.copyOf(members);
-        this.students = List.copyOf(students);
+        this.selectedStudentLabel = selectedStudentLabel == null ? "" : selectedStudentLabel;
         this.canWrite = canWrite;
         this.enrollForm = Map.copyOf(enrollForm);
         this.enrollErrors = Map.copyOf(enrollErrors);
@@ -49,14 +54,30 @@ public final class GroupMembersView implements PageView
         this.leaveErrors = Map.copyOf(leaveErrors);
         this.memberCountLabel = Messages.count(members.size(),
                 "academic.memberCount.one", "academic.memberCount.many");
-        this.membersEmpty = EmptyState.of("No member yet.",
-                "Enroll the first student in this group.");
+        this.membersEmpty = EmptyState.of(Messages.get("empty.groupMembers.title"),
+                Messages.get("empty.groupMembers.message"));
     }
 
     @Override
     public PageChrome getChrome()
     {
         return chrome;
+    }
+
+    /**
+     * @brief Hides the enrollment form with a reason, for a group that has child groups.
+     * @param note sentence shown instead of the form
+     * @return this view
+     */
+    public GroupMembersView blockEnrollment(String note)
+    {
+        this.enrollmentBlockedNote = note == null ? "" : note;
+        return this;
+    }
+
+    public String getEnrollmentBlockedNote()
+    {
+        return enrollmentBlockedNote;
     }
 
     public UUID getGroupId()
@@ -74,9 +95,9 @@ public final class GroupMembersView implements PageView
         return members;
     }
 
-    public List<Option> getStudents()
+    public String getSelectedStudentLabel()
     {
-        return students;
+        return selectedStudentLabel;
     }
 
     public boolean isCanWrite()

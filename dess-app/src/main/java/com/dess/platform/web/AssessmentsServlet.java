@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -18,16 +19,19 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.Course;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
+import com.dess.assessment.application.CreateRetakeCommand;
 import com.dess.assessment.application.UpdateAssessmentCommand;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.InvalidAssessmentException;
+import com.dess.assessment.exception.RetakeWithoutNormalSessionException;
 import com.dess.shared.i18n.Messages;
 import com.dess.platform.web.view.AssessmentRow;
 import com.dess.platform.web.view.AssessmentsView;
@@ -69,6 +73,9 @@ public class AssessmentsServlet extends HttpServlet
     private StudentGroupService studentGroupService;
 
     @Inject
+    private PeriodService periodService;
+
+    @Inject
     private AuthorizationService authorizationService;
 
     @Override
@@ -107,6 +114,7 @@ public class AssessmentsServlet extends HttpServlet
             case "updateAssessment" -> updateAssessment(request, response);
             case "deactivateAssessment" -> changeActive(request, response, false);
             case "reactivateAssessment" -> changeActive(request, response, true);
+            case "createRetake" -> createRetake(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     Messages.get("error.unknownAction"));
         }
@@ -252,6 +260,85 @@ public class AssessmentsServlet extends HttpServlet
         {
             response.sendError(HttpServletResponse.SC_NOT_FOUND,
                     Messages.get("assessments.notFound"));
+        }
+    }
+
+    /**
+     * @brief Creates a retake of the chosen normal assessment (EXM-1, DEC-2).
+     *
+     * <p>The retake keeps the course, class group and type of the original. The service
+     * refuses it until the original had an exam session that was not cancelled.</p>
+     */
+    private void createRetake(HttpServletRequest request, HttpServletResponse response)
+            throws IOException
+    {
+        UUID originalId = parseAssessmentId(Web.param(request, "assessmentId"));
+        if (originalId == null)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("assessments.unknown"));
+            return;
+        }
+
+        String title = Web.param(request, "title").trim();
+        BigDecimal maximumScore = parseScore(Web.param(request, "maximumScore"));
+        Integer duration = parseMinutes(Web.param(request, "durationMinutes"));
+        if (title.isEmpty() || maximumScore == null || duration == null)
+        {
+            Web.flash(request, "error", Messages.get("assessments.retakeFieldsMissing"));
+            redirectToList(request, response);
+            return;
+        }
+
+        try
+        {
+            Assessment original = assessmentService.get(originalId);
+            Assessment retake = assessmentService.createRetake(new CreateRetakeCommand(
+                    originalId, title, original.type(), maximumScore, duration));
+            Web.flash(request, "success",
+                    Messages.get("assessments.retakeCreated", retake.title()));
+        }
+        catch (AssessmentNotFoundException exception)
+        {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    Messages.get("assessments.notFound"));
+            return;
+        }
+        catch (RetakeWithoutNormalSessionException exception)
+        {
+            Web.flash(request, "error", Messages.get("assessments.retakeNeedsSession",
+                    assessmentService.get(originalId).title()));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            Web.flash(request, "error", ErrorMessages.of(exception));
+        }
+        redirectToList(request, response);
+    }
+
+    private static BigDecimal parseScore(String value)
+    {
+        try
+        {
+            BigDecimal score = new BigDecimal(value.trim().replace(',', '.'));
+            return score.signum() > 0 && score.scale() <= 2 ? score : null;
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
+        }
+    }
+
+    private static Integer parseMinutes(String value)
+    {
+        try
+        {
+            int minutes = Integer.parseInt(value.trim());
+            return minutes > 0 ? minutes : null;
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
         }
     }
 
@@ -495,12 +582,14 @@ public class AssessmentsServlet extends HttpServlet
 
         List<StudentGroup> groups = studentGroupService == null
                 ? List.of() : studentGroupService.listAll();
+        Map<Long, String> periodLabels = periodService == null
+                ? Map.of() : CatalogLabels.periodLabels(periodService.listAll());
         Map<UUID, String> groupLabels = new LinkedHashMap<>();
         List<Option> groupOptions = new ArrayList<>();
         List<Option> groupFilterOptions = new ArrayList<>();
         for (StudentGroup group : groups)
         {
-            String label = groupLabel(group);
+            String label = CatalogLabels.group(group, periodLabels);
             groupLabels.put(group.id(), label);
             groupOptions.add(Option.of(group.id().toString(), label,
                     group.id().toString().equals(form.get("studentGroupId"))));
@@ -518,7 +607,11 @@ public class AssessmentsServlet extends HttpServlet
                 || (filtersActive && !filterGroup.isBlank()
                         && (groupFilter == null || !groupLabels.containsKey(groupFilter)));
 
-        List<AssessmentRow> assessments = assessmentService.list().stream()
+        List<Assessment> all = assessmentService.list();
+        Map<UUID, String> titles = all.stream()
+                .collect(Collectors.toMap(Assessment::id, Assessment::title,
+                        (first, second) -> first));
+        List<AssessmentRow> assessments = all.stream()
                 .filter(assessment -> !unknownFilter)
                 .filter(assessment -> typeFilter == null || assessment.type() == typeFilter)
                 .filter(assessment -> courseFilter == null
@@ -544,7 +637,11 @@ public class AssessmentsServlet extends HttpServlet
                         Messages.get("assessments.durationValue", assessment.durationMinutes()),
                         assessment.active(),
                         Web.moment(assessment.createdAt()),
-                        eligibilityHref(assessment.id(), filterType, filterCourse, filterGroup)))
+                        eligibilityHref(assessment.id(), filterType, filterCourse, filterGroup),
+                        assessment.isRetake()
+                                ? titles.getOrDefault(assessment.retakeOf(),
+                                        Messages.get("assessments.unknown"))
+                                : ""))
                 .toList();
 
         AssessmentsView view = new AssessmentsView(assessments, hasCourses,
@@ -632,17 +729,9 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
-    private static String groupLabel(StudentGroup group)
-    {
-        String label = group.code() + " - " + group.name();
-        return group.active() ? label : label + " (inactive)";
-    }
-
     private static String courseLabel(Course course)
     {
-        String label = course.code() + " - " + course.title();
-
-        return course.active() ? label : label + " (inactive)";
+        return CatalogLabels.course(course);
     }
 
     private void renderCreateError(HttpServletRequest request,

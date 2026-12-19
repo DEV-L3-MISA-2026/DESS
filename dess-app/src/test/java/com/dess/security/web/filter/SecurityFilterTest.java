@@ -361,6 +361,8 @@ class SecurityFilterTest
         assertForbidden(student, "/dess-app/app/exam-sessions", "/dess-app", "GET");
         assertForbidden(student, "/dess-app/app/exam-sessions/schedule", "/dess-app", "POST");
         assertForbidden(student, "/dess-app/app/results", "/dess-app", "GET");
+        // ASM-1: the averages page lists every student of a program.
+        assertForbidden(student, "/dess-app/app/results/averages", "/dess-app", "GET");
         assertForbidden(student, "/dess-app/api/search/students", "/dess-app", "GET");
         assertForbidden(student, "/dess-app/", "/dess-app", "GET");
         assertForbidden(student, "/dess-app/index.jsp", "/dess-app", "GET");

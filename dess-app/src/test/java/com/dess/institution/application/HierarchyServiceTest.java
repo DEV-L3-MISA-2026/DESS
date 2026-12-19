@@ -83,6 +83,15 @@ class HierarchyServiceTest
     }
 
     @Test
+    void lastEntityIsAnExistingUnitWithoutChild()
+    {
+        assertTrue(hierarchy.isLastEntity("dev-l3"));
+        assertFalse(hierarchy.isLastEntity("faculte-sciences"));
+        assertFalse(hierarchy.isLastEntity("nope"));
+        assertFalse(hierarchy.isLastEntity(null));
+    }
+
+    @Test
     void returnsUnitsOfAType()
     {
         assertEquals(List.of("mention-droit", "mention-informatique"), ids(hierarchy.getByType("MENTION")));

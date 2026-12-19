@@ -139,7 +139,7 @@
                     <h2 class="section-title" id="side-title"><c:out value="${unit.name()}"/></h2>
                     <a href="${ctx}/app/institution"><fmt:message key="institution.page.close"/></a>
                 </div>
-                <p class="muted inst-path"><c:out value="${unit.typeLabel()}"/> · <span class="mono"><c:out value="${unit.code()}"/></span> · <c:out value="${unit.path()}"/></p>
+                <p class="muted inst-path"><c:out value="${unit.typeLabel()}"/> · <c:out value="${unit.path()}"/></p>
 
                 <c:choose>
                     <c:when test="${page.writable}">

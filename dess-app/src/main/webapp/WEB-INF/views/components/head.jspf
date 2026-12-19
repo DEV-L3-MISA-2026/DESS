@@ -37,7 +37,10 @@
 <body>
 <a class="dess-skip-link" href="#main-content"><fmt:message key="shell.skipToContent"/></a>
 <div class="dess-shell">
-    <%@ include file="/WEB-INF/views/components/sidebar.jsp" %>
+    <%-- A standalone page (first setup) has no navigation to offer yet. --%>
+    <c:if test="${not standaloneLayout}">
+        <%@ include file="/WEB-INF/views/components/sidebar.jsp" %>
+    </c:if>
     <div class="dess-main">
         <%@ include file="/WEB-INF/views/components/topbar.jsp" %>
         <main id="main-content" class="dess-content" tabindex="-1">

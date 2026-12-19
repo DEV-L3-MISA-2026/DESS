@@ -112,17 +112,11 @@ public class JpaAccountInvitationRepository implements AccountInvitationReposito
 
         if (existing == null)
         {
-            entityManager.persist(new SecurityAccountInvitationEntity(
-                    invitation.id(), invitation.email(), invitation.roleCode(),
-                    invitation.invitedBy(), invitation.token(), invitation.createdAt(),
-                    invitation.expiresAt(), invitation.acceptedAt(), invitation.revokedAt()));
+            entityManager.persist(SecurityAccountInvitationEntity.of(invitation));
         }
         else
         {
-            entityManager.merge(new SecurityAccountInvitationEntity(
-                    invitation.id(), invitation.email(), invitation.roleCode(),
-                    invitation.invitedBy(), invitation.token(), invitation.createdAt(),
-                    invitation.expiresAt(), invitation.acceptedAt(), invitation.revokedAt()));
+            entityManager.merge(SecurityAccountInvitationEntity.of(invitation));
         }
     }
 
@@ -168,7 +162,7 @@ public class JpaAccountInvitationRepository implements AccountInvitationReposito
         entityManager.remove(invitation);
         return true;
     }
-    
+
     @Override
     @Transactional
     public boolean revoke(String id, OffsetDateTime revokedAt)
@@ -194,6 +188,7 @@ public class JpaAccountInvitationRepository implements AccountInvitationReposito
     {
         return new AccountInvitation(entity.getId(), entity.getEmail(), entity.getRoleCode(),
                 entity.getInvitedBy(), entity.getToken(), entity.getCreatedAt(),
-                entity.getExpiresAt(), entity.getAcceptedAt(), entity.getRevokedAt());
+                entity.getExpiresAt(), entity.getAcceptedAt(), entity.getRevokedAt(),
+                entity.getScopeUnitId());
     }
 }

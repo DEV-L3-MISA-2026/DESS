@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +23,7 @@ import com.dess.security.application.spi.PasswordEncoder;
 import com.dess.security.domain.AccountInvitation;
 import com.dess.security.domain.AccountInvitationRepository;
 import com.dess.security.domain.InvitationStatus;
+import com.dess.security.application.ScopedAccountManagementException;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.infrastructure.persistence.InMemoryUserAccountRepository;
@@ -93,6 +95,51 @@ class InvitationServiceImplTest
                 () -> service.invite("alice@example.org", "MASTER", ADMIN));
         assertThrows(IllegalArgumentException.class,
                 () -> service.invite("alice@example.org", RoleCatalog.STUDENT, " "));
+    }
+
+    @Test
+    void aModuleRoleTravelsFromTheInvitationToTheAccount()
+    {
+        AccountInvitation invitation = service.invite("bob@example.org", "academic_editor", ADMIN);
+
+        assertEquals("ACADEMIC_EDITOR", invitation.roleCode());
+        UserAccount account = service.accept(invitation.token(), "Bob", "secret123");
+        assertTrue(account.roles().stream().anyMatch(role -> "ACADEMIC_EDITOR".equals(role.code())));
+        assertTrue(account.roles().stream().flatMap(role -> role.permissions().stream())
+                .anyMatch(permission -> RoleCatalog.ACADEMIC_WRITE.equals(permission.code())));
+    }
+
+    @Test
+    void theUnitOfTheInvitationBecomesTheScopeOfTheAccount()
+    {
+        AccountInvitation invitation = service.invite("fac@example.org", "PEOPLE_EDITOR", ADMIN,
+                "unit-sciences");
+
+        UserAccount account = service.accept(invitation.token(), "Faculty", "secret123");
+
+        assertEquals("unit-sciences", invitation.scopeUnitId());
+        assertEquals("unit-sciences", account.scopeUnitId());
+        assertEquals("unit-sciences", users.findById(account.id()).orElseThrow().scopeUnitId());
+    }
+
+    @Test
+    void anAdministratorInvitationCannotBeLimitedToAUnit()
+    {
+        assertThrows(ScopedAccountManagementException.class, () -> service.invite(
+                "boss@example.org", RoleCatalog.ADMIN, ADMIN, "unit-sciences"));
+        assertThrows(ScopedAccountManagementException.class, () -> service.invite(
+                "sec@example.org", "SECURITY_MANAGER", ADMIN, "unit-sciences"));
+        assertNull(service.invite("plain@example.org", RoleCatalog.ADMIN, ADMIN, " ")
+                .scopeUnitId(), "a blank unit means the whole institution");
+    }
+
+    @Test
+    void anInventedModuleRoleIsRefused()
+    {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.invite("bob@example.org", "ACADEMIC_ADMIN", ADMIN));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.invite("bob@example.org", "SECURITY_READER", ADMIN));
     }
 
     @Test
@@ -247,6 +294,30 @@ class InvitationServiceImplTest
     void revokeRejectsAnUnknownInvitation()
     {
         assertThrows(IllegalArgumentException.class, () -> service.revoke("missing"));
+    }
+
+    @Test
+    void inviteStoresNormalRoleAndCustomModuleRole()
+    {
+        AccountInvitation invitation = service.invite(
+                "prof@example.org",
+                "PROFESSOR,ACADEMIC_EDITOR",
+                ADMIN);
+
+        assertEquals("PROFESSOR,ACADEMIC_EDITOR", invitation.roleCode());
+    }
+
+    @Test
+    void inviteStoresAndAcceptsAReadOnlyModuleRole()
+    {
+        AccountInvitation invitation = service.invite(
+                "reader@example.org", "academic_reader", ADMIN);
+
+        UserAccount account = service.accept(invitation.token(), "Academic reader", "secret1");
+
+        assertEquals("ACADEMIC_READER", invitation.roleCode());
+        assertTrue(account.roles().stream()
+                .anyMatch(role -> "ACADEMIC_READER".equals(role.code())));
     }
 
     /** Minimal in-memory invitation store with the same conditional transitions. */

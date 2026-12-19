@@ -1,5 +1,7 @@
 package com.dess.security.infrastructure.persistence;
 
+import com.dess.security.domain.AccountInvitation;
+
 import java.time.OffsetDateTime;
 
 import jakarta.persistence.Column;
@@ -43,6 +45,9 @@ public class SecurityAccountInvitationEntity
     @Column(name = "accepted_at")
     private OffsetDateTime acceptedAt;
 
+    @Column(name = "scope_unit_id", length = 100)
+    private String scopeUnitId;
+
     @Column(name = "revoked_at")
     private OffsetDateTime revokedAt;
 
@@ -77,6 +82,26 @@ public class SecurityAccountInvitationEntity
         this.expiresAt = expiresAt;
         this.acceptedAt = acceptedAt;
         this.revokedAt = revokedAt;
+    }
+
+    /**
+     * @param invitation domain invitation, scope included (PPL-4)
+     * @return the entity holding every value of the invitation
+     */
+    public static SecurityAccountInvitationEntity of(
+            AccountInvitation invitation)
+    {
+        SecurityAccountInvitationEntity entity = new SecurityAccountInvitationEntity(
+                invitation.id(), invitation.email(), invitation.roleCode(),
+                invitation.invitedBy(), invitation.token(), invitation.createdAt(),
+                invitation.expiresAt(), invitation.acceptedAt(), invitation.revokedAt());
+        entity.scopeUnitId = invitation.scopeUnitId();
+        return entity;
+    }
+
+    public String getScopeUnitId()
+    {
+        return scopeUnitId;
     }
 
     public String getId()

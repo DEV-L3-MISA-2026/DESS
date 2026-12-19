@@ -24,7 +24,9 @@
                 <td>
                     <span class="identity">
                         <strong><c:out value="${page.studentName}"/></strong>
-                        <span><fmt:message key="results.entry.personLabel"/> <c:out value="${page.studentPersonId}"/></span>
+                        <c:if test="${not empty page.registrationNumber}">
+                            <span class="mono"><c:out value="${page.registrationNumber}"/></span>
+                        </c:if>
                     </span>
                 </td>
             </tr>
@@ -67,8 +69,12 @@
         </c:when>
         <c:otherwise>
             <fmt:message key="results.detail.trail" var="trailLabel"/>
+            <fmt:message key="results.detail.correctedAt" var="colCorrectedAt"/>
+            <fmt:message key="results.detail.correctedBy" var="colCorrectedBy"/>
+            <fmt:message key="results.detail.previous" var="colPrevious"/>
+            <fmt:message key="results.detail.new" var="colNew"/>
             <div class="table-wrap" tabindex="0" role="region" aria-label="${trailLabel}">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="results.detail.correctedAt"/></th>
@@ -80,10 +86,10 @@
                     <tbody>
                     <c:forEach var="correction" items="${page.corrections}">
                         <tr>
-                            <td class="mono"><c:out value="${correction.correctedAt}"/></td>
-                            <td><c:out value="${correction.correctedBy}"/></td>
-                            <td><c:out value="${correction.previousLabel}"/></td>
-                            <td><c:out value="${correction.newLabel}"/></td>
+                            <td class="mono" data-label="${colCorrectedAt}"><c:out value="${correction.correctedAt}"/></td>
+                            <td class="cell-wrap" data-label="${colCorrectedBy}"><c:out value="${correction.correctedBy}"/></td>
+                            <td data-label="${colPrevious}"><c:out value="${correction.previousLabel}"/></td>
+                            <td data-label="${colNew}"><c:out value="${correction.newLabel}"/></td>
                         </tr>
                     </c:forEach>
                     </tbody>

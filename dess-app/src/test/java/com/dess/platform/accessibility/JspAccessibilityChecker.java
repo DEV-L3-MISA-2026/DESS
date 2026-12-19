@@ -30,6 +30,8 @@ final class JspAccessibilityChecker
             Pattern.compile("<html\\b[^>]*\\blang=\"([^\"]+)\"", Pattern.CASE_INSENSITIVE);
     private static final Pattern TITLE = Pattern.compile("<title\\b[^>]*>(.*?)</title>",
             Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
+    private static final Pattern ELEMENT_ID = Pattern.compile("\\sid=\"([^\"]+)\"");
+    private static final Pattern LABELLED_BY = Pattern.compile("aria-labelledby=\"([^\"]*)\"");
     private static final Pattern H1 = Pattern.compile("<h1\\b", Pattern.CASE_INSENSITIVE);
     private static final Pattern TABINDEX =
             Pattern.compile("\\btabindex=\"(-?\\d+)\"", Pattern.CASE_INSENSITIVE);
@@ -127,6 +129,26 @@ final class JspAccessibilityChecker
             {
                 violations.add(new Violation(file, "image-alt",
                         "an <img> needs an alt attribute"));
+            }
+        }
+
+        // A name that points at a missing id is silently dropped by browsers.
+        Set<String> ids = new TreeSet<>();
+        Matcher idMatch = ELEMENT_ID.matcher(html);
+        while (idMatch.find())
+        {
+            ids.add(idMatch.group(1));
+        }
+        Matcher labelledBy = LABELLED_BY.matcher(html);
+        while (labelledBy.find())
+        {
+            for (String reference : labelledBy.group(1).trim().split("\\s+"))
+            {
+                if (!reference.isEmpty() && !reference.contains("$") && !ids.contains(reference))
+                {
+                    violations.add(new Violation(file, "labelledby-target",
+                            "aria-labelledby points at the missing id \"" + reference + "\""));
+                }
             }
         }
 

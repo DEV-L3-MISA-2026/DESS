@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -20,10 +22,10 @@ public final class SessionCandidatesView implements PageView
      */
     public SessionCandidatesView(CandidateLinkGroup group, int ineligibleCount)
     {
-        this.chrome = PageChrome.builder(Messages.get("examSessions.candidatesTitle"),
-                        Messages.get("examSessions.context"),
-                        "examinations", "/WEB-INF/views/session-candidates/index.jsp")
-                .description(Messages.get("examSessions.candidatesDescription"))
+        this.chrome = PageChrome.builder(Messages.get("sessionCandidates.title"),
+                        Messages.get("sessionCandidates.context"), "examinations",
+                        "/WEB-INF/views/session-candidates/index.jsp")
+                .description(Messages.get("sessionCandidates.description"))
                 .breadcrumb(Messages.get("nav.overview"), "/app")
                 .section(Messages.get("examSessions.title"), "/app/exam-sessions")
                 .headerAction(Messages.get("examSessions.backToSessions"),
@@ -33,10 +35,14 @@ public final class SessionCandidatesView implements PageView
         this.group = Objects.requireNonNull(group, "group is required");
         this.ineligibleCount = ineligibleCount;
         int eligible = group.getCandidates().size();
-        this.countLabel = Messages.get("examSessions.eligibleCandidates") + " : " + eligible
-                + (ineligibleCount > 0 ? " · " + ineligibleCount : "");
-        this.candidatesEmpty = EmptyState.of(Messages.get("examSessions.noEligibleCandidates"),
-                Messages.get("examSessions.candidatesDescription"));
+        this.countLabel = Messages.count(eligible, "sessionCandidates.eligible.one",
+                "sessionCandidates.eligible.many")
+                + (ineligibleCount > 0
+                        ? " " + Messages.count(ineligibleCount, "sessionCandidates.ineligible.one",
+                                "sessionCandidates.ineligible.many")
+                        : "");
+        this.candidatesEmpty = EmptyState.of(Messages.get("empty.sessionCandidates.title"),
+                Messages.get("empty.sessionCandidates.message"));
     }
 
     @Override
