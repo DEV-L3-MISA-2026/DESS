@@ -327,7 +327,7 @@ class ImportIntegrationTest
         JpaAssessmentRepository assessmentRepository = new JpaAssessmentRepository(entityManager);
         StudentGroupRepository groups = new StudentGroupRepository(entityManager);
 
-        var periods = new PeriodServiceImpl(periodRepository);
+        var periods = new PeriodServiceImpl(periodRepository, () -> java.util.Optional.of("root"));
         var courses = new CourseServiceImpl(courseRepository);
         var groupEnrollments = new GroupEnrollmentServiceImpl(
                 new JpaGroupEnrollmentRepository(entityManager), people, groups);

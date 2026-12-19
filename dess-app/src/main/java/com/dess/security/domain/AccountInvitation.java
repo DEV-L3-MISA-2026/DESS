@@ -21,6 +21,8 @@ import java.util.Objects;
  * @param expiresAt instant after which the link stops working
  * @param acceptedAt acceptance instant, or {@code null}
  * @param revokedAt revocation instant, or {@code null}
+ * @param scopeUnitId unit the new account is limited to (task PPL-4), or {@code null} for the
+ *                    whole institution
  */
 public record AccountInvitation(
         String id,
@@ -31,7 +33,8 @@ public record AccountInvitation(
         OffsetDateTime createdAt,
         OffsetDateTime expiresAt,
         OffsetDateTime acceptedAt,
-        OffsetDateTime revokedAt)
+        OffsetDateTime revokedAt,
+        String scopeUnitId)
 {
     public AccountInvitation
     {
@@ -64,6 +67,19 @@ public record AccountInvitation(
         {
             throw new IllegalArgumentException("an invitation cannot be both accepted and revoked");
         }
+
+        scopeUnitId = scopeUnitId == null || scopeUnitId.isBlank() ? null : scopeUnitId.trim();
+    }
+
+    /**
+     * @brief Invitation for the whole institution, the usual case.
+     */
+    public AccountInvitation(String id, String email, String roleCode, String invitedBy,
+                             String token, OffsetDateTime createdAt, OffsetDateTime expiresAt,
+                             OffsetDateTime acceptedAt, OffsetDateTime revokedAt)
+    {
+        this(id, email, roleCode, invitedBy, token, createdAt, expiresAt, acceptedAt, revokedAt,
+                null);
     }
 
     /**

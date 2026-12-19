@@ -1,6 +1,7 @@
 package com.dess.security.application.impl;
 
 import com.dess.security.application.LastAdministratorException;
+import com.dess.security.application.ScopedAccountManagementException;
 import com.dess.security.application.UserManagementService;
 import com.dess.security.application.spi.PasswordEncoder;
 import com.dess.security.domain.PasswordPolicy;
@@ -95,7 +96,8 @@ public class UserManagementServiceImpl implements UserManagementService
         UserAccount account = requireAccount(id);
         UserAccount updated = new UserAccount(account.id(), account.username(),
                 requireText(displayName, "A display name is required"),
-                account.passwordHash(), account.active(), account.roles());
+                account.passwordHash(), account.active(), account.roles(),
+                account.scopeUnitId());
         repository.save(updated);
         return updated;
     }
@@ -110,8 +112,26 @@ public class UserManagementServiceImpl implements UserManagementService
         {
             requireAnotherActiveAdmin(account);
         }
+        if (account.scoped() && UserAccount.grantsAccountManagement(roles))
+        {
+            throw new ScopedAccountManagementException();
+        }
         UserAccount updated = new UserAccount(account.id(), account.username(),
-                account.displayName(), account.passwordHash(), account.active(), roles);
+                account.displayName(), account.passwordHash(), account.active(), roles,
+                account.scopeUnitId());
+        repository.save(updated);
+        return updated;
+    }
+
+    @Override
+    public UserAccount assignScope(String id, String scopeUnitId)
+    {
+        UserAccount account = requireAccount(id);
+        UserAccount updated = account.withScope(scopeUnitId);
+        if (updated.scoped() && UserAccount.grantsAccountManagement(account.roles()))
+        {
+            throw new ScopedAccountManagementException();
+        }
         repository.save(updated);
         return updated;
     }
@@ -124,7 +144,7 @@ public class UserManagementServiceImpl implements UserManagementService
 
         repository.save(new UserAccount(account.id(), account.username(),
                 account.displayName(), passwordEncoder.encode(rawPassword),
-                account.active(), account.roles()));
+                account.active(), account.roles(), account.scopeUnitId()));
     }
 
     @Override
@@ -141,7 +161,7 @@ public class UserManagementServiceImpl implements UserManagementService
 
         repository.save(new UserAccount(account.id(), account.username(),
                 account.displayName(), passwordEncoder.encode(newPassword),
-                account.active(), account.roles()));
+                account.active(), account.roles(), account.scopeUnitId()));
     }
 
     @Override
@@ -153,7 +173,8 @@ public class UserManagementServiceImpl implements UserManagementService
             requireAnotherActiveAdmin(account);
         }
         repository.save(new UserAccount(account.id(), account.username(),
-                account.displayName(), account.passwordHash(), active, account.roles()));
+                account.displayName(), account.passwordHash(), active, account.roles(),
+                account.scopeUnitId()));
     }
 
     /**

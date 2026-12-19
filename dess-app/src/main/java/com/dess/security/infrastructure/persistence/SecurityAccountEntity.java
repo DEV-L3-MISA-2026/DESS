@@ -42,6 +42,10 @@ public class SecurityAccountEntity
     @Column(nullable = false, length = 500)
     private String roles = "";
 
+    // PPL-4: unit the account is limited to; null for the whole institution.
+    @Column(name = "scope_unit_id", length = 100)
+    private String scopeUnitId;
+
     // JPA a besoin d'un constructeur sans argument pour créer les instances
     protected SecurityAccountEntity()
     {
@@ -68,6 +72,14 @@ public class SecurityAccountEntity
         this.roles = roles == null ? "" : roles;
     }
 
+    public SecurityAccountEntity(String id, String username, String displayName,
+                                 String passwordHash, boolean active, String roles,
+                                 String scopeUnitId)
+    {
+        this(id, username, displayName, passwordHash, active, roles);
+        this.scopeUnitId = scopeUnitId;
+    }
+
     // --- Getters (lecture des valeurs) ---
 
     public String getId()           { return id; }
@@ -76,6 +88,7 @@ public class SecurityAccountEntity
     public String getPasswordHash() { return passwordHash; }
     public boolean isActive()       { return active; }
     public String getRoles()        { return roles; }
+    public String getScopeUnitId()  { return scopeUnitId; }
 
     // --- Setters (modification des valeurs) ---
 
@@ -83,4 +96,5 @@ public class SecurityAccountEntity
     public void setActive(boolean active)            { this.active = active; }
     public void setRoles(String roles)               { this.roles = roles == null ? "" : roles; }
     public void setDisplayName(String displayName)   { this.displayName = displayName; }
+    public void setScopeUnitId(String scopeUnitId)   { this.scopeUnitId = scopeUnitId; }
 }

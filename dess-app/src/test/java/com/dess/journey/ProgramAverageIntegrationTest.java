@@ -184,7 +184,7 @@ class ProgramAverageIntegrationTest
 
         var people = new PeopleServiceImpl(new JpaPersonRepository(entityManager),
                 new JpaStudentRepository(entityManager), new JpaTeacherRepository(entityManager));
-        var periods = new PeriodServiceImpl(periodRepository);
+        var periods = new PeriodServiceImpl(periodRepository, () -> java.util.Optional.of("root"));
         var courses = new CourseServiceImpl(courseRepository);
         var groupEnrollments = new GroupEnrollmentServiceImpl(
                 new JpaGroupEnrollmentRepository(entityManager), people, groups);

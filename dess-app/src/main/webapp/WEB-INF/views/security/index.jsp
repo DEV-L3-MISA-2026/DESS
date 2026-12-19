@@ -1,4 +1,5 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
 
@@ -103,12 +104,29 @@
                 <c:set var="permissionPrefix" value="invite"/>
                 <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
             </fieldset>
+            <c:if test="${fn:length(page.inviteScopes) > 1}">
+                <div class="field">
+                    <label for="invite-scope"><fmt:message key="security.scope"/></label>
+                    <select id="invite-scope" name="scopeUnitId"
+                            aria-describedby="invite-scope-hint<c:if test='${not empty page.inviteErrors["invite-scope"]}'> invite-scope-error</c:if>"
+                            <c:if test="${not empty page.inviteErrors['invite-scope']}">aria-invalid="true"</c:if>>
+                        <c:forEach var="unit" items="${page.inviteScopes}">
+                            <option value="<c:out value='${unit.value}'/>" ${unit.selectedAttribute}><c:out value="${unit.label}"/></option>
+                        </c:forEach>
+                    </select>
+                    <p class="hint" id="invite-scope-hint"><fmt:message key="security.scopeHint"/></p>
+                    <c:if test="${not empty page.inviteErrors['invite-scope']}">
+                        <p class="field-error" id="invite-scope-error"><c:out value="${page.inviteErrors['invite-scope']}"/></p>
+                    </c:if>
+                </div>
+            </c:if>
             <div class="form-actions span-2">
                 <button type="submit" class="btn"><fmt:message key="security.createInvite"/></button>
             </div>
         </form>
     </section>
 </div>
+
 
 <c:if test="${not empty page.newInvite}">
     <section class="panel" aria-labelledby="invite-result-title">
@@ -143,6 +161,7 @@
                     <tr>
                         <th scope="col"><fmt:message key="security.account"/></th>
                         <th scope="col"><fmt:message key="security.roles"/></th>
+                        <th scope="col"><fmt:message key="security.scope"/></th>
                         <th scope="col"><fmt:message key="security.status"/></th>
                         <th scope="col"><fmt:message key="security.actions"/></th>
                     </tr>
@@ -152,6 +171,7 @@
                         <tr>
                             <td data-label="<fmt:message key='security.account'/>"><span class="identity"><strong><c:out value="${account.displayName}"/></strong><span class="mono"><c:out value="${account.username}"/></span></span></td>
                             <td data-label="<fmt:message key='security.roles'/>"><c:out value="${account.roles}"/></td>
+                            <td data-label="<fmt:message key='security.scope'/>"><c:choose><c:when test="${empty account.scopeName}"><fmt:message key="security.scopeWhole"/></c:when><c:otherwise><c:out value="${account.scopeName}"/></c:otherwise></c:choose></td>
                             <td data-label="<fmt:message key='security.status'/>"><c:set var="badge" value="${account.status}"/><%@ include file="/WEB-INF/views/components/status-badge.jspf" %></td>
                             <td data-label="<fmt:message key='security.actions'/>">
                                 <details class="account-manage">
@@ -178,6 +198,29 @@
                                         </c:if>
                                         <button type="submit" class="btn btn-sm"><fmt:message key="security.saveRoles"/></button>
                                     </form>
+                                    <c:choose>
+                                        <c:when test="${account.scopeAllowed and fn:length(account.scopeChoices) > 1}">
+                                            <form method="post" action="${ctx}/app/security" class="account-manage-form">
+                                                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                <input type="hidden" name="action" value="assignScope">
+                                                <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
+                                                <div class="field">
+                                                    <label for="scope-<c:out value='${account.id}'/>"><fmt:message key="security.scope"/></label>
+                                                    <select id="scope-<c:out value='${account.id}'/>" name="scopeUnitId"
+                                                            aria-describedby="scope-hint-<c:out value='${account.id}'/>">
+                                                        <c:forEach var="unit" items="${account.scopeChoices}">
+                                                            <option value="<c:out value='${unit.value}'/>" ${unit.selectedAttribute}><c:out value="${unit.label}"/></option>
+                                                        </c:forEach>
+                                                    </select>
+                                                    <p class="hint" id="scope-hint-<c:out value='${account.id}'/>"><fmt:message key="security.scopeHint"/></p>
+                                                </div>
+                                                <button type="submit" class="btn btn-sm"><fmt:message key="security.saveScope"/></button>
+                                            </form>
+                                        </c:when>
+                                        <c:when test="${not account.scopeAllowed}">
+                                            <p class="hint"><fmt:message key="security.scopeManagerHint"/></p>
+                                        </c:when>
+                                    </c:choose>
                                     <c:if test="${not account.self}">
                                         <form method="post" action="${ctx}/app/security" class="account-manage-form">
                                             <input type="hidden" name="csrfToken" value="${csrfToken}">
