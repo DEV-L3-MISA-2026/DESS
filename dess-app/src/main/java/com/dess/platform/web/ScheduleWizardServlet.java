@@ -974,10 +974,14 @@ public class ScheduleWizardServlet extends HttpServlet
 
     /**
      * Whether the submitted end counts as chosen by the user: the page
-     * flag says the end selects were changed, or the submitted range
-     * already differs from the official duration, which only a manual
-     * end (or a proposal) can produce. A manual end is never blocked,
-     * only warned about, and is kept after going back.
+     * flag says the end selects were changed, or the end itself moved
+     * away from the remembered draft end into a range that differs
+     * from the official duration (the no-script path, where the flag
+     * cannot move). A remembered range submitted unchanged, for
+     * example 09:00 to 11:00 kept from before this rule for a 60
+     * minute exam, is not a manual choice: the initial end is
+     * recalculated instead. A manual end is never blocked, only
+     * warned about, and is kept after going back.
      */
     private boolean endManual(ScheduleDraft draft, Map<String, String> form)
     {
@@ -987,7 +991,8 @@ public class ScheduleWizardServlet extends HttpServlet
         }
         int official = durationMinutes(draft);
         if (official <= 0 || blank(form.get("startsAt"))
-                || blank(form.get("endsAt")))
+                || blank(form.get("endsAt"))
+                || form.get("endsAt").equals(draft.getEndsAt()))
         {
             return false;
         }
