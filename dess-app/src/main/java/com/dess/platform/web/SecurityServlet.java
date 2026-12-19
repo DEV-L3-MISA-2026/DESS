@@ -1,5 +1,8 @@
 package com.dess.platform.web;
 
+import com.dess.security.application.LastAdministratorException;
+import com.dess.platform.web.view.Option;
+import com.dess.platform.web.view.Badge;
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -103,6 +106,9 @@ public class SecurityServlet extends HttpServlet
             case "invite" -> invite(request, response);
             case "revoke" -> revoke(request, response);
             case "delete" -> delete(request, response);
+            case "assignRoles" -> assignRoles(request, response);
+            case "deactivate" -> setActive(request, response, false);
+            case "reactivate" -> setActive(request, response, true);
             case "propagande" -> propagande(request,response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     Messages.get("security.unknownAction"));
@@ -369,15 +375,20 @@ public class SecurityServlet extends HttpServlet
             throws ServletException, IOException
     {
         OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        String currentId = Web.currentUser(request).getId();
         List<AccountRow> accounts = userManagementService.findAll().stream()
                 .map(account -> new AccountRow(
+                        account.id(),
                         account.username(),
                         account.displayName(),
                         account.roles().stream()
                                 .sorted(Comparator.comparing(Role::code))
                                 .map(role -> roleLabel(role.code()))
                                 .collect(Collectors.joining(", ")),
-                        account.active()))
+                        Badge.active(account.active()),
+                        account.active(),
+                        account.id().equals(currentId),
+                        roleChoices(account)))
                 .toList();
 
         List<InvitationRow> invitations = invitationService.findAll().stream()
@@ -395,6 +406,101 @@ public class SecurityServlet extends HttpServlet
 
         response.setHeader("Cache-Control", "no-store");
         Views.render(request, response, view);
+    }
+
+    /**
+     * @brief Replaces the roles of an account with the checked ones.
+     *
+     * <p>An administrator cannot take the administrator role from their own account, and the
+     * service refuses to take it from the last active administrator.</p>
+     */
+    private void assignRoles(HttpServletRequest request, HttpServletResponse response)
+            throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        String[] checked = request.getParameterValues("role");
+        Set<String> codes = checked == null ? Set.of() : Set.of(checked);
+        UserAccount account = userManagementService.findById(id).orElse(null);
+
+        if (account == null)
+        {
+            Web.flash(request, "error", Messages.get("security.accountNotFound"));
+        }
+        else if (codes.isEmpty())
+        {
+            Web.flash(request, "error", Messages.get("security.chooseOneRole"));
+        }
+        else if (isSelf(request, account) && !codes.contains(RoleCatalog.ADMIN))
+        {
+            Web.flash(request, "error", Messages.get("security.cannotDropOwnAdmin"));
+        }
+        else
+        {
+            try
+            {
+                userManagementService.assignRoles(id, codes);
+                Web.flash(request, "success",
+                        Messages.get("security.rolesChanged", account.username()));
+            }
+            catch (LastAdministratorException exception)
+            {
+                Web.flash(request, "error", Messages.get("security.lastAdministrator"));
+            }
+            catch (IllegalArgumentException exception)
+            {
+                Web.flash(request, "error", Messages.get("security.chooseOneRole"));
+            }
+        }
+        Web.redirect(request, response, LIST_PATH);
+    }
+
+    /**
+     * @brief Deactivates or reactivates an account. A deactivated account cannot sign in;
+     *        its history stays.
+     */
+    private void setActive(HttpServletRequest request, HttpServletResponse response,
+                           boolean active) throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        UserAccount account = userManagementService.findById(id).orElse(null);
+
+        if (account == null)
+        {
+            Web.flash(request, "error", Messages.get("security.accountNotFound"));
+        }
+        else if (!active && isSelf(request, account))
+        {
+            Web.flash(request, "error", Messages.get("security.cannotDeactivateSelf"));
+        }
+        else
+        {
+            try
+            {
+                userManagementService.setActive(id, active);
+                Web.flash(request, "success", Messages.get(active
+                        ? "security.accountReactivated" : "security.accountDeactivated",
+                        account.username()));
+            }
+            catch (LastAdministratorException exception)
+            {
+                Web.flash(request, "error", Messages.get("security.lastAdministrator"));
+            }
+        }
+        Web.redirect(request, response, LIST_PATH);
+    }
+
+    private static boolean isSelf(HttpServletRequest request, UserAccount account)
+    {
+        return account.id().equals(Web.currentUser(request).getId());
+    }
+
+    private static List<Option> roleChoices(UserAccount account)
+    {
+        Set<String> held = account.roles().stream().map(Role::code)
+                .collect(Collectors.toSet());
+        return RoleCatalog.assignableCodes().stream()
+                .map(code -> Option.of(code, roleLabel(code), held.contains(code)))
+                .toList();
     }
 
     public void delete(HttpServletRequest request,HttpServletResponse response) throws IOException{
