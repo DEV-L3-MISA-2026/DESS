@@ -35,6 +35,8 @@ import com.dess.shared.i18n.Messages;
 
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Turns a failure into one localized sentence for the page.
@@ -96,6 +98,49 @@ public final class ErrorMessages
      */
     public static String of(Throwable failure)
     {
+        if (failure instanceof ExamSessionConflictException conflict
+                && conflict.hasConflictDetail())
+        {
+            String owner = switch (conflict.conflictOwnerType() == null
+                    ? "" : conflict.conflictOwnerType())
+            {
+                case "SESSION" -> Messages.get("error.examConflictTeaching");
+                case "EXAM_SESSION" -> Messages.get("error.examConflictExam");
+                default -> Messages.get("error.examConflictSession");
+            };
+            return Messages.get("error.examConflictDetail", conflict.resourceLabel(),
+                    Web.moment(conflict.conflictStartsAt()),
+                    Web.moment(conflict.conflictEndsAt()), owner);
+        }
+        if (failure != null && failure.getMessage() != null)
+        {
+            Matcher capacity = Pattern.compile(
+                    "room capacity is insufficient: room (.+) holds (\\d+), (\\d+) places already used.*?, (\\d+) candidates requested")
+                    .matcher(failure.getMessage());
+            if (capacity.matches())
+            {
+                return Messages.get("error.capacityDetail", capacity.group(1),
+                        capacity.group(2), capacity.group(3), capacity.group(4));
+            }
+            Matcher duplicate = Pattern.compile("seat (\\d+) is already assigned.*")
+                    .matcher(failure.getMessage());
+            if (duplicate.matches())
+            {
+                return Messages.get("error.seatDuplicate", duplicate.group(1));
+            }
+            Matcher blocked = Pattern.compile("seat (\\d+) is blocked")
+                    .matcher(failure.getMessage());
+            if (blocked.matches())
+            {
+                return Messages.get("error.seatBlocked", blocked.group(1));
+            }
+            Matcher missing = Pattern.compile("seat (\\d+) does not exist.*")
+                    .matcher(failure.getMessage());
+            if (missing.matches())
+            {
+                return Messages.get("error.seatMissing", missing.group(1));
+            }
+        }
         if (failure != null)
         {
             for (Map.Entry<Class<? extends Throwable>, String> entry : KEYS)

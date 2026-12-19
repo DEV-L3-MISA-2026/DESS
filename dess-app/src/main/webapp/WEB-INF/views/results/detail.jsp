@@ -46,7 +46,7 @@
             </tr>
             <tr>
                 <th scope="row"><fmt:message key="results.detail.lastUpdated"/></th>
-                <td><span class="mono"><c:out value="${page.updatedAt}"/></span> UTC</td>
+                <td><span class="mono"><c:out value="${page.updatedAt}"/></span></td>
             </tr>
             </tbody>
         </table>

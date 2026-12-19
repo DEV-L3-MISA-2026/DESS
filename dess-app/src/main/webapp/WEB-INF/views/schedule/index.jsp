@@ -11,12 +11,12 @@
                 <c:choose>
                     <c:when test="${item < page.step}">
                         <a href="${ctx}/app/exam-sessions/schedule?step=${item}">
-                            <span class="setup-step-number">${item}</span>
+                            <span class="setup-step-number">${page.stepLabels[item - 1]}</span>
                         </a>
                     </c:when>
                     <c:otherwise>
                         <span <c:if test="${item == page.step}">aria-current="step"</c:if>>
-                            <span class="setup-step-number">${item}</span>
+                            <span class="setup-step-number">${page.stepLabels[item - 1]}</span>
                         </span>
                     </c:otherwise>
                 </c:choose>
@@ -27,7 +27,15 @@
 
 <section class="panel" aria-labelledby="wizard-title">
     <h2 class="section-title" id="wizard-title"><c:out value="${page.stepTitle}"/></h2>
-    <p class="panel-note"><c:out value="${page.countLabel}"/></p>
+    <p class="panel-note"><c:out value="${page.countLabel}"/> · <fmt:message key="examSessions.localTimeNote"/></p>
+    <c:if test="${page.roomCapacity gt 0 and page.step ge 2}">
+        <p class="hint"><fmt:message key="examSessions.roomCapacityLine">
+            <fmt:param value="${page.roomCapacity}"/><fmt:param value="${page.roomUsedCapacity}"/><fmt:param value="${page.roomFreeCapacity}"/>
+        </fmt:message> <fmt:message key="examSessions.roomSharedNote"/></p>
+    </c:if>
+    <c:if test="${not empty page.durationWarning}">
+        <div class="flash warning" role="status"><c:out value="${page.durationWarning}"/></div>
+    </c:if>
 
     <c:if test="${not empty page.recap}">
         <ul class="import-list">
@@ -85,12 +93,12 @@
         <%-- Step 2: date first, then the room and the times --%>
         <c:when test="${page.step == 2}">
             <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid"
-                  data-wizard-slot
+                  data-wizard-slot data-duration-minutes="${page.durationMinutes}"
                   data-end-before-start="<fmt:message key='examSessions.endAfterStart'/>">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="action" value="next2">
                 <div class="field">
-                    <label for="wizardDateText"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                    <label id="wizardDateLabel" for="wizardDateText"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                     <div class="date-picker" data-date-picker hidden>
                         <input id="wizardDateText" type="text" readonly autocomplete="off"
                                aria-labelledby="wizardDateLabel"
@@ -199,6 +207,9 @@
                     <c:remove var="searchHint"/>
                     <c:remove var="searchClearLabel"/>
                 </div>
+                <c:if test="${page.durationMinutes gt 0}">
+                    <p class="hint span-2"><fmt:message key="examSessions.durationLine"><fmt:param value="${page.durationMinutes}"/></fmt:message></p>
+                </c:if>
                 <div class="form-actions span-2">
                     <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=1"><fmt:message key="examSessions.wizardBack"/></a>
                     <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueCandidates"/></button>
@@ -220,10 +231,19 @@
                         <p class="hint"><fmt:message key="examSessions.wizardNoEligible"/></p>
                     </c:when>
                     <c:otherwise>
+                        <div class="checkbox-toolbar">
+                            <div class="field">
+                                <label for="candidate-search"><fmt:message key="examSessions.searchPeople"/></label>
+                                <input id="candidate-search" type="search" data-checkbox-search="candidateId">
+                            </div>
+                            <p role="status" data-checkbox-count="candidateId"></p>
+                            <button type="button" class="btn btn-ghost btn-sm" data-check-all="candidateId"><fmt:message key="examSessions.selectAll"/></button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-check-none="candidateId"><fmt:message key="examSessions.selectNone"/></button>
+                        </div>
                         <ul class="checkbox-list">
                             <c:forEach var="candidate" items="${page.options}">
                                 <li>
-                                    <label>
+                                    <label class="checkbox">
                                         <input type="checkbox" name="candidateId"
                                                value="${candidate.value}" ${candidate.selected ? 'checked' : ''}>
                                         <c:out value="${candidate.label}"/>
@@ -249,10 +269,19 @@
                 <c:if test="${not empty page.errors.invigilators}">
                     <p class="field-error"><c:out value="${page.errors.invigilators}"/></p>
                 </c:if>
+                <div class="checkbox-toolbar">
+                    <div class="field">
+                        <label for="invigilator-search"><fmt:message key="examSessions.searchPeople"/></label>
+                        <input id="invigilator-search" type="search" data-checkbox-search="invigilatorId">
+                    </div>
+                    <p role="status" data-checkbox-count="invigilatorId"></p>
+                    <button type="button" class="btn btn-ghost btn-sm" data-check-all="invigilatorId"><fmt:message key="examSessions.selectAll"/></button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-check-none="invigilatorId"><fmt:message key="examSessions.selectNone"/></button>
+                </div>
                 <ul class="checkbox-list">
                     <c:forEach var="teacher" items="${page.options}">
                         <li>
-                            <label>
+                            <label class="checkbox">
                                 <input type="checkbox" name="invigilatorId"
                                        value="${teacher.value}" ${teacher.selected ? 'checked' : ''}>
                                 <c:out value="${teacher.label}"/>
@@ -276,7 +305,8 @@
             </ul>
             <div class="form-actions">
                 <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=4"><fmt:message key="examSessions.wizardBack"/></a>
-                <form method="post" action="${ctx}/app/exam-sessions/schedule" class="inline">
+                <form method="post" action="${ctx}/app/exam-sessions/schedule" class="inline"
+                      onsubmit="return confirm('<fmt:message key="examSessions.confirmDiscard"/>');">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="cancel">
                     <button class="btn btn-ghost" type="submit"><fmt:message key="examSessions.wizardDiscard"/></button>
@@ -284,7 +314,7 @@
                 <form method="post" action="${ctx}/app/exam-sessions/schedule" class="inline">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="create">
-                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardSchedule"/></button>
+                    <button class="btn" type="submit" data-disable-on-submit><fmt:message key="examSessions.wizardSchedule"/></button>
                 </form>
             </div>
         </c:otherwise>
@@ -326,10 +356,12 @@
     var endHour = form.querySelector("[data-end-hour]");
     var endMinute = form.querySelector("[data-end-minute]");
     var lang = document.documentElement.lang || "fr";
-    var now = new Date();
-    var todayY = now.getUTCFullYear();
-    var todayM = now.getUTCMonth();
-    var todayD = now.getUTCDate();
+    var todayParts = new Intl.DateTimeFormat("en-CA", {
+        timeZone: "Indian/Antananarivo", year: "numeric", month: "2-digit", day: "2-digit"
+    }).format(new Date()).split("-");
+    var todayY = +todayParts[0];
+    var todayM = +todayParts[1] - 1;
+    var todayD = +todayParts[2];
     var viewY = todayY;
     var viewM = todayM;
     var selected = null;
@@ -533,6 +565,19 @@
     [startHour, startMinute, endHour, endMinute].forEach(function (select) {
         select.addEventListener("change", syncHidden);
     });
+    function proposeEndFromDuration() {
+        var duration = parseInt(form.getAttribute("data-duration-minutes") || "0", 10);
+        if (!duration) return;
+        var start = (+startHour.value) * 60 + (+startMinute.value);
+        var end = start + duration;
+        if (end >= 24 * 60) return;
+        setSelect(endHour, pad(Math.floor(end / 60)));
+        setSelect(endMinute, pad(end % 60));
+        syncHidden();
+    }
+    [startHour, startMinute].forEach(function (select) {
+        select.addEventListener("change", proposeEndFromDuration);
+    });
 
     document.addEventListener("click", function (event) {
         if (!popup.hidden && !picker.contains(event.target)) {
@@ -605,6 +650,41 @@
         refreshText();
         syncHidden();
     })();
+})();
+</script>
+
+<script>
+(function () {
+    document.querySelectorAll("[data-disable-on-submit]").forEach(function (button) {
+        if (button.form) button.form.addEventListener("submit", function () { button.disabled = true; });
+    });
+    ["candidateId", "invigilatorId"].forEach(function (name) {
+        var boxes = Array.prototype.slice.call(document.querySelectorAll('input[name="' + name + '"]'));
+        if (!boxes.length) return;
+        var count = document.querySelector('[data-checkbox-count="' + name + '"]');
+        function refresh() {
+            var selected = boxes.filter(function (box) { return box.checked; }).length;
+            if (count) count.textContent = selected + " / " + boxes.length;
+        }
+        boxes.forEach(function (box) { box.addEventListener("change", refresh); });
+        refresh();
+        var search = document.querySelector('[data-checkbox-search="' + name + '"]');
+        if (search) search.addEventListener("input", function () {
+            var query = search.value.trim().toLocaleLowerCase();
+            boxes.forEach(function (box) {
+                var item = box.closest("li");
+                if (item) item.hidden = !!query && item.textContent.toLocaleLowerCase().indexOf(query) < 0;
+            });
+        });
+        var all = document.querySelector('[data-check-all="' + name + '"]');
+        var none = document.querySelector('[data-check-none="' + name + '"]');
+        if (all) all.addEventListener("click", function () {
+            boxes.forEach(function (box) { if (!box.closest("li").hidden) box.checked = true; }); refresh();
+        });
+        if (none) none.addEventListener("click", function () {
+            boxes.forEach(function (box) { box.checked = false; }); refresh();
+        });
+    });
 })();
 </script>
 

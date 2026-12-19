@@ -496,7 +496,7 @@ class ExamSessionServiceTest {
                                                 date("2026-11-23T10:00:00Z"), date("2026-11-23T12:00:00Z"),
                                                 CREATED_BY));
 
-                assertEquals("the room is already booked from 2026-11-23 09:00 to 2026-11-23 11:00 UTC by SESSION.",
+                assertEquals("the room is already booked from 2026-11-23 12:00 to 2026-11-23 14:00 Madagascar local time by SESSION.",
                                 exception.getMessage());
         }
 

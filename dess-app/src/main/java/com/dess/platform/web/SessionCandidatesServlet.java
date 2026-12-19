@@ -93,7 +93,7 @@ public class SessionCandidatesServlet extends HttpServlet
         String sessionLabel = AssessmentPresentation.label(session.assessmentId(),
                 assessmentLabels) + " - " + roomLabel + " - "
                 + Web.moment(session.startsAt()) + " to "
-                + Web.moment(session.endsAt()) + " UTC";
+                + Web.moment(session.endsAt());
 
         List<Long> studentIds = peopleService.listStudents().stream()
                 .map(StudentProfile::personId)

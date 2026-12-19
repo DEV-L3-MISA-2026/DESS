@@ -15,7 +15,7 @@ class SeatingViewTest
     {
         SeatingView view = view(List.of(new SeatingRow(2, 22L), new SeatingRow(1, 21L)));
 
-        assertEquals("2 seats assigned. Times are in UTC.", view.getCountLabel());
+        assertEquals("2 seats assigned. Times are in Madagascar local time.", view.getCountLabel());
         assertEquals(2, view.getSeats().size());
         assertEquals("11111111-1111-1111-1111-111111111111", view.getSessionId());
         assertTrue(view.getChrome().writable());
@@ -27,7 +27,7 @@ class SeatingViewTest
         SeatingView view = view(List.of());
 
         assertEquals("No seat assigned yet.", view.getSeatsEmpty().getTitle());
-        assertEquals("0 seats assigned. Times are in UTC.", view.getCountLabel());
+        assertEquals("0 seats assigned. Times are in Madagascar local time.", view.getCountLabel());
     }
 
     private static SeatingView view(List<SeatingRow> seats)

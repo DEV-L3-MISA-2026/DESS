@@ -1814,3 +1814,9 @@
 }
 .room-layout-details { margin: var(--dess-space-2) 0; min-width: min(520px, 100%); }
 .room-layout-details summary { cursor: pointer; font-weight: var(--dess-font-weight-semibold); min-height: var(--dess-touch-target); }
+.checkbox-list, .import-list { list-style: none; padding: 0; margin: var(--dess-space-3) 0; display: grid; gap: var(--dess-space-2); }
+.checkbox-list li { border: 1px solid var(--dess-border); border-radius: var(--dess-radius-sm); padding: var(--dess-space-2) var(--dess-space-3); background: var(--dess-surface); }
+.checkbox-toolbar { display: flex; flex-wrap: wrap; gap: var(--dess-space-3); align-items: end; margin: var(--dess-space-3) 0; }
+.checkbox-toolbar .field { min-width: min(320px, 100%); }
+.calendar-pop { width: min(340px, calc(100vw - 32px)); }
+.dp-day { min-width: 0; width: 100%; }

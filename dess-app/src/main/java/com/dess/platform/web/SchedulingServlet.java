@@ -229,10 +229,8 @@ public class SchedulingServlet extends HttpServlet {
 
         if ("checkAvailability".equals(action)) {
             try {
-                OffsetDateTime startsAt = LocalDateTime.parse(Web.param(request, "startsAt"))
-                        .atOffset(ZoneOffset.UTC);
-                OffsetDateTime endsAt = LocalDateTime.parse(Web.param(request, "endsAt"))
-                        .atOffset(ZoneOffset.UTC);
+                OffsetDateTime startsAt = Web.parseLocal(Web.param(request, "startsAt"));
+                OffsetDateTime endsAt = Web.parseLocal(Web.param(request, "endsAt"));
                 long available = roomService.findAll().stream()
                         .filter(Room::active)
                         .filter(room -> bookingService.isAvailable("ROOM", room.id(), startsAt, endsAt))
@@ -257,8 +255,8 @@ public class SchedulingServlet extends HttpServlet {
                 LocalDate day = LocalDate.parse(Web.param(request, "date"));
                 java.time.LocalTime startTime = java.time.LocalTime.parse(Web.param(request, "startsAt"));
                 java.time.LocalTime endTime = java.time.LocalTime.parse(Web.param(request, "endsAt"));
-                OffsetDateTime startsAt = day.atTime(startTime).atOffset(ZoneOffset.UTC);
-                OffsetDateTime endsAt = day.atTime(endTime).atOffset(ZoneOffset.UTC);
+                OffsetDateTime startsAt = Web.parseLocal(day.atTime(startTime).toString());
+                OffsetDateTime endsAt = Web.parseLocal(day.atTime(endTime).toString());
                 teachingSessionService.create(new CreateTeachingSessionCommand(
                         offeringId, roomId, startsAt, endsAt,
                         Web.currentUser(request).getUsername()));
@@ -285,11 +283,9 @@ public class SchedulingServlet extends HttpServlet {
                         booking.startsAt(), booking.endsAt());
                 String startParam = Web.param(request, "startTime");
                 java.time.LocalTime startTime = startParam == null || startParam.isBlank()
-                        ? booking.startsAt().toLocalTime()
+                        ? booking.startsAt().atZoneSameInstant(Web.INSTITUTION_ZONE).toLocalTime()
                         : java.time.LocalTime.parse(startParam);
-                OffsetDateTime newStart = newDay
-                        .atTime(startTime)
-                        .atOffset(ZoneOffset.UTC);
+                OffsetDateTime newStart = Web.parseLocal(newDay.atTime(startTime).toString());
                 OffsetDateTime newEnd = newStart.plus(duration);
                 if ("SESSION".equals(ownerType)) {
                     teachingSessionService.reschedule(new RescheduleTeachingSessionCommand(
@@ -435,10 +431,8 @@ public class SchedulingServlet extends HttpServlet {
                     {
                         return;
                     }
-                    OffsetDateTime start = booking.startsAt()
-                            .withOffsetSameInstant(ZoneOffset.UTC);
-                    OffsetDateTime end = booking.endsAt()
-                            .withOffsetSameInstant(ZoneOffset.UTC);
+                    var start = booking.startsAt().atZoneSameInstant(Web.INSTITUTION_ZONE);
+                    var end = booking.endsAt().atZoneSameInstant(Web.INSTITUTION_ZONE);
                     String detail = groupLabel != null
                             ? groupLabel
                             : BookingPresentation.ownerLabel(booking.ownerType());
@@ -452,7 +446,7 @@ public class SchedulingServlet extends HttpServlet {
                                     + start.format(upcomingTimeFormat) + "-"
                                     + end.format(upcomingTimeFormat),
                             detail,
-                            !start.isAfter(now)));
+                            !start.toOffsetDateTime().isAfter(now)));
                 });
 
         List<RoomRow> rooms = allRooms.stream()
@@ -503,7 +497,7 @@ public class SchedulingServlet extends HttpServlet {
             }
 
             if (!selectedGroup.isBlank()) {
-                LocalDate monday = LocalDate.now(ZoneOffset.UTC).with(DayOfWeek.MONDAY);
+                LocalDate monday = Web.today().with(DayOfWeek.MONDAY);
                 DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE dd MMM", Messages.current());
 
                 Map<LocalDate, List<TimetableBlock>> byDay = new HashMap<>();
@@ -541,13 +535,13 @@ public class SchedulingServlet extends HttpServlet {
         AvailabilityNavigation availabilityNavigation =
                 new AvailabilityNavigation("", "", "", "", "");
         if ("availability".equals(section)) {
-            LocalDate selectedDay = LocalDate.now(ZoneOffset.UTC);
+            LocalDate selectedDay = Web.today();
             String dayParam = Web.param(request, "day");
             if (dayParam != null && !dayParam.isBlank()) {
                 try {
                     selectedDay = LocalDate.parse(dayParam);
                 } catch (DateTimeParseException ignored) {
-                    selectedDay = LocalDate.now(ZoneOffset.UTC);
+                    selectedDay = Web.today();
                 }
             }
             LocalDate monday = selectedDay.with(DayOfWeek.MONDAY);
@@ -561,10 +555,10 @@ public class SchedulingServlet extends HttpServlet {
             if (fromParam != null && !fromParam.isBlank()
                     && toParam != null && !toParam.isBlank()) {
                 try {
-                    rangeStart = LocalDateTime.parse(fromParam).atOffset(ZoneOffset.UTC);
-                    rangeEnd = LocalDateTime.parse(toParam).atOffset(ZoneOffset.UTC);
-                    availabilityRange = rangeStart.format(dayFormat) + ", "
-                            + rangeStart.format(timeFormat) + " - " + rangeEnd.format(timeFormat);
+                    rangeStart = Web.parseLocal(fromParam);
+                    rangeEnd = Web.parseLocal(toParam);
+                    availabilityRange = rangeStart.atZoneSameInstant(Web.INSTITUTION_ZONE).format(dayFormat) + ", "
+                            + rangeStart.atZoneSameInstant(Web.INSTITUTION_ZONE).format(timeFormat) + " - " + rangeEnd.atZoneSameInstant(Web.INSTITUTION_ZONE).format(timeFormat);
                 } catch (DateTimeParseException exception) {
                     rangeStart = null;
                     rangeEnd = null;
@@ -615,7 +609,7 @@ public class SchedulingServlet extends HttpServlet {
                     .sorted(java.util.Comparator.comparing(booking -> booking.startsAt()))
                     .toList();
             for (var booking : sortedBookings) {
-                LocalDate day = booking.startsAt().toLocalDate();
+                LocalDate day = booking.startsAt().atZoneSameInstant(Web.INSTITUTION_ZONE).toLocalDate();
                 if (day.isBefore(monday) || day.isAfter(monday.plusDays(5))) {
                     continue;
                 }
@@ -638,8 +632,10 @@ public class SchedulingServlet extends HttpServlet {
                 if (occupant == null) {
                     occupant = BookingPresentation.ownerLabel(booking.ownerType());
                 }
-                int startMinutes = booking.startsAt().getHour() * 60 + booking.startsAt().getMinute();
-                int endMinutes = booking.endsAt().getHour() * 60 + booking.endsAt().getMinute();
+                var localStart = booking.startsAt().atZoneSameInstant(Web.INSTITUTION_ZONE);
+                var localEnd = booking.endsAt().atZoneSameInstant(Web.INSTITUTION_ZONE);
+                int startMinutes = localStart.getHour() * 60 + localStart.getMinute();
+                int endMinutes = localEnd.getHour() * 60 + localEnd.getMinute();
                 if (endMinutes <= 7 * 60 || startMinutes >= 19 * 60) {
                     continue;
                 }
@@ -649,8 +645,8 @@ public class SchedulingServlet extends HttpServlet {
                 String height = String.format(Locale.US, "%.1f", (endMinutes - startMinutes) * 100.0 / 720);
                 byDay.computeIfAbsent(day, key -> new ArrayList<>())
                         .add(new RoomCalendarBlock(roomCodes.get(roomIdSlot), occupant,
-                                booking.startsAt().format(timeFormat) + " - "
-                                        + booking.endsAt().format(timeFormat),
+                                localStart.format(timeFormat) + " - "
+                                        + localEnd.format(timeFormat),
                                 top, height, courseLabel(booking, courseCache),
                                 booking.ownerType(), booking.ownerId().toString(),
                                 booking.id().toString(), roomIdSlot.toString(),

@@ -563,7 +563,7 @@
         <div class="panel-head">
             <div>
                 <h2 class="section-title" id="plan-title">Plan a session</h2>
-                <p class="panel-note">The session books the room and the class at once. Times are in UTC.</p>
+                <p class="panel-note">The session books the room and the class at once. <fmt:message key="examSessions.localTimeNote"/></p>
             </div>
         </div>
         <c:choose>

@@ -17,7 +17,7 @@ class AssessmentsViewTest
         AssessmentsView view = view(List.of(row(true)), true,
                 Map.of(), true);
 
-        assertEquals("1 assessment. Times are in UTC.", view.getCountLabel());
+        assertEquals("1 assessment. Times are in Madagascar local time.", view.getCountLabel());
     }
 
     @Test
@@ -98,7 +98,7 @@ class AssessmentsViewTest
                 view.getAssessmentsEmpty().getTitle());
         assertEquals("Clear filters", view.getAssessmentsEmpty().getActionLabel());
         assertEquals("/app/assessments", view.getAssessmentsEmpty().getActionHref());
-        assertEquals("0 assessments matching the filters. Times are in UTC.",
+        assertEquals("0 assessments matching the filters. Times are in Madagascar local time.",
                 view.getCountLabel());
         assertEquals("TEST", view.getTypeFilterOptions().stream()
                 .filter(option -> "selected".equals(option.getSelectedAttribute()))

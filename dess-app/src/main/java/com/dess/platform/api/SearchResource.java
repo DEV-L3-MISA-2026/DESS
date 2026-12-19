@@ -266,7 +266,7 @@ public class SearchResource
                 .filter(assessment -> contains(assessment.title(), text))
                 .limit(capped)
                 .map(assessment -> new Suggestion(assessment.id().toString(),
-                        assessment.title()))
+                        assessment.title() + " (" + assessment.durationMinutes() + " min)"))
                 .toList();
 
         return ok(matches);
@@ -305,7 +305,7 @@ public class SearchResource
                 .sorted(Comparator.comparing(Room::code, String.CASE_INSENSITIVE_ORDER))
                 .limit(capped)
                 .map(room -> new Suggestion(room.id().toString(),
-                        room.code() + " - " + room.name()))
+                        room.code() + " - " + room.name() + " (" + room.capacity() + ")"))
                 .toList();
 
         return ok(matches);

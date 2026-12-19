@@ -16,8 +16,8 @@ class BookingConflictMessageTest
     @Test
     void formatsResourceRangeAndOwner()
     {
-        assertEquals("room B202 is already booked from 2026-11-23 09:00 "
-                        + "to 2026-11-23 11:00 UTC by SESSION.",
+        assertEquals("room B202 is already booked from 2026-11-23 12:00 "
+                        + "to 2026-11-23 14:00 Madagascar local time by SESSION.",
                 BookingConflictMessage.describe("room B202",
                         OffsetDateTime.parse("2026-11-23T09:00:00Z"),
                         OffsetDateTime.parse("2026-11-23T11:00:00Z"),
@@ -25,10 +25,10 @@ class BookingConflictMessageTest
     }
 
     @Test
-    void convertsTheRangeToUtc()
+    void convertsTheRangeToMadagascarLocalTime()
     {
-        assertEquals("teacher 7 is already booked from 2026-11-23 09:00 "
-                        + "to 2026-11-23 11:00 UTC by EXAM_SESSION.",
+        assertEquals("teacher 7 is already booked from 2026-11-23 12:00 "
+                        + "to 2026-11-23 14:00 Madagascar local time by EXAM_SESSION.",
                 BookingConflictMessage.describe("teacher 7",
                         OffsetDateTime.parse("2026-11-23T11:00:00+02:00"),
                         OffsetDateTime.parse("2026-11-23T13:00:00+02:00"),

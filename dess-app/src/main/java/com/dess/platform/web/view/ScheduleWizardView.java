@@ -20,6 +20,11 @@ public final class ScheduleWizardView implements PageView
     private final String selectedAssessmentLabel;
     private final String selectedRoomLabel;
     private final String countLabel;
+    private final List<String> stepLabels;
+    private final int roomCapacity;
+    private final int roomUsedCapacity;
+    private final int durationMinutes;
+    private final String durationWarning;
 
     /**
      * @param step current step, 1 to 5
@@ -36,6 +41,17 @@ public final class ScheduleWizardView implements PageView
                               Map<String, String> form, Map<String, String> errors,
                               List<String> recap, List<String> review,
                               String selectedAssessmentLabel, String selectedRoomLabel)
+    {
+        this(step, stepTitle, options, form, errors, recap, review,
+                selectedAssessmentLabel, selectedRoomLabel, 0, 0, 0, "");
+    }
+
+    public ScheduleWizardView(int step, String stepTitle, List<Option> options,
+                              Map<String, String> form, Map<String, String> errors,
+                              List<String> recap, List<String> review,
+                              String selectedAssessmentLabel, String selectedRoomLabel,
+                              int roomCapacity, int roomUsedCapacity,
+                              int durationMinutes, String durationWarning)
     {
         if (step < 1 || step > 5)
         {
@@ -62,6 +78,13 @@ public final class ScheduleWizardView implements PageView
                 ? "" : selectedAssessmentLabel;
         this.selectedRoomLabel = selectedRoomLabel == null ? "" : selectedRoomLabel;
         this.countLabel = Messages.get("examSessions.stepOf", step);
+        this.stepLabels = List.of(Messages.get("examSessions.step1"),
+                Messages.get("examSessions.step2"), Messages.get("examSessions.step3"),
+                Messages.get("examSessions.step4"), Messages.get("examSessions.step5"));
+        this.roomCapacity = roomCapacity;
+        this.roomUsedCapacity = roomUsedCapacity;
+        this.durationMinutes = durationMinutes;
+        this.durationWarning = durationWarning == null ? "" : durationWarning;
     }
 
     @Override
@@ -119,4 +142,11 @@ public final class ScheduleWizardView implements PageView
     {
         return countLabel;
     }
+
+    public List<String> getStepLabels() { return stepLabels; }
+    public int getRoomCapacity() { return roomCapacity; }
+    public int getRoomUsedCapacity() { return roomUsedCapacity; }
+    public int getRoomFreeCapacity() { return Math.max(0, roomCapacity - roomUsedCapacity); }
+    public int getDurationMinutes() { return durationMinutes; }
+    public String getDurationWarning() { return durationWarning; }
 }

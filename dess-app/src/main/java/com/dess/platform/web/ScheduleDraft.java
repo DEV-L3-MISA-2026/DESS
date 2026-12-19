@@ -4,7 +4,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -12,6 +12,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.UUID;
 
 import com.dess.shared.i18n.Messages;
 
@@ -30,7 +31,8 @@ public final class ScheduleDraft
     private String endsAt;
     private final Set<Long> candidateIds = new LinkedHashSet<>();
     private final Set<Long> invigilatorIds = new LinkedHashSet<>();
-    private Clock clock = Clock.systemUTC();
+    private Clock clock = Clock.system(ZoneId.of("Indian/Antananarivo"));
+    private UUID clientRequestId = UUID.randomUUID();
 
     /** Test seam that pins "today" for the past-date rule. */
     ScheduleDraft withClock(Clock clock)
@@ -62,6 +64,11 @@ public final class ScheduleDraft
     public List<Long> getCandidateIds()
     {
         return List.copyOf(candidateIds);
+    }
+
+    public UUID getClientRequestId()
+    {
+        return clientRequestId;
     }
 
     public List<Long> getInvigilatorIds()
@@ -98,6 +105,15 @@ public final class ScheduleDraft
             return false;
         }
 
+        if (!value.equals(assessmentId))
+        {
+            roomId = null;
+            startsAt = null;
+            endsAt = null;
+            candidateIds.clear();
+            invigilatorIds.clear();
+            clientRequestId = UUID.randomUUID();
+        }
         assessmentId = value;
         return true;
     }
@@ -180,7 +196,7 @@ public final class ScheduleDraft
 
     private void requireNotPast(LocalDate day, String field, Map<String, String> errors)
     {
-        if (day.isBefore(LocalDate.now(clock.withZone(ZoneOffset.UTC))))
+        if (day.isBefore(LocalDate.now(clock.withZone(ZoneId.of("Indian/Antananarivo")))))
         {
             errors.put(field, Messages.get("examSessions.pastDate"));
         }
