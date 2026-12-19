@@ -19,6 +19,8 @@ public class ProgramVersionEntity {
     private int minCredits;
     @Column(name = "max_credits")
     private Integer maxCredits;
+    @Column(name = "academic_period_id")
+    private Long academicPeriodId;
 
     @Version
     @Column(nullable = false)
@@ -53,6 +55,8 @@ public class ProgramVersionEntity {
     public int getMinCredits() { return minCredits; }
     public void setMinCredits(int minCredits) { this.minCredits = minCredits; }
     public Integer getMaxCredits() { return maxCredits; }
+    public Long getAcademicPeriodId() { return academicPeriodId; }
+    public void setAcademicPeriodId(Long academicPeriodId) { this.academicPeriodId = academicPeriodId; }
     public void setMaxCredits(Integer maxCredits) { this.maxCredits = maxCredits; }
     @Override
     public boolean equals(Object o) {

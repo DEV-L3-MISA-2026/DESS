@@ -17,6 +17,7 @@ public final class ProgramVersionRow
     private final int minCredits;
     private final Integer maxCredits;
     private final boolean selected;
+    private final String periodLabel;
     private final java.time.LocalDate compatibilityEffectiveTo;
 
     /**
@@ -30,6 +31,14 @@ public final class ProgramVersionRow
     public ProgramVersionRow(long id, String code, String status,
                               int minCredits, Integer maxCredits, boolean selected)
     {
+        this(id, code, status, minCredits, maxCredits, selected, null);
+    }
+
+    public ProgramVersionRow(long id, String code, String status,
+                              int minCredits, Integer maxCredits, boolean selected,
+                              String periodLabel)
+    {
+        this.periodLabel = periodLabel;
         this.id = id;
         this.code = Objects.requireNonNull(code, "code is required");
         this.status = Objects.requireNonNull(status, "status is required");
@@ -37,6 +46,25 @@ public final class ProgramVersionRow
         this.maxCredits = maxCredits;
         this.selected = selected;
         this.compatibilityEffectiveTo = null;
+    }
+
+    /**
+     * @param periodLabel academic period of the version, e.g. "2026-2027 · S1"; {@code null}
+     *                    for a version created before versions were tied to a period
+     */
+    public ProgramVersionRow(long id, String code, java.time.LocalDate effectiveFrom,
+                              java.time.LocalDate effectiveTo, String status,
+                              int minCredits, Integer maxCredits, boolean selected,
+                              String periodLabel)
+    {
+        this.periodLabel = periodLabel;
+        this.id = id;
+        this.code = Objects.requireNonNull(code, "code is required");
+        this.status = Objects.requireNonNull(status, "status is required");
+        this.minCredits = minCredits;
+        this.maxCredits = maxCredits;
+        this.selected = selected;
+        this.compatibilityEffectiveTo = effectiveTo;
     }
 
     /**
@@ -56,11 +84,18 @@ public final class ProgramVersionRow
         this.maxCredits = maxCredits;
         this.selected = selected;
         this.compatibilityEffectiveTo = effectiveTo;
+        this.periodLabel = null;
     }
 
     public long getId()
     {
         return id;
+    }
+
+    /** @return the period label, or "—" when the version has no period */
+    public String getPeriodLabel()
+    {
+        return periodLabel == null || periodLabel.isBlank() ? "—" : periodLabel;
     }
 
     public String getCode()
