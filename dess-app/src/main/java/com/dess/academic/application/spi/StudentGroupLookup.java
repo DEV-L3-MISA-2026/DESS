@@ -19,4 +19,14 @@ public interface StudentGroupLookup
      * @return the stored group, or an empty result
      */
     Optional<StudentGroup> findById(UUID id);
+
+    /**
+     * @brief Tells whether a group has child groups, so it is not a class.
+     * @param id group id
+     * @return true when at least one group names it as parent; false by default
+     */
+    default boolean hasChildren(UUID id)
+    {
+        return false;
+    }
 }

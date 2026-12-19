@@ -66,17 +66,32 @@ public class StudentGroupRepository implements StudentGroupLookup
         return query.getResultList().stream().map(this::toGroup).toList();
     }
 
+    /**
+     * @brief Tells whether other groups name this one as their parent.
+     * @param id group id
+     * @return true when the group has at least one child group
+     */
+    @Override
+    public boolean hasChildren(UUID id)
+    {
+        return id != null && entityManager.createQuery(
+                        "select count(g) from StudentGroupEntity g where g.parentId = :id",
+                        Long.class)
+                .setParameter("id", id)
+                .getSingleResult() > 0;
+    }
+
     private StudentGroupEntity toEntity(StudentGroup group)
     {
         return new StudentGroupEntity(group.id(), group.code(), group.name(),
                 group.owningUnitId(), group.academicPeriodId(),
-                group.active(), group.createdAt());
+                group.active(), group.createdAt(), group.parentId());
     }
 
     private StudentGroup toGroup(StudentGroupEntity entity)
     {
         return new StudentGroup(entity.getId(), entity.getCode(), entity.getName(),
                 entity.getOwningUnitId(), entity.getAcademicPeriodId(),
-                entity.isActive(), entity.getCreatedAt());
+                entity.isActive(), entity.getCreatedAt(), entity.getParentId());
     }
 }

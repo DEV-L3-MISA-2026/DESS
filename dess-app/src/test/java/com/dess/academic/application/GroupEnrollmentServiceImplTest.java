@@ -19,6 +19,7 @@ import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.AlreadyLeftEnrollmentException;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.EnrollmentNotFoundException;
+import com.dess.academic.exception.GroupNotLeafException;
 import com.dess.academic.exception.InvalidEnrollmentException;
 
 class GroupEnrollmentServiceImplTest
@@ -56,6 +57,20 @@ class GroupEnrollmentServiceImplTest
         assertEquals(STUDENT_ID, created.studentId());
         assertEquals(group.id(), created.groupId());
         assertEquals(PERIOD_ID, created.academicPeriodId());
+    }
+
+    @Test
+    void enrollsInALeafGroupOnly()
+    {
+        StudentGroup child = new StudentGroup("G1A", "Group G1A", "unit-1", PERIOD_ID, group.id());
+        groups.add(child);
+
+        assertThrows(GroupNotLeafException.class,
+                () -> service.enroll(STUDENT_ID, group.id(), PERIOD_ID));
+        assertTrue(service.listByGroupAndPeriod(group.id(), PERIOD_ID).isEmpty());
+
+        GroupEnrollment created = service.enroll(STUDENT_ID, child.id(), PERIOD_ID);
+        assertEquals(child.id(), created.groupId());
     }
 
     @Test
