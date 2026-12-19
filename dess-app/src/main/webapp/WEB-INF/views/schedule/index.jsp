@@ -28,7 +28,7 @@
 <section class="panel" aria-labelledby="wizard-title">
     <h2 class="section-title" id="wizard-title"><c:out value="${page.stepTitle}"/></h2>
     <p class="panel-note"><c:out value="${page.countLabel}"/> - <fmt:message key="examSessions.localTimeNote"/></p>
-    <c:if test="${page.roomCapacity gt 0 and page.step ge 2}">
+    <c:if test="${page.roomCapacity gt 0 and page.step ge 4}">
         <p class="hint"><fmt:message key="examSessions.roomCapacityLine">
             <fmt:param value="${page.roomCapacity}"/><fmt:param value="${page.roomUsedCapacity}"/><fmt:param value="${page.roomFreeCapacity}"/>
         </fmt:message> <fmt:message key="examSessions.roomSharedNote"/></p>
@@ -37,13 +37,14 @@
         <div class="flash warning" role="status"><c:out value="${page.durationWarning}"/></div>
     </c:if>
 
-    <c:if test="${not empty page.recap}">
+    <details class="booking-summary" open>
+        <summary><fmt:message key="scheduleWizard.summaryTitle"/></summary>
         <ul class="import-list">
             <c:forEach var="line" items="${page.recap}">
                 <li><c:out value="${line}"/></li>
             </c:forEach>
         </ul>
-    </c:if>
+    </details>
 
     <c:if test="${not empty page.errors.form}">
         <div class="flash error" role="alert"><c:out value="${page.errors.form}"/></div>
@@ -54,8 +55,9 @@
     <c:choose>
         <%-- Step 1: assessment --%>
         <c:when test="${page.step == 1}">
-            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid">
+            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid" data-wizard-form>
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="currentStep" value="1">
                 <input type="hidden" name="action" value="next1">
                 <div class="field">
                     <c:set var="searchId" value="wizardAssessmentId"/>
@@ -85,17 +87,104 @@
                     <c:remove var="searchClearLabel"/>
                 </div>
                 <div class="form-actions span-2">
+                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueCandidates"/></button>
+                </div>
+            </form>
+        </c:when>
+
+        <%-- Step 2: candidates, exact count before room choice --%>
+        <c:when test="${page.step == 2}">
+            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack" data-wizard-form>
+                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="currentStep" value="2">
+                <input type="hidden" name="action" value="next2">
+                <p class="hint"><fmt:message key="examSessions.wizardCandidatesHint"/></p>
+                <c:if test="${not empty page.errors.candidates}">
+                    <p class="field-error"><c:out value="${page.errors.candidates}"/></p>
+                </c:if>
+                <c:choose>
+                    <c:when test="${empty page.options}">
+                        <p role="status" data-checkbox-count="candidateId">0 / 0</p>
+                        <p class="hint"><fmt:message key="examSessions.wizardNoEligible"/></p>
+                    </c:when>
+                    <c:otherwise>
+                        <div class="checkbox-toolbar">
+                            <div class="field">
+                                <label for="candidate-search"><fmt:message key="examSessions.searchPeople"/></label>
+                                <input id="candidate-search" type="search" data-checkbox-search="candidateId">
+                            </div>
+                            <c:set var="selectedCandidates" value="0"/>
+                            <c:forEach var="candidate" items="${page.options}"><c:if test="${candidate.selected}"><c:set var="selectedCandidates" value="${selectedCandidates + 1}"/></c:if></c:forEach>
+                            <p role="status" data-checkbox-count="candidateId">${selectedCandidates} / ${fn:length(page.options)}</p>
+                            <button type="button" class="btn btn-ghost btn-sm" data-check-all="candidateId"><fmt:message key="examSessions.selectAll"/></button>
+                            <button type="button" class="btn btn-ghost btn-sm" data-check-none="candidateId"><fmt:message key="examSessions.selectNone"/></button>
+                        </div>
+                        <ul class="checkbox-list">
+                            <c:forEach var="candidate" items="${page.options}">
+                                <li>
+                                    <label class="checkbox">
+                                        <input type="checkbox" name="candidateId"
+                                               value="${candidate.value}" ${candidate.selected ? 'checked' : ''}>
+                                        <c:out value="${candidate.label}"/>
+                                    </label>
+                                </li>
+                            </c:forEach>
+                        </ul>
+                    </c:otherwise>
+                </c:choose>
+                <div class="form-actions">
+                    <button class="btn btn-ghost" type="submit" name="action" value="back2" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
+                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueInvigilators"/></button>
+                </div>
+            </form>
+        </c:when>
+
+        <%-- Step 3: invigilators, availability checked at step 4 --%>
+        <c:when test="${page.step == 3}">
+            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack" data-wizard-form>
+                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="currentStep" value="3">
+                <input type="hidden" name="action" value="next3">
+                <p class="hint"><fmt:message key="examSessions.wizardInvigilatorsHint"/></p>
+                <c:if test="${not empty page.errors.invigilators}">
+                    <p class="field-error"><c:out value="${page.errors.invigilators}"/></p>
+                </c:if>
+                <div class="checkbox-toolbar">
+                    <div class="field">
+                        <label for="invigilator-search"><fmt:message key="examSessions.searchPeople"/></label>
+                        <input id="invigilator-search" type="search" data-checkbox-search="invigilatorId">
+                    </div>
+                    <c:set var="selectedInvigilators" value="0"/>
+                    <c:forEach var="teacher" items="${page.options}"><c:if test="${teacher.selected}"><c:set var="selectedInvigilators" value="${selectedInvigilators + 1}"/></c:if></c:forEach>
+                    <p role="status" data-checkbox-count="invigilatorId">${selectedInvigilators} / ${fn:length(page.options)}</p>
+                    <button type="button" class="btn btn-ghost btn-sm" data-check-all="invigilatorId"><fmt:message key="examSessions.selectAll"/></button>
+                    <button type="button" class="btn btn-ghost btn-sm" data-check-none="invigilatorId"><fmt:message key="examSessions.selectNone"/></button>
+                </div>
+                <ul class="checkbox-list">
+                    <c:forEach var="teacher" items="${page.options}">
+                        <li>
+                            <label class="checkbox">
+                                <input type="checkbox" name="invigilatorId"
+                                       value="${teacher.value}" ${teacher.selected ? 'checked' : ''}>
+                                <c:out value="${teacher.label}"/>
+                            </label>
+                        </li>
+                    </c:forEach>
+                </ul>
+                <div class="form-actions">
+                    <button class="btn btn-ghost" type="submit" name="action" value="back3" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
                     <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueRoom"/></button>
                 </div>
             </form>
         </c:when>
 
-        <%-- Step 2: date first, then the room and the times --%>
-        <c:when test="${page.step == 2}">
+        <%-- Step 4: date first, then ranked rooms for the exact candidate count --%>
+        <c:when test="${page.step == 4}">
             <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid"
-                  data-wizard-slot data-duration-minutes="${page.durationMinutes}"
+                  data-wizard-form data-wizard-slot data-duration-minutes="${page.durationMinutes}"
                   data-end-before-start="<fmt:message key='examSessions.endAfterStart'/>">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="currentStep" value="4">
                 <div class="field">
                     <label id="wizardDateLabel" for="wizardDateText"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                     <div class="date-picker" data-date-picker hidden>
@@ -157,7 +246,7 @@
                         <span aria-hidden="true">:</span>
                         <label class="visually-hidden" for="wizardStartMinute"><fmt:message key="examSessions.wizardMinute"/></label>
                         <select id="wizardStartMinute" data-start-minute>
-                            <c:forEach var="m" begin="0" end="59">
+                            <c:forEach var="m" items="${[0, 15, 30, 45]}">
                                 <option value="${m < 10 ? '0' : ''}${m}">${m < 10 ? '0' : ''}${m}</option>
                             </c:forEach>
                         </select>
@@ -175,12 +264,13 @@
                         <span aria-hidden="true">:</span>
                         <label class="visually-hidden" for="wizardEndMinute"><fmt:message key="examSessions.wizardMinute"/></label>
                         <select id="wizardEndMinute" data-end-minute>
-                            <c:forEach var="m" begin="0" end="59">
+                            <c:forEach var="m" items="${[0, 15, 30, 45]}">
                                 <option value="${m < 10 ? '0' : ''}${m}">${m < 10 ? '0' : ''}${m}</option>
                             </c:forEach>
                         </select>
                     </div>
                 </div>
+                <p class="hint span-2"><fmt:message key="roomAvailability.candidatesExact"><fmt:param value="${page.roomAvailability.candidateCount}"/></fmt:message><c:if test="${page.durationMinutes gt 0}"> <fmt:message key="examSessions.durationLine"><fmt:param value="${page.durationMinutes}"/></fmt:message></c:if></p>
                 <c:set var="availabilityPanel" value="${page.roomAvailability}"/>
                 <c:set var="availabilityCheckAction" value="checkRooms"/>
                 <c:set var="availabilityProposeAction" value="proposeSlots"/>
@@ -189,97 +279,16 @@
                 <c:if test="${not empty page.errors.roomId}">
                     <p class="field-error span-2"><c:out value="${page.errors.roomId}"/></p>
                 </c:if>
-                <c:if test="${page.durationMinutes gt 0}">
-                    <p class="hint span-2"><fmt:message key="examSessions.durationLine"><fmt:param value="${page.durationMinutes}"/></fmt:message></p>
-                </c:if>
                 <div class="form-actions span-2">
-                    <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=1"><fmt:message key="examSessions.wizardBack"/></a>
-                    <button class="btn" type="submit" name="action" value="next2" data-room-confirm><fmt:message key="examSessions.wizardContinueCandidates"/></button>
-                </div>
-            </form>
-        </c:when>
-
-        <%-- Step 3: candidates --%>
-        <c:when test="${page.step == 3}">
-            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack">
-                <input type="hidden" name="csrfToken" value="${csrfToken}">
-                <input type="hidden" name="action" value="next3">
-                <p class="hint"><fmt:message key="examSessions.wizardCandidatesHint"/></p>
-                <c:if test="${not empty page.errors.candidates}">
-                    <p class="field-error"><c:out value="${page.errors.candidates}"/></p>
-                </c:if>
-                <c:choose>
-                    <c:when test="${empty page.options}">
-                        <p class="hint"><fmt:message key="examSessions.wizardNoEligible"/></p>
-                    </c:when>
-                    <c:otherwise>
-                        <div class="checkbox-toolbar">
-                            <div class="field">
-                                <label for="candidate-search"><fmt:message key="examSessions.searchPeople"/></label>
-                                <input id="candidate-search" type="search" data-checkbox-search="candidateId">
-                            </div>
-                            <p role="status" data-checkbox-count="candidateId"></p>
-                            <button type="button" class="btn btn-ghost btn-sm" data-check-all="candidateId"><fmt:message key="examSessions.selectAll"/></button>
-                            <button type="button" class="btn btn-ghost btn-sm" data-check-none="candidateId"><fmt:message key="examSessions.selectNone"/></button>
-                        </div>
-                        <ul class="checkbox-list">
-                            <c:forEach var="candidate" items="${page.options}">
-                                <li>
-                                    <label class="checkbox">
-                                        <input type="checkbox" name="candidateId"
-                                               value="${candidate.value}" ${candidate.selected ? 'checked' : ''}>
-                                        <c:out value="${candidate.label}"/>
-                                    </label>
-                                </li>
-                            </c:forEach>
-                        </ul>
-                    </c:otherwise>
-                </c:choose>
-                <div class="form-actions">
-                    <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=2"><fmt:message key="examSessions.wizardBack"/></a>
-                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueInvigilators"/></button>
-                </div>
-            </form>
-        </c:when>
-
-        <%-- Step 4: invigilators --%>
-        <c:when test="${page.step == 4}">
-            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack">
-                <input type="hidden" name="csrfToken" value="${csrfToken}">
-                <input type="hidden" name="action" value="next4">
-                <p class="hint"><fmt:message key="examSessions.wizardInvigilatorsHint"/></p>
-                <c:if test="${not empty page.errors.invigilators}">
-                    <p class="field-error"><c:out value="${page.errors.invigilators}"/></p>
-                </c:if>
-                <div class="checkbox-toolbar">
-                    <div class="field">
-                        <label for="invigilator-search"><fmt:message key="examSessions.searchPeople"/></label>
-                        <input id="invigilator-search" type="search" data-checkbox-search="invigilatorId">
-                    </div>
-                    <p role="status" data-checkbox-count="invigilatorId"></p>
-                    <button type="button" class="btn btn-ghost btn-sm" data-check-all="invigilatorId"><fmt:message key="examSessions.selectAll"/></button>
-                    <button type="button" class="btn btn-ghost btn-sm" data-check-none="invigilatorId"><fmt:message key="examSessions.selectNone"/></button>
-                </div>
-                <ul class="checkbox-list">
-                    <c:forEach var="teacher" items="${page.options}">
-                        <li>
-                            <label class="checkbox">
-                                <input type="checkbox" name="invigilatorId"
-                                       value="${teacher.value}" ${teacher.selected ? 'checked' : ''}>
-                                <c:out value="${teacher.label}"/>
-                            </label>
-                        </li>
-                    </c:forEach>
-                </ul>
-                <div class="form-actions">
-                    <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=3"><fmt:message key="examSessions.wizardBack"/></a>
-                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueReview"/></button>
+                    <button class="btn btn-ghost" type="submit" name="action" value="back4" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
+                    <button class="btn" type="submit" name="action" value="next4" data-room-confirm><fmt:message key="examSessions.wizardContinueReview"/></button>
                 </div>
             </form>
         </c:when>
 
         <%-- Step 5: review --%>
         <c:otherwise>
+            <div class="flash info" role="status"><fmt:message key="examSessions.wizardNoHold"/></div>
             <ul class="import-list">
                 <c:forEach var="line" items="${page.review}">
                     <li><c:out value="${line}"/></li>
@@ -304,6 +313,7 @@
 </section>
 
 <%@ include file="/WEB-INF/views/components/filter-select.jspf" %>
+<script src="${ctx}/assets/js/time-range.js?v=${applicationScope.assetVersion}"></script>
 
 <script>
 (function () {
@@ -557,11 +567,75 @@
         var end = start + duration;
         if (end >= 24 * 60) return;
         setSelect(endHour, pad(Math.floor(end / 60)));
-        setSelect(endMinute, pad(end % 60));
+        if (window.DessTimeRange) {
+            window.DessTimeRange.ensureMinute(endMinute, end % 60);
+        } else {
+            setSelect(endMinute, pad(end % 60));
+        }
         syncHidden();
     }
     [startHour, startMinute].forEach(function (select) {
         select.addEventListener("change", proposeEndFromDuration);
+    });
+    function enforceRange(changed) {
+        if (!window.DessTimeRange) return false;
+        var start = (+startHour.value) * 60 + (+startMinute.value);
+        var end = (+endHour.value) * 60 + (+endMinute.value);
+        var adjusted = false;
+        if (end <= start) {
+            if (changed === endHour
+                    && Math.floor(end / 60) === Math.floor(start / 60)) {
+                var endMinutes = window.DessTimeRange.endMinuteValues(
+                    start, Math.floor(end / 60), end % 60);
+                if (endMinutes.length) {
+                    end = Math.floor(end / 60) * 60 + endMinutes[0];
+                } else {
+                    start = window.DessTimeRange.adjustStart(start, end);
+                }
+            } else if (changed === startHour
+                    && Math.floor(start / 60) === Math.floor(end / 60)) {
+                var startMinutes = window.DessTimeRange.startMinuteValues(
+                    end, Math.floor(start / 60), start % 60);
+                if (startMinutes.length) {
+                    start = Math.floor(start / 60) * 60
+                        + startMinutes[startMinutes.length - 1];
+                } else {
+                    end = window.DessTimeRange.adjustEnd(start, end);
+                }
+            } else if (changed === endHour || changed === endMinute) {
+                start = window.DessTimeRange.adjustStart(start, end);
+            } else {
+                end = window.DessTimeRange.adjustEnd(start, end);
+            }
+            adjusted = true;
+        }
+        var startH = Math.floor(start / 60), startM = start % 60;
+        var endH = Math.floor(end / 60), endM = end % 60;
+        window.DessTimeRange.rebuild(startHour,
+            window.DessTimeRange.startHourValues(end, startM), startH);
+        window.DessTimeRange.rebuild(startMinute,
+            window.DessTimeRange.startMinuteValues(end, startH, startM), startM);
+        window.DessTimeRange.rebuild(endHour,
+            window.DessTimeRange.endHourValues(start, endM), endH);
+        window.DessTimeRange.rebuild(endMinute,
+            window.DessTimeRange.endMinuteValues(start, endH, endM), endM);
+        syncHidden();
+        return adjusted;
+    }
+    var reclassifyTimer = null;
+    [startHour, startMinute, endHour, endMinute].forEach(function (select) {
+        select.addEventListener("change", function () {
+            enforceRange(select);
+            syncHidden();
+            if (!selected || !startsAt.value || !endsAt.value
+                    || endsAt.value <= startsAt.value) return;
+            window.clearTimeout(reclassifyTimer);
+            reclassifyTimer = window.setTimeout(function () {
+                var check = form.querySelector(
+                    'button[name="action"][value="checkRooms"]');
+                if (check) check.click();
+            }, 500);
+        });
     });
 
     document.addEventListener("click", function (event) {
@@ -614,7 +688,11 @@
         if (start) {
             selected = start.date;
             setSelect(startHour, start.hour);
-            setSelect(startMinute, start.minute);
+            if (window.DessTimeRange) {
+                window.DessTimeRange.ensureMinute(startMinute, +start.minute);
+            } else {
+                setSelect(startMinute, start.minute);
+            }
         } else {
             setSelect(startHour, "09");
             setSelect(startMinute, "00");
@@ -626,7 +704,11 @@
             }
 
             setSelect(endHour, end.hour);
-            setSelect(endMinute, end.minute);
+            if (window.DessTimeRange) {
+                window.DessTimeRange.ensureMinute(endMinute, +end.minute);
+            } else {
+                setSelect(endMinute, end.minute);
+            }
         } else {
             setSelect(endHour, "11");
             setSelect(endMinute, "00");
@@ -634,6 +716,11 @@
 
         refreshText();
         syncHidden();
+        if (enforceRange(null) && selected) {
+            var check = form.querySelector(
+                'button[name="action"][value="checkRooms"]');
+            if (check) check.click();
+        }
     })();
 })();
 </script>
@@ -689,6 +776,27 @@
         });
         if (none) none.addEventListener("click", function () {
             boxes.forEach(function (box) { box.checked = false; }); refresh();
+        });
+    });
+})();
+</script>
+
+<script>
+(function () {
+    var form = document.querySelector("[data-wizard-form]");
+    if (!form) return;
+    document.querySelectorAll(".setup-steps a[href*='step=']").forEach(function (link) {
+        link.addEventListener("click", function (event) {
+            var match = /step=(\d)/.exec(link.getAttribute("href") || "");
+            if (!match) return;
+            event.preventDefault();
+            var action = document.createElement("input");
+            action.type = "hidden";
+            action.name = "action";
+            action.value = "goto:" + match[1];
+            form.appendChild(action);
+            form.noValidate = true;
+            form.submit();
         });
     });
 })();

@@ -106,11 +106,11 @@
         <input type="hidden" name="sessionId" value="${page.sessionId}">
         <div class="field">
             <label for="rescheduleStart"><fmt:message key="examSessions.newStart"/></label>
-            <input id="rescheduleStart" name="startsAt" type="datetime-local" required value="${page.startsAtInput}">
+            <input id="rescheduleStart" name="startsAt" type="datetime-local" step="900" required value="${page.startsAtInput}">
         </div>
         <div class="field">
             <label for="rescheduleEnd"><fmt:message key="examSessions.newEnd"/></label>
-            <input id="rescheduleEnd" name="endsAt" type="datetime-local" required value="${page.endsAtInput}">
+            <input id="rescheduleEnd" name="endsAt" type="datetime-local" step="900" required value="${page.endsAtInput}">
         </div>
         <c:set var="availabilityPanel" value="${page.roomAvailability}"/>
         <c:set var="availabilityCheckAction" value="checkReschedule"/>
@@ -150,6 +150,31 @@
         };
         radios.forEach(function (radio) { radio.addEventListener('change', refreshRoom); });
         refreshRoom();
+    }
+    var startInput = document.getElementById('rescheduleStart');
+    var endInput = document.getElementById('rescheduleEnd');
+    function shiftLocal(value, minutes) {
+        var date = new Date(value);
+        if (isNaN(date)) return value;
+        date.setMinutes(date.getMinutes() + minutes);
+        var pad = function (n) { return (n < 10 ? '0' : '') + n; };
+        return date.getFullYear() + '-' + pad(date.getMonth() + 1) + '-'
+            + pad(date.getDate()) + 'T' + pad(date.getHours()) + ':'
+            + pad(date.getMinutes());
+    }
+    function enforceReschedule(changed) {
+        if (!startInput || !endInput || !startInput.value || !endInput.value) return;
+        if (endInput.value <= startInput.value) {
+            if (changed === endInput) startInput.value = shiftLocal(endInput.value, -15);
+            else endInput.value = shiftLocal(startInput.value, 15);
+        }
+        endInput.min = shiftLocal(startInput.value, 15);
+        startInput.max = shiftLocal(endInput.value, -15);
+    }
+    if (startInput && endInput) {
+        startInput.addEventListener('change', function () { enforceReschedule(startInput); });
+        endInput.addEventListener('change', function () { enforceReschedule(endInput); });
+        enforceReschedule(null);
     }
     document.querySelectorAll('[data-disable-on-submit]').forEach(function (button) {
         if (button.form) button.form.addEventListener('submit', function () { button.disabled = true; });

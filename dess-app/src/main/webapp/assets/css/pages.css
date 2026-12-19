@@ -1883,3 +1883,11 @@ img, svg { max-width: 100%; }
     .slot-proposal { align-items: stretch; }
     .slot-proposal .btn { width: 100%; justify-content: center; }
 }
+
+/* ---------- Exam booking summary, always visible in the wizard ---------- */
+.booking-summary { border: 1px solid var(--dess-border-strong); border-left: 5px solid var(--dess-accent); border-radius: var(--dess-radius-md); background: var(--dess-surface); padding: var(--dess-space-2) var(--dess-space-3); margin: var(--dess-space-3) 0; min-width: 0; overflow-wrap: anywhere; }
+.booking-summary summary { cursor: pointer; font-weight: var(--dess-font-weight-bold); color: var(--dess-primary); min-height: var(--dess-touch-target); display: flex; align-items: center; }
+.booking-summary .import-list { margin: var(--dess-space-2) 0; }
+@media (max-width: 720px) {
+    .booking-summary { padding: var(--dess-space-2); }
+}

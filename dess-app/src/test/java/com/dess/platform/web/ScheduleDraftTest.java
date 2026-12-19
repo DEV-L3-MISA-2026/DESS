@@ -167,4 +167,103 @@ class ScheduleDraftTest
         assertTrue(draft.getCandidateIds().isEmpty());
         assertTrue(draft.getInvigilatorIds().isEmpty());
     }
+
+    @Test
+    void emptyCandidateAndInvigilatorChoicesStillCountAsChosen()
+    {
+        ScheduleDraft draft = new ScheduleDraft();
+
+        assertFalse(draft.hasCandidatesChoice());
+        assertFalse(draft.hasInvigilatorsChoice());
+        assertTrue(draft.setCandidates(List.of(), Set.of(), new HashMap<>()));
+        assertTrue(draft.setInvigilators(List.of(), Set.of(), new HashMap<>()));
+        assertTrue(draft.hasCandidatesChoice());
+        assertTrue(draft.hasInvigilatorsChoice());
+        assertTrue(draft.getCandidateIds().isEmpty());
+    }
+
+    @Test
+    void goingBackAndChangingCandidatesKeepsInvigilatorsAndSlotCriteria()
+    {
+        ScheduleDraft draft = new ScheduleDraft()
+                .withClock(Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"),
+                        ZoneOffset.UTC));
+        Map<String, String> errors = new HashMap<>();
+        assertTrue(draft.setAssessment("a-1", Set.of("a-1"), errors));
+        assertTrue(draft.setCandidates(List.of("11"), Set.of(11L, 12L), errors));
+        assertTrue(draft.setInvigilators(List.of("21"), Set.of(21L), errors));
+        assertTrue(draft.setSlot("r-1", "2026-12-10T09:00", "2026-12-10T11:00",
+                Set.of("r-1"), errors));
+
+        assertTrue(draft.setCandidates(List.of("11", "12"), Set.of(11L, 12L), errors));
+
+        assertEquals(List.of(11L, 12L), draft.getCandidateIds());
+        assertEquals(List.of(21L), draft.getInvigilatorIds());
+        assertFalse(draft.hasSlot());
+        assertTrue(draft.hasSlotCriteria());
+        assertEquals("r-1", draft.getRoomId());
+    }
+
+    @Test
+    void changingAssessmentClearsPeopleChoices()
+    {
+        ScheduleDraft draft = new ScheduleDraft();
+        Map<String, String> errors = new HashMap<>();
+        assertTrue(draft.setAssessment("a-1", Set.of("a-1", "a-2"), errors));
+        assertTrue(draft.setCandidates(List.of(), Set.of(), errors));
+        assertTrue(draft.setInvigilators(List.of(), Set.of(), errors));
+
+        assertTrue(draft.setAssessment("a-2", Set.of("a-1", "a-2"), errors));
+
+        assertFalse(draft.hasCandidatesChoice());
+        assertFalse(draft.hasInvigilatorsChoice());
+    }
+
+    @Test
+    void criteriaAreKeptExactlyAfterBackAndReRanking()
+    {
+        ScheduleDraft draft = new ScheduleDraft();
+        draft.rememberSlotCriteria("r-1", "2026-12-21T08:30", "2026-12-21T10:15");
+
+        assertTrue(draft.hasSlotCriteria());
+        assertFalse(draft.hasSlot());
+        assertEquals("r-1", draft.getRoomId());
+        assertEquals("2026-12-21T08:30", draft.getStartsAt());
+        assertEquals("2026-12-21T10:15", draft.getEndsAt());
+    }
+
+    @Test
+    void blockedRoomIsKeptWhenBrowserDoesNotSubmitIt()
+    {
+        ScheduleDraft draft = new ScheduleDraft();
+        draft.rememberSlotCriteria("r-1", "2026-12-21T08:00", "2026-12-21T10:00");
+
+        // Hours changed, the kept room became blocked and disabled, so the
+        // browser submits no roomId: room and new hours both stay visible.
+        draft.rememberSlotCriteria("", "2026-12-21T09:00", "2026-12-21T11:00");
+
+        assertEquals("r-1", draft.getRoomId());
+        assertEquals("2026-12-21T09:00", draft.getStartsAt());
+        assertEquals("2026-12-21T11:00", draft.getEndsAt());
+        assertFalse(draft.hasSlot());
+    }
+
+    @Test
+    void changingCandidatesUnconfirmsSlotButKeepsCriteria()
+    {
+        ScheduleDraft draft = new ScheduleDraft()
+                .withClock(Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"),
+                        ZoneOffset.UTC));
+        Map<String, String> errors = new HashMap<>();
+        assertTrue(draft.setCandidates(List.of("11"), Set.of(11L, 12L), errors));
+        assertTrue(draft.setSlot("r-1", "2026-12-10T09:00", "2026-12-10T11:00",
+                Set.of("r-1"), errors));
+        assertTrue(draft.hasSlot());
+
+        assertTrue(draft.setCandidates(List.of("11", "12"), Set.of(11L, 12L), errors));
+
+        assertFalse(draft.hasSlot());
+        assertTrue(draft.hasSlotCriteria());
+        assertEquals("2026-12-10T09:00", draft.getStartsAt());
+    }
 }
