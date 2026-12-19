@@ -239,6 +239,9 @@ class SearchResourceTest
                     case "findById" -> Optional.ofNullable(persons.get((Long) args[0]));
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
+    }
+
+    @Test
     void anInactiveRoomIsNeverSuggested()
     {
         SearchOutcome outcome = resource.searchRooms("fermée", 20, professor());

@@ -173,6 +173,19 @@ public final class RoleCatalog
     }
 
     /**
+     * Every role an administrator may give to an account or an invitation.
+     *
+     * @return the assignable roles, in display order
+     */
+    public static List<Role> assignableRoles()
+    {
+        return assignableCodes().stream()
+                .map(RoleCatalog::byCode)
+                .flatMap(Optional::stream)
+                .toList();
+    }
+
+    /**
      * Reads a module role code such as {@code ACADEMIC_EDITOR}. Only the exact codes that
      * {@link #forModule(String, boolean)} produces are accepted, so {@code SECURITY_READER}
      * or {@code ACADEMIC_ADMIN} stay unknown.
