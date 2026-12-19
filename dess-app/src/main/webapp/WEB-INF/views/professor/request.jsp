@@ -33,9 +33,9 @@
                     <p class="flash warning" role="status"><fmt:message key="professor.request.noCandidate"/></p>
                 </c:when>
                 <c:otherwise>
-                    <ul class="check-list">
+                    <ul class="checkbox-list">
                     <c:forEach var="candidate" items="${page.candidates}">
-                        <li><label>
+                        <li><label class="checkbox">
                             <input type="checkbox" name="candidateIds" value="${candidate.id}" ${candidate.checkedAttribute}>
                             <c:out value="${candidate.name}"/>
                             <c:if test="${not empty candidate.detail}"><small><c:out value="${candidate.detail}"/></small></c:if>
@@ -47,9 +47,9 @@
         </fieldset>
         <fieldset class="span-2">
             <legend><fmt:message key="professor.request.invigilators"/></legend>
-            <ul class="check-list">
+            <ul class="checkbox-list">
             <c:forEach var="invigilator" items="${page.invigilators}">
-                <li><label>
+                <li><label class="checkbox">
                     <input type="checkbox" name="invigilatorIds" value="${invigilator.id}" ${invigilator.checkedAttribute}>
                     <c:out value="${invigilator.name}"/>
                 </label></li>

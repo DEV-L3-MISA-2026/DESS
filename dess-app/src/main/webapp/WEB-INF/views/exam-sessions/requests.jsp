@@ -79,9 +79,9 @@
                 </div>
                 <fieldset class="span-2">
                     <legend><fmt:message key="professor.request.invigilators"/></legend>
-                    <ul class="check-list">
+                    <ul class="checkbox-list">
                     <c:forEach var="invigilator" items="${page.invigilators}">
-                        <li><label>
+                        <li><label class="checkbox">
                             <input type="checkbox" name="invigilatorIds" value="${invigilator.id}" ${invigilator.checkedAttribute}>
                             <c:out value="${invigilator.name}"/>
                         </label></li>
