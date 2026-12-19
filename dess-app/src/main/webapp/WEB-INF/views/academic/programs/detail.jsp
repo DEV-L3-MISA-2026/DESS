@@ -24,7 +24,7 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.programVersionsLabel'/>">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="academic.versionCode"/></th>
@@ -38,20 +38,20 @@
                     <tbody>
                     <c:forEach var="version" items="${page.versions}">
                         <tr>
-                            <td class="mono">
+                            <td class="mono" data-label="<fmt:message key='academic.versionCode'/>">
                                 <a href="${ctx}/app/academic/programs?programId=${page.programId}&amp;versionId=${version.id}"
                                    <c:if test="${version.selected}">aria-current="true"</c:if>>
                                     <c:out value="${version.code}"/>
                                 </a>
                             </td>
-                            <td class="mono"><c:out value="${version.effectiveFromLabel}"/></td>
-                            <td class="mono"><c:out value="${version.effectiveToLabel}"/></td>
-                            <td class="mono"><c:out value="${version.creditsLabel}"/></td>
-                            <td>
+                            <td class="mono" data-label="<fmt:message key='academic.effectiveFrom'/>"><c:out value="${version.effectiveFromLabel}"/></td>
+                            <td class="mono" data-label="<fmt:message key='academic.effectiveTo'/>"><c:out value="${version.effectiveToLabel}"/></td>
+                            <td class="mono" data-label="<fmt:message key='academic.credits'/>"><c:out value="${version.creditsLabel}"/></td>
+                            <td data-label="<fmt:message key='academic.status'/>">
                                 <c:set var="badge" value="${version.statusBadge}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
-                            <td>
+                            <td data-label="<fmt:message key='people.actions'/>">
                                 <c:if test="${page.canWrite and version.activatable}">
                                     <fmt:message key="academic.confirmActivateVersion" var="activateConfirm"/>
                                     <form method="post" action="${ctx}/app/academic/programs" class="inline"
@@ -148,10 +148,9 @@
             </c:when>
             <c:otherwise>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.curriculumLabel'/>">
-                    <table>
+                    <table class="table-stack">
                         <thead>
                         <tr>
-                            <th scope="col"><fmt:message key="academic.code"/></th>
                             <th scope="col"><fmt:message key="academic.course"/></th>
                             <th scope="col"><fmt:message key="academic.credits"/></th>
                             <th scope="col"><fmt:message key="academic.prerequisites"/></th>
@@ -163,10 +162,9 @@
                         <tbody>
                         <c:forEach var="module" items="${page.modules}">
                             <tr>
-                                <td class="mono"><c:out value="${module.courseCode}"/></td>
-                                <td><c:out value="${module.courseTitle}"/></td>
-                                <td class="mono"><c:out value="${module.credits}"/></td>
-                                <td>
+                                <td data-label="<fmt:message key='academic.course'/>"><c:out value="${module.courseTitle}"/></td>
+                                <td class="mono" data-label="<fmt:message key='academic.credits'/>"><c:out value="${module.credits}"/></td>
+                                <td data-label="<fmt:message key='academic.prerequisites'/>">
                                     <c:choose>
                                         <c:when test="${module.hasPrerequisites}">
                                             <c:forEach var="prerequisite" items="${module.prerequisites}" varStatus="status"><c:out value="${prerequisite}"/><c:if test="${not status.last}">; </c:if></c:forEach>
@@ -175,7 +173,7 @@
                                     </c:choose>
                                 </td>
                                 <c:if test="${page.canManageCurriculum}">
-                                    <td>
+                                    <td data-label="<fmt:message key='people.actions'/>">
                                         <fmt:message key="academic.confirmRemoveModule" var="removeConfirm"/>
                                         <form method="post" action="${ctx}/app/academic/programs" class="inline"
                                               data-confirm="<c:out value='${removeConfirm}'/>">
@@ -290,7 +288,7 @@
             </c:when>
             <c:otherwise>
                 <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.programEnrollmentsLabel'/>">
-                    <table>
+                    <table class="table-stack">
                         <thead>
                         <tr>
                             <th scope="col"><fmt:message key="people.name"/></th>
@@ -303,11 +301,11 @@
                         <tbody>
                         <c:forEach var="enrollment" items="${page.enrollments}">
                             <tr>
-                                <td><c:out value="${enrollment.studentName}"/></td>
-                                <td class="mono"><c:out value="${enrollment.registrationNumber}"/></td>
-                                <td class="mono"><c:out value="${enrollment.startDateLabel}"/></td>
-                                <td class="mono"><c:out value="${enrollment.endDateLabel}"/></td>
-                                <td>
+                                <td data-label="<fmt:message key='people.name'/>"><c:out value="${enrollment.studentName}"/></td>
+                                <td class="mono" data-label="<fmt:message key='people.registrationNumber'/>"><c:out value="${enrollment.registrationNumber}"/></td>
+                                <td class="mono" data-label="<fmt:message key='academic.startDate'/>"><c:out value="${enrollment.startDateLabel}"/></td>
+                                <td class="mono" data-label="<fmt:message key='academic.endDate'/>"><c:out value="${enrollment.endDateLabel}"/></td>
+                                <td data-label="<fmt:message key='academic.status'/>">
                                     <c:set var="badge" value="${enrollment.statusBadge}"/>
                                     <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                 </td>

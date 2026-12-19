@@ -1,7 +1,9 @@
 package com.dess.platform.web;
 
 import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.AcademicException;
@@ -20,6 +22,7 @@ import com.dess.people.exception.StudentValidationException;
 import com.dess.people.exception.TeacherValidationException;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.PeopleView;
+import com.dess.platform.web.view.PeriodRow;
 import com.dess.platform.web.view.PersonRow;
 import com.dess.platform.web.view.TeacherRow;
 import com.dess.platform.web.view.Views;
@@ -35,6 +38,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -65,6 +69,9 @@ public class PeopleServlet extends HttpServlet
 
     @Inject
     private StudentGroupService studentGroupService;
+
+    @Inject
+    private PeriodService periodService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -117,6 +124,11 @@ public class PeopleServlet extends HttpServlet
         if ("deactivate".equals(action))
         {
             deactivateStudent(request, response);
+            return;
+        }
+        if ("reactivate".equals(action))
+        {
+            reactivateStudent(request, response);
             return;
         }
 
@@ -206,22 +218,25 @@ public class PeopleServlet extends HttpServlet
 
             for (StudentProfile student : result.items())
             {
-                String codes = groupEnrollmentService.listByStudent(student.personId()).stream()
+                // Group names, not their generated codes (rule R1).
+                String names = groupEnrollmentService.listByStudent(student.personId()).stream()
                         .map(GroupEnrollment::groupId)
                         .map(studentGroupService::findById)
                         .flatMap(Optional::stream)
-                        .map(StudentGroup::code)
-                        .sorted()
+                        .map(StudentGroup::name)
+                        .sorted(String.CASE_INSENSITIVE_ORDER)
                         .collect(Collectors.joining(", "));
-                if (!codes.isEmpty())
+                if (!names.isEmpty())
                 {
-                    studentGroups.put(student.personId(), codes);
+                    studentGroups.put(student.personId(), names);
                 }
             }
+            Map<Long, String> periodLabels = periodLabels();
             groupOptions = studentGroupService.listAll().stream()
                     .filter(StudentGroup::active)
                     .map(group -> Option.of(group.id().toString(),
-                            group.code() + " - " + group.name()))
+                            groupLabel(group, periodLabels)))
+                    .sorted(Comparator.comparing(Option::getLabel, String.CASE_INSENSITIVE_ORDER))
                     .toList();
         }
 
@@ -231,6 +246,34 @@ public class PeopleServlet extends HttpServlet
                 form, errors, studentGroups, groupOptions, page, PAGE_SIZE, totalItems);
 
         Views.render(request, response, view);
+    }
+
+    /**
+     * @return "2026-2027 · S1" style labels by period id; empty when periods cannot be read
+     */
+    private Map<Long, String> periodLabels()
+    {
+        Map<Long, String> labels = new HashMap<>();
+        if (periodService == null)
+        {
+            return labels;
+        }
+        for (AcademicPeriod period : periodService.listAll())
+        {
+            labels.put(period.id(), period.academicYear() + " "
+                    + PeriodRow.termLabel(period.type(), period.term(), period.label()));
+        }
+        return labels;
+    }
+
+    /**
+     * @return the group name, followed by its period so two groups with the same name in
+     *         different periods stay apart
+     */
+    private static String groupLabel(StudentGroup group, Map<Long, String> periodLabels)
+    {
+        String period = periodLabels.get(group.academicPeriodId());
+        return period == null ? group.name() : group.name() + " · " + period;
     }
 
     private static int pageNumber(HttpServletRequest request)
@@ -265,7 +308,7 @@ public class PeopleServlet extends HttpServlet
 
             groupEnrollmentService.enroll(studentId, groupId, group.academicPeriodId());
             Web.flash(request, "success",
-                    Messages.get("people.groupEnrolled", group.code()));
+                    Messages.get("people.groupEnrolled", group.name()));
         }
         catch (AcademicException | IllegalArgumentException exception)
         {
@@ -370,6 +413,30 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    private void reactivateStudent(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        try
+        {
+            long id = Long.parseLong(Web.param(request, "id"));
+            peopleService.reactivateStudent(id);
+            Web.flash(request, "success", Messages.get("people.reactivated"));
+            Web.redirect(request, response, LIST_PATH);
+        }
+        catch (NumberFormatException exception)
+        {
+            Map<String, String> errors = Web.errors();
+            errors.put("form", Messages.get("people.invalidRecord"));
+            renderWithErrors(request, response, Web.form(), errors);
+        }
+        catch (PeopleException exception)
+        {
+            Map<String, String> errors = Web.errors();
+            errors.put("form", ErrorMessages.of(exception));
+            renderWithErrors(request, response, Web.form(), errors);
+        }
+    }
+
     private void handleTeacherPost(HttpServletRequest request, HttpServletResponse response,
                                    Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
@@ -383,6 +450,11 @@ public class PeopleServlet extends HttpServlet
         if ("deactivate".equals(action))
         {
             deactivateTeacher(request, response);
+            return;
+        }
+        if ("reactivate".equals(action))
+        {
+            reactivateTeacher(request, response);
             return;
         }
 
@@ -469,6 +541,30 @@ public class PeopleServlet extends HttpServlet
             long id = Long.parseLong(Web.param(request, "id"));
             peopleService.deactivateTeacher(id);
             Web.flash(request, "success", Messages.get("people.teacherDeactivated"));
+            Web.redirect(request, response, LIST_PATH + "?section=teachers");
+        }
+        catch (NumberFormatException exception)
+        {
+            Map<String, String> errors = Web.errors();
+            errors.put("form", Messages.get("people.invalidTeacherRecord"));
+            renderWithErrors(request, response, Web.form(), errors);
+        }
+        catch (PeopleException exception)
+        {
+            Map<String, String> errors = Web.errors();
+            errors.put("form", ErrorMessages.of(exception));
+            renderWithErrors(request, response, Web.form(), errors);
+        }
+    }
+
+    private void reactivateTeacher(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        try
+        {
+            long id = Long.parseLong(Web.param(request, "id"));
+            peopleService.reactivateTeacher(id);
+            Web.flash(request, "success", Messages.get("people.teacherReactivated"));
             Web.redirect(request, response, LIST_PATH + "?section=teachers");
         }
         catch (NumberFormatException exception)

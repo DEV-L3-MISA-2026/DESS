@@ -27,6 +27,7 @@ import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
+import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ProgramDetailView;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
 import com.dess.security.domain.RoleCatalog;
@@ -41,6 +42,8 @@ import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.HashMap;
 import java.util.List;
@@ -59,6 +62,8 @@ class ProgramServletTest
     private ProgramServlet servlet;
     private FakeProgramService programService;
     private FakeCurriculumService curriculumService;
+    private FakeCourseService courseService;
+    private FakePrerequisiteService prerequisiteService;
 
     @BeforeEach
     void setUp() throws Exception
@@ -69,8 +74,10 @@ class ProgramServletTest
         setField(servlet, "programService", programService);
         setField(servlet, "enrollmentService", new FakeEnrollmentService());
         setField(servlet, "curriculumService", curriculumService);
-        setField(servlet, "courseService", new FakeCourseService());
-        setField(servlet, "prerequisiteService", new FakePrerequisiteService());
+        courseService = new FakeCourseService();
+        prerequisiteService = new FakePrerequisiteService();
+        setField(servlet, "courseService", courseService);
+        setField(servlet, "prerequisiteService", prerequisiteService);
         setField(servlet, "peopleService", new FakePeopleService());
         setField(servlet, "authorizationService", new AuthorizationServiceImpl());
     }
@@ -187,6 +194,38 @@ class ProgramServletTest
         assertNotNull(view);
         assertEquals("6", view.getModuleForm().get("credits"));
         assertNotNull(view.getModuleErrors().get("form"));
+    }
+
+    @Test
+    void coursesAreNamedByTitleWithoutTheirGeneratedCode() throws Exception
+    {
+        UUID algorithms = UUID.randomUUID();
+        UUID databases = UUID.randomUUID();
+        Instant created = Instant.parse("2026-01-01T00:00:00Z");
+        courseService.courses = List.of(
+                new Course(algorithms, "CRS-ALGORITHMS", "Algorithms", true, created),
+                new Course(databases, "CRS-DATABASES", "Databases", true, created));
+        curriculumService.modules = List.of(
+                new ProgramVersionModuleView(7L, databases, "CRS-DATABASES", "Databases", 6));
+        prerequisiteService.prerequisites = List.of(new CoursePrerequisiteView(databases,
+                algorithms, "CRS-ALGORITHMS", "Algorithms", new BigDecimal("10.00")));
+        curriculumService.addModuleFailure = new InvalidProgramVersionCreditsException(7L, 200L, 0, 120);
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "programId", "10",
+                "versionId", "7",
+                "action", "addModule",
+                "courseId", algorithms.toString(),
+                "credits", "6"), attributes, response), response.proxy());
+
+        ProgramDetailView view = (ProgramDetailView) attributes.get("page");
+        assertEquals(List.of("Algorithms"), view.getCourseOptions().stream()
+                .filter(option -> !option.getValue().isEmpty())
+                .map(Option::getLabel).toList());
+        assertEquals(List.of("Algorithms (minimum 10)"),
+                view.getModules().get(0).getPrerequisites());
     }
 
     private HttpServletRequest request(SessionUser user, Map<String, String> params)
@@ -458,10 +497,12 @@ class ProgramServletTest
             throw new UnsupportedOperationException("not used by this test");
         }
 
+        private List<ProgramVersionModuleView> modules = List.of();
+
         @Override
         public List<ProgramVersionModuleView> listModules(long programVersionId)
         {
-            return List.of();
+            return modules;
         }
 
         @Override
@@ -485,10 +526,12 @@ class ProgramServletTest
             throw new UnsupportedOperationException("not used by this test");
         }
 
+        private List<Course> courses = List.of();
+
         @Override
         public List<Course> list()
         {
-            return List.of();
+            return courses;
         }
     }
 
@@ -506,10 +549,12 @@ class ProgramServletTest
             throw new UnsupportedOperationException("not used by this test");
         }
 
+        private List<CoursePrerequisiteView> prerequisites = List.of();
+
         @Override
         public List<CoursePrerequisiteView> listForCourse(UUID courseId)
         {
-            return List.of();
+            return prerequisites;
         }
     }
 }
