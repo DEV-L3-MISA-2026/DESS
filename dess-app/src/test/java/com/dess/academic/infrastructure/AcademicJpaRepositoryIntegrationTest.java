@@ -8,6 +8,7 @@ import com.dess.academic.application.ProgramService;
 import com.dess.academic.application.impl.ProgramServiceImpl;
 import com.dess.academic.application.spi.PeriodRepository;
 import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.ProgramVersion;
@@ -74,9 +75,11 @@ class AcademicJpaRepositoryIntegrationTest {
         entityManager.getTransaction().begin();
         try {
             PeriodRepository periods = new JpaPeriodRepository(entityManager);
-            AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
+            AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1,
+                    PeriodType.TRIMESTER, 3, null, "root-unit"));
 
             assertEquals("2026-2027", period.academicYear());
+            assertEquals("root-unit", period.owningUnitId());
             assertTrue(periods.findAll().stream().anyMatch(p -> p.id().equals(period.id())));
             assertThrows(DuplicatePeriodException.class,
                     () -> periods.create(new CreatePeriodCommand("2026-2027", 1)));

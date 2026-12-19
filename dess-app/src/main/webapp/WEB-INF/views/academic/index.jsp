@@ -50,6 +50,7 @@
                         <th scope="col"><fmt:message key="academic.year"/></th>
                         <th scope="col"><fmt:message key="academic.periodType"/></th>
                         <th scope="col"><fmt:message key="academic.term"/></th>
+                        <th scope="col"><fmt:message key="academic.owningUnit"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -58,6 +59,12 @@
                             <td class="mono"><c:out value="${period.academicYear}"/></td>
                             <td><c:out value="${period.typeLabel}"/></td>
                             <td><c:out value="${period.termLabel}"/></td>
+                            <td>
+                                <c:choose>
+                                    <c:when test="${not empty period.owningUnitName}"><c:out value="${period.owningUnitName}"/></c:when>
+                                    <c:otherwise>—</c:otherwise>
+                                </c:choose>
+                            </td>
                         </tr>
                     </c:forEach>
                     </tbody>

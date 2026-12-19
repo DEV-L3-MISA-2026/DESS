@@ -80,7 +80,8 @@ class JpaGroupEnrollmentRepositoryTest
         // The schema has foreign keys from group_enrollment to the student and
         // the group, so each test creates the real rows it references.
         periodId = ((Number) entityManager.createNativeQuery(
-                "insert into period (academic_year, term) values ('9999-9999', 1) returning id")
+                "insert into period (academic_year, term, period_type, period_count) "
+                        + "values ('9999-9999', 1, 'TRIMESTER', 3) returning id")
                 .getSingleResult()).longValue();
     }
 

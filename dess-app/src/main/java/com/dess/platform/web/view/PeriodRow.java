@@ -14,8 +14,36 @@ public final class PeriodRow
     private final PeriodType type;
     private final int periodCount;
     private final String label;
+    private final String owningUnitId;
+    private final String owningUnitName;
 
     /**
+     * @param academicYear academic year label
+     * @param term period number
+     * @param type period type
+     * @param periodCount number of periods in the academic year
+     * @param label optional custom label
+     * @param owningUnitId identifier of the linked institution unit
+     * @param owningUnitName display name of the linked institution unit
+     */
+    public PeriodRow(String academicYear, int term, PeriodType type, int periodCount,
+                     String label, String owningUnitId, String owningUnitName)
+    {
+        this.academicYear = Objects.requireNonNull(academicYear,
+                "academicYear is required");
+        this.type = Objects.requireNonNull(type, "type is required");
+        this.term = term;
+        this.periodCount = periodCount;
+        this.label = label == null || label.isBlank() ? null : label.trim();
+        this.owningUnitId = owningUnitId == null || owningUnitId.isBlank()
+                ? null : owningUnitId.trim();
+        this.owningUnitName = owningUnitName == null || owningUnitName.isBlank()
+                ? null : owningUnitName.trim();
+    }
+
+    /**
+     * Builds a row without an institution unit.
+     *
      * @param academicYear academic year label
      * @param term period number
      * @param type period type
@@ -25,12 +53,7 @@ public final class PeriodRow
     public PeriodRow(String academicYear, int term, PeriodType type, int periodCount,
                      String label)
     {
-        this.academicYear = Objects.requireNonNull(academicYear,
-                "academicYear is required");
-        this.type = Objects.requireNonNull(type, "type is required");
-        this.term = term;
-        this.periodCount = periodCount;
-        this.label = label == null || label.isBlank() ? null : label.trim();
+        this(academicYear, term, type, periodCount, label, null, null);
     }
 
     /**
@@ -79,6 +102,16 @@ public final class PeriodRow
     public String getLabel()
     {
         return label;
+    }
+
+    public String getOwningUnitId()
+    {
+        return owningUnitId;
+    }
+
+    public String getOwningUnitName()
+    {
+        return owningUnitName;
     }
 
     public boolean isCustom()

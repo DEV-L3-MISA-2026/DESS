@@ -80,7 +80,8 @@ public final class Messages
         // so an English request on a French server would get French text.
         ResourceBundle bundle = ResourceBundle.getBundle(BUNDLE,
                 locale == null ? Locale.ENGLISH : locale,
-                ResourceBundle.Control.getNoFallbackControl(ResourceBundle.Control.FORMAT_DEFAULT));
+                ResourceBundle.Control.getNoFallbackControl(
+                        ResourceBundle.Control.FORMAT_PROPERTIES));
         String pattern = bundle.getString(key);
 
         return arguments.length == 0 ? pattern : String.format(pattern, arguments);
