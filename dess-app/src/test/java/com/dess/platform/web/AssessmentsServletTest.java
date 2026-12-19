@@ -15,6 +15,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -119,6 +120,61 @@ class AssessmentsServletTest
 
         assertEquals(200, response.status);
         assertEquals(1, assessmentService.createCalls);
+    }
+
+
+    @Test
+    void studentSeesTheListWithoutTheCreateButtonOrDialog() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doGet(request(student(), Map.of(), attributes, new HashMap<>(), forward),
+                response.proxy());
+
+        assertEquals(200, response.status);
+        AssessmentsView view = (AssessmentsView) attributes.get("page");
+        assertNotNull(view);
+        assertFalse(view.getChrome().writable());
+        assertFalse(view.isCanWrite());
+        assertFalse(view.isCreateDialogOpen());
+        assertEquals(Boolean.FALSE, attributes.get("canWrite"));
+    }
+
+    @Test
+    void studentCannotCreateAnAssessment() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(student(), validForm(), new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+
+        assertEquals(403, response.status);
+        assertEquals(0, assessmentService.createCalls);
+        assertNull(response.redirect);
+    }
+
+    @Test
+    void studentCannotUpdateDeactivateOrReactivate() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        for (String action : List.of("updateAssessment", "deactivateAssessment",
+                "reactivateAssessment"))
+        {
+            Map<String, String> form = validForm();
+            form.put("action", action);
+            form.put("assessmentId", id.toString());
+            FakeResponse response = new FakeResponse();
+
+            servlet.doPost(request(student(), form, new HashMap<>(), new HashMap<>(),
+                    new AtomicReference<>()), response.proxy());
+
+            assertEquals(403, response.status, action);
+        }
+        assertEquals(0, assessmentService.updateCalls);
+        assertEquals(0, assessmentService.deactivateCalls);
+        assertEquals(0, assessmentService.reactivateCalls);
     }
 
     @Test
@@ -578,6 +634,12 @@ class AssessmentsServletTest
     {
         return SessionUser.from(new UserAccount("u-admin", "admin", "Administrator", "hash",
                 true, Set.of(RoleCatalog.admin())));
+    }
+
+    private static SessionUser student()
+    {
+        return SessionUser.from(new UserAccount("u-student", "student", "Student", "hash",
+                true, Set.of(RoleCatalog.student())));
     }
 
     private static SessionUser teacher()
