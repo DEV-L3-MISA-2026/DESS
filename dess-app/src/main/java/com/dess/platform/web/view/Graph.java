@@ -139,6 +139,7 @@ public final class Graph
     }
 
     private final List<Node> nodes;
+    private final List<OutlineRow> outline;
     private final List<Edge> edges;
     private final int addX;
     private final int addY;
@@ -146,8 +147,10 @@ public final class Graph
     private final int height;
     private final int nodeHeight;
 
-    private Graph(List<Node> nodes, List<Edge> edges, int addX, int addY, int width, int height, int nodeHeight)
+    private Graph(List<Node> nodes, List<OutlineRow> outline, List<Edge> edges, int addX, int addY, int width,
+                  int height, int nodeHeight)
     {
+        this.outline = List.copyOf(outline);
         this.nodeHeight = nodeHeight;
         this.nodes = List.copyOf(nodes);
         this.edges = List.copyOf(edges);
@@ -254,7 +257,56 @@ public final class Graph
             }
         }
 
-        return new Graph(nodes, edges, addX, addY, width, height, nodeHeight);
+        List<OutlineRow> outline = new ArrayList<>();
+        for (Box root : roots)
+        {
+            outline(root, 0, byId, outline);
+        }
+
+        return new Graph(nodes, outline, edges, addX, addY, width, height, nodeHeight);
+    }
+
+    /**
+     * Lists a box and its descendants in reading order, for the list shown on small screens.
+     */
+    private static void outline(Box box, int depth, Map<String, Item> byId, List<OutlineRow> rows)
+    {
+        Item item = byId.get(box.id);
+        rows.add(new OutlineRow(depth, item.label(), item.sub() == null ? "" : item.sub(), item.href(),
+                                item.selected(), item.lines() == null ? List.of() : List.copyOf(item.lines())));
+
+        for (Box child : box.children)
+        {
+            outline(child, depth + 1, byId, rows);
+        }
+    }
+
+    /**
+     * @return the same hierarchy as a list in reading order, with the depth of each row
+     */
+    public List<OutlineRow> getOutline()
+    {
+        return outline;
+    }
+
+    /**
+     * One row of the list that replaces the graph on small screens (INST-2). It carries the full
+     * texts, which the graph clips to fit its boxes.
+     *
+     * @param depth    0 for a root, 1 for its children, and so on
+     * @param label    name of the node
+     * @param sub      second line, may be empty
+     * @param href     link that selects the node
+     * @param selected {@code true} for the selected node
+     * @param lines    detail lines
+     */
+    public record OutlineRow(int depth, String label, String sub, String href, boolean selected, List<String> lines)
+    {
+        /** @return left indent in design spacing steps, capped so deep trees stay readable */
+        public int getIndent()
+        {
+            return Math.min(depth, 6);
+        }
     }
 
     private static Box build(Item item, Map<String, List<Item>> children, Set<String> placed)

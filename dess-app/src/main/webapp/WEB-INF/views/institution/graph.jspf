@@ -43,3 +43,23 @@
         </c:if>
     </svg>
 </div>
+
+<%-- INST-2: on small screens the same hierarchy is read as a list, with the full texts. --%>
+<ul class="graph-list" aria-label="<c:out value='${graphLabel}'/>">
+    <c:forEach var="row" items="${graph.outline}">
+        <li style="padding-inline-start: calc(${row.indent} * var(--dess-space-4))">
+            <a href="<c:out value='${row.href()}'/>" ${row.selected() ? 'aria-current="true"' : ''}>
+                <span class="graph-list-label"><c:out value="${row.label()}"/></span>
+                <c:if test="${not empty row.sub()}">
+                    <span class="graph-list-sub"><c:out value="${row.sub()}"/></span>
+                </c:if>
+            </a>
+            <c:forEach var="line" items="${row.lines()}">
+                <p class="graph-list-line"><c:out value="${line}"/></p>
+            </c:forEach>
+        </li>
+    </c:forEach>
+    <c:if test="${not empty graphAddHref}">
+        <li><a class="btn btn-ghost btn-sm" href="<c:out value='${graphAddHref}'/>">+ <c:out value="${graphAddText}"/></a></li>
+    </c:if>
+</ul>

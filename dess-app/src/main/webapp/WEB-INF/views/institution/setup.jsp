@@ -167,7 +167,6 @@
                             <h2 class="section-title" id="side-title"><c:out value="${type.label()}"/></h2>
                             <a href="${setupPath}?step=2"><fmt:message key="setup.close"/></a>
                         </div>
-                        <p class="muted flush-top"><fmt:message key="setup.code"/> : <span class="mono"><c:out value="${type.code()}"/></span></p>
 
                         <form method="post" action="${setupPath}" class="row">
                             <input type="hidden" name="csrfToken" value="${csrfToken}">
@@ -217,8 +216,7 @@
                                 <c:forEach var="attribute" items="${type.attributes()}">
                                     <li>
                                         <span>
-                                            <c:out value="${attribute.label()}"/>
-                                            <span class="muted mono"> · <c:out value="${attribute.key()}"/></span><c:if test="${attribute.required()}"><span class="muted"> · <fmt:message key="setup.required"/></span></c:if>
+                                            <c:out value="${attribute.label()}"/><c:if test="${attribute.required()}"><span class="muted"> · <fmt:message key="setup.required"/></span></c:if>
                                         </span>
                                         <form method="post" action="${setupPath}" class="inline">
                                             <input type="hidden" name="csrfToken" value="${csrfToken}">
