@@ -219,6 +219,12 @@ class SearchResourceTest
         }
 
         @Override
+        public Assessment createRetake(com.dess.assessment.application.CreateRetakeCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
         public Assessment get(UUID id)
         {
             return assessments.stream().filter(a -> a.id().equals(id))

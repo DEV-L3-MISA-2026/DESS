@@ -9,6 +9,8 @@
  * A {@code Result} is one student's outcome for one assessment.</p>
  *
  * <p>One student has at most one result per assessment. A retake is
- * a new assessment, not a second result.</p>
+ * a new assessment, not a second result. It points at the normal
+ * assessment it retakes ({@code retakeOf}) and can be created only after
+ * a normal exam session of that assessment (decision DEC-2).</p>
  */
 package com.dess.assessment.domain;
