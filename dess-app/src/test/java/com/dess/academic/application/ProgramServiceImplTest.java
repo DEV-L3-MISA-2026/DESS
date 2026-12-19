@@ -298,6 +298,16 @@ class ProgramServiceImplTest {
             }
 
             @Override
+            public AcademicProgram updateRetakeRule(long id, com.dess.academic.domain.RetakeRule rule) {
+                AcademicProgram current = values.get(id);
+                if (current == null) throw new ProgramNotFoundException("Programme introuvable : " + id);
+                AcademicProgram updated = new AcademicProgram(id, current.code(), current.name(),
+                        current.status(), current.periodIds(), rule);
+                values.put(id, updated);
+                return updated;
+            }
+
+            @Override
             public List<AcademicProgram> findAll() {
                 return new ArrayList<>(values.values());
             }

@@ -184,7 +184,7 @@ class ProgramAverageIntegrationTest
 
         var people = new PeopleServiceImpl(new JpaPersonRepository(entityManager),
                 new JpaStudentRepository(entityManager), new JpaTeacherRepository(entityManager));
-        var periods = new PeriodServiceImpl(periodRepository);
+        var periods = new PeriodServiceImpl(periodRepository, () -> java.util.Optional.of("unit-1"));
         var courses = new CourseServiceImpl(courseRepository);
         var groupEnrollments = new GroupEnrollmentServiceImpl(
                 new JpaGroupEnrollmentRepository(entityManager), people, groups);
@@ -215,7 +215,7 @@ class ProgramAverageIntegrationTest
         var examSessions = new ExamSessionServiceImpl(examSessionRepository, bookings, rooms,
                 people, new JpaSeatAssignmentRepository(entityManager));
         ProgramAverageService averages = new ProgramAverageServiceImpl(curriculum,
-                programEnrollments, groupEnrollments, assessments, results);
+                programEnrollments, groupEnrollments, assessments, results, programs);
 
         // Program version with two modules: A = 4 credits, B = 2 credits.
         Course courseA = courses.create(new CreateCourseCommand("AVG-A", "Course A"));

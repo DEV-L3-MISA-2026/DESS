@@ -158,7 +158,9 @@ public class JpaAcademicRepository implements AcademicRepository {
     private AcademicProgram toProgram(AcademicProgramEntity entity) {
         return new AcademicProgram(entity.getId(), entity.getCode(), entity.getName(),
                 AcademicProgramStatus.valueOf(entity.getStatus()),
-                java.util.List.copyOf(entity.getPeriodIds()));
+                java.util.List.copyOf(entity.getPeriodIds()),
+                entity.getRetakeRule() == null ? com.dess.academic.domain.RetakeRule.BEST
+                        : com.dess.academic.domain.RetakeRule.valueOf(entity.getRetakeRule()));
     }
 
     private ProgramVersion toVersion(ProgramVersionEntity entity) {

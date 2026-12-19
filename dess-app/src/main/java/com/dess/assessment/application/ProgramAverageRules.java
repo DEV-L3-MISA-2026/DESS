@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.dess.academic.domain.RetakeRule;
 import com.dess.assessment.domain.ResultStatus;
 
 /**
@@ -17,8 +18,9 @@ import com.dess.assessment.domain.ResultStatus;
  *   <li>Each grade is brought to a scale of 20 first, so an assessment marked on 10 and one
  *       marked on 20 weigh the same for the same credits.</li>
  *   <li>ABSENT and EXCUSED count as 0; their credits stay in the divisor.</li>
- *   <li>A normal assessment and its retakes form one line. The better grade counts (decision
- *       taken for Sergio on 2026-12-19, option ii). On a tie, the normal grade is named.</li>
+ *   <li>A normal assessment and its retakes form one line. How they count is the
+ *       program's {@link RetakeRule}, chosen by the professor per program among three shown
+ *       options: the better grade, the retake replaces, or the average of both.</li>
  *   <li>While one line has no grade at all, there is no average: the result is INCOMPLETE,
  *       never a zero.</li>
  *   <li>No business rounding and no pass mark. Divisions keep 10 decimal places so the
@@ -92,6 +94,38 @@ public final class ProgramAverageRules
     public static ProgramAverageLine line(UUID assessmentId, String title, UUID courseId,
                                           int credits, List<Attempt> attempts)
     {
+        return line(assessmentId, title, courseId, credits, attempts, RetakeRule.BEST);
+    }
+
+    /**
+     * @brief Folds a normal assessment and its retakes into one counted line, by the program rule.
+     * @param assessmentId the normal assessment
+     * @param title        its title
+     * @param courseId     its course
+     * @param credits      credits of the course in the program version
+     * @param attempts     entered results of the student; empty when none is entered yet
+     * @param rule         how the normal grade and the retakes count together
+     * @return the counted line, or a missing grade when nothing is entered
+     */
+    public static ProgramAverageLine line(UUID assessmentId, String title, UUID courseId,
+                                          int credits, List<Attempt> attempts, RetakeRule rule)
+    {
+        Objects.requireNonNull(rule, "rule");
+        if (attempts.isEmpty())
+        {
+            return new ProgramAverageLine(assessmentId, title, courseId, credits, null, false);
+        }
+        return switch (rule)
+        {
+            case BEST -> bestLine(assessmentId, title, courseId, credits, attempts);
+            case REPLACE -> replaceLine(assessmentId, title, courseId, credits, attempts);
+            case AVERAGE -> averageLine(assessmentId, title, courseId, credits, attempts);
+        };
+    }
+
+    private static ProgramAverageLine bestLine(UUID assessmentId, String title, UUID courseId,
+                                               int credits, List<Attempt> attempts)
+    {
         BigDecimal best = null;
         boolean fromRetake = false;
         for (Attempt attempt : attempts)
@@ -107,6 +141,40 @@ public final class ProgramAverageRules
             }
         }
         return new ProgramAverageLine(assessmentId, title, courseId, credits, best, fromRetake);
+    }
+
+    private static ProgramAverageLine replaceLine(UUID assessmentId, String title, UUID courseId,
+                                                  int credits, List<Attempt> attempts)
+    {
+        Attempt chosen = null;
+        for (Attempt attempt : attempts)
+        {
+            if (attempt.retake())
+            {
+                chosen = attempt;
+            }
+        }
+        if (chosen == null)
+        {
+            chosen = attempts.get(0);
+        }
+        return new ProgramAverageLine(assessmentId, title, courseId, credits,
+                gradeOn20(chosen), chosen.retake());
+    }
+
+    private static ProgramAverageLine averageLine(UUID assessmentId, String title, UUID courseId,
+                                                  int credits, List<Attempt> attempts)
+    {
+        BigDecimal sum = BigDecimal.ZERO;
+        boolean anyRetake = false;
+        for (Attempt attempt : attempts)
+        {
+            sum = sum.add(gradeOn20(attempt));
+            anyRetake |= attempt.retake();
+        }
+        BigDecimal average = sum.divide(BigDecimal.valueOf(attempts.size()), DECIMALS,
+                RoundingMode.HALF_EVEN);
+        return new ProgramAverageLine(assessmentId, title, courseId, credits, average, anyRetake);
     }
 
     /**

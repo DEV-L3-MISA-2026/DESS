@@ -11,6 +11,8 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.ProgramService;
+import com.dess.academic.domain.RetakeRule;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.application.ProgramVersionCurriculumService;
 import com.dess.academic.application.ProgramVersionModuleView;
@@ -47,6 +49,7 @@ public class ProgramAverageServiceImpl implements ProgramAverageService
     private GroupEnrollmentService groupEnrollments;
     private AssessmentService assessments;
     private ResultService results;
+    private ProgramService programs;
 
     /** Required by CDI for the proxy. */
     protected ProgramAverageServiceImpl()
@@ -59,18 +62,21 @@ public class ProgramAverageServiceImpl implements ProgramAverageService
      * @param groupEnrollments groups of a student, for assessments limited to one group
      * @param assessments      assessments of a course
      * @param results          entered results
+     * @param programs         programs, for the retake rule chosen per program
      */
     @Inject
     public ProgramAverageServiceImpl(ProgramVersionCurriculumService curriculum,
                                      ProgramEnrollmentService enrollments,
                                      GroupEnrollmentService groupEnrollments,
-                                     AssessmentService assessments, ResultService results)
+                                     AssessmentService assessments, ResultService results,
+                                     ProgramService programs)
     {
         this.curriculum = curriculum;
         this.enrollments = enrollments;
         this.groupEnrollments = groupEnrollments;
         this.assessments = assessments;
         this.results = results;
+        this.programs = programs;
     }
 
     @Override
@@ -122,7 +128,19 @@ public class ProgramAverageServiceImpl implements ProgramAverageService
                     results.listByAssessment(a.id()).stream().collect(
                             Collectors.toMap(Result::studentPersonId, r -> r, (x, y) -> x))));
         }
-        return new Program(counted, resultsByAssessment);
+        return new Program(counted, resultsByAssessment, retakeRuleOf(programVersionId));
+    }
+
+    /** The retake rule chosen by the professor for the program of this version. */
+    private RetakeRule retakeRuleOf(long programVersionId)
+    {
+        return programs.findVersion(programVersionId)
+                .flatMap(version -> programs.listAll().stream()
+                        .filter(program -> program.id() != null
+                                && program.id().equals(version.programId()))
+                        .findFirst())
+                .map(program -> program.retakeRule() == null ? RetakeRule.BEST : program.retakeRule())
+                .orElse(RetakeRule.BEST);
     }
 
     /** A normal assessment, its credits and its retakes. */
@@ -141,11 +159,14 @@ public class ProgramAverageServiceImpl implements ProgramAverageService
     {
         private final List<Counted> counted;
         private final Map<UUID, Map<Long, Result>> resultsByAssessment;
+        private final RetakeRule retakeRule;
 
-        Program(List<Counted> counted, Map<UUID, Map<Long, Result>> resultsByAssessment)
+        Program(List<Counted> counted, Map<UUID, Map<Long, Result>> resultsByAssessment,
+                RetakeRule retakeRule)
         {
             this.counted = counted;
             this.resultsByAssessment = resultsByAssessment;
+            this.retakeRule = retakeRule;
         }
 
         ProgramAverage averageOf(long student)
@@ -173,7 +194,7 @@ public class ProgramAverageServiceImpl implements ProgramAverageService
                     }
                 }
                 lines.add(ProgramAverageRules.line(line.normal().id(), line.normal().title(),
-                        line.normal().courseId(), line.credits(), attempts));
+                        line.normal().courseId(), line.credits(), attempts, retakeRule));
             }
             return ProgramAverageRules.average(student, lines);
         }

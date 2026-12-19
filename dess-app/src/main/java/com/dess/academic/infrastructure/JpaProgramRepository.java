@@ -4,6 +4,7 @@ import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.spi.ProgramRepository;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
+import com.dess.academic.domain.RetakeRule;
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.ProgramNotFoundException;
 import jakarta.enterprise.context.ApplicationScoped;
@@ -37,6 +38,7 @@ public class JpaProgramRepository implements ProgramRepository {
             }
             AcademicProgramEntity entity = new AcademicProgramEntity(
                     domain.code(), domain.name(), domain.status().name(), command.periodIds());
+            entity.setRetakeRule(domain.retakeRule().name());
             entityManager.persist(entity);
             entityManager.flush();
             return toDomain(entity);
@@ -60,6 +62,15 @@ public class JpaProgramRepository implements ProgramRepository {
     }
 
     @Override
+    public AcademicProgram updateRetakeRule(long id, RetakeRule rule) {
+        AcademicProgramEntity entity = entityManager.find(AcademicProgramEntity.class, id);
+        if (entity == null) throw new ProgramNotFoundException("Programme introuvable : " + id);
+        entity.setRetakeRule(rule.name());
+        entityManager.flush();
+        return toDomain(entity);
+    }
+
+    @Override
     public List<AcademicProgram> findAll() {
         return entityManager.createQuery("select p from AcademicProgramEntity p", AcademicProgramEntity.class)
                 .setHint("org.hibernate.cacheable", true)
@@ -69,6 +80,7 @@ public class JpaProgramRepository implements ProgramRepository {
     private AcademicProgram toDomain(AcademicProgramEntity entity) {
         return new AcademicProgram(entity.getId(), entity.getCode(), entity.getName(),
                 AcademicProgramStatus.valueOf(entity.getStatus()),
-                List.copyOf(entity.getPeriodIds()));
+                List.copyOf(entity.getPeriodIds()),
+                entity.getRetakeRule() == null ? RetakeRule.BEST : RetakeRule.valueOf(entity.getRetakeRule()));
     }
 }

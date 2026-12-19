@@ -428,6 +428,13 @@ class ProgramServletTest
         }
 
         @Override
+        public AcademicProgram updateRetakeRule(long programId,
+                com.dess.academic.domain.RetakeRule rule)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
         public ProgramVersion activateVersion(long programVersionId)
         {
             throw new UnsupportedOperationException("not used by this test");

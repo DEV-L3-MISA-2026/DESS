@@ -15,6 +15,9 @@ public final class ProgramAveragesView implements PageView
     private final List<ProgramAverageRow> rows;
     private final String countLabel;
     private final EmptyState emptyState;
+    private final boolean canWrite;
+    private final List<Option> retakeOptions;
+    private final Long chosenVersionId;
 
     /**
      * @param versionOptions program versions to pick from, the chosen one selected
@@ -23,6 +26,21 @@ public final class ProgramAveragesView implements PageView
      */
     public ProgramAveragesView(List<Option> versionOptions, boolean versionChosen,
                                List<ProgramAverageRow> rows)
+    {
+        this(versionOptions, versionChosen, rows, false, List.of(), null);
+    }
+
+    /**
+     * @param versionOptions  program versions to pick from, the chosen one selected
+     * @param versionChosen   true when a version is chosen
+     * @param rows            one row per student of the chosen version
+     * @param canWrite        true when the account may choose the program retake rule
+     * @param retakeOptions   the three retake rules, the program's current one selected
+     * @param chosenVersionId id of the chosen program version, or null
+     */
+    public ProgramAveragesView(List<Option> versionOptions, boolean versionChosen,
+                               List<ProgramAverageRow> rows, boolean canWrite,
+                               List<Option> retakeOptions, Long chosenVersionId)
     {
         this.chrome = PageChrome.builder(Messages.get("averages.title"),
                         Messages.get("results.context"), "results",
@@ -35,6 +53,9 @@ public final class ProgramAveragesView implements PageView
         this.versionOptions = List.copyOf(versionOptions);
         this.versionChosen = versionChosen;
         this.rows = List.copyOf(rows);
+        this.canWrite = canWrite;
+        this.retakeOptions = List.copyOf(retakeOptions);
+        this.chosenVersionId = chosenVersionId;
         this.countLabel = Messages.count(rows.size(), "averages.count.one", "averages.count.many");
         if (this.versionOptions.size() <= 1 && !versionChosen)
         {
@@ -82,5 +103,20 @@ public final class ProgramAveragesView implements PageView
     public EmptyState getEmptyState()
     {
         return emptyState;
+    }
+
+    public boolean isCanWrite()
+    {
+        return canWrite;
+    }
+
+    public List<Option> getRetakeOptions()
+    {
+        return retakeOptions;
+    }
+
+    public Long getChosenVersionId()
+    {
+        return chosenVersionId;
     }
 }

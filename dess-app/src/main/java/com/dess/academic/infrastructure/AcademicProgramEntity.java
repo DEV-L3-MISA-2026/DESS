@@ -16,6 +16,9 @@ public class AcademicProgramEntity {
     @Column(nullable = false, length = 20)
     private String status;
 
+    @Column(name = "retake_rule", nullable = false, length = 20)
+    private String retakeRule = "BEST";
+
     @ElementCollection(fetch = FetchType.EAGER)
     @CollectionTable(name = "academic_program_period",
             joinColumns = @JoinColumn(name = "academic_program_id"))
@@ -35,4 +38,6 @@ public class AcademicProgramEntity {
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
     public java.util.Set<Long> getPeriodIds() { return periodIds; }
+    public String getRetakeRule() { return retakeRule; }
+    public void setRetakeRule(String retakeRule) { this.retakeRule = retakeRule; }
 }

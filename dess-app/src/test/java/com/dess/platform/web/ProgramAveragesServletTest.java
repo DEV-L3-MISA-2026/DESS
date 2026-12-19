@@ -3,6 +3,7 @@ package com.dess.platform.web;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Field;
@@ -32,6 +33,7 @@ import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.ProgramVersionStatus;
+import com.dess.academic.domain.RetakeRule;
 import com.dess.assessment.application.ProgramAverage;
 import com.dess.assessment.application.ProgramAverageLine;
 import com.dess.assessment.application.ProgramAverageService;
@@ -56,6 +58,8 @@ class ProgramAveragesServletTest
 
     private ProgramAveragesServlet servlet;
     private List<ProgramAverage> averages;
+    private RetakeRule updatedRule;
+    private long updatedProgramId;
 
     @BeforeEach
     void setUp() throws Exception
@@ -81,7 +85,8 @@ class ProgramAveragesServletTest
                         AcademicProgramStatus.ACTIVE)),
                 "listVersions", args -> List.of(version()),
                 "findVersion", args -> ((Long) args[0]) == VERSION
-                        ? Optional.of(version()) : Optional.empty())));
+                        ? Optional.of(version()) : Optional.empty(),
+                "updateRetakeRule", this::recordRetakeRule)));
         setField("averageService", fake(ProgramAverageService.class, Map.of(
                 "forProgramVersion", args -> averages)));
         setField("peopleService", fake(PeopleService.class, Map.of(
@@ -97,6 +102,13 @@ class ProgramAveragesServletTest
     void tearDown()
     {
         Messages.clear();
+    }
+
+    private Object recordRetakeRule(Object[] args)
+    {
+        updatedProgramId = (Long) args[0];
+        updatedRule = (RetakeRule) args[1];
+        return null;
     }
 
     @Test
@@ -175,6 +187,38 @@ class ProgramAveragesServletTest
                 "hash", true, Set.of(RoleCatalog.professor())));
 
         assertEquals(2, view(professor, Map.of("programVersionId", "5")).getRows().size());
+    }
+
+    @Test
+    void aProfessorChoosesTheRetakeRuleOfTheProgram() throws Exception
+    {
+        SessionUser professor = SessionUser.from(new UserAccount("u-p", "prof", "Prof",
+                "hash", true, Set.of(RoleCatalog.professor())));
+        int[] status = {200};
+
+        servlet.doPost(request(professor,
+                        Map.of("programVersionId", "5", "retakeRule", "REPLACE"),
+                        new HashMap<>(), new AtomicReference<>()),
+                response(status));
+
+        assertEquals(RetakeRule.REPLACE, updatedRule);
+        assertEquals(1L, updatedProgramId);
+    }
+
+    @Test
+    void aStudentCannotChooseTheRetakeRule() throws Exception
+    {
+        SessionUser student = SessionUser.from(new UserAccount("u-s", "stud", "Stud",
+                "hash", true, Set.of(RoleCatalog.student())));
+        int[] status = {200};
+
+        servlet.doPost(request(student,
+                        Map.of("programVersionId", "5", "retakeRule", "BEST"),
+                        new HashMap<>(), new AtomicReference<>()),
+                response(status));
+
+        assertEquals(403, status[0]);
+        assertNull(updatedRule);
     }
 
     // ------------------------------------------------------------------ helpers

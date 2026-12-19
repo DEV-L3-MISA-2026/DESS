@@ -13,6 +13,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import com.dess.assessment.application.ProgramAverageRules.Attempt;
+import com.dess.academic.domain.RetakeRule;
 import com.dess.assessment.domain.ResultStatus;
 
 /**
@@ -103,6 +104,55 @@ class ProgramAverageRulesTest
                 normal(ResultStatus.SCORED, "10", ON_20));
 
         assertFalse(line.fromRetake());
+    }
+
+    @Test
+    void replaceRuleUsesTheRetakeGradeEvenWhenItIsWorse()
+    {
+        ProgramAverageLine line = ProgramAverageRules.line(UUID.randomUUID(), "Exam",
+                UUID.randomUUID(), 3, List.of(
+                        normal(ResultStatus.SCORED, "12", ON_20),
+                        retake(ResultStatus.SCORED, "9")),
+                RetakeRule.REPLACE);
+
+        assertEquals(0, new BigDecimal("9").compareTo(line.gradeOn20()));
+        assertTrue(line.fromRetake());
+    }
+
+    @Test
+    void replaceRuleKeepsTheNormalGradeWhenThereIsNoRetake()
+    {
+        ProgramAverageLine line = ProgramAverageRules.line(UUID.randomUUID(), "Exam",
+                UUID.randomUUID(), 3, List.of(normal(ResultStatus.SCORED, "12", ON_20)),
+                RetakeRule.REPLACE);
+
+        assertEquals(0, new BigDecimal("12").compareTo(line.gradeOn20()));
+        assertFalse(line.fromRetake());
+    }
+
+    @Test
+    void averageRuleAveragesTheNormalGradeAndTheRetakes()
+    {
+        ProgramAverageLine line = ProgramAverageRules.line(UUID.randomUUID(), "Exam",
+                UUID.randomUUID(), 3, List.of(
+                        normal(ResultStatus.SCORED, "10", ON_20),
+                        retake(ResultStatus.SCORED, "16")),
+                RetakeRule.AVERAGE);
+
+        assertEquals(0, new BigDecimal("13").compareTo(line.gradeOn20()));
+        assertTrue(line.fromRetake());
+    }
+
+    @Test
+    void averageRuleCountsAnAbsentRetakeAsZero()
+    {
+        ProgramAverageLine line = ProgramAverageRules.line(UUID.randomUUID(), "Exam",
+                UUID.randomUUID(), 3, List.of(
+                        normal(ResultStatus.SCORED, "12", ON_20),
+                        retake(ResultStatus.ABSENT, null)),
+                RetakeRule.AVERAGE);
+
+        assertEquals(0, new BigDecimal("6").compareTo(line.gradeOn20()));
     }
 
     @Test

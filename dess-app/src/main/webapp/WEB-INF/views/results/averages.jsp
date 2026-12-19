@@ -29,6 +29,23 @@
             <button class="btn" type="submit"><fmt:message key="averages.show"/></button>
         </div>
     </form>
+    <c:if test="${page.canWrite and page.versionChosen}">
+        <form method="post" action="${ctx}/app/results/averages" class="form-row">
+            <input type="hidden" name="csrfToken" value="${csrfToken}">
+            <input type="hidden" name="programVersionId" value="${page.chosenVersionId}">
+            <div class="field grow">
+                <label for="retakeRule"><fmt:message key="averages.retakeRule"/></label>
+                <select id="retakeRule" name="retakeRule" required>
+                    <c:forEach var="option" items="${page.retakeOptions}">
+                        <option value="${option.value}" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
+                    </c:forEach>
+                </select>
+            </div>
+            <div class="form-actions compact">
+                <button class="btn" type="submit"><fmt:message key="averages.retakeApply"/></button>
+            </div>
+        </form>
+    </c:if>
 </section>
 
 <section class="panel" aria-labelledby="averages-title">
