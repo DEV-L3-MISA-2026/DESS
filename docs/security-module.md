@@ -19,7 +19,7 @@ com.dess.security/
 │   ├── PasswordPolicy.java         # one minimum-length rule
 │   ├── Role.java
 │   ├── Permission.java
-│   └── RoleCatalog.java            # ADMIN, PROFESSOR and STUDENT definitions
+│   └── RoleCatalog.java            # main roles, module roles and their codes
 ├── application/
 │   ├── AuthenticationService.java
 │   ├── AuthorizationService.java
@@ -77,7 +77,7 @@ com.dess.security/
 | CSRF | One random 32-byte token per session, sent as the `csrfToken` form field or the `X-CSRF-Token` header. Any POST without a valid token gets `403` before authentication runs. |
 | Throttling | Five failed logins in five minutes lock the username and client address for five minutes. State is in memory. |
 | Authorization | `SecurityFilter` requires a session for every page except the public list and enforces per-module permissions on every module route (`/app/people`, `/app/academic`, `/app/scheduling`, `/app/exam-sessions`, `/app/examinations`, `/app/results`, `/app/security`, and the institution editor `/`). A student-only account is limited to the student space (`/app/student`), the `/app` redirect, sign-out and its own password change; every administrative route returns `403` even when the student role carries the read permission. Non-GET requests outside `/app/`, `/api/`, `/login`, `/logout` and `/assets/` require `institution:write`, so the institution editor cannot be changed through an alias path. Requests under `/api/` get a JSON `401` or `403` instead of a redirect. |
-| Roles | `ADMIN` has the `ALL` permission. `PROFESSOR` may read institution, people, academic, scheduling and assessment data. `STUDENT` may read institution, academic, scheduling and assessment data, but not people records. The web layer still limits a student-only account to the student space. `RoleCatalog.forModule(module, canWrite)` can build a role limited to one module. |
+| Roles | `ADMIN` has the `ALL` permission. `PROFESSOR` may read institution, people, academic, scheduling and assessment data. `STUDENT` may read institution, academic, scheduling and assessment data, but not people records. The web layer still limits a student-only account to the student space. Module roles give one module only: `<MODULE>_READER` (read) or `<MODULE>_EDITOR` (read and write) for `INSTITUTION`, `PEOPLE`, `ACADEMIC`, `SCHEDULING` and `ASSESSMENT`, plus `SECURITY_MANAGER`. `RoleCatalog.byCode` reads them, `RoleCatalog.assignableCodes()` lists the 14 codes an administrator may give, and accounts and invitations store them. Pages name roles through `RoleLabels`, in French or English. |
 | Student space | `/app/student` shows a student dashboard, academic information, timetable, exams and results. The servlet resolves the student from the signed-in account email and queries only that person's records; request parameters never select a student. Missing profiles and load failures show explicit message states. |
 | Security page | Administrators invite people by email, revoke pending links, list accounts and invitations, and create an account with a password directly. Passwords are never displayed. |
 | Invitations | `POST /app/security` with `action=invite` stores an address, a role and a 64-character hex token valid for seven days. The page shows the join link; the application does not send email. One open invitation is allowed per address. Accepting, revoking or expiring a link keeps the row for history. |
