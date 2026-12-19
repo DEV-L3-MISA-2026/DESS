@@ -118,7 +118,6 @@ SQL
 fi
 
 "${psql_cmd[@]}" -f "$SCRIPT_DIR/seed-ua-gll1.sql"
-"${psql_cmd[@]}" -f "$SCRIPT_DIR/seed-ua-students.sql"
 # seed-ua-rest affirme les totaux d'une base neuve, on retire ce bloc
 # pour rester rejouable sur une base démo qui contient déjà des données.
 tmp_rest="$(mktemp)"
@@ -133,6 +132,7 @@ if start >= 0 and end > start:
 pathlib.Path(sys.argv[2]).write_text(text)
 PY
 "${psql_cmd[@]}" -f "$tmp_rest"
+"${psql_cmd[@]}" -f "$SCRIPT_DIR/seed-ua-students.sql"
 "${psql_cmd[@]}" -f "$SCRIPT_DIR/seed-ua-demo.sql"
 
 if [[ -n "${DESS_DEMO_PASSWORD:-}" ]]; then
@@ -163,7 +163,7 @@ for username, display, roles, scope in accounts:
     print(
         "INSERT INTO security_account (id, username, display_name, password_hash, active, roles, scope_unit_id) "
         f"VALUES (md5('ua-demo-account-' || '{username}')::uuid, '{username}', '{display}', '{encoded}', TRUE, '{roles}', {scope_sql}) "
-        "ON CONFLICT (username) DO UPDATE SET display_name = EXCLUDED.display_name, "
+        "ON CONFLICT (id) DO UPDATE SET display_name = EXCLUDED.display_name, "
         "password_hash = EXCLUDED.password_hash, active = TRUE, roles = EXCLUDED.roles, "
         "scope_unit_id = EXCLUDED.scope_unit_id;"
     )

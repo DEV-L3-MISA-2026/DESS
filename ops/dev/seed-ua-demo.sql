@@ -66,6 +66,10 @@ SELECT 9400000 + u.id, u.id, 9902, '2026-09-01', NULL, 'ACTIVE'
 FROM app_user u
 WHERE u.id BETWEEN 9201 AND 9408 AND u.role = 'STUDENT'
   AND EXISTS (SELECT 1 FROM program_version WHERE id = 9902)
+  AND NOT EXISTS (SELECT 1 FROM program_enrollment existing
+                  WHERE existing.student_id = u.id
+                    AND existing.program_version_id = 9902
+                    AND existing.status = 'ACTIVE')
 ON CONFLICT (id) DO NOTHING;
 
 -- Inscriptions groupe : L1 pour 9201-9212 et 9401-9408, L2 pour 9301-9312.
@@ -74,11 +78,19 @@ SELECT md5('demo-group-' || u.id || '-L1')::uuid, u.id, g.id, 9001, '2026-09-01T
 FROM app_user u, student_group g
 WHERE g.code = 'L1' AND u.role = 'STUDENT'
   AND (u.id BETWEEN 9201 AND 9212 OR u.id BETWEEN 9401 AND 9408)
+  AND NOT EXISTS (SELECT 1 FROM group_enrollment existing
+                  WHERE existing.student_id = u.id AND existing.group_id = g.id
+                    AND existing.academic_period_id = 9001
+                    AND existing.left_at IS NULL)
 ON CONFLICT (id) DO NOTHING;
 INSERT INTO group_enrollment (id, student_id, group_id, academic_period_id, enrolled_at)
 SELECT md5('demo-group-' || u.id || '-L2')::uuid, u.id, g.id, 9001, '2026-09-01T00:00:00Z'
 FROM app_user u, student_group g
 WHERE g.code = 'L2' AND u.role = 'STUDENT' AND u.id BETWEEN 9301 AND 9312
+  AND NOT EXISTS (SELECT 1 FROM group_enrollment existing
+                  WHERE existing.student_id = u.id AND existing.group_id = g.id
+                    AND existing.academic_period_id = 9001
+                    AND existing.left_at IS NULL)
 ON CONFLICT (id) DO NOTHING;
 
 -- Affectations enseignants : Voary sur Algorithmique et Développement web,

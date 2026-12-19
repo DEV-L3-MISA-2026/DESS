@@ -582,8 +582,8 @@ ON CONFLICT (course_offering_id, group_id) DO NOTHING;
 
 DO $$
 BEGIN
-    IF (SELECT count(*) FROM course) <> 156 THEN RAISE EXCEPTION 'cours attendus : 156'; END IF;
-    IF (SELECT count(*) FROM student_group) <> 52 THEN RAISE EXCEPTION 'groupes attendus : 52'; END IF;
+    IF (SELECT count(*) FROM course WHERE code LIKE '%-UE%') <> 156 THEN RAISE EXCEPTION 'cours attendus : 156'; END IF;
+    IF (SELECT count(*) FROM student_group WHERE owning_unit_id LIKE 'ua-%' AND code NOT IN ('L1','L2')) <> 52 THEN RAISE EXCEPTION 'groupes attendus : 52'; END IF;
 END $$;
 
 COMMIT;
