@@ -75,7 +75,7 @@
                                 <c:if test="${canWrite and not session.cancelled}">
                                     <button type="button" class="btn btn-danger btn-sm"
                                             data-cancel-session="<c:out value='${session.id}'/>"
-                                            data-cancel-label="<c:out value='${session.assessment}'/> · <c:out value='${session.startsAt}'/> · <c:out value='${session.room}'/>">
+                                            data-cancel-label="<c:out value='${session.assessment}'/> &middot; <c:out value='${session.startsAt}'/> &middot; <c:out value='${session.room}'/>">
                                         <fmt:message key="examSessions.cancelSession"/>
                                     </button>
                                 </c:if>

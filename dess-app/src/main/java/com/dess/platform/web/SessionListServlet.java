@@ -107,8 +107,14 @@ public class SessionListServlet extends HttpServlet
         try
         {
             examSessionService.cancel(sessionId, Web.currentUser(request).getUsername());
-            Web.flash(request, "success",
-                    Messages.get("examSessions.cancelledMessage", sessionId));
+            // Name the session as the list shows it; its id is never displayed.
+            String label = examSessionService.findById(sessionId)
+                    .map(session -> Messages.get("examSessions.cancelledMessage",
+                            AssessmentPresentation.label(session.assessmentId(),
+                                    AssessmentPresentation.labels(assessmentService.list())),
+                            Web.moment(session.startsAt())))
+                    .orElse(Messages.get("examSessions.cancelledShort"));
+            Web.flash(request, "success", label);
         }
         catch (IllegalArgumentException exception)
         {
