@@ -1762,8 +1762,8 @@
     border: 2px solid currentColor; font-weight: var(--dess-font-weight-bold);
     font-size: var(--dess-font-size-label);
 }
-.seating-name { font-size: .78rem; font-weight: var(--dess-font-weight-semibold); line-height: 1.2; overflow-wrap: anywhere; }
-.seating-group, .seating-state-label { font-size: .68rem; line-height: 1.2; color: var(--dess-text-muted); overflow-wrap: anywhere; }
+.seating-name { font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); line-height: 1.2; overflow-wrap: anywhere; }
+.seating-group, .seating-state-label { font-size: var(--dess-font-size-meta); line-height: 1.2; color: var(--dess-text-muted); overflow-wrap: anywhere; }
 .seating-free { border-style: dashed; color: var(--dess-text-muted); }
 .seating-blocked {
     background: repeating-linear-gradient(45deg, var(--dess-danger-soft), var(--dess-danger-soft) 8px, var(--dess-surface) 8px, var(--dess-surface) 16px);
@@ -1773,12 +1773,12 @@
 .seating-selected { outline: 4px solid var(--dess-text); outline-offset: 2px; }
 .seating-search-match { outline: 4px solid var(--dess-accent); outline-offset: 2px; }
 .seating-search-dim { opacity: .42; }
-.seating-color-0 { color: #0F5FA3; background: #E8F0F7; }
-.seating-color-1 { color: #81500B; background: #FBF1DF; }
-.seating-color-2 { color: #356961; background: #E8F1ED; }
-.seating-color-3 { color: #7A3E7A; background: #F4EAF4; }
-.seating-color-4 { color: #9E3E3E; background: #F9EDED; }
-.seating-color-5 { color: #43536B; background: #E9EDF3; }
+.seating-color-0 { color: var(--dess-seat-0); background: var(--dess-seat-0-soft); }
+.seating-color-1 { color: var(--dess-seat-1); background: var(--dess-seat-1-soft); }
+.seating-color-2 { color: var(--dess-seat-2); background: var(--dess-seat-2-soft); }
+.seating-color-3 { color: var(--dess-seat-3); background: var(--dess-seat-3-soft); }
+.seating-color-4 { color: var(--dess-seat-4); background: var(--dess-seat-4-soft); }
+.seating-color-5 { color: var(--dess-seat-5); background: var(--dess-seat-5-soft); }
 .seating-free.seating-color-0, .seating-blocked.seating-color-0 { color: var(--dess-text-muted); background: var(--dess-surface); }
 .seating-blocked { color: var(--dess-danger-strong); }
 .seating-candidate-chips { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); }

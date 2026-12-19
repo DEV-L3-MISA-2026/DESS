@@ -237,7 +237,51 @@ understandable.
 - Support scheduling, search, invigilator changes, and cancellation.
 - Show an unknown assessment reference clearly instead of presenting a
   misleading title.
-- A session calendar and an assessment detail page remain unspecified.
+- The session list searches by exam, course, room and invigilator, filters by
+  status, period, room and exam, shows the next sessions first, paginates,
+  and keeps the session identifier secondary and copyable. On phones each
+  session is a stacked card with visible actions.
+- All exam times are entered and shown in Madagascar local time
+  (`Indian/Antananarivo`) and stored in UTC. The page states the timezone.
+
+### Exam detail
+- Opening an exam shows its summary (course, group, type, duration, maximum
+  score, status) and its own sessions, in start order.
+- One primary action plans a new session for this exam, with the exam already
+  chosen in the wizard. An exam without sessions shows an empty state with
+  that same action.
+- The exam list and the exams hub link here. The detail page reads the exam
+  definition; it does not edit definitions, eligibility or results.
+
+### Session detail
+- One session page shows the exam, room and capacity, local start and end,
+  and candidate count, with links back to the exam, the session list, the
+  seating plan and the results.
+- Candidates and invigilators are editable here with search, counters and
+  select-all controls. Saving rechecks combined room capacity and names any
+  invigilator conflict with the person and the overlapping local time range.
+- Rescheduling is a form (room, local start, local end), not drag and drop
+  only. Cancellation asks for confirmation naming the exam. A cancelled
+  session is read-only.
+
+### Shared room and seating plan
+- Several exam sessions at different levels may share one room at overlapping
+  times while their combined candidate count fits the room capacity. A
+  teaching session in the room stays a conflict, and an invigilator still
+  cannot cover two overlapping sessions.
+- The seating plan is common to the sessions sharing the room: board, door,
+  aisles, rows, desk-and-chair icons, seat numbers, occupant name and real
+  level or group label, legend, counters and remaining seats.
+- Room architecture is configurable per room (row lengths, aisle positions,
+  blocked seats). Without a defined architecture a simple default plan is
+  used and labelled as such. Irregular rows and aisles are supported.
+- Manual assignment (assign, remove, swap) is always available and
+  prioritized. Automatic filling is optional, previews before applying,
+  alternates levels only when several levels or sessions are really present,
+  and otherwise offers simple alphabetical, spaced or row-by-row modes.
+- The simple case stays simple: one session, one level, unknown group or
+  default architecture must not add multi-level controls or an invented
+  level label.
 
 ### Eligibility
 
@@ -255,9 +299,9 @@ understandable.
 ### Current boundary
 
 The previous document records eligibility over all students rather than a
-session-specific candidate list. The assessment detail page and session
-calendar are not available. Recheck these details against the approved release
-scope before implementation.
+session-specific candidate list. The exam detail and session detail pages
+above are specified; a session calendar view remains unspecified. Recheck
+these details against the approved release scope before implementation.
 
 ## 7. Results
 
@@ -277,6 +321,9 @@ Record, correct, and consult final assessment results.
   values.
 - A result detail view is read-only and shows the assessment, candidate,
   status, score, maximum, last editor, update time, and correction history.
+- Publishing results asks for confirmation first, naming the exam, the number
+  of results and the number of deliveries that will be created, and guards
+  against double submission.
 
 ### Release boundary
 

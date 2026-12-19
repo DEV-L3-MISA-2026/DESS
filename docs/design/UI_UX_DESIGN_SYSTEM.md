@@ -8,8 +8,8 @@
 - [Employee HR Management Dashboard](https://dribbble.com/shots/24249563-Employee-HR-Management-Dashboard-SAAS) for period filters, KPI comparisons, and analytical panels.
 
 This reference sets a clearer visual direction for DESS. It is inspiration for
-layout, color, and hierarchy, not a feature specification. The target below has
-not yet been implemented in the application styles.
+layout, color, and hierarchy, not a feature specification. The tokens below are synchronized with `tokens.css`; pages adopt the target
+as they are reworked, starting with the exam pages.
 
 ## Product intent
 
@@ -48,7 +48,9 @@ parent communication, recruitment, or compliance features.
 - Use color to help scan categories, not as decoration or as the only way to
   understand a state.
 - Keep management pages table-first. Do not turn every page or section into a
-  dashboard card.
+  dashboard card. The exam seating plan is the exception that proves the rule:
+  it draws the real room (board, door, aisles, desk icons) because the task is
+  spatial, and it keeps a printable list beside the drawing.
 - Use icons when they identify a destination or category. Do not add them to
   fill space.
 

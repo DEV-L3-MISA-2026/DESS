@@ -31,7 +31,15 @@ Review pages against the visual direction in
 - [ ] Success appears only after the server confirms the change.
 - [ ] Consequential actions name the affected object and consequence.
 - [ ] Status and selection are not communicated by color alone.
-- [ ] Dates, times, and time zones are unambiguous.
+- [ ] Dates, times, and time zones are unambiguous. Exam times read as
+      Madagascar local time and say so; storage stays in UTC.
+- [ ] A shared exam room shows every overlapping session in one plan, with
+      the level or group named in text beside its color.
+- [ ] The simple seating case (one session, one level, unknown group, or no
+      defined room architecture) shows no multi-level controls and invents
+      no level label.
+- [ ] Automatic seat filling previews before it applies, and cancelling the
+      preview changes nothing. Manual seats survive an automatic refill.
 
 ## Accessibility
 

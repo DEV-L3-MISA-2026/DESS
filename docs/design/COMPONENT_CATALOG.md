@@ -148,10 +148,39 @@ accessible.
 A combobox that loads its options from the server as the user types (`GET /api/search/<scope>?q=...&limit=...`), implemented once in `WEB-INF/views/components/search-select.jspf` with page-scoped vanilla JavaScript. The page never preloads the catalogue: an empty query returns no row, results are capped, and choosing a row writes a hidden input that the form posts, so server-side validation is unchanged. States: typing hint, searching, no match, failure, and clear. Keyboard: arrows move, Enter chooses, Escape closes. Always pair the icon-free listbox with a visible label; never use the typed text as the only value.
 
 ### Date picker
-Date first, times second. The exam scheduling wizard picks one UTC day in a month grid (past days and weekends disabled, today ringed, chosen day accented and bold), then the start and end times from labelled hour and minute selects. The visible controls write the canonical `yyyy-MM-ddTHH:mm` hidden inputs the server already validates, and the server re-checks the past, weekend and ordering rules. Native `datetime-local` inputs stay in a `noscript` block so the form still works without JavaScript.
+Date first, times second. The exam scheduling wizard picks one Madagascar
+local day (`Indian/Antananarivo`) in a month grid (past days and weekends
+disabled, today ringed, chosen day accented with dark text and bold), then the
+start and end times from labelled hour and minute selects. The page states
+that times are Madagascar local time. The visible controls write the canonical
+`yyyy-MM-ddTHH:mm` hidden inputs in local time; the server converts them to
+UTC for storage and re-checks the past, weekend and ordering rules. Native
+`datetime-local` inputs stay in a `noscript` block so the form still works
+without JavaScript. Displayed exam times are Madagascar local time too.
 
 ### Date/time fields
-Use explicit labels and unambiguous date/time formats. State the timezone if the deployment context makes it necessary.
+Use explicit labels and unambiguous date/time formats. Exam and scheduling
+pages state Madagascar local time (`Indian/Antananarivo`) beside the fields;
+storage stays in UTC.
+
+### Exam seating plan
+Show the room as it is: board at the front, door, aisles, rows, and one
+desk-and-chair icon per seat with its number, the occupant initials and name,
+and the real level or group label when one is known. Free, occupied, blocked,
+proposed and selected seats differ by text label, border style and outline,
+never by color alone. Group colors come from the `--dess-seat-*` tokens and
+always sit next to the group name in the legend and on the seat.
+
+The plan stays flexible. One session or one level shows no legend and no
+level-alternation control. A room without a defined architecture uses a
+simple default plan and says so, with a link to define the real architecture.
+Rows may have different lengths, aisles may sit after any column, and blocked
+seats keep their number. Manual assignment by click or keyboard is always
+available and takes priority; automatic filling is optional, shows a preview
+first, and cancelling the preview changes nothing. When several exam
+sessions share one room at overlapping times, the plan is common to all of
+them, with counters per level and in total, a candidate search that
+highlights the seat, and a printable plan plus a list per level.
 
 ### Empty state
 
