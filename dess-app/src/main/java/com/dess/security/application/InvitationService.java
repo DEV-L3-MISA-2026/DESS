@@ -68,9 +68,7 @@ public interface InvitationService
     UserAccount accept(String token, String displayName, String password);
 
     /**
-     * Supprimer et revoker une invitation 
-     * pourque celle ci ne s'affiche pas dans colonne
-     * 
+     * Supprime une invitation et la révoque afin qu'elle n'apparaisse plus dans la liste.
      */
     boolean delete(String invitationId);
 }

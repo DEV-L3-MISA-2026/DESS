@@ -11,6 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -280,7 +281,8 @@ class MvpJourneyIntegrationTest
                     new JpaAssessmentRepository(entityManager);
 
             people = new PeopleServiceImpl(personRepository, studentRepository, teacherRepository);
-            periods = new PeriodServiceImpl(periodRepository);
+            periods = new PeriodServiceImpl(periodRepository,
+                    () -> Optional.of("unit-1"));
             courses = new CourseServiceImpl(courseRepository);
             studentGroups = new StudentGroupRepository(entityManager);
             groupEnrollments = new GroupEnrollmentServiceImpl(

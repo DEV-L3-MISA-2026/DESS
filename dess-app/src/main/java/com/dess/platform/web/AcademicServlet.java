@@ -12,6 +12,10 @@ import com.dess.academic.domain.PeriodType;
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.DuplicateCourseCodeException;
 import com.dess.academic.exception.DuplicatePeriodException;
+import com.dess.academic.exception.MissingInstitutionRootException;
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.institution.exception.NotInitializedException;
 import com.dess.platform.web.view.AcademicView;
 import com.dess.platform.web.view.CourseRow;
 import com.dess.platform.web.view.PeriodRow;
@@ -47,6 +51,9 @@ public class AcademicServlet extends HttpServlet
 
     @Inject
     private PeriodService periodService;
+
+    @Inject
+    private HierarchyService hierarchyService;
 
     @Inject
     private ProgramService programService;
@@ -207,6 +214,11 @@ public class AcademicServlet extends HttpServlet
                     form.get("academicYear"), PeriodRow.termLabel(type, term, label)));
             Web.redirect(request, response, LIST_PATH + "#periods");
         }
+        catch (MissingInstitutionRootException exception)
+        {
+            errors.put("form", Messages.get("academic.periodNeedsInstitutionRoot"));
+            renderError(request, response, "period", form, errors);
+        }
         catch (DuplicatePeriodException exception)
         {
             errors.put("academicYear", Messages.get("academic.duplicatePeriod"));
@@ -349,7 +361,8 @@ public class AcademicServlet extends HttpServlet
     {
         List<PeriodRow> periods = periodService.listAll().stream()
                 .map(period -> new PeriodRow(period.id(), period.academicYear(), period.term(), period.type(),
-                        period.periodCount(), period.label()))
+                        period.periodCount(), period.label(), period.owningUnitId(),
+                        owningUnitName(period.owningUnitId())))
                 .toList();
 
         List<ProgramRow> programs = programService.listAll().stream()
@@ -368,6 +381,25 @@ public class AcademicServlet extends HttpServlet
                 courseForm, courseErrors);
 
         Views.render(request, response, view);
+    }
+
+    private String owningUnitName(String unitId)
+    {
+        if (unitId == null || unitId.isBlank())
+        {
+            return null;
+        }
+
+        try
+        {
+            return hierarchyService.getById(unitId)
+                    .map(OrganizationalUnit::name)
+                    .orElse(null);
+        }
+        catch (NotInitializedException exception)
+        {
+            return null;
+        }
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,
