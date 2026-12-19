@@ -138,7 +138,7 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='security.accountsLabel'/>">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="security.account"/></th>
@@ -150,28 +150,51 @@
                     <tbody>
                     <c:forEach var="account" items="${page.accounts}">
                         <tr>
-                            <td><span class="identity"><strong><c:out value="${account.displayName}"/></strong><span class="mono"><c:out value="${account.username}"/></span></span></td>
-                            <td><c:out value="${account.roles}"/></td>
-                            <td><c:set var="badge" value="${account.status}"/><%@ include file="/WEB-INF/views/components/status-badge.jspf" %></td>
-                            <td>
-                                <div class="security-account-actions">
-                                    <form method="post" action="${ctx}/app/security">
-                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
-                                        <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
-                                        <input type="hidden" name="action" value="${account.active ? 'deactivateAccount' : 'activateAccount'}">
-                                        <button type="submit" class="btn btn-ghost btn-sm"><c:choose><c:when test="${account.active}"><fmt:message key="security.deactivate"/></c:when><c:otherwise><fmt:message key="security.activate"/></c:otherwise></c:choose></button>
-                                    </form>
-                                    <form method="post" action="${ctx}/app/security" class="security-role-form">
+                            <td data-label="<fmt:message key='security.account'/>"><span class="identity"><strong><c:out value="${account.displayName}"/></strong><span class="mono"><c:out value="${account.username}"/></span></span></td>
+                            <td data-label="<fmt:message key='security.roles'/>"><c:out value="${account.roles}"/></td>
+                            <td data-label="<fmt:message key='security.status'/>"><c:set var="badge" value="${account.status}"/><%@ include file="/WEB-INF/views/components/status-badge.jspf" %></td>
+                            <td data-label="<fmt:message key='security.actions'/>">
+                                <details class="account-manage">
+                                    <summary class="btn btn-ghost btn-sm"><fmt:message key="security.manage"/><span class="visually-hidden"> <c:out value="${account.username}"/></span></summary>
+                                    <form method="post" action="${ctx}/app/security" class="account-manage-form">
                                         <input type="hidden" name="csrfToken" value="${csrfToken}">
                                         <input type="hidden" name="action" value="assignRoles">
                                         <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
-                                        <input type="hidden" name="permissionMode" value="normal">
-                                        <select name="role" aria-label="<fmt:message key='security.role'/>">
-                                            <c:forEach var="role" items="${page.accountRoles}"><option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option></c:forEach>
-                                        </select>
-                                        <button type="submit" class="btn btn-ghost btn-sm"><fmt:message key="security.updateRoles"/></button>
+                                        <fieldset>
+                                            <legend><fmt:message key="security.roles"/></legend>
+                                            <ul class="checkbox-list">
+                                                <c:forEach var="choice" items="${account.roleChoices}">
+                                                    <li>
+                                                        <label class="checkbox">
+                                                            <input type="checkbox" name="role" value="<c:out value='${choice.value}'/>" ${choice.selected ? 'checked' : ''}>
+                                                            <c:out value="${choice.label}"/>
+                                                        </label>
+                                                    </li>
+                                                </c:forEach>
+                                            </ul>
+                                        </fieldset>
+                                        <c:if test="${account.self}">
+                                            <p class="hint"><fmt:message key="security.selfHint"/></p>
+                                        </c:if>
+                                        <button type="submit" class="btn btn-sm"><fmt:message key="security.saveRoles"/></button>
                                     </form>
-                                </div>
+                                    <c:if test="${not account.self}">
+                                        <form method="post" action="${ctx}/app/security" class="account-manage-form">
+                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                            <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
+                                            <c:choose>
+                                                <c:when test="${account.active}">
+                                                    <input type="hidden" name="action" value="deactivate">
+                                                    <button type="submit" class="btn btn-ghost btn-sm" data-confirm="<fmt:message key='security.deactivateConfirm'/>"><fmt:message key="security.deactivate"/></button>
+                                                </c:when>
+                                                <c:otherwise>
+                                                    <input type="hidden" name="action" value="reactivate">
+                                                    <button type="submit" class="btn btn-ghost btn-sm"><fmt:message key="security.reactivate"/></button>
+                                                </c:otherwise>
+                                            </c:choose>
+                                        </form>
+                                    </c:if>
+                                </details>
                             </td>
                         </tr>
                     </c:forEach>

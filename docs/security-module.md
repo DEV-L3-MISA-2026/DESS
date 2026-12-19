@@ -79,7 +79,8 @@ com.dess.security/
 | Authorization | `SecurityFilter` requires a session for every page except the public list and enforces per-module permissions on every module route (`/app/people`, `/app/academic`, `/app/scheduling`, `/app/exam-sessions`, `/app/examinations`, `/app/results`, `/app/security`, and the institution editor `/`). A student-only account is limited to the student space (`/app/student`), the `/app` redirect, sign-out and its own password change; every administrative route returns `403` even when the student role carries the read permission. Non-GET requests outside `/app/`, `/api/`, `/login`, `/logout` and `/assets/` require `institution:write`, so the institution editor cannot be changed through an alias path. Requests under `/api/` get a JSON `401` or `403` instead of a redirect. |
 | Roles | `ADMIN` has the `ALL` permission. `PROFESSOR` may read institution, people, academic and scheduling data, and may read and write assessments (including exam sessions). `STUDENT` may read institution, academic, scheduling and assessment data, but not people records. The web layer still limits a student-only account to the student space. Module roles give one module only: `<MODULE>_READER` (read) or `<MODULE>_EDITOR` (read and write) for `INSTITUTION`, `PEOPLE`, `ACADEMIC`, `SCHEDULING` and `ASSESSMENT`, plus `SECURITY_MANAGER`. `RoleCatalog.byCode` reads them, `RoleCatalog.assignableCodes()` lists the 14 codes an administrator may give, and accounts and invitations store them. Pages name roles through `RoleLabels`, in French or English. |
 | Student space | `/app/student` shows a student dashboard, academic information, timetable, exams and results. The servlet resolves the student from the signed-in account email and queries only that person's records; request parameters never select a student. Missing profiles and load failures show explicit message states. |
-| Security page | Administrators invite people by email, revoke pending links, list accounts and invitations, create an account with a password directly, change granted roles and activate or deactivate accounts. Passwords are never displayed. |
+| Security page | Administrators invite people by email, revoke pending links, list accounts and invitations, and create an account with a password directly. Passwords are never displayed. Each account row has a **Manage** panel: tick the roles and save (`action=assignRoles`, one `role` field per ticked code), or deactivate and reactivate the account (`action=deactivate` or `reactivate`). A deactivated account cannot sign in; its history stays. |
+| Administrator guard | An administrator cannot take the `ADMIN` role from their own account or deactivate it; the page explains why. `UserManagementService` also refuses, with `LastAdministratorException`, any change that would leave no active administrator. |
 | Invitations | `POST /app/security` with `action=invite` stores an address, a role and a 64-character hex token valid for seven days. The page shows the join link; the application does not send email. One open invitation is allowed per address. Accepting, revoking or expiring a link keeps the row for history. |
 | Join | `GET /join?token=…` is public and shows the invited address and role. `POST /join` with a CSRF token creates the account, whose username is the invited address, and sends the browser to the login page. A used, revoked or expired link returns `410`; an unknown token returns `404`. |
 
@@ -107,6 +108,12 @@ forwards, not by public URLs.
 - Seeding is first start only. To start over with an empty account table, delete the rows from
   `security_account` and restart with the environment variables set.
 - Removing a MAC-address identifier: no source, configuration, migration, message or delivered sample-data reference exists as of 18 December 2026, so there is nothing to remove. This was verified with a repository search; it still needs a running-application/data check when a local database is available.
+- One installation holds the accounts of one institution (decision DEC-1, option a). There is
+  no link between an account and an institution; the first administrator is created at
+  `/setup`, and every other account comes from an invitation or the administrator's form.
+- A deactivated account cannot sign in again, but a session it already holds keeps working
+  until it expires (30 minutes) or signs out. Ending it at once needs a check in
+  `SecurityFilter` on every request.
 - Audit logging for sign-in, sign-out and account changes.
 - Concurrent-session control beyond sign-out.
 - Tests against the real container. Current tests use in-memory fakes.
@@ -124,5 +131,5 @@ forwards, not by public URLs.
 
 ## Next step
 
-Extend the security page to edit, deactivate and delete accounts, then add sign-in audit
-logging. Decide whether invitations should be sent by a mail server instead of a copied link.
+Add sign-in and account-change audit logging, and end the open sessions of a deactivated
+account. Decide whether invitations should be sent by a mail server instead of a copied link.
