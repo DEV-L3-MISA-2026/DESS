@@ -27,6 +27,7 @@ import com.dess.assessment.domain.ResultStatus;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.presentation.EligibilityPresentation;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ResultEntryRow;
 import com.dess.platform.web.view.ResultEntryView;
@@ -208,6 +209,7 @@ public class ResultEntryServlet extends HttpServlet
                 .collect(Collectors.toMap(Result::studentPersonId, Function.identity()));
 
         List<ResultEntryRow> rows = new ArrayList<>();
+        Map<Long, String> registrations = registrationNumbers();
 
         for (long studentPersonId : context.session().candidatePersonIds())
         {
@@ -258,7 +260,8 @@ public class ResultEntryServlet extends HttpServlet
                     error == null ? "" : error.scoreMessage(),
                     error == null ? "" : error.message(),
                     note,
-                    existingResult == null ? "" : existingResult.id().toString()));
+                    existingResult == null ? "" : existingResult.id().toString())
+                    .withRegistrationNumber(registrations.get(studentPersonId)));
         }
 
         ResultEntryView view = new ResultEntryView(context.session().id().toString(),
@@ -268,6 +271,18 @@ public class ResultEntryServlet extends HttpServlet
                 outcome == null ? 0 : outcome.errors().size());
 
         Views.render(request, response, view);
+    }
+
+    /** Registration numbers by person id, read once per page. */
+    private Map<Long, String> registrationNumbers()
+    {
+        if (peopleService == null)
+        {
+            return Map.of();
+        }
+        return peopleService.listStudentsIncludingInactive().stream()
+                .collect(Collectors.toMap(StudentProfile::personId,
+                        StudentProfile::registrationNumber, (first, second) -> first));
     }
 
     private String studentName(long studentPersonId)
