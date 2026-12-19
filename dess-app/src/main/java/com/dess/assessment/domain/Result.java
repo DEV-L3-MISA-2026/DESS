@@ -16,8 +16,9 @@ import java.util.UUID;
  * the session exists, belongs to the assessment and lists the student
  * as a candidate.</p>
  *
- * <p>One student has at most one result per assessment. That is the
- * MVP rule: a retake is a new assessment, not a second result. The
+ * <p>One student has at most one result per assessment. A retake is a
+ * new assessment that points at the original (decision DEC-2), not a
+ * second result. The
  * database enforces it with a unique constraint on
  * (assessment, student), and the service checks it before saving.</p>
  *

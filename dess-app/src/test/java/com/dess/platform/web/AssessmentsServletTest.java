@@ -403,6 +403,88 @@ class AssessmentsServletTest
     }
 
     @Test
+    void retakeIsCreatedAndListedUnderItsOriginal() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        assessmentService.originalsWithSession.add(id);
+        Map<String, Object> session = new HashMap<>();
+
+        FakeResponse response = new FakeResponse();
+        servlet.doPost(request(admin(), retakeForm(id, "Retake - Final exam", "20", "90"),
+                new HashMap<>(), session, new AtomicReference<>()), response.proxy());
+
+        assertEquals("/dess/app/assessments", response.redirect);
+        assertEquals("success", session.get("flashKind"));
+        assertEquals(Messages.get("assessments.retakeCreated", "Retake - Final exam"),
+                session.get("flashMessage"));
+        var rows = getView(Map.of()).getAssessments();
+        var retake = rows.stream().filter(row -> row.isRetake()).findFirst().orElseThrow();
+        assertEquals("Final exam", retake.getRetakeOfTitle());
+        assertEquals(1, rows.stream().filter(row -> row.isRetake()).count());
+    }
+
+    @Test
+    void retakeWithoutNormalSessionIsExplained() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        Map<String, Object> session = new HashMap<>();
+
+        servlet.doPost(request(admin(), retakeForm(id, "Retake - Final exam", "20", "90"),
+                new HashMap<>(), session, new AtomicReference<>()), new FakeResponse().proxy());
+
+        assertEquals("error", session.get("flashKind"));
+        assertEquals(Messages.get("assessments.retakeNeedsSession", "Final exam"),
+                session.get("flashMessage"));
+        assertEquals(1, getView(Map.of()).getAssessments().size());
+    }
+
+    @Test
+    void retakeWithInvalidFieldsIsRefusedBeforeTheService() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        assessmentService.originalsWithSession.add(id);
+        Map<String, Object> session = new HashMap<>();
+
+        servlet.doPost(request(admin(), retakeForm(id, " ", "0", "-5"),
+                new HashMap<>(), session, new AtomicReference<>()), new FakeResponse().proxy());
+
+        assertEquals(Messages.get("assessments.retakeFieldsMissing"), session.get("flashMessage"));
+        assertEquals(1, getView(Map.of()).getAssessments().size());
+    }
+
+    @Test
+    void studentCannotCreateARetake() throws Exception
+    {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
+        assessmentService.originalsWithSession.add(id);
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(retakeStudent(), retakeForm(id, "Retake", "20", "90"),
+                new HashMap<>(), new HashMap<>(), new AtomicReference<>()), response.proxy());
+
+        assertEquals(403, response.status);
+        assertEquals(1, getView(Map.of()).getAssessments().size());
+    }
+
+    private static SessionUser retakeStudent()
+    {
+        return SessionUser.from(new UserAccount("u-retake-student", "student", "Student",
+                "hash", true, Set.of(RoleCatalog.student())));
+    }
+
+    private static Map<String, String> retakeForm(UUID originalId, String title, String score,
+                                                  String minutes)
+    {
+        Map<String, String> form = new HashMap<>();
+        form.put("action", "createRetake");
+        form.put("assessmentId", originalId.toString());
+        form.put("title", title);
+        form.put("maximumScore", score);
+        form.put("durationMinutes", minutes);
+        return form;
+    }
+
+    @Test
     void unknownAssessmentIdReturns404() throws Exception
     {
         Map<String, String> form = validForm();
@@ -696,6 +778,7 @@ class AssessmentsServletTest
         private int reactivateCalls;
         private RuntimeException updateFailure;
         private UUID knownGroupId;
+        private final java.util.Set<UUID> originalsWithSession = new java.util.HashSet<>();
 
         @Override
         public Assessment create(CreateAssessmentCommand command)
@@ -712,6 +795,21 @@ class AssessmentsServletTest
                     command.maximumScore(), command.durationMinutes());
             assessments.put(assessment.id(), assessment);
             return assessment;
+        }
+
+        @Override
+        public Assessment createRetake(com.dess.assessment.application.CreateRetakeCommand command)
+        {
+            Assessment original = get(command.originalId());
+            if (!originalsWithSession.contains(original.id()))
+            {
+                throw new com.dess.assessment.exception.RetakeWithoutNormalSessionException(
+                        "no normal session");
+            }
+            Assessment retake = Assessment.createRetake(original, command.title(),
+                    command.type(), command.maximumScore(), command.durationMinutes());
+            assessments.put(retake.id(), retake);
+            return retake;
         }
 
         @Override

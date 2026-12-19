@@ -43,6 +43,9 @@ public class AssessmentEntity
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
+    @Column(name = "retake_of", updatable = false)
+    private UUID retakeOf;
+
     protected AssessmentEntity()
     {
     }
@@ -68,6 +71,20 @@ public class AssessmentEntity
         this.durationMinutes = durationMinutes;
         this.active = active;
         this.createdAt = createdAt;
+    }
+
+    public AssessmentEntity(UUID id, UUID courseId, UUID studentGroupId, String title,
+                            String type, BigDecimal maximumScore, int durationMinutes,
+                            boolean active, OffsetDateTime createdAt, UUID retakeOf)
+    {
+        this(id, courseId, studentGroupId, title, type, maximumScore, durationMinutes,
+                active, createdAt);
+        this.retakeOf = retakeOf;
+    }
+
+    public UUID getRetakeOf()
+    {
+        return retakeOf;
     }
 
     public UUID getId()

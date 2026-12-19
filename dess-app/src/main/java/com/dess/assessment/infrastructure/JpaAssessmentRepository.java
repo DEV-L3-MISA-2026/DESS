@@ -68,7 +68,8 @@ public class JpaAssessmentRepository implements AssessmentRepository
         return new AssessmentEntity(assessment.id(), assessment.courseId(),
                 assessment.studentGroupId(), assessment.title(),
                 assessment.type().name(), assessment.maximumScore(),
-                assessment.durationMinutes(), assessment.active(), assessment.createdAt());
+                assessment.durationMinutes(), assessment.active(), assessment.createdAt(),
+                assessment.retakeOf());
     }
 
     private Assessment toDomain(AssessmentEntity entity)
@@ -76,6 +77,7 @@ public class JpaAssessmentRepository implements AssessmentRepository
         return new Assessment(entity.getId(), entity.getCourseId(),
                 entity.getStudentGroupId(), entity.getTitle(),
                 AssessmentType.valueOf(entity.getType()), entity.getMaximumScore(),
-                entity.getDurationMinutes(), entity.isActive(), entity.getCreatedAt());
+                entity.getDurationMinutes(), entity.isActive(), entity.getCreatedAt(),
+                entity.getRetakeOf());
     }
 }
