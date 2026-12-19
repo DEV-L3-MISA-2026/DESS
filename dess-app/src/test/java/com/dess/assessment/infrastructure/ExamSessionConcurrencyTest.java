@@ -50,7 +50,7 @@ import com.dess.scheduling.infrastructure.persistence.JpaRoomRepository;
 /**
  * Integration tests of exam session creation against a real PostgreSQL.
  *
- * <p>Two exams racing for one room must leave exactly one session row and
+ * <p>Two exams racing for shared-room capacity must leave exactly one session row and
  * one booking: the loser is refused either by the service conflict check
  * or by the database exclusion constraint on booking slots (ADR-003).
  * The race is repeated several rounds so a flaky interleaving cannot
@@ -110,7 +110,7 @@ class ExamSessionConcurrencyTest
     }
 
     @Test
-    void twoExamsCannotBookOneRoomAtTheSameTime() throws Exception
+    void twoExamsCannotExceedSharedRoomCapacityAtTheSameTime() throws Exception
     {
         for (int round = 0; round < ROUNDS; round++)
         {
@@ -136,7 +136,13 @@ class ExamSessionConcurrencyTest
                         {
                             inTransaction(service ->
                             {
-                                service.create(UUID.randomUUID(), roomId, start, end, "admin");
+                                java.util.List<Long> candidates = new java.util.ArrayList<>();
+                                for (int candidate = 0; candidate < 20; candidate++)
+                                {
+                                    candidates.add(100000L + candidate + (long) (Math.random() * 1000000));
+                                }
+                                service.createWithCandidates(UUID.randomUUID(), roomId, start, end,
+                                        candidates, java.util.List.of(), "admin", null);
                                 return null;
                             });
                             successes.incrementAndGet();

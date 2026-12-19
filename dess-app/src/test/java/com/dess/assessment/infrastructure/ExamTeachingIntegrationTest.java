@@ -130,7 +130,7 @@ class ExamTeachingIntegrationTest
                     return null;
                 }));
 
-        assertTrue(exception.getMessage().contains("the room"),
+        assertTrue(exception.getMessage().contains("A101"),
                 "the failure names the room: " + exception.getMessage());
         assertEquals(0, countRows("exam_session"));
         assertEquals(1, countRows("booking"));

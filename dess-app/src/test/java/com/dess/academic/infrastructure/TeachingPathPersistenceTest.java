@@ -100,7 +100,7 @@ class TeachingPathPersistenceTest
         sessions = new JpaTeachingSessionRepository(entityManager);
 
         periodId = ((Number) entityManager.createNativeQuery(
-                "insert into period (academic_year, term) values ('9999-9999', 1) "
+                "insert into period (academic_year, term, period_type, period_count) values ('9999-9999', 1, 'SEMESTER', 2) "
                         + "returning id")
                 .getSingleResult()).longValue();
 

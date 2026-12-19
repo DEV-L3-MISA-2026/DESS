@@ -78,6 +78,9 @@ public class BookingServiceImpl implements BookingService
         {
             throw new IllegalArgumentException("candidate count cannot be negative");
         }
+        request.resources().stream()
+                .filter(ref -> ResourceType.ROOM.name().equals(ref.typeName()))
+                .forEach(ref -> slots.lockRoom(ref.id()));
         List<ResourceRequest> resources = request.resources().stream()
                 .map(ref -> new ResourceRequest(ref.typeName(), ref.id(),
                         ResourceType.ROOM.name().equals(ref.typeName()) ? candidateCount : 0))
@@ -91,6 +94,7 @@ public class BookingServiceImpl implements BookingService
                                        OffsetDateTime startsAt, OffsetDateTime endsAt,
                                        int candidateCount)
     {
+        slots.lockRoom(roomId);
         requireExamRoom(roomId, startsAt, endsAt, candidateCount, examSessionId);
         List<BookingSlot> own = bookings.findByOwner(OwnerType.EXAM_SESSION.name(), examSessionId)
                 .stream()

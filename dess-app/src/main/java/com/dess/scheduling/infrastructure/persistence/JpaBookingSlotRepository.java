@@ -82,6 +82,15 @@ public class JpaBookingSlotRepository implements BookingSlotRepository
         return count != null && count > 0;
     }
 
+    @Override
+    public void lockRoom(UUID roomId)
+    {
+        entityManager.createNativeQuery(
+                        "select pg_advisory_xact_lock(hashtext(?1))")
+                .setParameter(1, "dess-exam-room:" + roomId)
+                .getSingleResult();
+    }
+
     private BookingSlot toDomain(BookingSlotEntity entity)
     {
         return new BookingSlot(entity.getId(), entity.getBooking().getId(), entity.getOwnerType(),
