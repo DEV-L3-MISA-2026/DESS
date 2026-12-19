@@ -3,6 +3,7 @@ package com.dess.platform.api;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 
 import jakarta.enterprise.context.RequestScoped;
 import jakarta.inject.Inject;
@@ -28,6 +29,9 @@ import com.dess.academic.application.CourseService;
 import com.dess.academic.domain.Course;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.domain.Assessment;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.people.domain.StudentProfile;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Room;
 import com.dess.security.domain.RoleCatalog;
@@ -65,6 +69,9 @@ public class SearchResource
     @Inject
     private RoomService roomService;
 
+    @Inject
+    private PeopleService peopleService;
+
     @Context
     private HttpServletRequest httpRequest;
 
@@ -77,9 +84,18 @@ public class SearchResource
     SearchResource(CourseService courseService, AssessmentService assessmentService,
                    RoomService roomService, HttpServletRequest httpRequest)
     {
+        this(courseService, assessmentService, roomService, null, httpRequest);
+    }
+
+    /** Constructor for unit tests that also search students. */
+    SearchResource(CourseService courseService, AssessmentService assessmentService,
+                   RoomService roomService, PeopleService peopleService,
+                   HttpServletRequest httpRequest)
+    {
         this.courseService = courseService;
         this.assessmentService = assessmentService;
         this.roomService = roomService;
+        this.peopleService = peopleService;
         this.httpRequest = httpRequest;
     }
 
@@ -198,6 +214,40 @@ public class SearchResource
     }
 
     /**
+     * @param query typed text, matched against the name and the registration number
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @return up to {@code limit} active students, empty when nothing was typed
+     */
+    @GET
+    @Path("/students")
+    @Operation(
+        summary = "Suggest students",
+        description = "Returns the active students whose name or registration number contains "
+                + "the typed text. An empty query returns no row so the page never preloads "
+                + "the list of students."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Matching students, at most the requested limit",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "No signed-in user",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "403",
+        description = "The account may neither read people nor manage academic data",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    public Response students(@QueryParam("q") @DefaultValue("") String query,
+                             @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchStudents(query, limit, currentUser()));
+    }
+
+    /**
      * Runs the course search without touching JAX-RS, so unit tests cover
      * the matching, the limit and the permission rules.
      *
@@ -312,6 +362,63 @@ public class SearchResource
     }
 
     /**
+     * Runs the student search without touching JAX-RS, so unit tests cover the
+     * matching, the limit and the permission rules.
+     *
+     * <p>Student names are personal data: a student account, which can read
+     * academic data, must not list the other students. The scope therefore needs
+     * {@code people:read}, or {@code academic:write} for the staff who enroll
+     * students in groups.</p>
+     *
+     * @param query typed text, matched against the name and the registration number
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @param user signed-in user, or {@code null} without a session
+     * @return the status, the matches and the error when rejected
+     */
+    SearchOutcome searchStudents(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.PEOPLE_READ, RoleCatalog.ACADEMIC_WRITE);
+
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        String text = needle(query);
+
+        if (text == null)
+        {
+            return ok();
+        }
+
+        int capped = cap(limit);
+        List<Suggestion> matches = peopleService.listStudents().stream()
+                .map(this::studentSuggestion)
+                .flatMap(Optional::stream)
+                .filter(suggestion -> containsEveryWord(suggestion.label(), text))
+                .sorted(Comparator.comparing(Suggestion::label, String.CASE_INSENSITIVE_ORDER))
+                .limit(capped)
+                .toList();
+
+        return ok(matches);
+    }
+
+    /**
+     * @param profile one student profile
+     * @return the suggestion "Last First — registration number", or empty when the
+     *         person behind the profile is missing or inactive
+     */
+    private Optional<Suggestion> studentSuggestion(StudentProfile profile)
+    {
+        return peopleService.findById(profile.personId())
+                .filter(Person::active)
+                .map(person -> new Suggestion(String.valueOf(person.id()),
+                        person.lastName() + " " + person.firstName()
+                                + " — " + profile.registrationNumber()));
+    }
+
+    /**
      * @param user signed-in user, or {@code null} without a session
      * @param permissions accepted read permissions, at least one
      * @return the rejection outcome, or {@code null} when allowed
@@ -358,6 +465,23 @@ public class SearchResource
     {
         return value != null
                 && value.toLowerCase(Locale.ROOT).contains(needle.toLowerCase(Locale.ROOT));
+    }
+
+    /**
+     * People type a name in either order ("Ada Lovelace" or "Lovelace Ada"), so
+     * each typed word is matched on its own.
+     */
+    private static boolean containsEveryWord(String value, String needle)
+    {
+        for (String word : needle.split("\\s+"))
+        {
+            if (!contains(value, word))
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     private static SearchOutcome ok()

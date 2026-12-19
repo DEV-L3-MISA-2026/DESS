@@ -17,11 +17,9 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='academic.groupsPage'/>">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
-                        <th scope="col"><fmt:message key="academic.id"/></th>
-                        <th scope="col"><fmt:message key="academic.code"/></th>
                         <th scope="col"><fmt:message key="academic.name"/></th>
                         <th scope="col"><fmt:message key="academic.owningUnit"/></th>
                         <th scope="col"><fmt:message key="academic.period"/></th>
@@ -32,12 +30,10 @@
                     <tbody>
                     <c:forEach var="group" items="${page.groups}">
                         <tr>
-                            <td class="mono"><c:out value="${group.id}"/></td>
-                            <td class="mono"><c:out value="${group.code}"/></td>
-                            <td><c:out value="${group.name}"/></td>
-                            <td><c:out value="${group.owningUnitId}"/></td>
-                            <td><c:out value="${group.periodLabel}"/></td>
-                            <td>
+                            <td class="cell-wrap" data-label="<fmt:message key='academic.name'/>"><c:out value="${group.name}"/></td>
+                            <td data-label="<fmt:message key='academic.owningUnit'/>"><c:out value="${group.owningUnitLabel}"/></td>
+                            <td data-label="<fmt:message key='academic.period'/>"><c:out value="${group.periodLabel}"/></td>
+                            <td data-label="<fmt:message key='academic.status'/>">
                                 <c:choose>
                                     <c:when test="${group.active}">
                                         <span class="badge ok"><fmt:message key="badge.active"/></span>
@@ -47,7 +43,7 @@
                                     </c:otherwise>
                                 </c:choose>
                             </td>
-                            <td>
+                            <td data-label="<fmt:message key='academic.actions'/>">
                                 <a class="btn btn-ghost btn-sm" href="${ctx}/app/academic/groups?action=offers&groupId=<c:out value='${group.id}'/>&periodId=<c:out value='${group.academicPeriodId}'/>"><fmt:message key="academic.groupOffers"/></a>
                                 <a class="btn btn-ghost btn-sm" href="${ctx}/app/academic/groups?action=members&groupId=<c:out value='${group.id}'/>&periodId=<c:out value='${group.academicPeriodId}'/>"><fmt:message key="academic.members"/></a>
                             </td>

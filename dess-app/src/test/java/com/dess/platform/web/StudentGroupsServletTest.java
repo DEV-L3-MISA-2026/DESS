@@ -7,6 +7,7 @@ import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.institution.application.ConfigurationStatus;
 import com.dess.institution.application.InstitutionService;
@@ -18,6 +19,9 @@ import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.GroupMembersView;
 import com.dess.platform.web.view.GroupsView;
+import com.dess.shared.i18n.Messages;
+import com.dess.platform.web.view.GroupMemberRow;
+import com.dess.platform.web.view.GroupRow;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
@@ -36,6 +40,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -45,6 +50,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class StudentGroupsServletTest
@@ -65,8 +71,8 @@ class StudentGroupsServletTest
         groupRepository = new InMemoryGroupRepository();
         enrollments = new ArrayList<>();
         students = List.of(new StudentProfile(101L, "REG-101"));
-        people = Map.of(101L, new Person(101L, "Ada", "Lovelace",
-                "ada@example.org", true));
+        people = Map.of(101L, new Person(101L, "ada@example.org", "Lovelace",
+                "Ada", true));
 
         setField(servlet, "groupService",
                 new StudentGroupService(groupRepository, null, null, UNIT_ID::equals));
@@ -184,7 +190,7 @@ class StudentGroupsServletTest
     }
 
     @Test
-    void membersPageExposesStudentsForSelect() throws Exception
+    void membersPageDoesNotPreloadTheStudentList() throws Exception
     {
         StudentGroup group = groupRepository.save(
                 new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
@@ -202,9 +208,8 @@ class StudentGroupsServletTest
         assertEquals("/WEB-INF/views/academic/groups/members.jsp", forward.get());
         GroupMembersView view = (GroupMembersView) attributes.get("page");
         assertNotNull(view);
-        assertEquals(2, view.getStudents().size());
-        assertEquals("101", view.getStudents().get(1).getValue());
-        assertTrue(view.getStudents().get(1).getLabel().contains("REG-101"));
+        assertEquals("", view.getSelectedStudentLabel());
+        assertNull(attributes.get("students"));
     }
 
     @Test
@@ -226,8 +231,33 @@ class StudentGroupsServletTest
         assertEquals(400, response.status);
         assertEquals("/WEB-INF/views/academic/groups/members.jsp", forward.get());
         GroupMembersView view = (GroupMembersView) attributes.get("page");
-        assertTrue(view.getEnrollErrors().containsKey("studentId"));
+        assertTrue(view.getEnrollErrors().containsKey("studentId-input"));
         assertTrue(enrollments.isEmpty());
+    }
+
+    @Test
+    void refusedEnrollmentShowsTheChosenStudentAgain() throws Exception
+    {
+        StudentGroup group = groupRepository.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        enrollments.add(new GroupEnrollment(UUID.randomUUID(), 101L, group.id(), PERIOD_ID,
+                Instant.now(), null));
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "action", "enroll",
+                "groupId", group.id().toString(),
+                "periodId", String.valueOf(PERIOD_ID),
+                "studentId", "101"),
+                attributes, new HashMap<>(), new AtomicReference<>()), response.proxy());
+
+        assertEquals(400, response.status);
+        GroupMembersView view = (GroupMembersView) attributes.get("page");
+        assertTrue(view.getEnrollErrors().containsKey("form"));
+        assertEquals("101", view.getEnrollForm().get("studentId"));
+        assertEquals("Lovelace Ada — REG-101", view.getSelectedStudentLabel());
+        assertEquals(1, enrollments.size());
     }
 
     @Test
@@ -248,6 +278,153 @@ class StudentGroupsServletTest
         assertEquals(302, response.status);
         assertEquals(1, enrollments.size());
         assertEquals(101L, enrollments.get(0).studentId());
+    }
+
+    @Test
+    void groupsListNamesTheOwningUnitInsteadOfItsIdentifier() throws Exception
+    {
+        groupRepository.save(new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doGet(request(admin(), Map.of(), attributes, new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+
+        GroupsView view = (GroupsView) attributes.get("page");
+        assertEquals(1, view.getGroups().size());
+        assertEquals("Computer Science", view.getGroups().get(0).getOwningUnitLabel());
+    }
+
+    @Test
+    void groupsListFallsBackToTheIdentifierWhenTheUnitIsUnknown()
+    {
+        GroupRow row = new GroupRow(UUID.randomUUID(), "L3", "Licence 3", "gone-unit", null,
+                PERIOD_ID, "2026-2027 S1", true);
+
+        assertEquals("gone-unit", row.getOwningUnitLabel());
+    }
+
+    @Test
+    void membersAreNamedInsteadOfShownByIdentifier() throws Exception
+    {
+        StudentGroup group = groupRepository.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        enrollments.add(new GroupEnrollment(UUID.randomUUID(), 101L, group.id(), PERIOD_ID,
+                Instant.now(), null));
+        Map<String, Object> attributes = new HashMap<>();
+
+        servlet.doGet(request(admin(), Map.of(
+                "action", "members",
+                "groupId", group.id().toString(),
+                "periodId", String.valueOf(PERIOD_ID)),
+                attributes, new HashMap<>(), new AtomicReference<>()),
+                new FakeResponse().proxy());
+
+        GroupMembersView view = (GroupMembersView) attributes.get("page");
+        assertEquals(1, view.getMembers().size());
+        assertEquals("Lovelace Ada — REG-101", view.getMembers().get(0).getStudentLabel());
+    }
+
+    @Test
+    void memberWithoutAStudentProfileKeepsAReadableFallback()
+    {
+        GroupMemberRow row = new GroupMemberRow(UUID.randomUUID(), 404L, null,
+                Instant.now(), null, true);
+
+        assertEquals("#404", row.getStudentLabel());
+    }
+
+    @Test
+    void memberDatesReadToTheMinuteInUtc()
+    {
+        GroupMemberRow row = new GroupMemberRow(UUID.randomUUID(), 101L, "Ada",
+                Instant.parse("2026-09-01T08:30:12.345678Z"),
+                Instant.parse("2027-01-31T17:05:59Z"), false);
+
+        assertEquals("2026-09-01 08:30", row.getEnrolledAtLabel());
+        assertEquals("2027-01-31 17:05", row.getLeftAtLabel());
+    }
+
+    @Test
+    void currentMemberHasNoExitDate()
+    {
+        GroupMemberRow row = new GroupMemberRow(UUID.randomUUID(), 101L, "Ada",
+                Instant.parse("2026-09-01T08:30:00Z"), null, true);
+
+        assertEquals("—", row.getLeftAtLabel());
+    }
+
+    @Test
+    void readOnlyUserSeesNoWriteActionsOnGroupPages() throws Exception
+    {
+        StudentGroup group = groupRepository.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        Map<String, Object> listAttributes = new HashMap<>();
+        Map<String, Object> memberAttributes = new HashMap<>();
+
+        servlet.doGet(request(professor(), Map.of(), listAttributes, new HashMap<>(),
+                new AtomicReference<>()), new FakeResponse().proxy());
+        servlet.doGet(request(professor(), Map.of(
+                "action", "members",
+                "groupId", group.id().toString(),
+                "periodId", String.valueOf(PERIOD_ID)),
+                memberAttributes, new HashMap<>(), new AtomicReference<>()),
+                new FakeResponse().proxy());
+
+        assertFalse(((GroupsView) listAttributes.get("page")).isCanWrite());
+        assertFalse(((GroupMembersView) memberAttributes.get("page")).isCanWrite());
+    }
+
+    @Test
+    void readOnlyUserCannotCreateAGroup() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(professor(), Map.of(
+                "action", "createGroup",
+                "name", "Licence 3 Info",
+                "owningUnitId", UNIT_ID,
+                "periodId", String.valueOf(PERIOD_ID)),
+                new HashMap<>(), new HashMap<>(), new AtomicReference<>()), response.proxy());
+
+        assertEquals(403, response.status);
+        assertTrue(groupRepository.findByPeriod(PERIOD_ID).isEmpty());
+    }
+
+    @Test
+    void emptyGroupPagesSpeakTheChosenLanguage() throws Exception
+    {
+        Map<String, Object> listAttributes = new HashMap<>();
+        Map<String, Object> memberAttributes = new HashMap<>();
+        StudentGroup group = groupRepository.save(
+                new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        Messages.use(Locale.FRENCH);
+        try
+        {
+            servlet.doGet(request(admin(), Map.of(), listAttributes, new HashMap<>(),
+                    new AtomicReference<>()), new FakeResponse().proxy());
+            servlet.doGet(request(admin(), Map.of(
+                    "action", "members",
+                    "groupId", group.id().toString(),
+                    "periodId", String.valueOf(PERIOD_ID)),
+                    memberAttributes, new HashMap<>(), new AtomicReference<>()),
+                    new FakeResponse().proxy());
+        }
+        finally
+        {
+            Messages.clear();
+        }
+
+        assertEquals("Aucun membre pour le moment.",
+                ((GroupMembersView) memberAttributes.get("page")).getMembersEmpty().getTitle());
+        assertEquals("Aucun groupe pour le moment.",
+                ((GroupsView) listAttributes.get("page")).getGroupsEmpty().getTitle());
+    }
+
+    private static SessionUser professor()
+    {
+        return SessionUser.from(new UserAccount("u-prof", "prof", "Professor",
+                "hash", true, Set.of(RoleCatalog.professor())));
     }
 
     private static SessionUser admin()
@@ -281,6 +458,14 @@ class StudentGroupsServletTest
                 (proxy, method, args) -> switch (method.getName())
                 {
                     case "enroll" -> {
+                        if (enrollments.stream().anyMatch(item ->
+                                item.studentId() == (Long) args[0]
+                                        && item.groupId().equals(args[1])
+                                        && item.academicPeriodId() == (Long) args[2]))
+                        {
+                            throw new DuplicateEnrollmentException(
+                                    (Long) args[0], (UUID) args[1], (Long) args[2]);
+                        }
                         GroupEnrollment enrollment = new GroupEnrollment(
                                 UUID.randomUUID(), (Long) args[0], (UUID) args[1],
                                 (Long) args[2], Instant.now(), null);
@@ -303,7 +488,7 @@ class StudentGroupsServletTest
                 new Class<?>[]{PeopleService.class},
                 (proxy, method, args) -> switch (method.getName())
                 {
-                    case "listStudents" -> students;
+                    case "listStudents", "listStudentsIncludingInactive" -> students;
                     case "findById" -> Optional.ofNullable(people.get(args[0]));
                     default -> List.of();
                 });

@@ -3,12 +3,14 @@ package com.dess.platform.api;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -23,6 +25,9 @@ import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.people.domain.StudentProfile;
 import com.dess.platform.api.SearchResource.SearchOutcome;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Room;
@@ -43,7 +48,7 @@ class SearchResourceTest
         courses = new FakeCourseService();
         assessments = new FakeAssessmentService();
         rooms = new FakeRoomService();
-        resource = new SearchResource(courses, assessments, rooms, null);
+        resource = new SearchResource(courses, assessments, rooms, people(), null);
     }
 
     @Test
@@ -154,6 +159,79 @@ class SearchResourceTest
                 Set.of(RoleCatalog.forModule("scheduling", false))));
 
         assertEquals(200, resource.searchRooms("exam", 20, scheduler).status());
+    }
+
+    @Test
+    void studentsMatchEveryTypedWordInAnyOrder()
+    {
+        SearchOutcome outcome = resource.searchStudents("ada lovel", 20, professor());
+        SearchOutcome reversed = resource.searchStudents("Lovelace Ada", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(List.of(new SearchResource.Suggestion("101", "Lovelace Ada — REG-101")),
+                outcome.suggestions());
+        assertEquals(outcome.suggestions(), reversed.suggestions());
+    }
+
+    @Test
+    void studentsMatchTheRegistrationNumber()
+    {
+        SearchOutcome outcome = resource.searchStudents("reg-10", 20, professor());
+
+        assertEquals(List.of("Hopper Grace — REG-102", "Lovelace Ada — REG-101"),
+                outcome.suggestions().stream().map(SearchResource.Suggestion::label).toList());
+    }
+
+    @Test
+    void inactiveStudentsAreNotSuggested()
+    {
+        assertTrue(resource.searchStudents("turing", 20, professor()).suggestions().isEmpty());
+    }
+
+    @Test
+    void emptyStudentQueryReturnsNoRow()
+    {
+        assertTrue(resource.searchStudents("  ", 20, professor()).suggestions().isEmpty());
+    }
+
+    @Test
+    void studentAccountCannotListOtherStudents()
+    {
+        SessionUser student = SessionUser.from(new UserAccount("u-6", "stud", "Stud",
+                "hash", true, Set.of(RoleCatalog.student())));
+
+        SearchOutcome outcome = resource.searchStudents("ada", 20, student);
+
+        assertEquals(403, outcome.status());
+        assertTrue(outcome.suggestions().isEmpty());
+    }
+
+    @Test
+    void academicWriterMaySearchStudentsToEnrollThem()
+    {
+        SessionUser academicWriter = SessionUser.from(new UserAccount("u-7", "acadw",
+                "AcadW", "hash", true, Set.of(RoleCatalog.forModule("academic", true))));
+
+        assertEquals(200, resource.searchStudents("ada", 20, academicWriter).status());
+    }
+
+    private static PeopleService people()
+    {
+        Map<Long, Person> persons = Map.of(
+                101L, new Person(101L, "ada@example.org", "Lovelace", "Ada", true),
+                102L, new Person(102L, "grace@example.org", "Hopper", "Grace", true),
+                103L, new Person(103L, "alan@example.org", "Turing", "Alan", false));
+        List<StudentProfile> profiles = List.of(new StudentProfile(101L, "REG-101"),
+                new StudentProfile(102L, "REG-102"), new StudentProfile(103L, "REG-103"));
+
+        return (PeopleService) Proxy.newProxyInstance(PeopleService.class.getClassLoader(),
+                new Class<?>[]{PeopleService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "listStudents" -> profiles;
+                    case "findById" -> Optional.ofNullable(persons.get((Long) args[0]));
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
     }
 
     private static SessionUser professor()

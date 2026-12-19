@@ -45,7 +45,7 @@
         <section class="panel" aria-labelledby="group-summary-title">
             <div class="panel-head">
                 <div>
-                    <h2 class="section-title" id="group-summary-title"><fmt:message key="academic.programTitle"/> · <c:out value="${page.groupCode}"/> · <c:out value="${page.groupName}"/></h2>
+                    <h2 class="section-title" id="group-summary-title"><fmt:message key="academic.programTitle"/> · <c:out value="${page.groupName}"/></h2>
                     <p class="panel-note"><fmt:message key="academic.programIdentity"/> <c:out value="${page.periodLabel}"/></p>
                 </div>
             </div>

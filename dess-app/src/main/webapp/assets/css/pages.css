@@ -1667,8 +1667,15 @@
     .table-stack td::before {
         content: attr(data-label);
         color: var(--dess-text-muted);
+        /* A caption is plain text even when its value is monospaced. */
+        font-family: var(--dess-font-family);
         font-size: var(--dess-font-size-label);
         font-weight: 600;
+    }
+
+    /* The cell is a column flex box; keep badges at their natural width. */
+    .table-stack td > .badge {
+        align-self: flex-start;
     }
 
     .table-stack .inline-form {
@@ -1679,6 +1686,12 @@
         min-width: 0;
         max-width: 100%;
     }
+}
+
+/* Names typed by users can be one long word: wrap them inside their cell so they do not
+   widen the whole table. */
+.cell-wrap {
+    overflow-wrap: anywhere;
 }
 
 /* ---------- Responsive ---------- */
