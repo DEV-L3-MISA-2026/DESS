@@ -223,7 +223,7 @@
                             <div class="field">
                                 <c:set var="searchId" value="courseId"/>
                                 <c:set var="searchName" value="courseId"/>
-                                <c:set var="searchScope" value="courses"/>
+                                <c:set var="searchScope" value="assessment-courses"/>
                                 <c:set var="searchBase" value="${ctx}/api/search"/>
                                 <c:set var="searchLabel"><fmt:message key="assessments.course"/></c:set>
                                 <c:set var="searchRequired" value="true"/>
@@ -231,7 +231,7 @@
                                 <c:set var="searchValue" value="${page.form.courseId}"/>
                                 <c:set var="searchValueLabel" value="${page.selectedCourseLabel}"/>
                                 <c:set var="searchError" value="${page.errors.courseId}"/>
-                                <c:set var="searchHint" value=""/>
+                                <c:set var="searchHint"><fmt:message key="assessments.hierarchyHint"/></c:set>
                                 <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
                                 <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
                                 <c:remove var="searchId"/>
@@ -360,7 +360,7 @@
                     <div class="field">
                         <c:set var="searchId" value="editCourseId"/>
                         <c:set var="searchName" value="courseId"/>
-                        <c:set var="searchScope" value="courses"/>
+                        <c:set var="searchScope" value="assessment-courses"/>
                         <c:set var="searchBase" value="${ctx}/api/search"/>
                         <c:set var="searchLabel"><fmt:message key="assessments.course"/></c:set>
                         <c:set var="searchRequired" value="true"/>
@@ -368,7 +368,7 @@
                         <c:set var="searchValue" value="${page.editForm.courseId}"/>
                         <c:set var="searchValueLabel" value="${page.selectedEditCourseLabel}"/>
                         <c:set var="searchError" value="${page.editErrors.editCourseId}"/>
-                        <c:set var="searchHint" value=""/>
+                        <c:set var="searchHint"><fmt:message key="assessments.hierarchyHint"/></c:set>
                         <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
                         <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
                         <c:remove var="searchId"/>

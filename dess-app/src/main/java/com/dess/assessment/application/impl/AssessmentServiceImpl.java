@@ -11,6 +11,7 @@ import jakarta.transaction.Transactional;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.spi.StudentGroupLookup;
 import com.dess.academic.exception.CourseNotFoundException;
+import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
 import com.dess.assessment.application.CreateRetakeCommand;
@@ -41,19 +42,32 @@ public class AssessmentServiceImpl implements AssessmentService
     private final CourseService courseService;
     private final StudentGroupLookup studentGroupLookup;
     private final ExamSessionRepository examSessions;
+    private final AssessmentHierarchyService hierarchy;
 
     @Inject
     public AssessmentServiceImpl(AssessmentRepository repository,
                                  ResultRepository resultRepository,
                                  CourseService courseService,
                                  StudentGroupLookup studentGroupLookup,
-                                 ExamSessionRepository examSessions)
+                                 ExamSessionRepository examSessions,
+                                 AssessmentHierarchyService hierarchy)
     {
         this.repository = repository;
         this.resultRepository = resultRepository;
         this.courseService = courseService;
         this.studentGroupLookup = studentGroupLookup;
         this.examSessions = examSessions;
+        this.hierarchy = hierarchy;
+    }
+
+    public AssessmentServiceImpl(AssessmentRepository repository,
+                                 ResultRepository resultRepository,
+                                 CourseService courseService,
+                                 StudentGroupLookup studentGroupLookup,
+                                 ExamSessionRepository examSessions)
+    {
+        this(repository, resultRepository, courseService, studentGroupLookup,
+                examSessions, null);
     }
 
     /** Without exam sessions: every retake is refused, as no normal session exists. */
@@ -82,6 +96,7 @@ public class AssessmentServiceImpl implements AssessmentService
         }
         requireCourse(command.courseId());
         requireStudentGroup(command.studentGroupId());
+        requireHierarchy(command.courseId(), command.studentGroupId());
         return repository.save(Assessment.create(command.courseId(),
                 command.studentGroupId(), command.title(), command.type(),
                 command.maximumScore(), command.durationMinutes()));
@@ -100,6 +115,7 @@ public class AssessmentServiceImpl implements AssessmentService
             throw new RetakeOfRetakeException(
                     "assessment " + original.id() + " is already a retake");
         }
+        requireHierarchy(original.courseId(), original.studentGroupId());
         if (!hasKeptSession(original.id()))
         {
             throw new RetakeWithoutNormalSessionException(
@@ -157,6 +173,7 @@ public class AssessmentServiceImpl implements AssessmentService
         Assessment existing = get(command.id());
         requireCourse(command.courseId());
         requireStudentGroup(command.studentGroupId());
+        requireHierarchy(command.courseId(), command.studentGroupId());
         requireMaximumScoreCoversResults(existing.id(), command.maximumScore());
         return repository.save(existing.updated(command.courseId(),
                 command.studentGroupId(), command.title(), command.type(),
@@ -174,7 +191,16 @@ public class AssessmentServiceImpl implements AssessmentService
     public Assessment reactivate(UUID id)
     {
         Assessment assessment = get(id);
+        requireHierarchy(assessment.courseId(), assessment.studentGroupId());
         return repository.save(assessment.reactivated());
+    }
+
+    private void requireHierarchy(UUID courseId, UUID studentGroupId)
+    {
+        if (hierarchy != null)
+        {
+            hierarchy.requireLinked(courseId, studentGroupId);
+        }
     }
 
     private void requireStudentGroup(UUID studentGroupId)

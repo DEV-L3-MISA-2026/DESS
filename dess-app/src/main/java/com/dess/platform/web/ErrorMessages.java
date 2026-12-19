@@ -135,6 +135,24 @@ public final class ErrorMessages
         }
         if (failure != null && failure.getMessage() != null)
         {
+            if (failure.getMessage().startsWith(
+                    "assessment hierarchy link required"))
+            {
+                return Messages.get("error.assessmentHierarchy");
+            }
+            if (failure.getMessage().startsWith(
+                    "exam session requires at least one eligible candidate"))
+            {
+                return Messages.get("error.sessionNoEligibleCandidate");
+            }
+            Matcher ineligible = Pattern.compile(
+                    "ineligible exam session candidates: (.+)")
+                    .matcher(failure.getMessage());
+            if (ineligible.matches())
+            {
+                return Messages.get("error.sessionIneligibleCandidates",
+                        ineligible.group(1));
+            }
             Matcher capacity = Pattern.compile(
                     "room capacity is insufficient: room (.+) holds (\\d+), (\\d+) places already used.*?, (\\d+) candidates requested")
                     .matcher(failure.getMessage());

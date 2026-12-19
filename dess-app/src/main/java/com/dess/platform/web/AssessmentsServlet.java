@@ -23,6 +23,7 @@ import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.Course;
+import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
 import com.dess.assessment.application.CreateRetakeCommand;
@@ -77,6 +78,9 @@ public class AssessmentsServlet extends HttpServlet
 
     @Inject
     private AuthorizationService authorizationService;
+
+    @Inject
+    private AssessmentHierarchyService hierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -146,7 +150,12 @@ public class AssessmentsServlet extends HttpServlet
         catch (InvalidAssessmentException exception)
         {
             // The service message is an internal reason code, never shown.
-            if (hasReason(exception, "student group not found"))
+            if (hasReason(exception, "assessment hierarchy link required"))
+            {
+                errors.put("courseId",
+                        Messages.get("assessments.hierarchyMissing"));
+            }
+            else if (hasReason(exception, "student group not found"))
             {
                 errors.put("studentGroupId", Messages.get("assessments.groupMissing"));
             }
@@ -208,7 +217,12 @@ public class AssessmentsServlet extends HttpServlet
         catch (InvalidAssessmentException exception)
         {
             // The service message is an internal reason code, never shown.
-            if (hasReason(exception, "course not found"))
+            if (hasReason(exception, "assessment hierarchy link required"))
+            {
+                errors.put("editCourseId",
+                        Messages.get("assessments.hierarchyMissing"));
+            }
+            else if (hasReason(exception, "course not found"))
             {
                 errors.put("editCourseId", Messages.get("assessments.courseMissing"));
             }
@@ -569,13 +583,24 @@ public class AssessmentsServlet extends HttpServlet
     {
         List<Course> courses = courseService.list();
         Map<UUID, String> courseLabels = new LinkedHashMap<>();
+        Map<UUID, List<AssessmentHierarchyService.Path>> pathsByCourse =
+                new LinkedHashMap<>();
 
         for (Course course : courses)
         {
-            courseLabels.put(course.id(), courseLabel(course));
+            List<AssessmentHierarchyService.Path> paths = hierarchyService == null
+                    ? List.of() : hierarchyService.pathsForCourse(course.id(), null);
+            pathsByCourse.put(course.id(), paths);
+            String label = courseLabel(course);
+            if (!paths.isEmpty())
+            {
+                label = label + " - " + paths.get(0).label();
+            }
+            courseLabels.put(course.id(), label);
         }
 
-        boolean hasCourses = !courses.isEmpty();
+        boolean hasCourses = hierarchyService == null ? !courses.isEmpty()
+                : pathsByCourse.values().stream().anyMatch(paths -> !paths.isEmpty());
         String filterCourseLabel = labelFor(courseLabels, filterCourse);
         String selectedCourseLabel = labelFor(courseLabels, form.get("courseId"));
         String selectedEditCourseLabel = labelFor(courseLabels, editForm.get("courseId"));
@@ -590,9 +615,21 @@ public class AssessmentsServlet extends HttpServlet
         for (StudentGroup group : groups)
         {
             String label = CatalogLabels.group(group, periodLabels);
+            List<AssessmentHierarchyService.Path> groupPaths = pathsByCourse.values()
+                    .stream().flatMap(List::stream)
+                    .filter(path -> path.group() != null
+                            && path.group().id().equals(group.id()))
+                    .toList();
+            if (!groupPaths.isEmpty())
+            {
+                label = label + " - " + groupPaths.get(0).label();
+            }
             groupLabels.put(group.id(), label);
-            groupOptions.add(Option.of(group.id().toString(), label,
-                    group.id().toString().equals(form.get("studentGroupId"))));
+            if (hierarchyService == null || !groupPaths.isEmpty())
+            {
+                groupOptions.add(Option.of(group.id().toString(), label,
+                        group.id().toString().equals(form.get("studentGroupId"))));
+            }
             groupFilterOptions.add(Option.of(group.id().toString(), label,
                     group.id().toString().equals(filterGroup)));
         }

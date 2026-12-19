@@ -14,13 +14,18 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
+import com.dess.assessment.application.AssessmentHierarchyService;
+import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.SeatAutoAssigner;
+import com.dess.assessment.application.spi.AssessmentRepository;
 import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.application.spi.SeatAssignmentRepository;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.domain.SeatAssignment;
+import com.dess.assessment.exception.IneligibleCandidateException;
+import com.dess.assessment.presentation.EligibilityPresentation;
 import com.dess.people.application.PeopleService;
 import com.dess.scheduling.application.BookingConflictMessage;
 import com.dess.scheduling.application.BookingRequest;
@@ -50,8 +55,33 @@ public class ExamSessionServiceImpl implements ExamSessionService
     private final RoomService roomService;
     private final PeopleService peopleService;
     private final SeatAssignmentRepository seats;
+    private final EligibilityService eligibility;
+    private final AssessmentHierarchyService hierarchy;
+    private final AssessmentRepository assessments;
+    private final boolean enforceCandidates;
 
     @Inject
+    public ExamSessionServiceImpl(ExamSessionRepository repository,
+                                  BookingService bookingService,
+                                  RoomService roomService,
+                                  PeopleService peopleService,
+                                  SeatAssignmentRepository seats,
+                                  EligibilityService eligibility,
+                                  AssessmentHierarchyService hierarchy,
+                                  AssessmentRepository assessments)
+    {
+        this.repository = repository;
+        this.bookingService = bookingService;
+        this.roomService = roomService;
+        this.peopleService = peopleService;
+        this.seats = seats;
+        this.eligibility = eligibility;
+        this.hierarchy = hierarchy;
+        this.assessments = assessments;
+        this.enforceCandidates = true;
+    }
+
+    /** Legacy manual constructor for isolated booking tests. Production uses CDI. */
     public ExamSessionServiceImpl(ExamSessionRepository repository,
                                   BookingService bookingService,
                                   RoomService roomService,
@@ -63,6 +93,10 @@ public class ExamSessionServiceImpl implements ExamSessionService
         this.roomService = roomService;
         this.peopleService = peopleService;
         this.seats = seats;
+        this.eligibility = null;
+        this.hierarchy = null;
+        this.assessments = null;
+        this.enforceCandidates = false;
     }
 
     @Override
@@ -101,10 +135,82 @@ public class ExamSessionServiceImpl implements ExamSessionService
                 .withCandidates(candidatePersonIds == null ? List.of() : candidatePersonIds)
                 .withInvigilators(invigilatorPersonIds == null ? List.of() : invigilatorPersonIds)
                 .withClientRequestId(clientRequestId);
+        requireEligibleCandidates(session.assessmentId(),
+                session.candidatePersonIds());
         requireProfessors(session.invigilatorPersonIds());
         requireCombinedCapacity(session, session.candidatePersonIds().size());
         reserve(session, session.invigilatorPersonIds());
         return repository.save(session);
+    }
+
+    /**
+     * A session is never created or kept without candidates, and every
+     * candidate must be eligible for this exact assessment. The hierarchy
+     * link is checked again here so an old orphan assessment cannot gain a
+     * new session.
+     */
+    private void requireEligibleCandidates(UUID assessmentId,
+                                           List<Long> candidatePersonIds)
+    {
+        if (!enforceCandidates)
+        {
+            return;
+        }
+        List<Long> candidates = candidatePersonIds == null
+                ? List.of() : candidatePersonIds;
+        if (candidates.isEmpty())
+        {
+            throw new IneligibleCandidateException(
+                    "exam session requires at least one eligible candidate");
+        }
+        if (new HashSet<>(candidates).size() != candidates.size())
+        {
+            throw new IneligibleCandidateException(
+                    "exam session candidates must not contain duplicates");
+        }
+        StringBuilder refused = new StringBuilder();
+        for (Long personId : candidates)
+        {
+            if (personId == null)
+            {
+                refused.append("unknown candidate; ");
+                continue;
+            }
+            EligibilityService.Eligibility result =
+                    eligibility.check(assessmentId, personId);
+            if (!result.eligible())
+            {
+                String name = peopleService.findById(personId)
+                        .map(person -> (person.firstName() + " "
+                                + person.lastName()).trim())
+                        .filter(value -> !value.isBlank())
+                        .orElse("candidate " + personId);
+                refused.append(name).append(": ")
+                        .append(EligibilityPresentation.reasonMessages(
+                                result, personId))
+                        .append("; ");
+            }
+        }
+        if (!refused.isEmpty())
+        {
+            throw new IneligibleCandidateException(
+                    "ineligible exam session candidates: " + refused);
+        }
+        requireHierarchyForAssessment(assessmentId);
+    }
+
+    private void requireHierarchyForAssessment(UUID assessmentId)
+    {
+        if (assessmentId == null || assessments == null || hierarchy == null)
+        {
+            throw new IneligibleCandidateException(
+                    "exam session requires an assessment linked to the hierarchy");
+        }
+        var assessment = assessments.findById(assessmentId)
+                .orElseThrow(() -> new IneligibleCandidateException(
+                        "exam session assessment not found: " + assessmentId));
+        hierarchy.requireLinked(assessment.courseId(),
+                assessment.studentGroupId());
     }
 
     @Override
@@ -154,6 +260,8 @@ public class ExamSessionServiceImpl implements ExamSessionService
     {
         ExamSession current = requireActive(find(sessionId));
         ExamSession updated = current.withCandidates(candidatePersonIds);
+        requireEligibleCandidates(updated.assessmentId(),
+                updated.candidatePersonIds());
         requireCombinedCapacity(updated, updated.candidatePersonIds().size());
         bookingService.updateExamRoomCapacity(updated.id(), updated.roomId(),
                 updated.startsAt(), updated.endsAt(), updated.candidatePersonIds().size());
