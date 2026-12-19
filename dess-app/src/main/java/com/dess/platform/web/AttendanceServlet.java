@@ -418,7 +418,10 @@ public class AttendanceServlet extends HttpServlet
     private String historyLine(AttendanceHistoryEntry entry)
     {
         StringBuilder line = new StringBuilder(Web.moment(entry.createdAt()));
-        line.append(" · ").append(entry.action());
+        String actionKey = "attendance.history.action." + entry.action();
+        String actionLabel = Messages.get(actionKey);
+        line.append(" · ").append(actionLabel.equals(actionKey)
+                ? entry.action() : actionLabel);
         if (entry.personId() != null)
         {
             line.append(" · ").append(personName(entry.personId()));
@@ -529,7 +532,19 @@ public class AttendanceServlet extends HttpServlet
                 .map(SeatingPlanBuilder.CandidateInfo::groupLabel)
                 .findFirst()
                 .filter(label -> !label.isBlank())
-                .orElse(assessmentTitle(session));
+                .orElseGet(() ->
+                {
+                    Assessment assessment = assessments.get(session.assessmentId());
+                    if (assessment == null)
+                    {
+                        return assessmentTitle(session);
+                    }
+                    return courseService.list().stream()
+                            .filter(course -> course.id().equals(assessment.courseId()))
+                            .map(course -> course.code() + " - " + course.title())
+                            .findFirst()
+                            .orElse(assessmentTitle(session));
+                });
     }
 
     private String assessmentTitle(ExamSession session)
