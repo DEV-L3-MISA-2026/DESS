@@ -44,6 +44,7 @@ public final class SetupDraft
     private String description;
     private final List<UnitTypeDefinition> types = new ArrayList<>();
     private final Set<AllowedParentChildPair> pairs = new LinkedHashSet<>();
+    private String template;
 
     private SetupDraft(InstitutionConfig base)
     {
@@ -151,6 +152,7 @@ public final class SetupDraft
 
         types.clear();
         pairs.clear();
+        template = null;
 
         return Map.of();
     }
@@ -158,14 +160,24 @@ public final class SetupDraft
     /**
      * Replaces the types and relations with those of a template. Units are not copied.
      *
+     * @param key      template key, kept so the page shows the template in use (INST-1)
      * @param template configuration read from a bundled example
      */
-    public void useTemplate(InstitutionConfig template)
+    public void useTemplate(String key, InstitutionConfig template)
     {
         types.clear();
         types.addAll(template.unitTypes());
         pairs.clear();
         pairs.addAll(template.allowedPairs());
+        this.template = key;
+    }
+
+    /**
+     * @return key of the template the structure comes from, or {@code null} when none was used
+     */
+    public String getTemplate()
+    {
+        return template;
     }
 
     /**
