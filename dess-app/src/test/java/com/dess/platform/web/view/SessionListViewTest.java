@@ -32,7 +32,7 @@ class SessionListViewTest
     {
         SessionListView view = view("abc", List.of(), 2);
 
-        assertEquals("No session matches this id.", view.getSessionsEmpty().getTitle());
+        assertEquals("No session matches this search.", view.getSessionsEmpty().getTitle());
         assertEquals("Clear search", view.getSessionsEmpty().getActionLabel());
         assertEquals("/app/exam-sessions/sessions",
                 view.getSessionsEmpty().getActionHref());

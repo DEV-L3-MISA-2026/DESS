@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -17,6 +18,7 @@ import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.SeatingRow;
 import com.dess.platform.web.view.SeatingView;
@@ -150,15 +152,16 @@ public class SeatingServlet extends HttpServlet
                 AssessmentPresentation.label(session.assessmentId(), assessmentLabels),
                 roomLabel, Web.moment(session.startsAt()), Web.moment(session.endsAt()));
 
+        Map<Long, String> registrations = registrations();
         List<Option> candidates = session.candidatePersonIds().stream()
                 .map(personId -> Option.of(String.valueOf(personId),
-                        personName(personId),
+                        personName(personId, registrations),
                         String.valueOf(personId).equals(seatForm.get("personId"))))
                 .toList();
 
         List<SeatingRow> seats = examSessionService.seatingList(sessionId).stream()
                 .map(seat -> new SeatingRow(seat.seatNumber(), seat.personId(),
-                        personName(seat.personId())))
+                        personName(seat.personId(), registrations)))
                 .toList();
 
         SeatingView view = new SeatingView(sessionId.toString(), sessionLabel, candidates,
@@ -232,16 +235,34 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
-    private String personName(long personId)
+    /**
+     * @return registration number by person, to tell students with the same name apart
+     *         without showing the internal person number
+     */
+    private Map<Long, String> registrations()
     {
         if (peopleService == null)
         {
-            return Messages.get("seating.candidate", personId);
+            return Map.of();
         }
+        return peopleService.listStudents().stream()
+                .collect(Collectors.toMap(StudentProfile::personId,
+                        StudentProfile::registrationNumber, (first, second) -> first));
+    }
+
+    private String personName(long personId, Map<Long, String> registrations)
+    {
+        String registration = registrations.get(personId);
+        String fallback = Messages.get("seating.candidate",
+                registration == null ? "" : registration).trim();
+        if (peopleService == null)
+        {
+            return fallback;
+        }
+        String suffix = registration == null ? "" : " (" + registration + ")";
         return peopleService.findById(personId)
-                .map(person -> person.firstName() + " " + person.lastName()
-                        + " (" + personId + ")")
-                .orElse(Messages.get("seating.candidate", personId));
+                .map(person -> person.firstName() + " " + person.lastName() + suffix)
+                .orElse(fallback);
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,
