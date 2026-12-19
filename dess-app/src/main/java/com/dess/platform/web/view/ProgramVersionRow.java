@@ -17,7 +17,7 @@ public final class ProgramVersionRow
     private final int minCredits;
     private final Integer maxCredits;
     private final boolean selected;
-<    private final java.time.LocalDate compatibilityEffectiveTo;
+    private final java.time.LocalDate compatibilityEffectiveTo;
     private final String periodLabel;
 
     /**

@@ -2,7 +2,7 @@ package com.dess.academic.application;
 
 import java.time.LocalDate;
 
-</**
+/**
  * Données de création d'une version de programme.
  *
  * @param academicPeriodId période académique choisie dans la liste, ou {@code null}

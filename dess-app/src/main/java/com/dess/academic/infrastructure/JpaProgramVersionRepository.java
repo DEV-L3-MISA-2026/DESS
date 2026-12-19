@@ -32,7 +32,7 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
             throw new ProgramNotFoundException("Programme introuvable : " + command.programId());
         }
         try {
-<            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(),
+            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(),
                     command.code().trim(), ProgramVersionStatus.DRAFT.name());
             entity.setAcademicPeriodId(command.academicPeriodId());
             entityManager.persist(entity);

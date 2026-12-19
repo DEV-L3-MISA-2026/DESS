@@ -170,7 +170,7 @@ public class ProgramServlet extends HttpServlet
         {
             errors.put("versionCode", Messages.get("academic.enterVersionCode"));
         }
-<        // PPL-5: the version is created for an existing period chosen from the list.
+        // PPL-5: the version is created for an existing period chosen from the list.
         Long periodId = parseLongQuietly(form.get("periodId"));
         if (periodId == null || periodId <= 0)
         {
