@@ -103,7 +103,12 @@
                     <tbody>
                     <c:forEach var="assessment" items="${page.assessments}">
                         <tr>
-                            <td class="cell-wrap" data-label="${colTitle}"><c:out value="${assessment.title}"/><c:if test="${assessment.retake}"> <span class="hint"><fmt:message key="assessments.retakeOf"><fmt:param><c:out value="${assessment.retakeOfTitle}"/></fmt:param></fmt:message></span></c:if></td>
+                            <td class="cell-wrap" data-label="${colTitle}">
+                                <c:out value="${assessment.title}"/>
+                                <c:if test="${assessment.retake}">
+                                    <br><span class="hint"><fmt:message key="assessments.retakeOf"><fmt:param><c:out value="${assessment.retakeOfTitle}"/></fmt:param></fmt:message></span>
+                                </c:if>
+                            </td>
                             <td class="cell-wrap" data-label="${colCourse}"><c:out value="${assessment.course}"/></td>
                             <td data-label="${colGroup}"><c:out value="${assessment.studentGroup}"/></td>
                             <td data-label="${colType}"><c:out value="${assessment.type}"/></td>

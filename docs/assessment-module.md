@@ -15,8 +15,9 @@ Sources: `docs/PMP.md` (lot C, MVP path steps 5 and 6, day 7),
 | `Result` | One student's outcome for one assessment, with a score or an absence/excuse status, plus audit fields. |
 | `ExamSession` | When and where an assessment is held: a room, a half-open UTC time range, the candidates and the invigilators. |
 
-Grade averages, weights, retakes and ranking are out of the MVP
-scope (PMP §11), so the module has no weight and no average.
+The module also computes each student's general average in a program
+version (ASM-1, see "Program average" below). Ranking is not part of
+the project for now.
 
 ## Model
 
@@ -202,6 +203,30 @@ after the server stored it. Write actions require `assessment:write`, use
 the shared CSRF token, follow Post/Redirect/Get and keep entered values on
 validation errors. Cancelling releases the active booking and removes the
 session in the same transaction.
+
+## Program average
+
+ASM-1 follows DEC-2. The rules live in `ProgramAverageRules`; the data
+are gathered by `ProgramAverageService`. The page is
+`/app/results/averages` (permission `assessment:read`; student
+accounts stay in their own pages, as the security filter decides).
+
+- Which assessments count: the active, normal assessments of the
+  courses that are modules of the program version. An assessment
+  limited to a student group counts only for students in that group.
+- Every grade is brought to a scale of 20 first, then weighted by the
+  credits of its course in the version:
+  `sum(grade x credits) / sum(credits)`.
+- `ABSENT` and `EXCUSED` count as 0, and their credits stay in the
+  divisor.
+- A normal assessment and its retakes form one line. The better grade
+  counts (option ii, decided at the user's request on 2026-12-19, to
+  confirm by Sergio). A worse or absent retake never lowers the grade.
+- While one line has no grade at all, there is no average: the state
+  is "incomplete", never zero.
+- No business rounding and no pass mark. The value keeps 10 decimal
+  places; the page shows 2.
+- Students whose program enrollment is withdrawn are left out.
 
 ## Persistence
 

@@ -78,6 +78,16 @@
     </c:choose>
 </section>
 
+<section class="panel" aria-labelledby="averages-link-title">
+    <div class="panel-head">
+        <div>
+            <h2 class="section-title" id="averages-link-title"><fmt:message key="results.averagesTitle"/></h2>
+            <p class="panel-note"><fmt:message key="results.averagesNote"/></p>
+        </div>
+        <a class="btn btn-ghost" href="${ctx}/app/results/averages"><fmt:message key="results.openAverages"/></a>
+    </div>
+</section>
+
 <section class="panel" aria-labelledby="publications-title">
     <div class="panel-head">
         <div>
