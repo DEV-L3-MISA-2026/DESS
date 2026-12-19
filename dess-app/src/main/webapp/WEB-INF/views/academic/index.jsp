@@ -22,6 +22,10 @@
                 <span class="menu-card-title"><fmt:message key="academic.groupsPage"/></span>
                 <span class="menu-card-note"><fmt:message key="academic.groupsPageNote"/></span>
             </a>
+            <a class="menu-card" href="${ctx}/app/academic/offerings">
+                <span class="menu-card-title"><fmt:message key="academic.offeringsPage"/></span>
+                <span class="menu-card-note"><fmt:message key="academic.offeringsPageNote"/></span>
+            </a>
             <a class="menu-card" href="${ctx}/app/academic/groups?action=offers">
                 <span class="menu-card-title"><fmt:message key="academic.groupAcademicPage"/></span>
                 <span class="menu-card-note"><fmt:message key="academic.groupAcademicPageNote"/></span>
@@ -57,7 +61,7 @@
                     <tbody>
                     <c:forEach var="period" items="${page.periods}">
                         <tr>
-<                            <td class="mono" data-label="<fmt:message key='academic.year'/>"><c:out value="${period.academicYear}"/></td>
+                            <td class="mono" data-label="<fmt:message key='academic.year'/>"><c:out value="${period.academicYear}"/></td>
                             <td data-label="<fmt:message key='academic.periodType'/>"><c:out value="${period.typeLabel}"/></td>
                             <td data-label="<fmt:message key='academic.term'/>"><c:out value="${period.termLabel}"/></td>
                             <td data-label="<fmt:message key='academic.owningUnit'/>">
