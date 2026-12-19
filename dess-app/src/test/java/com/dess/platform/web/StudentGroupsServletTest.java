@@ -424,14 +424,14 @@ class StudentGroupsServletTest
     }
 
     @Test
-    void memberDatesReadToTheMinuteInUtc()
+    void memberDatesReadToTheMinuteInLocalTime()
     {
         GroupMemberRow row = new GroupMemberRow(UUID.randomUUID(), 101L, "Ada",
                 Instant.parse("2026-09-01T08:30:12.345678Z"),
                 Instant.parse("2027-01-31T17:05:59Z"), false);
 
-        assertEquals("2026-09-01 08:30", row.getEnrolledAtLabel());
-        assertEquals("2027-01-31 17:05", row.getLeftAtLabel());
+        assertEquals("2026-09-01 11:30", row.getEnrolledAtLabel());
+        assertEquals("2027-01-31 20:05", row.getLeftAtLabel());
     }
 
     @Test

@@ -66,7 +66,7 @@
                 <p class="dess-nav-heading"><fmt:message key="shell.professorSpace"/></p>
                 <ul class="dess-nav-list">
                     <li>
-                        <a class="dess-nav-link" href="${ctx}/app/professor"
+                        <a class="dess-nav-link" href="${ctx}/app/professor" data-tooltip="<fmt:message key='nav.professorExams'/>"
                            ${active == 'professor-exams' ? 'aria-current="page"' : ''}>
                             <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
                                  stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
@@ -75,12 +75,12 @@
                                 <path d="M14 2v6h6"/>
                                 <path d="M8 13h8M8 17h5"/>
                             </svg>
-                            <fmt:message key="nav.professorExams"/>
+                            <span class="dess-nav-label"><fmt:message key="nav.professorExams"/></span>
                         </a>
                     </li>
                     <c:if test="${sessionUser.hasRole('STUDENT')}">
                         <li>
-                            <a class="dess-nav-link" href="${ctx}/app/student"
+                            <a class="dess-nav-link" href="${ctx}/app/student" data-tooltip="<fmt:message key='nav.studentOverview'/>"
                                ${active == 'student-overview' ? 'aria-current="page"' : ''}>
                                 <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
                                      stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
@@ -90,7 +90,7 @@
                                     <rect x="3" y="14" width="7" height="7" rx="1.5"/>
                                     <rect x="14" y="14" width="7" height="7" rx="1.5"/>
                                 </svg>
-                                <fmt:message key="nav.studentOverview"/>
+                                <span class="dess-nav-label"><fmt:message key="nav.studentOverview"/></span>
                             </a>
                         </li>
                     </c:if>

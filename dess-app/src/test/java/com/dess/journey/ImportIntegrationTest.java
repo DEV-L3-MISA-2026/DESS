@@ -354,13 +354,14 @@ class ImportIntegrationTest
         var examSessions = new ExamSessionServiceImpl(new JpaExamSessionRepository(entityManager),
                 bookings, rooms, people, new JpaSeatAssignmentRepository(entityManager));
 
+        AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
         AcademicProgram program = programs.create(new CreateProgramCommand("E2E-PRG",
-                "Programme E2E"));
+                "Programme E2E", List.of(period.id())));
         programs.activate(program.id());
         ProgramVersion version = programs.createVersion(new CreateProgramVersionCommand(
-                program.id(), "2026", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30)));
+                program.id(), "2026", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30),
+                period.id()));
         programs.activateVersion(version.id());
-        AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
         Course course = courses.create(new CreateCourseCommand("E2E101", "Import course"));
         StudentGroup group = groups.save(new StudentGroup("E2E-G", "Group E2E", "unit-1",
                 period.id()));

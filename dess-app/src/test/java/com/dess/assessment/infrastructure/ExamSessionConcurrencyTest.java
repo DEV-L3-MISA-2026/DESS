@@ -49,6 +49,7 @@ import com.dess.people.application.impl.PeopleServiceImpl;
 import com.dess.people.infrastructure.persistence.JpaPersonRepository;
 import com.dess.people.infrastructure.persistence.JpaStudentRepository;
 import com.dess.people.infrastructure.persistence.JpaTeacherRepository;
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.scheduling.application.impl.BookingServiceImpl;
 import com.dess.scheduling.application.impl.RoomServiceImpl;
 import com.dess.scheduling.domain.Room;
@@ -195,8 +196,11 @@ class ExamSessionConcurrencyTest
 
     /**
      * QUA-4: a normal session and its retake, booked at the same moment for one room at
-     * overlapping times, cannot both succeed. The retake goes through the same booking
-     * contract as a normal session (SCH-2), so the same guards must stop it.
+     * overlapping times, cannot both succeed when together they exceed the room
+     * capacity. Exam sessions may share a room while the combined candidate count
+     * fits; here the room holds one candidate and each session brings one. The
+     * retake goes through the same booking contract as a normal session (SCH-2),
+     * so the same guards must stop it.
      */
     @Test
     void normalSessionAndOverlappingRetakeCannotBothBookOneRoom() throws Exception
@@ -205,13 +209,14 @@ class ExamSessionConcurrencyTest
         {
             Assessment normal = normalAssessment();
             Assessment retake = retakeOf(normal);
-            UUID roomId = createRoom(30);
+            UUID roomId = createRoom(1);
             OffsetDateTime start = START.plusDays(round);
             OffsetDateTime end = END.plusDays(round);
 
             List<Throwable> refusals = race(
-                    () -> createSession(normal.id(), roomId, start, end),
-                    () -> createSession(retake.id(), roomId, start.plusHours(1), end.plusHours(1)));
+                    () -> createSessionWithCandidate(normal.id(), roomId, start, end, 910001L),
+                    () -> createSessionWithCandidate(retake.id(), roomId, start.plusHours(1),
+                            end.plusHours(1), 910002L));
 
             long accepted = refusals.stream().filter(refusal -> refusal == null).count();
             assertEquals(1, accepted, "round " + round + ": exactly one session wins");
@@ -272,6 +277,18 @@ class ExamSessionConcurrencyTest
         });
     }
 
+    private Void createSessionWithCandidate(UUID assessmentId, UUID roomId,
+                                            OffsetDateTime start, OffsetDateTime end,
+                                            long candidateId) throws Exception
+    {
+        return inTransaction(service ->
+        {
+            service.createWithCandidates(assessmentId, roomId, start, end,
+                    List.of(candidateId), List.of(), "admin", null);
+            return null;
+        });
+    }
+
     /**
      * @brief Starts every attempt at the same moment, each in its own thread and transaction.
      * @param attempts the competing calls
@@ -325,7 +342,8 @@ class ExamSessionConcurrencyTest
     {
         for (Throwable cause = refusal; cause != null; cause = cause.getCause())
         {
-            if (cause instanceof ExamSessionConflictException)
+            if (cause instanceof ExamSessionConflictException
+                    || cause instanceof RoomCapacityExceededException)
             {
                 return true;
             }

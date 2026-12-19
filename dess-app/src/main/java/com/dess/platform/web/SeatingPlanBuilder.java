@@ -276,8 +276,11 @@ final class SeatingPlanBuilder
     {
         if (registrations == null)
         {
-            registrations = peopleService == null ? Map.of()
-                    : peopleService.listStudents().stream()
+            java.util.List<StudentProfile> students = peopleService == null ? null
+                    : peopleService.listStudents();
+            registrations = students == null ? Map.of()
+                    : students.stream()
+                            .filter(student -> student.registrationNumber() != null)
                             .collect(java.util.stream.Collectors.toMap(
                                     StudentProfile::personId,
                                     StudentProfile::registrationNumber,
