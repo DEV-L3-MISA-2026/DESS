@@ -263,6 +263,23 @@ understandable.
 - Rescheduling is a form (local start, local end, then ranked rooms), not
   drag and drop only. Cancellation asks for confirmation naming the exam.
   A cancelled session is read-only.
+- The scheduling wizard order is exam, candidates, invigilators, room and
+  time, review. Candidates come before the room so the exact student count
+  is known, invigilators are named before the time exists and their
+  availability is checked only at the room and time step, which is step 4.
+  Going back keeps candidates, invigilators, room and times already chosen.
+  The draft remembers every criterion exactly as typed, date, start, end,
+  duration and room included, across back navigation, step links, room
+  re-ranking, applied proposals and page reload in the same session. A
+  booking-style summary stays visible at the top of every step, collapsible
+  on phones: exam, exact candidate count, invigilators, date, start, end,
+  session duration, official exam duration, room or not chosen yet, and
+  seats left when the room is shared. Changing a criterion re-ranks rooms
+  without clearing the others; a kept room that no longer fits is named
+  with its reason and the typed times stay. There is no temporary hold:
+  the room is confirmed only at creation, the review step says so, and a
+  final conflict returns to step 4 with every criterion kept, freshly
+  ranked rooms and alternative slots.
 - Room choice is a visible process, never a bare select, in rescheduling
   and in the wizard room step: pick the date and times first, then rooms
   are ranked as cards (free rooms that fit first, tightest first, then
@@ -279,9 +296,9 @@ understandable.
   requested day, each with date, times, room, seats and a short ranking
   reason. One click fills date, times and room in the form and saves
   nothing. Rescheduling excludes the session itself and flags a current
-  invigilator who is busy at a proposed slot; creation ranks on known
-  candidates when chosen, otherwise on capacity and sharing only, and
-  says so.
+  invigilator who is busy at a proposed slot; creation always ranks on the
+  exact candidate count chosen at step 2, zero included, and proposals
+  flag a chosen invigilator who is busy, by name.
 
 ### Shared room and seating plan
 - Several exam sessions at different levels may share one room at overlapping
