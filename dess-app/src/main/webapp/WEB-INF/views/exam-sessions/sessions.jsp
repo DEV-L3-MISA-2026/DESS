@@ -48,7 +48,7 @@
             </select>
         </div>
         <div class="field">
-            <label for="sessionExam"><fmt:message key="assessments.listTitle"/></label>
+            <label for="sessionExam"><fmt:message key="examSessions.exam"/></label>
             <select id="sessionExam" name="assessmentId">
                 <option value=""><fmt:message key="examSessions.allExams"/></option>
                 <c:forEach var="exam" items="${page.assessmentOptions}">
@@ -72,7 +72,7 @@
             <div class="table-wrap" tabindex="0" role="region" aria-label="${examSessionsLabel}">
                 <table class="table-stack">
                     <thead><tr>
-                        <th scope="col"><fmt:message key="assessments.listTitle"/></th>
+                        <th scope="col"><fmt:message key="examSessions.exam"/></th>
                         <th scope="col"><fmt:message key="scheduling.starts"/></th>
                         <th scope="col"><fmt:message key="scheduling.ends"/></th>
                         <th scope="col"><fmt:message key="scheduling.rooms"/></th>
@@ -84,7 +84,7 @@
                     <tbody>
                     <c:forEach var="session" items="${page.sessions}">
                         <tr>
-                            <td data-label="<fmt:message key='assessments.listTitle'/>">
+                            <td data-label="<fmt:message key='examSessions.exam'/>">
                                 <a href="${ctx}/app/exam-sessions/exam?assessmentId=${session.assessmentId}"><strong><c:out value="${session.assessment}"/></strong></a>
                                 <c:if test="${not empty session.course}"><br><span class="muted"><c:out value="${session.course}"/></span></c:if>
                                 <br><span class="mono muted session-id-small"><c:out value="${session.id}"/></span>

@@ -379,7 +379,7 @@
     position: relative;
     min-height: 100vh;
     margin: 0;
-    background-color: var(--dess-surface);
+    background-color: var(--dess-text-on-accent);
     background-image: radial-gradient(var(--dess-dot-color) 1px, transparent 1px);
     background-size: 20px 20px;
 }
@@ -1163,7 +1163,7 @@
 
 .dp-day.selected {
     background: var(--dess-accent);
-    color: var(--dess-surface);
+    color: var(--dess-text-on-accent);
     font-weight: 700;
 }
 
@@ -1322,7 +1322,7 @@
     height: 480px;
     border: var(--dess-border-width) solid var(--dess-border);
     border-radius: var(--dess-radius-sm);
-    background-color: var(--dess-surface);
+    background-color: var(--dess-text-on-accent);
     background-image: repeating-linear-gradient(to bottom,
             var(--dess-border) 0, var(--dess-border) 1px,
             transparent 1px, transparent 40px);
@@ -1827,3 +1827,11 @@
 .detail-grid > div { border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); padding: var(--dess-space-3); background: var(--dess-surface); }
 .detail-grid dt { color: var(--dess-text-muted); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
 .detail-grid dd { margin: 4px 0 0; font-weight: var(--dess-font-weight-semibold); overflow-wrap: anywhere; }
+.btn, .menu-card, .seating-candidate-chip { min-height: var(--dess-touch-target); }
+.table-wrap { max-width: 100%; }
+img, svg { max-width: 100%; }
+@media (max-width: 720px) {
+    .panel-head, .form-actions, .checkbox-toolbar { align-items: stretch; }
+    .form-actions .btn, .panel-head .btn { width: 100%; justify-content: center; }
+    .session-actions .btn { flex: 1 1 140px; justify-content: center; }
+}

@@ -173,7 +173,12 @@ public class ResultsServlet extends HttpServlet
                 AssessmentPresentation.labels(assessmentService.list());
 
         List<PublicationRow> publications = distinctAssessmentIds(allSessions).stream()
-                .map(assessmentId -> publicationRow(assessmentId, assessmentLabels))
+                .map(assessmentId -> publicationRow(assessmentId, assessmentLabels,
+                        recordedByAssessment.getOrDefault(assessmentId, 0),
+                        (int) allSessions.stream()
+                                .filter(session -> session.assessmentId().equals(assessmentId))
+                                .flatMap(session -> session.candidatePersonIds().stream())
+                                .distinct().count()))
                 .toList();
 
         ResultsView view = new ResultsView(sessions, publications,
@@ -187,7 +192,8 @@ public class ResultsServlet extends HttpServlet
         return sessions.stream().map(ExamSession::assessmentId).distinct().toList();
     }
 
-    private PublicationRow publicationRow(UUID assessmentId, Map<UUID, String> assessmentLabels)
+    private PublicationRow publicationRow(UUID assessmentId, Map<UUID, String> assessmentLabels,
+                                          int resultCount, int candidateCount)
     {
         ResultPublication publication = resultService.publicationFor(assessmentId).orElse(null);
         List<ResultDelivery> deliveries = resultService.deliveriesFor(assessmentId);
@@ -220,7 +226,7 @@ public class ResultsServlet extends HttpServlet
 
         return new PublicationRow(assessmentId.toString(),
                 AssessmentPresentation.label(assessmentId, assessmentLabels),
-                publication != null, badge, rows, summary);
+                publication != null, badge, rows, summary, resultCount, candidateCount);
     }
 
     private static String deliveryLabel(ResultDeliveryStatus status)

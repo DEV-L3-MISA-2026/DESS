@@ -21,7 +21,7 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="${resultsListLabel}">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="scheduling.starts"/></th>
@@ -37,16 +37,16 @@
                     <tbody>
                     <c:forEach var="session" items="${page.sessions}">
                         <tr>
-                            <td class="mono"><c:out value="${session.startsAt}"/></td>
-                            <td class="mono"><c:out value="${session.endsAt}"/></td>
-                            <td><c:out value="${session.room}"/></td>
-                            <td><c:out value="${session.candidateCount}"/></td>
-                            <td>
+                            <td class="mono" data-label="<fmt:message key='scheduling.starts'/>"><c:out value="${session.startsAt}"/></td>
+                            <td class="mono" data-label="<fmt:message key='scheduling.ends'/>"><c:out value="${session.endsAt}"/></td>
+                            <td data-label="<fmt:message key='scheduling.rooms'/>"><c:out value="${session.room}"/></td>
+                            <td data-label="<fmt:message key='examSessions.candidates'/>"><c:out value="${session.candidateCount}"/></td>
+                            <td data-label="<fmt:message key='results.results'/>">
                                 <c:set var="badge" value="${session.result}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
                             <c:if test="${page.canWrite}">
-                                <td>
+                                <td data-label="<fmt:message key='results.resultEntry'/>">
                                     <c:choose>
                                         <c:when test="${session.enterable}">
                                             <a class="btn btn-ghost btn-sm"
@@ -90,7 +90,7 @@
                 </c:when>
                 <c:otherwise>
                     <div class="table-wrap" tabindex="0" role="region" aria-label="${deliveryHistoryLabel}">
-                        <table>
+                        <table class="table-stack">
                             <thead>
                             <tr>
                                 <th scope="col"><fmt:message key="results.candidate"/></th>
@@ -102,10 +102,10 @@
                             <tbody>
                             <c:forEach var="delivery" items="${publication.deliveries}">
                                 <tr>
-                                    <td><c:out value="${delivery.studentPersonId}"/></td>
-                                    <td><c:out value="${delivery.status}"/></td>
-                                    <td class="mono"><c:out value="${delivery.attemptedAt}"/></td>
-                                    <td><c:out value="${delivery.failureReason}"/></td>
+                                    <td data-label="<fmt:message key='results.candidate'/>"><c:out value="${delivery.studentPersonId}"/></td>
+                                    <td data-label="<fmt:message key='results.status'/>"><c:out value="${delivery.status}"/></td>
+                                    <td class="mono" data-label="<fmt:message key='results.attempted'/>"><c:out value="${delivery.attemptedAt}"/></td>
+                                    <td data-label="<fmt:message key='results.failureReason'/>"><c:out value="${delivery.failureReason}"/></td>
                                 </tr>
                             </c:forEach>
                             </tbody>
@@ -114,15 +114,57 @@
                 </c:otherwise>
             </c:choose>
             <c:if test="${not publication.published and page.canWrite}">
-                <form method="post" action="${ctx}/app/results">
-                    <input type="hidden" name="csrfToken" value="${csrfToken}"/>
-                    <input type="hidden" name="action" value="publish"/>
-                    <input type="hidden" name="assessmentId" value="${publication.assessmentId}"/>
-                    <button type="submit" class="btn"><fmt:message key="results.publish"/></button>
-                </form>
+                <button type="button" class="btn" data-publish-open
+                        data-assessment-id="${publication.assessmentId}"
+                        data-assessment="<c:out value='${publication.assessment}'/>"
+                        data-result-count="${publication.resultCount}"
+                        data-candidate-count="${publication.candidateCount}">
+                    <fmt:message key="results.publish"/>
+                </button>
             </c:if>
         </div>
     </c:forEach>
 </section>
 
+<dialog id="publish-dialog" aria-labelledby="publish-dialog-title">
+    <div class="dialog-form">
+        <div class="dialog-head"><div>
+            <h2 id="publish-dialog-title"><fmt:message key="results.confirmPublishTitle"/></h2>
+            <p id="publish-dialog-text"></p>
+        </div></div>
+        <div class="dialog-foot">
+            <button type="button" class="btn btn-ghost" data-publish-close><fmt:message key="results.cancelPublish"/></button>
+            <form method="post" action="${ctx}/app/results">
+                <input type="hidden" name="csrfToken" value="${csrfToken}"/>
+                <input type="hidden" name="action" value="publish"/>
+                <input type="hidden" name="assessmentId" id="publish-assessment-id" value=""/>
+                <button type="submit" class="btn" data-disable-on-submit><fmt:message key="results.confirmPublishAction"/></button>
+            </form>
+        </div>
+    </div>
+</dialog>
+<script>
+(function () {
+    var dialog = document.getElementById('publish-dialog');
+    if (!dialog) return;
+    var text = document.getElementById('publish-dialog-text');
+    var idField = document.getElementById('publish-assessment-id');
+    document.querySelectorAll('[data-publish-open]').forEach(function (button) {
+        button.addEventListener('click', function () {
+            idField.value = button.getAttribute('data-assessment-id');
+            text.textContent = '<fmt:message key="results.confirmPublishText"><fmt:param value="__EXAM__"/><fmt:param value="__RESULTS__"/><fmt:param value="__SENDS__"/></fmt:message>'
+                .replace('__EXAM__', button.getAttribute('data-assessment'))
+                .replace('__RESULTS__', button.getAttribute('data-result-count'))
+                .replace('__SENDS__', button.getAttribute('data-candidate-count'));
+            dialog.showModal();
+        });
+    });
+    dialog.querySelectorAll('[data-publish-close]').forEach(function (button) {
+        button.addEventListener('click', function () { dialog.close(); });
+    });
+    document.querySelectorAll('[data-disable-on-submit]').forEach(function (button) {
+        if (button.form) button.form.addEventListener('submit', function () { button.disabled = true; });
+    });
+})();
+</script>
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>
