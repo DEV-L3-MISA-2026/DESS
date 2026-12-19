@@ -138,7 +138,7 @@ class SetupDraftTest
         SetupDraft draft = SetupDraft.create();
         draft.setInfo("HS", "High school", null);
 
-        draft.useTemplate(service.readXml(xml, "high-school.xml"));
+        draft.useTemplate("high-school", service.readXml(xml, "high-school.xml"));
 
         assertFalse(draft.getTypes().isEmpty());
         assertFalse(draft.getPairs().isEmpty());

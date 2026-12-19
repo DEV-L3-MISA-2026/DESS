@@ -105,7 +105,7 @@
                             <label for="setup-template"><fmt:message key="setup.template.title"/>
                                 <select id="setup-template" name="template">
                                     <c:forEach var="template" items="${page.templates}">
-                                        <option value="${template.value}"><c:out value="${template.label}"/></option>
+                                        <option value="<c:out value='${template.value}'/>" ${template.selectedAttribute}><c:out value="${template.label}"/></option>
                                     </c:forEach>
                                 </select>
                             </label>
