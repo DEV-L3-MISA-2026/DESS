@@ -19,6 +19,108 @@
     </div>
 </section>
 
+<c:if test="${page.hasSheetReport}">
+    <section class="panel" aria-labelledby="sheet-report-title">
+        <div class="panel-head">
+            <div>
+                <h2 class="section-title" id="sheet-report-title"><fmt:message key="resultSheet.reportTitle"/></h2>
+                <c:if test="${not empty page.sheetSummary}">
+                    <p class="panel-note"><c:out value="${page.sheetSummary}"/></p>
+                </c:if>
+            </div>
+        </div>
+
+        <c:choose>
+            <c:when test="${not empty page.sheetFileProblems}">
+                <div class="flash error" role="alert">
+                    <strong><fmt:message key="resultSheet.fileProblemsTitle"/></strong>
+                    <ul>
+                        <c:forEach var="problem" items="${page.sheetFileProblems}">
+                            <li><c:out value="${problem}"/></li>
+                        </c:forEach>
+                    </ul>
+                </div>
+            </c:when>
+            <c:when test="${page.sheetImported}">
+                <div class="flash success" role="status"><c:out value="${page.sheetSummary}"/></div>
+            </c:when>
+        </c:choose>
+        <c:forEach var="note" items="${page.sheetNotes}">
+            <div class="flash ${page.sheetValid or page.sheetImported ? 'info' : 'error'}" role="${page.sheetValid or page.sheetImported ? 'status' : 'alert'}"><c:out value="${note}"/></div>
+        </c:forEach>
+
+        <c:if test="${not empty page.sheetRows}">
+            <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='resultSheet.reportLabel'/>">
+                <table class="table-stack">
+                    <thead>
+                    <tr>
+                        <th scope="col"><fmt:message key="resultSheet.col.line"/></th>
+                        <th scope="col"><fmt:message key="resultSheet.col.registration"/></th>
+                        <th scope="col"><fmt:message key="resultSheet.col.student"/></th>
+                        <th scope="col"><fmt:message key="resultSheet.col.note"/></th>
+                        <th scope="col"><fmt:message key="resultSheet.col.status"/></th>
+                        <th scope="col"><fmt:message key="resultSheet.col.reasons"/></th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <c:forEach var="line" items="${page.sheetRows}">
+                        <tr>
+                            <td data-label="<fmt:message key='resultSheet.col.line'/>"><c:out value="${line.lineNumber}"/></td>
+                            <td class="mono" data-label="<fmt:message key='resultSheet.col.registration'/>"><c:out value="${line.registrationNumber}"/></td>
+                            <td data-label="<fmt:message key='resultSheet.col.student'/>"><c:out value="${line.studentName}"/></td>
+                            <td data-label="<fmt:message key='resultSheet.col.note'/>"><c:out value="${line.note}"/></td>
+                            <td data-label="<fmt:message key='resultSheet.col.status'/>"><span class="badge ${line.tone}"><c:out value="${line.statusLabel}"/></span></td>
+                            <td data-label="<fmt:message key='resultSheet.col.reasons'/>">
+                                <c:choose>
+                                    <c:when test="${empty line.problems}">&mdash;</c:when>
+                                    <c:otherwise>
+                                        <ul class="import-problems">
+                                            <c:forEach var="problem" items="${line.problems}">
+                                                <li><c:out value="${problem}"/></li>
+                                            </c:forEach>
+                                        </ul>
+                                    </c:otherwise>
+                                </c:choose>
+                            </td>
+                        </tr>
+                    </c:forEach>
+                    </tbody>
+                </table>
+            </div>
+        </c:if>
+    </section>
+</c:if>
+
+<c:if test="${not empty page.rows}">
+    <section class="panel" aria-labelledby="sheet-title">
+        <div class="panel-head">
+            <div>
+                <h2 class="section-title" id="sheet-title"><fmt:message key="resultSheet.title"/></h2>
+                <p class="panel-note"><fmt:message key="resultSheet.note"/></p>
+            </div>
+        </div>
+        <c:if test="${not empty page.sheetError}">
+            <div class="flash error" role="alert"><c:out value="${page.sheetError}"/></div>
+        </c:if>
+        <form method="post" action="${ctx}/app/results/entry" enctype="multipart/form-data" class="stack">
+            <input type="hidden" name="csrfToken" value="${csrfToken}">
+            <input type="hidden" name="sessionId" value="${page.sessionId}">
+            <input type="hidden" name="action" value="importSheet">
+            <div class="field">
+                <label for="result-sheet"><fmt:message key="resultSheet.fileLabel"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                <input id="result-sheet" name="sheet" type="file" accept=".csv,text/csv" required
+                       aria-describedby="result-sheet-hint"
+                       <c:if test="${not empty page.sheetError}">aria-invalid="true"</c:if>>
+                <p class="hint" id="result-sheet-hint"><fmt:message key="resultSheet.fileHint"/></p>
+            </div>
+            <div class="form-actions">
+                <button class="btn" type="submit" name="mode" value="import"><fmt:message key="resultSheet.submit"/></button>
+                <button class="btn btn-ghost" type="submit" name="mode" value="check"><fmt:message key="resultSheet.check"/></button>
+            </div>
+        </form>
+    </section>
+</c:if>
+
 <section class="panel" aria-labelledby="entry-title">
     <div class="panel-head">
         <div>
