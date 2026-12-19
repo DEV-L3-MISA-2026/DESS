@@ -24,6 +24,8 @@ import com.dess.assessment.exception.IneligibleCandidateException;
 import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.assessment.exception.InvalidResultException;
 import com.dess.assessment.exception.ResultNotFoundException;
+import com.dess.assessment.exception.RetakeOfRetakeException;
+import com.dess.assessment.exception.RetakeWithoutNormalSessionException;
 import com.dess.institution.exception.InstitutionException;
 import com.dess.institution.exception.NotInitializedException;
 import com.dess.institution.exception.NotFoundException;
@@ -57,6 +59,8 @@ public final class ErrorMessages
             Map.entry(PersonNotFoundException.class, "error.personNotFound"),
             Map.entry(PeopleException.class, "error.people"),
             Map.entry(AssessmentNotFoundException.class, "error.assessmentNotFound"),
+            Map.entry(RetakeWithoutNormalSessionException.class, "error.retakeWithoutSession"),
+            Map.entry(RetakeOfRetakeException.class, "error.retakeOfRetake"),
             Map.entry(InvalidAssessmentException.class, "error.invalidAssessment"),
             Map.entry(ExamSessionConflictException.class, "error.examSessionConflict"),
             Map.entry(InvalidResultException.class, "error.invalidResult"),

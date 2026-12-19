@@ -150,6 +150,36 @@ class AssessmentPersistenceTest
     }
 
     @Test
+    void storesARetakeWithItsOriginal()
+    {
+        Assessment original = assessments.save(Assessment.create(COURSE_ID,
+                "Algorithmique", AssessmentType.EXAM, new BigDecimal("20"), 120));
+        Assessment retake = assessments.save(Assessment.createRetake(original,
+                "Rattrapage - Algorithmique", AssessmentType.EXAM, new BigDecimal("20"), 120));
+        entityManager.flush();
+        entityManager.clear();
+
+        Assessment found = assessments.findById(retake.id()).orElseThrow();
+        assertEquals(original.id(), found.retakeOf());
+        assertEquals(COURSE_ID, found.courseId());
+        assertEquals(null, assessments.findById(original.id()).orElseThrow().retakeOf());
+    }
+
+    @Test
+    void databaseRefusesARetakeOfAnUnknownAssessment()
+    {
+        Assessment original = assessments.save(Assessment.create(COURSE_ID,
+                "Algorithmique", AssessmentType.EXAM, new BigDecimal("20"), 120));
+        entityManager.flush();
+
+        assertThrows(PersistenceException.class, () -> entityManager.createNativeQuery(
+                        "update assessment set retake_of = :other where id = :id")
+                .setParameter("other", UUID.randomUUID())
+                .setParameter("id", original.id())
+                .executeUpdate());
+    }
+
+    @Test
     void savesAndFindsAssessmentAndResult()
     {
         Assessment savedAssessment = assessments.save(Assessment.create(COURSE_ID,
