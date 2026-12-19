@@ -30,8 +30,13 @@ public class JpaProgramRepository implements ProgramRepository {
         AcademicProgram domain = new AcademicProgram(null, command.code().trim(),
                 command.name().trim(), AcademicProgramStatus.ACTIVE);
         try {
+            for (Long periodId : command.periodIds()) {
+                if (entityManager.find(PeriodEntity.class, periodId) == null) {
+                    throw new AcademicException("Période académique introuvable : " + periodId);
+                }
+            }
             AcademicProgramEntity entity = new AcademicProgramEntity(
-                    domain.code(), domain.name(), domain.status().name());
+                    domain.code(), domain.name(), domain.status().name(), command.periodIds());
             entityManager.persist(entity);
             entityManager.flush();
             return toDomain(entity);
@@ -63,6 +68,7 @@ public class JpaProgramRepository implements ProgramRepository {
 
     private AcademicProgram toDomain(AcademicProgramEntity entity) {
         return new AcademicProgram(entity.getId(), entity.getCode(), entity.getName(),
-                AcademicProgramStatus.valueOf(entity.getStatus()));
+                AcademicProgramStatus.valueOf(entity.getStatus()),
+                List.copyOf(entity.getPeriodIds()));
     }
 }

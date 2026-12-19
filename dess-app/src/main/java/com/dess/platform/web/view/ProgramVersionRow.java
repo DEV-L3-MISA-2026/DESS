@@ -1,8 +1,6 @@
 package com.dess.platform.web.view;
 
 import com.dess.shared.i18n.Messages;
-
-import java.time.LocalDate;
 import java.util.Objects;
 
 /**
@@ -15,36 +13,49 @@ public final class ProgramVersionRow
 {
     private final long id;
     private final String code;
-    private final LocalDate effectiveFrom;
-    private final LocalDate effectiveTo;
     private final String status;
     private final int minCredits;
     private final Integer maxCredits;
     private final boolean selected;
+    private final java.time.LocalDate compatibilityEffectiveTo;
 
     /**
      * @param id version id
      * @param code version code
-     * @param effectiveFrom first day the version applies
-     * @param effectiveTo last day the version applies, may be {@code null}
      * @param status stored status name
      * @param minCredits minimum credit total
      * @param maxCredits maximum credit total, may be {@code null}
      * @param selected whether this version is open on the page
      */
-    public ProgramVersionRow(long id, String code, LocalDate effectiveFrom,
-                              LocalDate effectiveTo, String status,
+    public ProgramVersionRow(long id, String code, String status,
                               int minCredits, Integer maxCredits, boolean selected)
     {
         this.id = id;
         this.code = Objects.requireNonNull(code, "code is required");
-        this.effectiveFrom = Objects.requireNonNull(effectiveFrom,
-                "effectiveFrom is required");
-        this.effectiveTo = effectiveTo;
         this.status = Objects.requireNonNull(status, "status is required");
         this.minCredits = minCredits;
         this.maxCredits = maxCredits;
         this.selected = selected;
+        this.compatibilityEffectiveTo = null;
+    }
+
+    /**
+     * @deprecated Use {@link #ProgramVersionRow(long, String, String, int, Integer, boolean)}
+     */
+    @Deprecated(since = "dess-platform-web 23.10.0")
+    public ProgramVersionRow(long id, String code,
+                             java.time.LocalDate effectiveFrom,
+                             java.time.LocalDate effectiveTo,
+                             String status, int minCredits,
+                             Integer maxCredits, boolean selected)
+    {
+        this.id = id;
+        this.code = Objects.requireNonNull(code, "code is required");
+        this.status = Objects.requireNonNull(status, "status is required");
+        this.minCredits = minCredits;
+        this.maxCredits = maxCredits;
+        this.selected = selected;
+        this.compatibilityEffectiveTo = effectiveTo;
     }
 
     public long getId()
@@ -55,16 +66,6 @@ public final class ProgramVersionRow
     public String getCode()
     {
         return code;
-    }
-
-    public String getEffectiveFromLabel()
-    {
-        return effectiveFrom.toString();
-    }
-
-    public String getEffectiveToLabel()
-    {
-        return effectiveTo == null ? "—" : effectiveTo.toString();
     }
 
     public String getCreditsLabel()
@@ -113,6 +114,16 @@ public final class ProgramVersionRow
         return "ACTIVE".equals(status);
     }
 
+    public boolean isDeactivatable()
+    {
+        return "ACTIVE".equals(status);
+    }
+
+    public boolean isUnarchivable()
+    {
+        return "ARCHIVED".equals(status);
+    }
+
     public Badge getStatusBadge()
     {
         return switch (status)
@@ -121,5 +132,10 @@ public final class ProgramVersionRow
             case "ARCHIVED" -> Badge.of("off", Messages.get("badge.archived"));
             default -> Badge.of("info", Messages.get("badge.draft"));
         };
+    }
+
+    public String getEffectiveToLabel()
+    {
+        return compatibilityEffectiveTo == null ? "—" : compatibilityEffectiveTo.toString();
     }
 }

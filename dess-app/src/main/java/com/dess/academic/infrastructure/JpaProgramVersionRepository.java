@@ -28,19 +28,19 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
 
     @Override
     public ProgramVersion create(CreateProgramVersionCommand command) {
-        ProgramVersion domain = new ProgramVersion(null, command.programId(), command.code().trim(),
-                command.effectiveFrom(), command.effectiveTo(), ProgramVersionStatus.DRAFT);
         if (entityManager.find(AcademicProgramEntity.class, command.programId()) == null) {
             throw new ProgramNotFoundException("Programme introuvable : " + command.programId());
         }
         try {
-            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(), domain.code(),
-                    domain.effectiveFrom(), domain.effectiveTo(), domain.status().name());
+            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(),
+                    command.code().trim(), ProgramVersionStatus.DRAFT.name());
             entityManager.persist(entity);
+            entityManager.flush();
+            entityManager.persist(new ProgramVersionLogEntity(entity.getId(), "CREATED"));
             entityManager.flush();
             return toDomain(entity);
         } catch (PersistenceException exception) {
-            throw new AcademicException("Impossible de créer la version : code dupliqué ou dates invalides", exception);
+            throw new AcademicException("Impossible de créer la version : code dupliqué", exception);
         }
     }
 
@@ -53,7 +53,15 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
     public ProgramVersion updateStatus(long id, ProgramVersionStatus status) {
         ProgramVersionEntity entity = entityManager.find(ProgramVersionEntity.class, id);
         if (entity == null) throw new ProgramVersionNotFoundException("Version introuvable : " + id);
+        String previousStatus = entity.getStatus();
         entity.setStatus(status.name());
+        entityManager.flush();
+        String action = switch (status) {
+            case ACTIVE -> "ACTIVATED";
+            case DRAFT -> "ACTIVE".equals(previousStatus) ? "DEACTIVATED" : "UNARCHIVED";
+            case ARCHIVED -> "ARCHIVED";
+        };
+        entityManager.persist(new ProgramVersionLogEntity(id, action));
         entityManager.flush();
         return toDomain(entity);
     }
@@ -78,7 +86,6 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
 
     private ProgramVersion toDomain(ProgramVersionEntity entity) {
         return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(),
-                entity.getEffectiveFrom(), entity.getEffectiveTo(),
                 ProgramVersionStatus.valueOf(entity.getStatus()),
                 entity.getMinCredits(), entity.getMaxCredits());
     }

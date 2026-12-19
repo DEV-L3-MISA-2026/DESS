@@ -14,6 +14,7 @@
         <class>com.dess.academic.infrastructure.CourseEntity</class>
         <class>com.dess.academic.infrastructure.CoursePrerequisiteEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionEntity</class>
+        <class>com.dess.academic.infrastructure.ProgramVersionLogEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionModuleEntity</class>
         <class>com.dess.academic.infrastructure.AcademicProgramEntity</class>
     </persistence-unit>
@@ -22,6 +23,7 @@
         <class>com.dess.academic.infrastructure.PeriodEntity</class>
         <class>com.dess.academic.infrastructure.AcademicProgramEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionEntity</class>
+        <class>com.dess.academic.infrastructure.ProgramVersionLogEntity</class>
         <class>com.dess.academic.infrastructure.ProgramEnrollmentEntity</class>
         <class>com.dess.people.infrastructure.persistence.AppUserEntity</class>
         <class>com.dess.people.infrastructure.persistence.StudentEntity</class>
@@ -113,6 +115,7 @@
         <class>com.dess.academic.infrastructure.GroupEnrollmentEntity</class>
         <class>com.dess.academic.infrastructure.AcademicProgramEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionEntity</class>
+        <class>com.dess.academic.infrastructure.ProgramVersionLogEntity</class>
         <class>com.dess.academic.infrastructure.ProgramEnrollmentEntity</class>
         <class>com.dess.academic.infrastructure.CourseOfferingEntity</class>
         <class>com.dess.academic.infrastructure.TeachingAssignmentEntity</class>

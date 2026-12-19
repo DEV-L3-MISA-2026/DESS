@@ -129,8 +129,10 @@ public class ProgramServlet extends HttpServlet
             switch (Web.param(request, "action"))
             {
                 case "createVersion" -> createVersion(request, response, programId);
-                case "activateVersion" -> changeVersionStatus(request, response, programId, true);
-                case "archiveVersion" -> changeVersionStatus(request, response, programId, false);
+                case "activateVersion" -> changeVersionStatus(request, response, programId, "activateVersion");
+                case "deactivateVersion" -> changeVersionStatus(request, response, programId, "deactivateVersion");
+                case "archiveVersion" -> changeVersionStatus(request, response, programId, "archiveVersion");
+                case "unarchiveVersion" -> changeVersionStatus(request, response, programId, "unarchiveVersion");
                 case "setCreditRange" -> setCreditRange(request, response, programId);
                 case "addModule" -> addModule(request, response, programId);
                 case "removeModule" -> removeModule(request, response, programId);
@@ -156,8 +158,10 @@ public class ProgramServlet extends HttpServlet
         {
             errors.put("versionCode", Messages.get("academic.enterVersionCode"));
         }
-        LocalDate effectiveFrom = parseDate(form.get("effectiveFrom"), "effectiveFrom",
-                errors, "academic.enterEffectiveFrom");
+        LocalDate effectiveFrom = form.get("effectiveFrom").isBlank()
+                ? null
+                : parseDate(form.get("effectiveFrom"), "effectiveFrom",
+                        errors, "academic.enterEffectiveFrom");
         LocalDate effectiveTo = parseDate(form.get("effectiveTo"), "effectiveTo",
                 errors, "academic.invalidEffectiveTo");
 
@@ -185,25 +189,30 @@ public class ProgramServlet extends HttpServlet
     }
 
     private void changeVersionStatus(HttpServletRequest request, HttpServletResponse response,
-                                     long programId, boolean activate)
+                                     long programId, String action)
             throws ServletException, IOException
     {
         long versionId = requiredVersionId(request);
 
         try
         {
-            if (activate)
+            ProgramVersion version = switch (action)
             {
-                ProgramVersion version = programService.activateVersion(versionId);
-                Web.flash(request, "success",
-                        Messages.get("academic.versionActivated", version.code()));
-            }
-            else
+                case "activateVersion" -> programService.activateVersion(versionId);
+                case "deactivateVersion" -> programService.deactivateVersion(versionId);
+                case "archiveVersion" -> programService.archiveVersion(versionId);
+                case "unarchiveVersion" -> programService.unarchiveVersion(versionId);
+                default -> throw new IllegalArgumentException("Unknown version status action");
+            };
+
+            String messageKey = switch (action)
             {
-                ProgramVersion version = programService.archiveVersion(versionId);
-                Web.flash(request, "success",
-                        Messages.get("academic.versionArchived", version.code()));
-            }
+                case "activateVersion" -> "academic.versionActivated";
+                case "deactivateVersion" -> "academic.versionDeactivated";
+                case "archiveVersion" -> "academic.versionArchived";
+                default -> "academic.versionUnarchived";
+            };
+            Web.flash(request, "success", Messages.get(messageKey, version.code()));
         }
         catch (AcademicException | IllegalStateException | IllegalArgumentException exception)
         {
@@ -403,8 +412,7 @@ public class ProgramServlet extends HttpServlet
         }
 
         List<ProgramVersion> versions = programService.listVersions(programId).stream()
-                .sorted(Comparator.comparing(ProgramVersion::effectiveFrom).reversed()
-                        .thenComparing(ProgramVersion::code))
+                .sorted(Comparator.comparing(ProgramVersion::code).reversed())
                 .toList();
         Long selectedId = versionId;
         if (selectedId == null && !versions.isEmpty())
@@ -423,7 +431,6 @@ public class ProgramServlet extends HttpServlet
 
         List<ProgramVersionRow> versionRows = versions.stream()
                 .map(version -> new ProgramVersionRow(version.id(), version.code(),
-                        version.effectiveFrom(), version.effectiveTo(),
                         version.status().name(), version.minCredits(), version.maxCredits(),
                         openVersionId != null && version.id().equals(openVersionId)))
                 .toList();

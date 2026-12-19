@@ -11,6 +11,7 @@ import java.time.OffsetDateTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
@@ -280,7 +281,8 @@ class MvpJourneyIntegrationTest
                     new JpaAssessmentRepository(entityManager);
 
             people = new PeopleServiceImpl(personRepository, studentRepository, teacherRepository);
-            periods = new PeriodServiceImpl(periodRepository);
+            periods = new PeriodServiceImpl(periodRepository,
+                    () -> Optional.of("unit-1"));
             courses = new CourseServiceImpl(courseRepository);
             studentGroups = new StudentGroupRepository(entityManager);
             groupEnrollments = new GroupEnrollmentServiceImpl(
@@ -339,8 +341,9 @@ class MvpJourneyIntegrationTest
 
         void programEnrollment()
         {
+            period = periods.create(new CreatePeriodCommand("2026-2027", 1));
             AcademicProgram program = programs.create(new CreateProgramCommand(
-                    "LIC-INFO", "Licence informatique"));
+                    "LIC-INFO", "Licence informatique", List.of(period.id())));
             programs.activate(program.id());
             ProgramVersion version = programs.createVersion(new CreateProgramVersionCommand(
                     program.id(), "2026", LocalDate.of(2026, 9, 1),
@@ -355,7 +358,6 @@ class MvpJourneyIntegrationTest
 
         void periodAndGroup()
         {
-            period = periods.create(new CreatePeriodCommand("2026-2027", 1));
             course = courses.create(new CreateCourseCommand("CS101", "Computer Science"));
             group = studentGroups.save(new StudentGroup("G1", "Group G1", "unit-1",
                     period.id()));

@@ -14,6 +14,11 @@ term number:
 The academic year is two consecutive calendar years. The term is 1, 2 or 3.
 Periods do not carry start or end dates yet.
 
+Each period is linked automatically to the first root unit of the institution
+structure when it is created. The link is stored in `period.owning_unit_id`.
+Creation is refused while the institution has no root unit, and existing
+periods created before this column was added stay unlinked.
+
 ## Decision
 
 Two periods overlap when they have the same academic year and the same term.

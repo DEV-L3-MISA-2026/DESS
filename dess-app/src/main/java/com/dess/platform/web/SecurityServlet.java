@@ -60,7 +60,7 @@ public class SecurityServlet extends HttpServlet
     @Inject
     private StudentGroupService studentGroupService;
 
-    @Inject 
+    @Inject
     private PeopleService peopleService;
 
     @Inject

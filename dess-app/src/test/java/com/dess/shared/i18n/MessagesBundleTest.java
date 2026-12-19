@@ -52,6 +52,25 @@ class MessagesBundleTest
     }
 
     @Test
+    void englishDefaultDoesNotDependOnTheJvmLocale()
+    {
+        Locale previous = Locale.getDefault();
+        try
+        {
+            Locale.setDefault(Locale.FRENCH);
+            Messages.clear();
+
+            assertEquals("Overview", Messages.get("nav.overview"));
+            Messages.use(Locale.FRENCH);
+            assertEquals("Vue d'ensemble", Messages.get("nav.overview"));
+        }
+        finally
+        {
+            Locale.setDefault(previous);
+        }
+    }
+
+    @Test
     void pluralFormIsUsedForZeroAndSeveralItems()
     {
         assertEquals("0 sessions", Messages.count(0, "results.sessionCount.one", "results.sessionCount.many"));

@@ -168,7 +168,7 @@ public class JpaAccountInvitationRepository implements AccountInvitationReposito
         entityManager.remove(invitation);
         return true;
     }
-    
+
     @Override
     @Transactional
     public boolean revoke(String id, OffsetDateTime revokedAt)
