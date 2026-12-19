@@ -83,7 +83,8 @@ public class JpaAcademicRepository implements AcademicRepository {
     @Override
     public ProgramVersion createVersion(CreateProgramVersionCommand command) {
         try {
-            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(), command.code().trim(), "DRAFT");
+<            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(), command.code().trim(), "DRAFT");
+            entity.setAcademicPeriodId(command.academicPeriodId());
             entityManager.persist(entity);
             entityManager.flush();
             return toVersion(entity);
@@ -161,9 +162,9 @@ public class JpaAcademicRepository implements AcademicRepository {
     }
 
     private ProgramVersion toVersion(ProgramVersionEntity entity) {
-        return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(),
+<        return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(), null, null,
                 ProgramVersionStatus.valueOf(entity.getStatus()),
-                entity.getMinCredits(), entity.getMaxCredits());
+                entity.getMinCredits(), entity.getMaxCredits(), entity.getAcademicPeriodId());
     }
 
     private ProgramEnrollment toEnrollment(ProgramEnrollmentEntity entity) {

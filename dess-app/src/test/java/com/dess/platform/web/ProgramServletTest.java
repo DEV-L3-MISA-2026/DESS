@@ -9,18 +9,22 @@ import com.dess.academic.application.CreateCourseCommand;
 import com.dess.academic.application.CreateProgramCommand;
 import com.dess.academic.application.CreateProgramVersionCommand;
 import com.dess.academic.application.EnrollStudentCommand;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.ProgramEnrollmentService;
 import com.dess.academic.application.ProgramService;
 import com.dess.academic.application.ProgramVersionCurriculumService;
 import com.dess.academic.application.ProgramVersionModuleView;
 import com.dess.academic.application.SetProgramVersionCreditRangeCommand;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.AcademicProgram;
 import com.dess.academic.domain.AcademicProgramStatus;
 import com.dess.academic.domain.Course;
+import com.dess.academic.domain.PeriodType;
 import com.dess.academic.domain.ProgramEnrollment;
 import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.ProgramVersionStatus;
 import com.dess.academic.exception.InvalidProgramVersionCreditsException;
+import com.dess.academic.exception.PeriodNotFoundException;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
 import com.dess.people.application.PeopleService;
@@ -56,6 +60,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProgramServletTest
 {
@@ -80,6 +85,11 @@ class ProgramServletTest
         setField(servlet, "prerequisiteService", prerequisiteService);
         setField(servlet, "peopleService", new FakePeopleService());
         setField(servlet, "authorizationService", new AuthorizationServiceImpl());
+        setField(servlet, "periodService", (PeriodService) Proxy.newProxyInstance(
+                PeriodService.class.getClassLoader(), new Class<?>[]{PeriodService.class},
+                (proxy, method, args) -> "listAll".equals(method.getName())
+                        ? List.of(new AcademicPeriod(3L, "2026-2027", 1, PeriodType.SEMESTER, 2, "S1"))
+                        : null));
     }
 
     @Test
@@ -91,16 +101,18 @@ class ProgramServletTest
                 "programId", "10",
                 "action", "createVersion",
                 "code", "2026",
-                "effectiveFrom", "2026-09-01",
-                "effectiveTo", "")), response.proxy());
+                "periodId", "3")), response.proxy());
 
         assertEquals(1, programService.createVersionCalls);
+        assertEquals(3L, programService.lastCommand.academicPeriodId());
+        assertEquals(LocalDate.now(), programService.lastCommand.effectiveFrom());
+        assertNull(programService.lastCommand.effectiveTo());
         assertEquals("/dess/app/academic/programs?programId=10&versionId=7",
                 response.redirect);
     }
 
     @Test
-    void anInvalidDateReturns400AndKeepsTheEnteredValue() throws Exception
+    void aVersionWithoutAPeriodReturns400AndKeepsTheCode() throws Exception
     {
         Map<String, Object> attributes = new HashMap<>();
         FakeResponse response = new FakeResponse();
@@ -109,14 +121,53 @@ class ProgramServletTest
                 "programId", "10",
                 "action", "createVersion",
                 "code", "2026",
-                "effectiveFrom", "not-a-date"), attributes, response), response.proxy());
+                "periodId", ""), attributes, response), response.proxy());
 
         assertEquals(400, response.status);
         ProgramDetailView view = (ProgramDetailView) attributes.get("page");
         assertNotNull(view);
-        assertEquals("not-a-date", view.getVersionForm().get("effectiveFrom"));
-        assertNotNull(view.getVersionErrors().get("effectiveFrom"));
+        assertEquals("2026", view.getVersionForm().get("code"));
+        assertNotNull(view.getVersionErrors().get("versionPeriod"));
         assertEquals(0, programService.createVersionCalls);
+    }
+
+    @Test
+    void aVersionForAnUnknownPeriodIsRefusedOnThePeriodField() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "programId", "10",
+                "action", "createVersion",
+                "code", "2026",
+                "periodId", "99"), attributes, response), response.proxy());
+
+        assertEquals(400, response.status);
+        ProgramDetailView view = (ProgramDetailView) attributes.get("page");
+        assertNotNull(view.getVersionErrors().get("versionPeriod"));
+        assertEquals("99", view.getVersionForm().get("periodId"));
+    }
+
+    @Test
+    void theVersionFormOffersExistingPeriodsAndVersionsShowTheirPeriod() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "programId", "10",
+                "action", "createVersion",
+                "code", "",
+                "periodId", "3"), attributes, response), response.proxy());
+
+        ProgramDetailView view = (ProgramDetailView) attributes.get("page");
+        assertEquals(List.of("", "3"), view.getPeriodOptions().stream()
+                .map(Option::getValue).toList());
+        assertTrue(view.getPeriodOptions().get(1).getLabel().startsWith("2026-2027 · "));
+        assertTrue(view.getPeriodOptions().get(1).isSelected());
+        assertEquals(view.getPeriodOptions().get(1).getLabel(),
+                view.getVersions().get(0).getPeriodLabel());
     }
 
     @Test
@@ -128,7 +179,7 @@ class ProgramServletTest
                 "programId", "10",
                 "action", "createVersion",
                 "code", "2026",
-                "effectiveFrom", "2026-09-01")), response.proxy());
+                "periodId", "3")), response.proxy());
 
         assertEquals(403, response.status);
         assertEquals(0, programService.createVersionCalls);
@@ -328,6 +379,7 @@ class ProgramServletTest
     private static final class FakeProgramService implements ProgramService
     {
         private int createVersionCalls;
+        private CreateProgramVersionCommand lastCommand;
 
         @Override
         public List<AcademicProgram> listAll()
@@ -340,13 +392,18 @@ class ProgramServletTest
         public List<ProgramVersion> listVersions(long programId)
         {
             return List.of(new ProgramVersion(7L, programId, "2026",
-                    LocalDate.of(2026, 9, 1), null, ProgramVersionStatus.DRAFT));
+                    LocalDate.of(2026, 9, 1), null, ProgramVersionStatus.DRAFT, 0, null, 3L));
         }
 
         @Override
         public ProgramVersion createVersion(CreateProgramVersionCommand command)
         {
             createVersionCalls++;
+            lastCommand = command;
+            if (Long.valueOf(99L).equals(command.academicPeriodId()))
+            {
+                throw new PeriodNotFoundException(99L);
+            }
             return new ProgramVersion(7L, command.programId(), command.code(),
                     command.effectiveFrom(), command.effectiveTo(),
                     ProgramVersionStatus.DRAFT);

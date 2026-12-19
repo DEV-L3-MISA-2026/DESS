@@ -32,8 +32,9 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
             throw new ProgramNotFoundException("Programme introuvable : " + command.programId());
         }
         try {
-            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(),
+<            ProgramVersionEntity entity = new ProgramVersionEntity(command.programId(),
                     command.code().trim(), ProgramVersionStatus.DRAFT.name());
+            entity.setAcademicPeriodId(command.academicPeriodId());
             entityManager.persist(entity);
             entityManager.flush();
             entityManager.persist(new ProgramVersionLogEntity(entity.getId(), "CREATED"));
@@ -85,8 +86,8 @@ public class JpaProgramVersionRepository implements ProgramVersionRepository {
     }
 
     private ProgramVersion toDomain(ProgramVersionEntity entity) {
-        return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(),
+        return new ProgramVersion(entity.getId(), entity.getProgramId(), entity.getCode(), null, null,
                 ProgramVersionStatus.valueOf(entity.getStatus()),
-                entity.getMinCredits(), entity.getMaxCredits());
+                entity.getMinCredits(), entity.getMaxCredits(), entity.getAcademicPeriodId());
     }
 }
