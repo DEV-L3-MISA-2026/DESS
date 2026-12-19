@@ -82,6 +82,7 @@ com.dess.security/
 | Security page | Administrators invite people by email, revoke pending links, list accounts and invitations, and create an account with a password directly. Passwords are never displayed. Each account row has a **Manage** panel: tick the roles and save (`action=assignRoles`, one `role` field per ticked code), or deactivate and reactivate the account (`action=deactivate` or `reactivate`). A deactivated account cannot sign in; its history stays. |
 | Administrator guard | An administrator cannot take the `ADMIN` role from their own account or deactivate it; the page explains why. `UserManagementService` also refuses, with `LastAdministratorException`, any change that would leave no active administrator. |
 | Invitations | `POST /app/security` with `action=invite` stores an address, a role and a 64-character hex token valid for seven days. The page shows the join link; the application does not send email. One open invitation is allowed per address. Accepting, revoking or expiring a link keeps the row for history. |
+| Unit scope (PPL-4) | An account may be limited to one unit of the institution (`security_account.scope_unit_id`, null for the whole institution). Set it in the **Manage** panel (`action=assignScope`, field `scopeUnitId`) or on the invitation form, which stores it in `security_account_invitation.scope_unit_id`; the account created at `/join` starts with it. The servlet checks that the unit exists in the institution configuration; there is no foreign key because units live in XML. Accounts that manage accounts (`ADMIN`, `SECURITY_MANAGER`) cannot be limited: `ScopedAccountManagementException`. `SessionUser.getScopeUnitId()` carries the limit; it applies at the next sign-in. On the people page a limited account sees only the students of the classes owned by its unit or a unit below it, creates a student only into one of those classes (`UnitScopeService.createStudentInGroup`, one transaction), and cannot manage teachers, who belong to no unit. A request outside the unit gets `403`. |
 | Join | `GET /join?token=…` is public and shows the invited address and role. `POST /join` with a CSRF token creates the account, whose username is the invited address, and sends the browser to the login page. A used, revoked or expired link returns `410`; an unknown token returns `404`. |
 
 Public paths: `/login`, `/join`, `/setup`, `/api/auth/login`, `/api/health`, `/assets/` and
@@ -108,6 +109,9 @@ forwards, not by public URLs.
 - One installation holds the accounts of one institution (decision DEC-1, option a). There is
   no link between an account and an institution; the first administrator is created at
   `/setup`, and every other account comes from an invitation or the administrator's form.
+  Inside the institution an account may be limited to one unit (PPL-4, see above). The limit
+  covers the people page only: the student import page (PPL-1), the academic pages and the
+  timetable do not read it yet.
 - A deactivated account cannot sign in again, but a session it already holds keeps working
   until it expires (30 minutes) or signs out. Ending it at once needs a check in
   `SecurityFilter` on every request.

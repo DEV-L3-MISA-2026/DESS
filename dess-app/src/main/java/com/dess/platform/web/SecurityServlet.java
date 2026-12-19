@@ -1,11 +1,15 @@
 package com.dess.platform.web;
 
 import com.dess.security.application.LastAdministratorException;
+import com.dess.security.application.ScopedAccountManagementException;
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.Badge;
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -78,6 +82,9 @@ public class SecurityServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    @Inject
+    private HierarchyService hierarchyService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -107,6 +114,7 @@ public class SecurityServlet extends HttpServlet
             case "revoke" -> revoke(request, response);
             case "delete" -> delete(request, response);
             case "assignRoles" -> assignRoles(request, response);
+            case "assignScope" -> assignScope(request, response);
             case "deactivate" -> setActive(request, response, false);
             case "reactivate" -> setActive(request, response, true);
             case "propagande" -> propagande(request,response);
@@ -227,9 +235,14 @@ public class SecurityServlet extends HttpServlet
     private void invite(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        Map<String, String> form = Web.form(request, "email", "role");
+        Map<String, String> form = Web.form(request, "email", "role", "scopeUnitId");
         Map<String, String> errors = Web.errors();
         String email = form.get("email").trim();
+        String scope = form.get("scopeUnitId").trim();
+        if (!scope.isEmpty() && unitName(scope) == null)
+        {
+            errors.put("invite-scope", Messages.get("security.scopeUnknown"));
+        }
 
         if (email.isEmpty())
         {
@@ -259,7 +272,7 @@ public class SecurityServlet extends HttpServlet
         {
             AccountInvitation invitation = invitationService.invite(
                     form.get("email"), form.get("role"),
-                    Web.currentUser(request).getUsername());
+                    Web.currentUser(request).getUsername(), scope);
             String link = joinUrl(request, invitation.token());
 
             EmailMessage message = new EmailMessage(
@@ -277,6 +290,11 @@ public class SecurityServlet extends HttpServlet
                 Web.flash(request, "warning", Messages.get("security.mailFailed"));
             }
             Web.redirect(request, response, LIST_PATH + "?invite=" + invitation.id());
+        }
+        catch (ScopedAccountManagementException exception)
+        {
+            errors.put("invite-scope", Messages.get("security.scopeNotForManagers"));
+            renderError(request, response, form, errors, Web.form(), Map.of());
         }
         catch (IllegalArgumentException exception)
         {
@@ -388,7 +406,10 @@ public class SecurityServlet extends HttpServlet
                         Badge.active(account.active()),
                         account.active(),
                         account.id().equals(currentId),
-                        roleChoices(account)))
+                        roleChoices(account),
+                        account.scoped() ? scopeLabel(account.scopeUnitId()) : "",
+                        !UserAccount.grantsAccountManagement(account.roles()),
+                        unitOptions(account.scopeUnitId())))
                 .toList();
 
         List<InvitationRow> invitations = invitationService.findAll().stream()
@@ -402,7 +423,8 @@ public class SecurityServlet extends HttpServlet
                 .orElse(null);
 
         SecurityView view = new SecurityView(accounts, invitations, inviteForm, inviteErrors,
-                accountForm, accountErrors, newInvite, studentGroupService.listAll() );
+                accountForm, accountErrors, newInvite, studentGroupService.listAll())
+                .withInviteScopes(unitOptions(inviteForm.getOrDefault("scopeUnitId", "")));
 
         response.setHeader("Cache-Control", "no-store");
         Views.render(request, response, view);
@@ -489,6 +511,110 @@ public class SecurityServlet extends HttpServlet
         Web.redirect(request, response, LIST_PATH);
     }
 
+    /**
+     * @brief Limits an account to one unit of the institution, or lifts the limit (PPL-4).
+     *
+     * <p>An empty choice means the whole institution. The unit must exist in the current
+     * configuration. Accounts that manage accounts cannot be limited.</p>
+     */
+    private void assignScope(HttpServletRequest request, HttpServletResponse response)
+            throws IOException
+    {
+        String id = Web.param(request, "accountId");
+        String scope = Web.param(request, "scopeUnitId").trim();
+        UserAccount account = userManagementService.findById(id).orElse(null);
+
+        if (account == null)
+        {
+            Web.flash(request, "error", Messages.get("security.accountNotFound"));
+        }
+        else if (!scope.isEmpty() && unitName(scope) == null)
+        {
+            Web.flash(request, "error", Messages.get("security.scopeUnknown"));
+        }
+        else
+        {
+            try
+            {
+                userManagementService.assignScope(id, scope);
+                Web.flash(request, "success", scope.isEmpty()
+                        ? Messages.get("security.scopeCleared", account.username())
+                        : Messages.get("security.scopeChanged", account.username(),
+                        scopeLabel(scope)));
+            }
+            catch (ScopedAccountManagementException exception)
+            {
+                Web.flash(request, "error", Messages.get("security.scopeNotForManagers"));
+            }
+        }
+        Web.redirect(request, response, LIST_PATH);
+    }
+
+    /**
+     * @param selected unit identifier to select, or empty for the whole institution
+     * @return the whole institution, then every unit in tree order, labelled with its path
+     */
+    private List<Option> unitOptions(String selected)
+    {
+        String current = selected == null ? "" : selected;
+        List<Option> options = new ArrayList<>();
+        options.add(Option.of("", Messages.get("security.scopeWhole"), current.isEmpty()));
+        try
+        {
+            for (OrganizationalUnit root : hierarchyService.getRoots())
+            {
+                for (OrganizationalUnit unit : hierarchyService.getSubtree(root.id()))
+                {
+                    options.add(Option.of(unit.id(), scopeLabel(unit.id()),
+                            unit.id().equals(current)));
+                }
+            }
+        }
+        catch (RuntimeException exception)
+        {
+            // No institution configured yet: only the whole institution can be chosen.
+            return List.of(options.get(0));
+        }
+        return options;
+    }
+
+    /**
+     * @return the unit path such as "Université › Faculté des sciences", or the identifier
+     *         when the configuration no longer has the unit
+     */
+    private String scopeLabel(String unitId)
+    {
+        String name = unitName(unitId);
+        if (name == null)
+        {
+            return unitId;
+        }
+        try
+        {
+            return hierarchyService.getPath(unitId).stream().map(OrganizationalUnit::name)
+                    .collect(Collectors.joining(" › "));
+        }
+        catch (RuntimeException exception)
+        {
+            return name;
+        }
+    }
+
+    /**
+     * @return the unit name, or null when the unit does not exist
+     */
+    private String unitName(String unitId)
+    {
+        try
+        {
+            return hierarchyService.getById(unitId).map(OrganizationalUnit::name).orElse(null);
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
+        }
+    }
+
     private static boolean isSelf(HttpServletRequest request, UserAccount account)
     {
         return account.id().equals(Web.currentUser(request).getId());
@@ -518,13 +644,16 @@ public class SecurityServlet extends HttpServlet
         render(request, response, inviteForm, inviteErrors, accountForm, accountErrors);
     }
 
-    private static InvitationRow toRow(HttpServletRequest request,
-                                       AccountInvitation invitation, OffsetDateTime now)
+    private InvitationRow toRow(HttpServletRequest request,
+                                AccountInvitation invitation, OffsetDateTime now)
     {
+        String role = roleLabel(invitation.roleCode());
         return new InvitationRow(
                 invitation.id(),
                 invitation.email(),
-                roleLabel(invitation.roleCode()),
+                invitation.scopeUnitId() == null ? role
+                        : Messages.get("security.roleInUnit", role,
+                        scopeLabel(invitation.scopeUnitId())),
                 invitation.invitedBy(),
                 Web.moment(invitation.createdAt()) + " UTC",
                 Web.moment(invitation.expiresAt()) + " UTC",

@@ -1,5 +1,7 @@
 package com.dess.platform.web;
 
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.domain.OrganizationalUnit;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.util.HashMap;
@@ -28,6 +30,7 @@ import com.dess.security.web.SessionUser;
 import com.dess.shared.i18n.Messages;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -41,6 +44,7 @@ class SecurityAccountActionsTest
     private SecurityServlet servlet;
     private MemoryAccounts accounts;
     private UserManagementServiceImpl service;
+    private final Map<String, String> extraParams = new HashMap<>();
 
     @BeforeEach
     void setUp() throws Exception
@@ -52,6 +56,7 @@ class SecurityAccountActionsTest
         servlet = new SecurityServlet();
         setField(servlet, "userManagementService", service);
         setField(servlet, "authorizationService", new AuthorizationServiceImpl());
+        setField(servlet, "hierarchyService", hierarchy());
     }
 
     @Test
@@ -140,7 +145,7 @@ class SecurityAccountActionsTest
         FakeResponse response = new FakeResponse();
 
         servlet.doPost(request(professor, "assignRoles", "p-1", new String[]{"ADMIN"},
-                new HashMap<>()), response.proxy());
+                new HashMap<>(), Map.of()), response.proxy());
 
         assertEquals(403, response.status);
         assertEquals(Set.of("PROFESSOR"), codes("p-1"));
@@ -168,6 +173,60 @@ class SecurityAccountActionsTest
         assertEquals(Set.of("PROFESSOR"), codes("a-1"));
     }
 
+    @Test
+    void administratorLimitsAnEditorToAUnitAndLiftsTheLimit() throws Exception
+    {
+        accounts.save(account("e-1", "editor", true, RoleCatalog.forModule("people", true)));
+
+        extraParams.put("scopeUnitId", "fac-sci");
+        Map<String, Object> limited = post(admin(), "assignScope", "e-1");
+        String scope = service.findById("e-1").orElseThrow().scopeUnitId();
+        extraParams.put("scopeUnitId", "");
+        Map<String, Object> lifted = post(admin(), "assignScope", "e-1");
+
+        assertEquals("fac-sci", scope);
+        assertEquals(Messages.get("security.scopeChanged", "editor", "Faculty of Sciences"),
+                limited.get("flashMessage"));
+        assertNull(service.findById("e-1").orElseThrow().scopeUnitId());
+        assertEquals(Messages.get("security.scopeCleared", "editor"), lifted.get("flashMessage"));
+    }
+
+    @Test
+    void unknownUnitsAndAdministratorsAreNeverLimited() throws Exception
+    {
+        accounts.save(account("e-1", "editor", true, RoleCatalog.forModule("people", true)));
+        accounts.save(account("a-2", "second", true, RoleCatalog.admin()));
+
+        extraParams.put("scopeUnitId", "no-such-unit");
+        Map<String, Object> unknown = post(admin(), "assignScope", "e-1");
+        extraParams.put("scopeUnitId", "fac-sci");
+        Map<String, Object> admin = post(admin(), "assignScope", "a-2");
+
+        assertNull(service.findById("e-1").orElseThrow().scopeUnitId());
+        assertEquals(Messages.get("security.scopeUnknown"), unknown.get("flashMessage"));
+        assertNull(service.findById("a-2").orElseThrow().scopeUnitId());
+        assertEquals("error", admin.get("flashKind"));
+        assertEquals(Messages.get("security.scopeNotForManagers"), admin.get("flashMessage"));
+    }
+
+    /** One known unit: the faculty of sciences, under the university. */
+    private static HierarchyService hierarchy()
+    {
+        OrganizationalUnit university = new OrganizationalUnit("univ", "U", "University", null,
+                "university", null, Map.of());
+        OrganizationalUnit faculty = new OrganizationalUnit("fac-sci", "SCI", "Faculty of Sciences",
+                null, "faculty", "univ", Map.of());
+        return (HierarchyService) Proxy.newProxyInstance(HierarchyService.class.getClassLoader(),
+                new Class<?>[]{HierarchyService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getById" -> "fac-sci".equals(args[0]) ? Optional.of(faculty)
+                            : "univ".equals(args[0]) ? Optional.of(university) : Optional.empty();
+                    case "getPath" -> List.of(faculty);
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
     private Map<String, Object> post(SessionUser user, String action, String accountId,
                                      String... roles) throws Exception
     {
@@ -175,7 +234,7 @@ class SecurityAccountActionsTest
         FakeResponse response = new FakeResponse();
 
         servlet.doPost(request(user, action, accountId, roles.length == 0 ? null : roles,
-                session), response.proxy());
+                session, extraParams), response.proxy());
 
         assertEquals("/dess/app/security", response.redirect);
         return session;
@@ -199,10 +258,13 @@ class SecurityAccountActionsTest
     }
 
     private static HttpServletRequest request(SessionUser user, String action, String accountId,
-                                              String[] roles, Map<String, Object> attributes)
+                                              String[] roles, Map<String, Object> attributes,
+                                              Map<String, String> extra)
     {
         attributes.put(SessionUser.SESSION_ATTRIBUTE, user);
-        Map<String, String> params = Map.of("action", action, "accountId", accountId);
+        Map<String, String> params = new HashMap<>(extra);
+        params.put("action", action);
+        params.put("accountId", accountId);
         HttpSession session = (HttpSession) Proxy.newProxyInstance(
                 HttpSession.class.getClassLoader(),
                 new Class<?>[]{HttpSession.class},
