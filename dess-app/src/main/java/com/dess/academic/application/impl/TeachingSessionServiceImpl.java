@@ -5,6 +5,8 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.HashSet;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +19,7 @@ import com.dess.academic.application.RescheduleTeachingSessionCommand;
 import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.application.spi.CourseOfferingRepository;
 import com.dess.academic.application.spi.StudentGroupLookup;
+import com.dess.academic.application.spi.GroupEnrollmentRepository;
 import com.dess.academic.application.spi.TeachingAssignmentRepository;
 import com.dess.academic.application.spi.TeachingSessionRepository;
 import com.dess.academic.domain.CourseOffering;
@@ -30,6 +33,7 @@ import com.dess.scheduling.application.BookingConflict;
 import com.dess.scheduling.application.BookingConflictMessage;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
@@ -59,6 +63,7 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
     private final StudentGroupLookup groupLookup;
     private final BookingService bookingService;
     private final RoomService roomService;
+    private final GroupEnrollmentRepository enrollments;
 
     @Inject
     public TeachingSessionServiceImpl(TeachingSessionRepository repository,
@@ -66,7 +71,8 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
                                       TeachingAssignmentRepository assignments,
                                       StudentGroupLookup groupLookup,
                                       BookingService bookingService,
-                                      RoomService roomService)
+                                      RoomService roomService,
+                                      GroupEnrollmentRepository enrollments)
     {
         this.repository = repository;
         this.offerings = offerings;
@@ -74,6 +80,7 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
         this.groupLookup = groupLookup;
         this.bookingService = bookingService;
         this.roomService = roomService;
+        this.enrollments = enrollments;
     }
 
     @Override
@@ -101,6 +108,8 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
         Room room = roomService.findById(command.roomId())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "room not found: " + command.roomId()));
+
+        requireRoomFits(room, groups);
 
         TeachingSession session = TeachingSession.create(offering.id(), room.id(),
                 command.startsAt(), command.endsAt(), command.createdBy(),
@@ -176,6 +185,8 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
         Room room = roomService.findById(command.roomId())
                 .orElseThrow(() -> new IllegalArgumentException(
                         "room not found: " + command.roomId()));
+
+        requireRoomFits(room, groups);
 
         TeachingSession moved = session.movedTo(room.id(), command.startsAt(),
                 command.endsAt());
@@ -292,6 +303,29 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
      * names the resource, so the caller learns which room, teacher or group
      * is busy with the same wording the exam sessions use.
      */
+    /**
+     * @brief Refuses a room that cannot seat every student of the offered classes.
+     *
+     * <p>The booking service checks capacity only when the caller states it, and the
+     * booking request carries none, so the session checks it here. A student in two
+     * classes of the same offering counts once. A class with nobody enrolled fits any
+     * room.</p>
+     */
+    private void requireRoomFits(Room room, List<StudentGroup> groups)
+    {
+        Set<Long> students = new HashSet<>();
+        for (StudentGroup group : groups)
+        {
+            enrollments.findByGroupAndPeriod(group.id(), group.academicPeriodId())
+                    .forEach(enrollment -> students.add(enrollment.studentId()));
+        }
+        if (students.size() > room.capacity())
+        {
+            throw new RoomCapacityExceededException(room.code(), room.capacity(),
+                    students.size());
+        }
+    }
+
     private void requireAvailable(String label, BookingConflict.Kind kind,
                                   String resourceId, String name,
                                   ResourceRef resource,

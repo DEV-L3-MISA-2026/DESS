@@ -1,5 +1,6 @@
 package com.dess.platform.web;
 
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.people.exception.DuplicateEmailException;
 import com.dess.shared.i18n.Messages;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * @brief ErrorMessages picks the most specific localized key and never echoes
@@ -58,5 +60,21 @@ class ErrorMessagesTest
 
         assertEquals(Messages.get(Locale.FRENCH, "error.invalidAssessment"),
                 ErrorMessages.of(new InvalidAssessmentException("course not found")));
+    }
+
+    @Test
+    void namesTheTooSmallRoomAndBothSizes()
+    {
+        Messages.use(Locale.FRENCH);
+
+        assertEquals("La salle A101 est trop petite : elle accueille 40 personnes et 45 sont attendues.",
+                ErrorMessages.of(new RoomCapacityExceededException("A101", 40, 45)));
+    }
+
+    @Test
+    void aTooSmallRoomIsStillInvalidInputForOlderCallers()
+    {
+        assertTrue(new RoomCapacityExceededException("A101", 40, 45)
+                instanceof IllegalArgumentException);
     }
 }

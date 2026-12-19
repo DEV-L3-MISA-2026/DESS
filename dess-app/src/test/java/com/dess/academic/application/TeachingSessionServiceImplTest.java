@@ -24,6 +24,8 @@ import com.dess.academic.exception.TeachingSessionConflictException;
 import com.dess.scheduling.application.BookingConflict;
 import com.dess.academic.exception.TeachingSessionNotFoundException;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomCapacityExceededException;
+import com.dess.academic.domain.GroupEnrollment;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
 import com.dess.scheduling.domain.BookingStatus;
@@ -41,6 +43,7 @@ class TeachingSessionServiceImplTest
     private TeachingPathFakes.InMemoryStudentGroupLookup groups;
     private TeachingPathFakes.InMemoryTeachingBookingService bookings;
     private TeachingPathFakes.FakeTeachingRoomService rooms;
+    private TeachingPathFakes.InMemoryGroupEnrollmentRepository enrollments;
     private TeachingSessionServiceImpl service;
 
     private CourseOffering offering;
@@ -58,8 +61,9 @@ class TeachingSessionServiceImplTest
         groups = new TeachingPathFakes.InMemoryStudentGroupLookup();
         bookings = new TeachingPathFakes.InMemoryTeachingBookingService();
         rooms = new TeachingPathFakes.FakeTeachingRoomService();
+        enrollments = new TeachingPathFakes.InMemoryGroupEnrollmentRepository();
         service = new TeachingSessionServiceImpl(sessions, offerings, assignments, groups,
-                bookings, rooms);
+                bookings, rooms, enrollments);
 
         firstGroup = new StudentGroup("G1", "Group G1", "unit-1", 7L);
         secondGroup = new StudentGroup("G2", "Group G2", "unit-1", 7L);
@@ -454,6 +458,78 @@ class TeachingSessionServiceImplTest
 
         assertEquals(room.id(), replacement.roomId());
         assertEquals(2, service.findByDay(LocalDate.of(2026, 11, 23)).size());
+    }
+
+    @Test
+    void aRoomThatSeatsEveryStudentOfTheClassesIsAccepted()
+    {
+        enroll(firstGroup, 1, 30);
+        enroll(secondGroup, 31, 40);
+        // A student in both classes of the offering needs one seat, not two.
+        enrollments.save(GroupEnrollment.create(1L, secondGroup.id(), 7L));
+
+        TeachingSession created = createAt("2026-11-23T09:00:00Z", "2026-11-23T10:00:00Z");
+
+        assertEquals(created, service.findById(created.id()).orElseThrow());
+    }
+
+    @Test
+    void aRoomTooSmallForTheClassesIsRefusedWithItsSizes()
+    {
+        enroll(firstGroup, 1, 30);
+        enroll(secondGroup, 31, 41);
+
+        RoomCapacityExceededException error = assertThrows(
+                RoomCapacityExceededException.class,
+                () -> createAt("2026-11-23T09:00:00Z", "2026-11-23T10:00:00Z"));
+
+        assertEquals("B202", error.roomCode());
+        assertEquals(40, error.capacity());
+        assertEquals(41, error.required());
+        assertTrue(sessions.findAll().isEmpty());
+        assertTrue(bookings.findAll().isEmpty());
+    }
+
+    @Test
+    void aStudentWhoLeftTheClassNoLongerNeedsASeat()
+    {
+        enroll(firstGroup, 1, 40);
+        GroupEnrollment leaving = enrollments.save(GroupEnrollment.create(41L, firstGroup.id(), 7L));
+        enrollments.save(leaving.left(leaving.enrolledAt().plusSeconds(60)));
+
+        TeachingSession created = createAt("2026-11-23T09:00:00Z", "2026-11-23T10:00:00Z");
+
+        assertEquals(created, service.findById(created.id()).orElseThrow());
+    }
+
+    @Test
+    void aMoveToATooSmallRoomKeepsTheSessionAndItsBooking()
+    {
+        enroll(firstGroup, 1, 5);
+        TeachingSession created = createAt("2026-11-23T09:00:00Z", "2026-11-23T10:00:00Z");
+        Booking original = bookings.findByOwner(BookingService.TEACHING_SESSION_OWNER,
+                created.id()).get(0);
+        Room small = rooms.add(new Room(UUID.randomUUID(), "S01", "Small room", 4));
+
+        RoomCapacityExceededException error = assertThrows(
+                RoomCapacityExceededException.class,
+                () -> service.reschedule(new RescheduleTeachingSessionCommand(
+                        created.id(), small.id(),
+                        OffsetDateTime.parse("2026-11-24T09:00:00Z"),
+                        OffsetDateTime.parse("2026-11-24T10:00:00Z"))));
+
+        assertEquals(5, error.required());
+        assertEquals(BookingStatus.ACTIVE,
+                bookings.findById(original.id()).orElseThrow().status());
+        assertEquals(created, service.findById(created.id()).orElseThrow());
+    }
+
+    private void enroll(StudentGroup group, long firstStudent, long lastStudent)
+    {
+        for (long student = firstStudent; student <= lastStudent; student++)
+        {
+            enrollments.save(GroupEnrollment.create(student, group.id(), 7L));
+        }
     }
 
     private TeachingSession createAt(String start, String end)

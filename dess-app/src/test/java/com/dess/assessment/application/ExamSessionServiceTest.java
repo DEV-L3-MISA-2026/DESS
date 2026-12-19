@@ -34,6 +34,7 @@ import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
@@ -353,7 +354,7 @@ class ExamSessionServiceTest {
                                 () -> service.reschedule(created.id(), smallRoomId,
                                                 date("2026-11-23T13:00:00Z"), date("2026-11-23T15:00:00Z")));
 
-                assertEquals("room capacity is insufficient: room B202 holds 1, 2 candidates",
+                assertEquals("room capacity is insufficient: room B202 holds 1, 2 requested",
                                 exception.getMessage());
                 ExamSession kept = service.findById(created.id()).orElseThrow();
                 assertEquals(roomId, kept.roomId());
@@ -370,10 +371,12 @@ class ExamSessionServiceTest {
                 UUID bookingId = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
                                 created.id()).get(0).id();
 
-                IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                RoomCapacityExceededException exception = assertThrows(
+                                RoomCapacityExceededException.class,
                                 () -> service.withCandidates(created.id(), List.of(21L, 22L, 23L)));
+                assertEquals(3, exception.required());
 
-                assertEquals("room capacity is insufficient: room A101 holds 2, 3 candidates",
+                assertEquals("room capacity is insufficient: room A101 holds 2, 3 requested",
                                 exception.getMessage());
                 assertTrue(service.findById(created.id()).orElseThrow().candidatePersonIds().isEmpty());
                 assertEquals(BookingStatus.ACTIVE, bookingService.bookings.get(bookingId).status());

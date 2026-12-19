@@ -32,6 +32,7 @@ import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ScheduleWizardView;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.BookingConflictMessage;
+import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingStatus;
@@ -143,7 +144,8 @@ public class ScheduleWizardServlet extends HttpServlet
                     render(request, response, 1, Web.form(), Map.of());
                 }
                 else if (draft.setCandidates(checked(request, "candidateId"),
-                        eligibleIds(draft), errors))
+                        eligibleIds(draft), errors)
+                        && roomHoldsCandidates(draft, errors))
                 {
                     render(request, response, 4, Web.form(), Map.of());
                 }
@@ -203,7 +205,18 @@ public class ScheduleWizardServlet extends HttpServlet
 
             if (!draft.getCandidateIds().isEmpty())
             {
-                examSessionService.withCandidates(session.id(), draft.getCandidateIds());
+                try
+                {
+                    examSessionService.withCandidates(session.id(), draft.getCandidateIds());
+                }
+                catch (RuntimeException failure)
+                {
+                    // The session and its room are already saved. Without its candidates
+                    // it would stay empty, and a second try would book the room twice.
+                    examSessionService.cancel(session.id(),
+                            Web.currentUser(request).getUsername());
+                    throw failure;
+                }
             }
 
             request.getSession().removeAttribute(DRAFT_ATTRIBUTE);
@@ -215,6 +228,11 @@ public class ScheduleWizardServlet extends HttpServlet
         {
             render(request, response, 2, Web.form(),
                     Map.of("form", exception.getMessage()));
+        }
+        catch (RoomCapacityExceededException exception)
+        {
+            render(request, response, 3, Web.form(),
+                    Map.of("candidates", ErrorMessages.of(exception)));
         }
         catch (IllegalArgumentException exception)
         {
@@ -415,6 +433,30 @@ public class ScheduleWizardServlet extends HttpServlet
      *
      * @return true when the room is free for the draft slot
      */
+    /**
+     * @brief Stops at the candidates step when the chosen room cannot seat them all.
+     *
+     * <p>The service checks the capacity again when the session is saved; checking here
+     * lets the user pick fewer candidates or go back to another room before anything is
+     * booked.</p>
+     */
+    private boolean roomHoldsCandidates(ScheduleDraft draft, Map<String, String> errors)
+    {
+        if (draft.getRoomId() == null)
+        {
+            return true;
+        }
+        int required = draft.getCandidateIds().size();
+        Room room = roomService.findById(UUID.fromString(draft.getRoomId())).orElse(null);
+        if (room == null || required <= room.capacity())
+        {
+            return true;
+        }
+        errors.put("candidates", ErrorMessages.of(
+                new RoomCapacityExceededException(room.code(), room.capacity(), required)));
+        return false;
+    }
+
     private boolean roomFreeForSlot(ScheduleDraft draft, Map<String, String> errors)
     {
         if (bookingService == null)
