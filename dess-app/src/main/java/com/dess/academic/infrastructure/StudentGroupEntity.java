@@ -36,11 +36,14 @@ public class StudentGroupEntity
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    @Column(name = "parent_id")
+    private UUID parentId;
+
     protected StudentGroupEntity() {}
 
     public StudentGroupEntity(UUID id, String code, String name,
                               String owningUnitId, long academicPeriodId,
-                              boolean active, Instant createdAt)
+                              boolean active, Instant createdAt, UUID parentId)
     {
         this.id = id;
         this.code = code;
@@ -49,6 +52,7 @@ public class StudentGroupEntity
         this.academicPeriodId = academicPeriodId;
         this.active = active;
         this.createdAt = createdAt;
+        this.parentId = parentId;
     }
 
     public UUID getId() { return id; }
@@ -58,4 +62,5 @@ public class StudentGroupEntity
     public long getAcademicPeriodId() { return academicPeriodId; }
     public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
+    public UUID getParentId() { return parentId; }
 }

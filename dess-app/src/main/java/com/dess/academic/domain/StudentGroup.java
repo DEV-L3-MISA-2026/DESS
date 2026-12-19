@@ -4,7 +4,13 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Cohort taught and examined together within an academic period. */
+/**
+ * Cohort taught and examined together within an academic period.
+ *
+ * <p>Groups form a tree (decision DEC-3): {@code parentId} names the parent group, for
+ * example A2 under A. A group without children is a leaf: it is the class of the students
+ * enrolled in it.</p>
+ */
 public record StudentGroup(
         UUID id,
         String code,
@@ -12,7 +18,8 @@ public record StudentGroup(
         String owningUnitId,
         long academicPeriodId,
         boolean active,
-        Instant createdAt)
+        Instant createdAt,
+        UUID parentId)
 {
     public StudentGroup
     {
@@ -32,12 +39,32 @@ public record StudentGroup(
                     "Le nom du groupe ne doit pas dépasser " + NAME_MAX_LENGTH + " caractères");
         }
         Objects.requireNonNull(createdAt, "createdAt");
+        if (id.equals(parentId))
+        {
+            throw new IllegalArgumentException("Un groupe ne peut pas être son propre parent");
+        }
+    }
+
+    /** A top-level group, kept for the callers written before the group tree. */
+    public StudentGroup(UUID id, String code, String name, String owningUnitId,
+                        long academicPeriodId, boolean active, Instant createdAt)
+    {
+        this(id, code, name, owningUnitId, academicPeriodId, active, createdAt, null);
     }
 
     public StudentGroup(String code, String name, String owningUnitId, long academicPeriodId)
     {
+        this(code, name, owningUnitId, academicPeriodId, null);
+    }
+
+    /**
+     * @param parentId parent group in the same period, or null for a top-level group
+     */
+    public StudentGroup(String code, String name, String owningUnitId, long academicPeriodId,
+                        UUID parentId)
+    {
         this(UUID.randomUUID(), code, name, owningUnitId, academicPeriodId,
-                true, Instant.now());
+                true, Instant.now(), parentId);
     }
 
     /** Longest name the {@code student_group.name} column accepts. */
@@ -46,13 +73,13 @@ public record StudentGroup(
     public StudentGroup renamed(String newName)
     {
         return new StudentGroup(id, code, newName, owningUnitId,
-                academicPeriodId, active, createdAt);
+                academicPeriodId, active, createdAt, parentId);
     }
 
     public StudentGroup deactivated()
     {
         return new StudentGroup(id, code, name, owningUnitId,
-                academicPeriodId, false, createdAt);
+                academicPeriodId, false, createdAt, parentId);
     }
 
     public static String normalizeCode(String code)

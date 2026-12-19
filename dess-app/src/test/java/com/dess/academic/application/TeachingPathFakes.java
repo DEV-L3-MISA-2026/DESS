@@ -129,6 +129,12 @@ final class TeachingPathFakes
         {
             return Optional.ofNullable(values.get(id));
         }
+
+        @Override
+        public boolean hasChildren(UUID id)
+        {
+            return values.values().stream().anyMatch(group -> id.equals(group.parentId()));
+        }
     }
 
     static final class InMemoryCourseOfferingRepository implements CourseOfferingRepository

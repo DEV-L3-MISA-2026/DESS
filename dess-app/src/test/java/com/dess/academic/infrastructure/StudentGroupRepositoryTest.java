@@ -161,6 +161,34 @@ class StudentGroupRepositoryTest
     }
 
     @Test
+    void savesTheParentAndFindsChildGroups()
+    {
+        long periodId = createPeriod();
+        StudentGroup a = service.create("A", "Groupe A", "UNIT-SCI", periodId);
+        StudentGroup a2 = service.create("A2", "Groupe A2", "UNIT-SCI", periodId, a.id());
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals(a.id(), repository.findById(a2.id()).orElseThrow().parentId());
+        assertTrue(repository.hasChildren(a.id()));
+        assertFalse(repository.hasChildren(a2.id()));
+    }
+
+    @Test
+    void databaseRefusesAParentFromAnotherPeriod()
+    {
+        long periodOne = createPeriod();
+        PeriodEntity periodTwo = new PeriodEntity("2026-2027", 2);
+        entityManager.persist(periodTwo);
+        entityManager.flush();
+        StudentGroup a = repository.save(new StudentGroup("A", "Groupe A", "UNIT-SCI", periodOne));
+        entityManager.flush();
+
+        repository.save(new StudentGroup("B", "Groupe B", "UNIT-SCI", periodTwo.getId(), a.id()));
+        assertThrows(PersistenceException.class, () -> entityManager.flush());
+    }
+
+    @Test
     void listsOnlyRequestedPeriodSortedByCode()
     {
         long periodOne = createPeriod();

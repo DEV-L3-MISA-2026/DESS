@@ -57,6 +57,7 @@ class StudentGroupsServletTest
 {
     private static final long PERIOD_ID = 7L;
     private static final String UNIT_ID = "unit-info";
+    private static final String PARENT_UNIT_ID = "unit-sci";
 
     private StudentGroupsServlet servlet;
     private InMemoryGroupRepository groupRepository;
@@ -101,6 +102,93 @@ class StudentGroupsServletTest
         assertEquals(UNIT_ID, view.getOwningUnits().get(1).getValue());
         assertEquals(2, view.getPeriods().size());
         assertEquals(String.valueOf(PERIOD_ID), view.getPeriods().get(1).getValue());
+    }
+
+    @Test
+    void groupFormOffersLastEntitiesAndParentGroups() throws Exception
+    {
+        StudentGroup a = groupRepository.save(new StudentGroup("A", "A", UNIT_ID, PERIOD_ID));
+        Map<String, Object> attributes = new HashMap<>();
+
+        servlet.doGet(request(admin(), Map.of(), attributes, new HashMap<>(),
+                new AtomicReference<>()), new FakeResponse().proxy());
+
+        GroupsView view = (GroupsView) attributes.get("page");
+        assertTrue(view.getOwningUnits().stream().noneMatch(
+                option -> option.getValue().equals(PARENT_UNIT_ID)), "unit with sub-units offered");
+        assertEquals("", view.getParentGroups().get(0).getValue());
+        assertEquals(a.id().toString(), view.getParentGroups().get(1).getValue());
+        assertTrue(view.getParentGroups().get(1).getLabel().startsWith("A · "),
+                view.getParentGroups().get(1).getLabel());
+    }
+
+    @Test
+    void createsA2ThenA21AndListsThemAsATree() throws Exception
+    {
+        StudentGroup a = groupRepository.save(new StudentGroup("A", "A", UNIT_ID, PERIOD_ID));
+
+        FakeResponse first = new FakeResponse();
+        servlet.doPost(request(admin(), Map.of("action", "createGroup", "name", "A2",
+                "owningUnitId", UNIT_ID, "periodId", String.valueOf(PERIOD_ID),
+                "parentId", a.id().toString()), new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), first.proxy());
+        StudentGroup a2 = groupRepository.findByPeriod(PERIOD_ID).stream()
+                .filter(group -> group.name().equals("A2")).findFirst().orElseThrow();
+        FakeResponse second = new FakeResponse();
+        servlet.doPost(request(admin(), Map.of("action", "createGroup", "name", "A21",
+                "owningUnitId", UNIT_ID, "periodId", String.valueOf(PERIOD_ID),
+                "parentId", a2.id().toString()), new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), second.proxy());
+
+        assertEquals(302, first.status);
+        assertEquals(302, second.status);
+        assertEquals(a.id(), a2.parentId());
+        Map<String, Object> attributes = new HashMap<>();
+        servlet.doGet(request(admin(), Map.of(), attributes, new HashMap<>(),
+                new AtomicReference<>()), new FakeResponse().proxy());
+        List<GroupRow> rows = ((GroupsView) attributes.get("page")).getGroups();
+        assertEquals(List.of("A", "A2", "A21"), rows.stream().map(GroupRow::getName).toList());
+        assertEquals(List.of(0, 1, 2), rows.stream().map(GroupRow::getDepth).toList());
+        assertEquals("A2", rows.get(2).getParentName());
+        assertFalse(rows.get(1).isLeaf());
+        assertTrue(rows.get(2).isLeaf());
+    }
+
+    @Test
+    void unitWithSubUnitsIsRefusedWithItsName() throws Exception
+    {
+        setField(servlet, "groupService", new StudentGroupService(groupRepository, null, null,
+                Set.of(UNIT_ID, PARENT_UNIT_ID)::contains, UNIT_ID::equals, null));
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of("action", "createGroup", "name", "A",
+                "owningUnitId", PARENT_UNIT_ID, "periodId", String.valueOf(PERIOD_ID)),
+                attributes, new HashMap<>(), new AtomicReference<>()), response.proxy());
+
+        assertEquals(400, response.status);
+        assertTrue(groupRepository.findByPeriod(PERIOD_ID).isEmpty());
+        String message = ((GroupsView) attributes.get("page")).getGroupErrors().get("owningUnitId");
+        assertTrue(message.contains("Faculty of Science"), message);
+    }
+
+    @Test
+    void parentGroupHidesTheEnrollmentFormButItsChildKeepsIt() throws Exception
+    {
+        StudentGroup a = groupRepository.save(new StudentGroup("A", "A", UNIT_ID, PERIOD_ID));
+        StudentGroup a2 = groupRepository.save(new StudentGroup("A2", "A2", UNIT_ID, PERIOD_ID, a.id()));
+        Map<String, Object> parentPage = new HashMap<>();
+        Map<String, Object> childPage = new HashMap<>();
+
+        servlet.doGet(request(admin(), Map.of("action", "members", "groupId", a.id().toString(),
+                "periodId", String.valueOf(PERIOD_ID)), parentPage, new HashMap<>(),
+                new AtomicReference<>()), new FakeResponse().proxy());
+        servlet.doGet(request(admin(), Map.of("action", "members", "groupId", a2.id().toString(),
+                "periodId", String.valueOf(PERIOD_ID)), childPage, new HashMap<>(),
+                new AtomicReference<>()), new FakeResponse().proxy());
+
+        assertFalse(((GroupMembersView) parentPage.get("page")).getEnrollmentBlockedNote().isEmpty());
+        assertTrue(((GroupMembersView) childPage.get("page")).getEnrollmentBlockedNote().isEmpty());
     }
 
     @Test
@@ -292,7 +380,8 @@ class StudentGroupsServletTest
 
         GroupsView view = (GroupsView) attributes.get("page");
         assertEquals(1, view.getGroups().size());
-        assertEquals("Computer Science", view.getGroups().get(0).getOwningUnitLabel());
+        assertEquals("Faculty of Science / Computer Science",
+                view.getGroups().get(0).getOwningUnitLabel());
     }
 
     @Test
@@ -498,10 +587,13 @@ class StudentGroupsServletTest
     {
         InstitutionConfig config = new InstitutionConfig(
                 "inst-1", "DESS", "DESS University", "",
-                List.of(new UnitTypeDefinition("dept", "Department", "", List.of())),
+                List.of(new UnitTypeDefinition("fac", "Faculty", "", List.of()),
+                        new UnitTypeDefinition("dept", "Department", "", List.of())),
                 List.of(),
-                List.of(new OrganizationalUnit(UNIT_ID, "INFO", "Computer Science",
-                        "", "dept", null, Map.of())));
+                List.of(new OrganizationalUnit(PARENT_UNIT_ID, "SCI", "Faculty of Science",
+                                "", "fac", null, Map.of()),
+                        new OrganizationalUnit(UNIT_ID, "INFO", "Computer Science",
+                                "", "dept", PARENT_UNIT_ID, Map.of())));
         return (InstitutionService) Proxy.newProxyInstance(
                 InstitutionService.class.getClassLoader(),
                 new Class<?>[]{InstitutionService.class},
@@ -614,6 +706,12 @@ class StudentGroupsServletTest
             return values.values().stream()
                     .anyMatch(group -> group.code().equals(code)
                             && group.academicPeriodId() == periodId);
+        }
+
+        @Override
+        public boolean hasChildren(UUID id)
+        {
+            return values.values().stream().anyMatch(group -> id.equals(group.parentId()));
         }
 
         @Override

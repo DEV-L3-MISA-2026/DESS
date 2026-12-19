@@ -23,6 +23,7 @@ public final class GroupMembersView implements PageView
     private final Map<String, String> leaveErrors;
     private final String memberCountLabel;
     private final EmptyState membersEmpty;
+    private String enrollmentBlockedNote = "";
 
     /**
      * @param selectedStudentLabel label of the student chosen before a validation error, shown
@@ -61,6 +62,22 @@ public final class GroupMembersView implements PageView
     public PageChrome getChrome()
     {
         return chrome;
+    }
+
+    /**
+     * @brief Hides the enrollment form with a reason, for a group that has child groups.
+     * @param note sentence shown instead of the form
+     * @return this view
+     */
+    public GroupMembersView blockEnrollment(String note)
+    {
+        this.enrollmentBlockedNote = note == null ? "" : note;
+        return this;
+    }
+
+    public String getEnrollmentBlockedNote()
+    {
+        return enrollmentBlockedNote;
     }
 
     public UUID getGroupId()

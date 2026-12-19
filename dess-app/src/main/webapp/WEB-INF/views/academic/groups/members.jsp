@@ -63,7 +63,10 @@
         </c:otherwise>
     </c:choose>
 
-    <c:if test="${page.canWrite}">
+    <c:if test="${page.canWrite and not empty page.enrollmentBlockedNote}">
+        <div class="flash info" role="note"><c:out value="${page.enrollmentBlockedNote}"/></div>
+    </c:if>
+    <c:if test="${page.canWrite and empty page.enrollmentBlockedNote}">
         <h3 class="form-section-title"><fmt:message key="academic.enrollStudentTitle"/></h3>
         <c:if test="${not empty page.enrollErrors.form}">
             <div class="flash error" role="alert"><c:out value="${page.enrollErrors.form}"/></div>

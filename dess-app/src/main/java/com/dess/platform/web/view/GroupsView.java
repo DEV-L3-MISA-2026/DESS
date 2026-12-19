@@ -24,10 +24,27 @@ public final class GroupsView implements PageView
     private final Map<String, String> leaveErrors;
     private final String groupCountLabel;
     private final EmptyState groupsEmpty;
+    private final List<Option> parentGroups;
 
     public GroupsView(List<GroupRow> groups,
                       List<Option> owningUnits,
                       List<Option> periods,
+                      boolean canWrite,
+                      Map<String, String> groupForm, Map<String, String> groupErrors,
+                      Map<String, String> enrollForm, Map<String, String> enrollErrors,
+                      Map<String, String> leaveForm, Map<String, String> leaveErrors)
+    {
+        this(groups, owningUnits, periods, List.of(), canWrite, groupForm, groupErrors,
+                enrollForm, enrollErrors, leaveForm, leaveErrors);
+    }
+
+    /**
+     * @param parentGroups choices for the optional parent group of a new group
+     */
+    public GroupsView(List<GroupRow> groups,
+                      List<Option> owningUnits,
+                      List<Option> periods,
+                      List<Option> parentGroups,
                       boolean canWrite,
                       Map<String, String> groupForm, Map<String, String> groupErrors,
                       Map<String, String> enrollForm, Map<String, String> enrollErrors,
@@ -44,6 +61,7 @@ public final class GroupsView implements PageView
         this.groups = List.copyOf(groups);
         this.owningUnits = List.copyOf(owningUnits);
         this.periods = List.copyOf(periods);
+        this.parentGroups = List.copyOf(parentGroups);
         this.canWrite = canWrite;
         this.groupForm = Map.copyOf(groupForm);
         this.groupErrors = Map.copyOf(groupErrors);
@@ -71,6 +89,11 @@ public final class GroupsView implements PageView
     public List<Option> getOwningUnits()
     {
         return owningUnits;
+    }
+
+    public List<Option> getParentGroups()
+    {
+        return parentGroups;
     }
 
     public List<Option> getPeriods()
