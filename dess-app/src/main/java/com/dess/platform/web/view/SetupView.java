@@ -121,12 +121,19 @@ public final class SetupView implements PageView
                      String selectedType, String addParent, List<Option> templates, Map<String, String> form,
                      Map<String, String> errors, List<String> problems)
     {
-        this.chrome = PageChrome.builder(Messages.get(editing ? "setup.title.edit" : "setup.title.create"),
-                                         Messages.get("setup.context"), "institution",
-                                         "/WEB-INF/views/institution/setup.jsp")
-                                .breadcrumb(Messages.get("institution.page.title"), "/app/institution")
-                                .writable(true)
-                                .build();
+        // SH-3: the first setup comes before anything else can be used, so it shows no
+        // sidebar and no link back to an institution page that does not exist yet.
+        PageChrome.Builder builder = PageChrome.builder(
+                        Messages.get(editing ? "setup.title.edit" : "setup.title.create"),
+                        Messages.get("setup.context"), "institution",
+                        "/WEB-INF/views/institution/setup.jsp")
+                .writable(true)
+                .standalone(!editing);
+        if (editing)
+        {
+            builder.breadcrumb(Messages.get("institution.page.title"), "/app/institution");
+        }
+        this.chrome = builder.build();
         this.step = step;
         this.editing = editing;
         this.code = code;
