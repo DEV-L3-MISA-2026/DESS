@@ -132,7 +132,7 @@ public class ScheduleWizardServlet extends HttpServlet
         ScheduleDraft draft = draft(request);
         String action = Web.param(request, "action");
         Map<String, String> form = Web.form(request, "assessmentId", "roomId",
-                "startsAt", "endsAt");
+                "startsAt", "endsAt", "endManual");
         Map<String, String> errors = Web.errors();
 
         String verb = action == null ? "" : action.split(":", 2)[0];
@@ -173,7 +173,8 @@ public class ScheduleWizardServlet extends HttpServlet
                     render(request, response, missing, Web.form(), Map.of());
                 }
                 else if (draft.setSlot(form.get("roomId"), form.get("startsAt"),
-                        form.get("endsAt"), roomIds(), errors)
+                        form.get("endsAt"), roomIds(), errors,
+                        endManual(draft, form))
                         && roomFreeForSlot(draft, errors)
                         && capacityFits(draft, errors))
                 {
@@ -182,7 +183,8 @@ public class ScheduleWizardServlet extends HttpServlet
                 else
                 {
                     draft.rememberSlotCriteria(form.get("roomId"),
-                            form.get("startsAt"), form.get("endsAt"));
+                            form.get("startsAt"), form.get("endsAt"),
+                            endManual(draft, form));
                     draft.markSlotUnconfirmed();
                     render(request, response, 3, form, errors);
                 }
@@ -215,7 +217,8 @@ public class ScheduleWizardServlet extends HttpServlet
                 else
                 {
                     draft.rememberSlotCriteria(form.get("roomId"),
-                            form.get("startsAt"), form.get("endsAt"));
+                            form.get("startsAt"), form.get("endsAt"),
+                            endManual(draft, form));
                     validateRange(form, errors);
                     render(request, response, 3, form, errors,
                             "proposeSlots".equals(verb), "");
@@ -231,8 +234,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 else
                 {
                     Map<String, String> filled = proposalForm(action, form);
+                    // An applied proposal is a chosen slot: its start
+                    // and end are kept exactly, duration included.
                     draft.rememberSlotCriteria(filled.get("roomId"),
-                            filled.get("startsAt"), filled.get("endsAt"));
+                            filled.get("startsAt"), filled.get("endsAt"),
+                            true);
+                    filled.put("endManual", "1");
                     render(request, response, 3, filled, Map.of(), false,
                             Messages.get("roomAvailability.applied"));
                 }
@@ -297,7 +304,8 @@ public class ScheduleWizardServlet extends HttpServlet
             case 3 ->
             {
                 draft.rememberSlotCriteria(form.get("roomId"),
-                        form.get("startsAt"), form.get("endsAt"));
+                        form.get("startsAt"), form.get("endsAt"),
+                        endManual(draft, form));
                 yield true;
             }
             case 4 -> !draft.hasSlot()
@@ -420,7 +428,26 @@ public class ScheduleWizardServlet extends HttpServlet
             throws ServletException, IOException
     {
         ScheduleDraft draft = draft(request);
+        if (step == 3)
+        {
+            // Initial setting only: while the user has not changed the
+            // end, it equals start plus the official exam duration.
+            // This also repairs an older remembered draft, for example
+            // 09:00 to 11:00 kept for a 60 minute exam.
+            draft.applyInitialDuration(durationMinutes(draft));
+        }
         Map<String, String> effectiveForm = new LinkedHashMap<>(form);
+        if (step == 3 && !blank(effectiveForm.get("endsAt"))
+                && draft.getEndsAt() != null
+                && !draft.isEndManuallyChanged())
+        {
+            effectiveForm.put("endsAt", draft.getEndsAt());
+        }
+        if (step == 3)
+        {
+            effectiveForm.put("endManual",
+                    draft.isEndManuallyChanged() ? "1" : "0");
+        }
         if (step == 3 && blank(effectiveForm.get("startsAt"))
                 && draft.getStartsAt() != null)
         {
@@ -943,6 +970,38 @@ public class ScheduleWizardServlet extends HttpServlet
                                 .map(com.dess.scheduling.domain.BookingSlot::resourceId)
                                 .findFirst().orElse(null))))
                 .findFirst().orElse(null);
+    }
+
+    /**
+     * Whether the submitted end counts as chosen by the user: the page
+     * flag says the end selects were changed, or the submitted range
+     * already differs from the official duration, which only a manual
+     * end (or a proposal) can produce. A manual end is never blocked,
+     * only warned about, and is kept after going back.
+     */
+    private boolean endManual(ScheduleDraft draft, Map<String, String> form)
+    {
+        if ("1".equals(form.get("endManual")))
+        {
+            return true;
+        }
+        int official = durationMinutes(draft);
+        if (official <= 0 || blank(form.get("startsAt"))
+                || blank(form.get("endsAt")))
+        {
+            return false;
+        }
+        try
+        {
+            long actual = Duration.between(
+                    LocalDateTime.parse(form.get("startsAt")),
+                    LocalDateTime.parse(form.get("endsAt"))).toMinutes();
+            return actual != official;
+        }
+        catch (RuntimeException exception)
+        {
+            return false;
+        }
     }
 
     private int durationMinutes(ScheduleDraft draft)

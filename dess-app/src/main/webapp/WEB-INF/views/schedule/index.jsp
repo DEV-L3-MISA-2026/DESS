@@ -178,6 +178,8 @@
                            value="<c:out value='${page.form.startsAt}'/>">
                     <input type="hidden" id="wizardEndsAt" name="endsAt"
                            value="<c:out value='${page.form.endsAt}'/>">
+                    <input type="hidden" id="wizardEndManual" name="endManual"
+                           value="<c:out value='${page.form.endManual}'/>">
                     <c:if test="${not empty page.errors.startsAt}">
                         <p class="field-error" id="wizardStartsAt-error"><c:out value="${page.errors.startsAt}"/></p>
                     </c:if>
@@ -342,6 +344,8 @@
     var nextButton = picker.querySelector("[data-next-month]");
     var startsAt = form.querySelector("#wizardStartsAt");
     var endsAt = form.querySelector("#wizardEndsAt");
+    var endManualInput = form.querySelector("#wizardEndManual");
+    var endManual = !!endManualInput && endManualInput.value === "1";
     var startHour = form.querySelector("[data-start-hour]");
     var startMinute = form.querySelector("[data-start-minute]");
     var endHour = form.querySelector("[data-end-hour]");
@@ -559,7 +563,12 @@
     [startHour, startMinute, endHour, endMinute].forEach(function (select) {
         select.addEventListener("change", syncHidden);
     });
+    // Initial setting only, never a lock: while the user has not
+    // changed the end themselves, the end equals start plus the
+    // official exam duration and follows start changes. As soon as
+    // the end is changed by hand, it is kept exactly.
     function proposeEndFromDuration() {
+        if (endManual) return;
         var duration = parseInt(form.getAttribute("data-duration-minutes") || "0", 10);
         if (!duration) return;
         var start = (+startHour.value) * 60 + (+startMinute.value);
@@ -575,6 +584,12 @@
     }
     [startHour, startMinute].forEach(function (select) {
         select.addEventListener("change", proposeEndFromDuration);
+    });
+    [endHour, endMinute].forEach(function (select) {
+        select.addEventListener("change", function () {
+            endManual = true;
+            if (endManualInput) endManualInput.value = "1";
+        });
     });
     function enforceRange(changed) {
         if (!window.DessTimeRange) return false;
@@ -713,6 +728,11 @@
             setSelect(endMinute, "00");
         }
 
+        // A fresh draft, a changed exam or an older remembered range
+        // starts from the official duration: for example a 60 minute
+        // exam at 09:00 ends at 10:00, not 11:00. A manual end and an
+        // applied proposal arrive with the flag set and stay untouched.
+        proposeEndFromDuration();
         refreshText();
         syncHidden();
         if (enforceRange(null) && selected) {

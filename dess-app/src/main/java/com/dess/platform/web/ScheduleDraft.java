@@ -34,6 +34,7 @@ public final class ScheduleDraft
     private boolean candidatesChosen;
     private boolean invigilatorsChosen;
     private boolean slotChosen;
+    private boolean endManuallyChanged;
     private Clock clock = Clock.system(ZoneId.of("Indian/Antananarivo"));
     private UUID clientRequestId = UUID.randomUUID();
 
@@ -91,6 +92,18 @@ public final class ScheduleDraft
     }
 
     /** True when date, times and room criteria are remembered, valid or not. */
+    /**
+     * True once the user changed the end time themselves, or applied a
+     * proposed slot. While false, the end is only the initial setting:
+     * start plus the official exam duration, recalculated whenever the
+     * exam or the start changes. Once true, the chosen end is respected
+     * exactly, even when it differs from the official duration.
+     */
+    public boolean isEndManuallyChanged()
+    {
+        return endManuallyChanged;
+    }
+
     public boolean hasSlotCriteria()
     {
         return roomId != null && !roomId.isBlank()
@@ -107,6 +120,17 @@ public final class ScheduleDraft
      */
     public void rememberSlotCriteria(String room, String start, String end)
     {
+        rememberSlotCriteria(room, start, end, true);
+    }
+
+    /**
+     * Same as {@link #rememberSlotCriteria(String, String, String)}, and
+     * records whether the end was chosen by the user (typed end, applied
+     * proposal) or is still the automatic initial setting.
+     */
+    public void rememberSlotCriteria(String room, String start, String end,
+                                     boolean endManual)
+    {
         String rememberedRoom = room == null || room.isBlank() ? roomId : room;
         boolean same = java.util.Objects.equals(rememberedRoom, roomId)
                 && java.util.Objects.equals(start, startsAt)
@@ -114,6 +138,7 @@ public final class ScheduleDraft
         roomId = rememberedRoom;
         startsAt = start;
         endsAt = end;
+        endManuallyChanged = endManual;
         if (!same)
         {
             slotChosen = false;
@@ -121,6 +146,49 @@ public final class ScheduleDraft
             // new room and time at step 4, never dropped silently.
             invigilatorsChosen = false;
         }
+    }
+
+    /**
+     * Sets the initial end to start plus the official exam duration,
+     * while the user has not changed the end themselves. This is only
+     * the starting setting, never a lock: a manual end is kept exactly.
+     * It also repairs a draft remembered before this rule existed, for
+     * example 09:00 to 11:00 kept for a 60 minute exam, as long as that
+     * end was never changed by the user in the draft.
+     *
+     * @param durationMinutes official duration of the chosen exam
+     * @return true when the end was recalculated
+     */
+    public boolean applyInitialDuration(int durationMinutes)
+    {
+        if (endManuallyChanged || durationMinutes <= 0 || startsAt == null
+                || startsAt.isBlank())
+        {
+            return false;
+        }
+        LocalDateTime start;
+        try
+        {
+            start = LocalDateTime.parse(startsAt.trim());
+        }
+        catch (DateTimeParseException exception)
+        {
+            return false;
+        }
+        LocalDateTime end = start.plusMinutes(durationMinutes);
+        if (!end.toLocalDate().equals(start.toLocalDate()))
+        {
+            return false;
+        }
+        String initialEnd = end.toString();
+        if (initialEnd.equals(endsAt))
+        {
+            return false;
+        }
+        endsAt = initialEnd;
+        slotChosen = false;
+        invigilatorsChosen = false;
+        return true;
     }
 
     /** Criteria stay remembered, but step 3 must validate them again. */
@@ -168,6 +236,7 @@ public final class ScheduleDraft
             candidatesChosen = false;
             invigilatorsChosen = false;
             slotChosen = false;
+            endManuallyChanged = false;
             clientRequestId = UUID.randomUUID();
         }
         assessmentId = value;
@@ -186,6 +255,19 @@ public final class ScheduleDraft
      */
     public boolean setSlot(String room, String start, String end,
                            Set<String> knownRoomIds, Map<String, String> errors)
+    {
+        return setSlot(room, start, end, knownRoomIds, errors,
+                endManuallyChanged);
+    }
+
+    /**
+     * Same as {@link #setSlot(String, String, String, Set, Map)}, and
+     * records whether the end was changed by the user. A different
+     * session duration stays accepted either way, with a warning only.
+     */
+    public boolean setSlot(String room, String start, String end,
+                           Set<String> knownRoomIds, Map<String, String> errors,
+                           boolean endManual)
     {
         if (room == null || room.isBlank() || !knownRoomIds.contains(room))
         {
@@ -221,6 +303,7 @@ public final class ScheduleDraft
         roomId = room;
         startsAt = start;
         endsAt = end;
+        endManuallyChanged = endManual;
         slotChosen = true;
         if (!sameSlot)
         {
