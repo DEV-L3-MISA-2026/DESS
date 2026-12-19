@@ -87,13 +87,40 @@ class AssessmentsServletTest
     }
 
     @Test
-    void teacherSeesTheListWithoutTheCreateButtonOrDialog() throws Exception
+    void teacherSeesTheCreateButton() throws Exception
+    {
+        // DEC-4: professors manage the exams of their courses.
+        Map<String, Object> attributes = new HashMap<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doGet(request(teacher(), Map.of(), attributes, new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+
+        assertEquals(200, response.status);
+        assertTrue(((AssessmentsView) attributes.get("page")).isCanWrite());
+        assertEquals(Boolean.TRUE, attributes.get("canWrite"));
+    }
+
+    @Test
+    void teacherCreatesAnAssessment() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(teacher(), validForm(), new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
+
+        assertEquals(1, assessmentService.createCalls);
+        assertNotNull(response.redirect);
+    }
+
+    @Test
+    void studentSeesTheListWithoutTheCreateButtonOrDialog() throws Exception
     {
         Map<String, Object> attributes = new HashMap<>();
         AtomicReference<String> forward = new AtomicReference<>();
         FakeResponse response = new FakeResponse();
 
-        servlet.doGet(request(teacher(), Map.of(), attributes, new HashMap<>(), forward),
+        servlet.doGet(request(student(), Map.of(), attributes, new HashMap<>(), forward),
                 response.proxy());
 
         assertEquals(200, response.status);
@@ -107,12 +134,12 @@ class AssessmentsServletTest
     }
 
     @Test
-    void teacherCannotCreateAnAssessment() throws Exception
+    void studentCannotCreateAnAssessment() throws Exception
     {
         AtomicReference<String> forward = new AtomicReference<>();
         FakeResponse response = new FakeResponse();
 
-        servlet.doPost(request(teacher(), validForm(), new HashMap<>(), new HashMap<>(),
+        servlet.doPost(request(student(), validForm(), new HashMap<>(), new HashMap<>(),
                 forward), response.proxy());
 
         assertEquals(403, response.status);
@@ -214,7 +241,7 @@ class AssessmentsServletTest
     }
 
     @Test
-    void teacherCannotUpdateDeactivateOrReactivate() throws Exception
+    void studentCannotUpdateDeactivateOrReactivate() throws Exception
     {
         UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
         for (String action : List.of("updateAssessment", "deactivateAssessment",
@@ -225,7 +252,7 @@ class AssessmentsServletTest
             form.put("assessmentId", id.toString());
             FakeResponse response = new FakeResponse();
 
-            servlet.doPost(request(teacher(), form, new HashMap<>(), new HashMap<>(),
+            servlet.doPost(request(student(), form, new HashMap<>(), new HashMap<>(),
                     new AtomicReference<>()), response.proxy());
 
             assertEquals(403, response.status, action);
@@ -562,6 +589,12 @@ class AssessmentsServletTest
     {
         return SessionUser.from(new UserAccount("u-admin", "admin", "Administrator", "hash",
                 true, Set.of(RoleCatalog.admin())));
+    }
+
+    private static SessionUser student()
+    {
+        return SessionUser.from(new UserAccount("u-student", "student", "Student", "hash",
+                true, Set.of(RoleCatalog.student())));
     }
 
     private static SessionUser teacher()

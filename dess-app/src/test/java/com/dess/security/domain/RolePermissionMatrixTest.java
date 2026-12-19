@@ -112,6 +112,14 @@ class RolePermissionMatrixTest
                 "Le professeur doit avoir accès en lecture à : " + permissionCode);
     }
 
+    @Test
+    @DisplayName("DEC-4 : le professeur gère les évaluations et les sessions d'examen")
+    void professeur_gere_les_evaluations()
+    {
+        assertTrue(authzService.isPermitted(professorUser, RoleCatalog.ASSESSMENT_WRITE));
+        assertFalse(authzService.isPermitted(studentUser, RoleCatalog.ASSESSMENT_WRITE));
+    }
+
     // =========================================================================
     // 3. Matrice pour le rôle PROFESSOR : Écriture et administration INTERDITES
     // =========================================================================
@@ -122,7 +130,6 @@ class RolePermissionMatrixTest
             RoleCatalog.PEOPLE_WRITE,
             RoleCatalog.ACADEMIC_WRITE,
             RoleCatalog.SCHEDULING_WRITE,
-            RoleCatalog.ASSESSMENT_WRITE,
             RoleCatalog.SECURITY_MANAGE,
             "action:inconnue"
     })

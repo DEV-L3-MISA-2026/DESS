@@ -48,7 +48,9 @@ public final class RoleCatalog
 
     /**
      * @return le rôle professeur, qui peut consulter l'institution, les personnes,
-     *         les données académiques, les horaires, les évaluations et les résultats
+     *         les données académiques et les horaires, et qui gère les évaluations,
+     *         les sessions d'examen et les résultats (DEC-4 : le droit existant
+     *         {@code assessment:write}, sans nouveau code de permission)
      */
     public static Role professor()
     {
@@ -57,7 +59,8 @@ public final class RoleCatalog
                 new Permission(PEOPLE_READ, "View people"),
                 new Permission(ACADEMIC_READ, "View academic data"),
                 new Permission(SCHEDULING_READ, "View the timetable"),
-                new Permission(ASSESSMENT_READ, "View assessments and results")));
+                new Permission(ASSESSMENT_READ, "View assessments and results"),
+                new Permission(ASSESSMENT_WRITE, "Manage assessments and results")));
     }
 
     /**
