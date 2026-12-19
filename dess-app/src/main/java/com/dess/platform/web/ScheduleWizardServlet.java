@@ -31,7 +31,6 @@ import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ScheduleWizardView;
 import com.dess.platform.web.view.Views;
-import com.dess.scheduling.application.BookingConflictMessage;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingStatus;
@@ -206,20 +205,21 @@ public class ScheduleWizardServlet extends HttpServlet
                 examSessionService.withCandidates(session.id(), draft.getCandidateIds());
             }
 
+            String scheduled = Messages.get("scheduleWizard.created",
+                    assessmentLabel(draft), slot(draft.getStartsAt()));
             request.getSession().removeAttribute(DRAFT_ATTRIBUTE);
-            Web.flash(request, "success",
-                    "Exam session " + session.id() + " was scheduled.");
+            Web.flash(request, "success", scheduled);
             Web.redirect(request, response, "/app/exam-sessions/sessions");
         }
         catch (ExamSessionConflictException exception)
         {
             render(request, response, 2, Web.form(),
-                    Map.of("form", exception.getMessage()));
+                    Map.of("form", ErrorMessages.of(exception)));
         }
         catch (IllegalArgumentException exception)
         {
             render(request, response, 5, Web.form(),
-                    Map.of("form", exception.getMessage()));
+                    Map.of("form", ErrorMessages.of(exception)));
         }
     }
 
@@ -295,7 +295,7 @@ public class ScheduleWizardServlet extends HttpServlet
         if (step >= 3)
         {
             lines.add(Messages.get("scheduleWizard.roomSlotLine", roomLabel(draft),
-                    draft.getStartsAt(), draft.getEndsAt()));
+                    slot(draft.getStartsAt()), slot(draft.getEndsAt())));
         }
 
         if (step >= 4)
@@ -317,12 +317,28 @@ public class ScheduleWizardServlet extends HttpServlet
         return List.of(
                 Messages.get("scheduleWizard.assessmentLine", assessmentLabel(draft)),
                 Messages.get("scheduleWizard.roomLine", roomLabel(draft)),
-                Messages.get("scheduleWizard.startsLine", draft.getStartsAt()),
-                Messages.get("scheduleWizard.endsLine", draft.getEndsAt()),
+                Messages.get("scheduleWizard.startsLine", slot(draft.getStartsAt())),
+                Messages.get("scheduleWizard.endsLine", slot(draft.getEndsAt())),
                 Messages.get("scheduleWizard.candidatesLine",
                         names(draft.getCandidateIds())),
                 Messages.get("scheduleWizard.invigilatorsLine",
                         names(draft.getInvigilatorIds())));
+    }
+
+    /**
+     * @brief Shows a draft time the way the other exam pages do, without the "T" of the
+     *        ISO form the browser sends.
+     */
+    static String slot(String value)
+    {
+        try
+        {
+            return Web.moment(LocalDateTime.parse(value).atOffset(ZoneOffset.UTC));
+        }
+        catch (RuntimeException exception)
+        {
+            return value == null ? "" : value;
+        }
     }
 
     private String assessmentLabel(ScheduleDraft draft)
@@ -445,8 +461,8 @@ public class ScheduleWizardServlet extends HttpServlet
     private String describeRoomConflict(UUID roomId, OffsetDateTime startsAt,
                                         OffsetDateTime endsAt)
     {
-        String roomLabel = BookingConflictMessage.roomLabel(
-                roomService.findById(roomId).map(Room::code).orElse(null));
+        String roomCode = roomService.findById(roomId).map(Room::code)
+                .orElse(Messages.get("examSessions.unknownRoom"));
         Booking conflict = bookingService.findAll().stream()
                 .filter(booking -> booking.status() == BookingStatus.ACTIVE)
                 .filter(booking -> bookingService.findSlotsByBookingId(booking.id()).stream()
@@ -462,8 +478,25 @@ public class ScheduleWizardServlet extends HttpServlet
         {
             return Messages.get("error.examSessionConflict");
         }
-        return BookingConflictMessage.describe(roomLabel,
-                conflict.startsAt(), conflict.endsAt(), conflict.ownerType());
+        return roomBusy(roomCode, conflict.startsAt(), conflict.endsAt(),
+                conflict.ownerType());
+    }
+
+    /**
+     * @brief Says in the reader's language which booking holds the room, without the
+     *        technical owner code.
+     */
+    static String roomBusy(String roomCode, OffsetDateTime startsAt, OffsetDateTime endsAt,
+                           String ownerType)
+    {
+        String owner = switch (ownerType == null ? "" : ownerType)
+        {
+            case "EXAM_SESSION" -> Messages.get("scheduleWizard.owner.exam");
+            case "SESSION" -> Messages.get("scheduleWizard.owner.teaching");
+            default -> Messages.get("scheduleWizard.owner.other");
+        };
+        return Messages.get("scheduleWizard.roomBusy", roomCode, Web.moment(startsAt),
+                Web.moment(endsAt), owner);
     }
 
     private ScheduleDraft draft(HttpServletRequest request)
