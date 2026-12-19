@@ -15,6 +15,9 @@ public interface TeacherRepository {
 
     void deactivate(long id);
 
+    /** Makes an inactive teacher active again; an active teacher stays active. */
+    void reactivate(long id);
+
     List<TeacherProfile> findAll();
 
     List<TeacherProfile> findAllIncludingInactive();

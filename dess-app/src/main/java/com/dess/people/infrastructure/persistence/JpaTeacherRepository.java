@@ -79,6 +79,13 @@ public class JpaTeacherRepository implements TeacherRepository {
     }
 
     @Override
+    public void reactivate(long id) {
+        TeacherEntity teacher = findTeacher(id);
+        teacher.getPerson().setActive(true);
+        entityManager.flush();
+    }
+
+    @Override
     public List<TeacherProfile> findAll() {
         TypedQuery<TeacherEntity> query = entityManager.createQuery(
                 "select t from TeacherEntity t where t.person.active = true", TeacherEntity.class);
