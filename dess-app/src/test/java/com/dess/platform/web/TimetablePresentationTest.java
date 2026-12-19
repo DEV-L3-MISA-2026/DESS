@@ -73,4 +73,69 @@ class TimetablePresentationTest
                 Map.of(roomId, Room.create("A101", "Room A101", 30)));
         assertEquals("CANCELLED", cancelledResult.get(0).getStatusLabel());
     }
+
+    @Test
+    void showsOnlySessionsOfTheSelectedTeacher()
+    {
+        UUID groupId = UUID.randomUUID();
+        UUID courseId = UUID.randomUUID();
+        UUID otherCourseId = UUID.randomUUID();
+        UUID offeringId = UUID.randomUUID();
+        UUID otherOfferingId = UUID.randomUUID();
+        UUID roomId = UUID.randomUUID();
+        CourseOffering offering = new CourseOffering(offeringId, courseId, 1,
+                List.of(groupId), START.toInstant());
+        CourseOffering otherOffering = new CourseOffering(otherOfferingId, otherCourseId, 1,
+                List.of(groupId), START.toInstant());
+        TeachingSession mine = TeachingSession.create(offeringId, roomId,
+                START, START.plusHours(2), "admin");
+        TeachingSession other = TeachingSession.create(otherOfferingId, roomId,
+                START.plusHours(4), START.plusHours(6), "admin");
+
+        List<TimetableBlock> result = TimetablePresentation.sessionsForTeacher(
+                List.of(mine, other), 42L,
+                Map.of(offeringId, Set.of(42L), otherOfferingId, Set.of(7L)),
+                Map.of(offeringId, offering, otherOfferingId, otherOffering),
+                Map.of(courseId, Course.create("CS101", "Algorithms"),
+                        otherCourseId, Course.create("CS202", "Databases")),
+                Map.of(roomId, Room.create("A101", "Room A101", 30)));
+
+        assertEquals(1, result.size());
+        assertEquals("09:00 - 11:00", result.get(0).getTimeLabel());
+        assertEquals("Algorithms", result.get(0).getCourseLabel());
+        assertEquals("A101", result.get(0).getRoomLabel());
+    }
+
+    @Test
+    void showsOnlySessionsOfTheSelectedRoom()
+    {
+        UUID groupId = UUID.randomUUID();
+        UUID courseId = UUID.randomUUID();
+        UUID otherCourseId = UUID.randomUUID();
+        UUID offeringId = UUID.randomUUID();
+        UUID otherOfferingId = UUID.randomUUID();
+        UUID roomId = UUID.randomUUID();
+        UUID otherRoomId = UUID.randomUUID();
+        CourseOffering offering = new CourseOffering(offeringId, courseId, 1,
+                List.of(groupId), START.toInstant());
+        CourseOffering otherOffering = new CourseOffering(otherOfferingId, otherCourseId, 1,
+                List.of(groupId), START.toInstant());
+        TeachingSession inRoom = TeachingSession.create(offeringId, roomId,
+                START, START.plusHours(2), "admin");
+        TeachingSession inOtherRoom = TeachingSession.create(otherOfferingId, otherRoomId,
+                START.plusHours(4), START.plusHours(6), "admin");
+
+        List<TimetableBlock> result = TimetablePresentation.sessionsForRoom(
+                List.of(inRoom, inOtherRoom), roomId,
+                Map.of(offeringId, offering, otherOfferingId, otherOffering),
+                Map.of(courseId, Course.create("CS101", "Algorithms"),
+                        otherCourseId, Course.create("CS202", "Databases")),
+                Map.of(roomId, Room.create("A101", "Room A101", 30),
+                        otherRoomId, Room.create("B202", "Room B202", 40)));
+
+        assertEquals(1, result.size());
+        assertEquals("09:00 - 11:00", result.get(0).getTimeLabel());
+        assertEquals("Algorithms", result.get(0).getCourseLabel());
+        assertEquals("A101", result.get(0).getRoomLabel());
+    }
 }

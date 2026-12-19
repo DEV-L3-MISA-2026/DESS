@@ -1875,3 +1875,75 @@
 .account-manage-form .btn {
     justify-self: start;
 }
+/* Teacher timetable list (issue 213) */
+.teacher-list {
+    list-style: none;
+    margin: var(--dess-space-3) 0 0;
+    padding: 0;
+    border: 1px solid var(--dess-border);
+    border-radius: var(--dess-radius-md);
+    background: var(--dess-surface);
+    overflow: hidden;
+}
+
+.teacher-row {
+    display: flex;
+    align-items: center;
+    gap: var(--dess-space-3);
+    min-height: var(--dess-touch-target);
+    padding: 10px 14px;
+    color: var(--dess-text);
+    text-decoration: none;
+}
+
+.teacher-list li + li .teacher-row {
+    border-top: 1px solid var(--dess-border);
+}
+
+.teacher-row:hover,
+.teacher-row:focus-visible {
+    background: var(--dess-accent-soft);
+}
+
+.teacher-avatar {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+    background: var(--dess-accent);
+    color: var(--dess-text-on-accent);
+    font-weight: var(--dess-font-weight-bold);
+    font-size: var(--dess-font-size-component-title);
+}
+
+.teacher-row-main {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.teacher-row-name {
+    font-weight: var(--dess-font-weight-bold);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.teacher-row-rank {
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.teacher-row-chevron {
+    flex: 0 0 auto;
+    color: var(--dess-text-muted);
+    font-size: 1.25rem;
+    line-height: 1;
+}

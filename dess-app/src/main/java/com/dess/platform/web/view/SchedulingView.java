@@ -28,6 +28,9 @@ public final class SchedulingView implements PageView {
     private final String selectedRoomLabel;
     private final List<OfferingRow> offerings;
     private final AvailabilityNavigation availabilityNavigation;
+    private final List<TeacherRow> teachers;
+    private final String selectedTeacher;
+    private final String selectedTimetableRoom;
 
     /**
      * @param rooms      rooms
@@ -42,7 +45,9 @@ public final class SchedulingView implements PageView {
             String treeHtml, String selectionTitle, List<TreeNode> selection,
             List<RoomCalendarDay> roomCalendar, String availabilityRange, boolean noRoomAvailable,
             String selectedRoomId, String selectedRoomLabel, List<OfferingRow> offerings,
-            AvailabilityNavigation availabilityNavigation) {
+            AvailabilityNavigation availabilityNavigation,
+            List<TeacherRow> teachers, String selectedTeacher,
+            String selectedTimetableRoom) {
         this.chrome = PageChrome.builder(Messages.get("scheduling.title"),
                         Messages.get("scheduling.context"), "scheduling",
                         "/WEB-INF/views/scheduling/index.jsp")
@@ -74,6 +79,9 @@ public final class SchedulingView implements PageView {
         this.selectedRoomLabel = selectedRoomLabel;
         this.offerings = List.copyOf(offerings);
         this.availabilityNavigation = availabilityNavigation;
+        this.teachers = List.copyOf(teachers);
+        this.selectedTeacher = selectedTeacher;
+        this.selectedTimetableRoom = selectedTimetableRoom;
     }
 
     @Override
@@ -198,5 +206,17 @@ public final class SchedulingView implements PageView {
 
     public AvailabilityNavigation getAvailabilityNavigation() {
         return availabilityNavigation;
+    }
+
+    public List<TeacherRow> getTeachers() {
+        return teachers;
+    }
+
+    public String getSelectedTeacher() {
+        return selectedTeacher;
+    }
+
+    public String getSelectedTimetableRoom() {
+        return selectedTimetableRoom;
     }
 }

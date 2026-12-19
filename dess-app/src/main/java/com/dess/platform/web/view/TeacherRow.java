@@ -33,4 +33,16 @@ public final class TeacherRow
     {
         return (firstName + " " + lastName).trim();
     }
+
+    public String getInitials()
+    {
+        StringBuilder initials = new StringBuilder();
+        if (!firstName.isBlank()) {
+            initials.append(Character.toUpperCase(firstName.strip().charAt(0)));
+        }
+        if (!lastName.isBlank()) {
+            initials.append(Character.toUpperCase(lastName.strip().charAt(0)));
+        }
+        return initials.isEmpty() ? "?" : initials.toString();
+    }
 }

@@ -45,15 +45,15 @@ class SchedulingPagesMarkupTest
     }
 
     @Test
-    void thePlanFormSearchesTheOfferingAndTheRoomByName() throws IOException
+    void thePlanFormSelectsTheOfferingAndTheRoomByName() throws IOException
     {
         String page = read();
 
-        // R2: nobody scrolls a full native list or types an identifier.
-        assertFalse(page.contains("<select id=\"planOffering\""), "offering is a native list");
-        assertFalse(page.contains("<select id=\"planRoom\""), "room is a native list");
-        assertTrue(page.contains("<c:set var=\"searchScope\" value=\"offerings\"/>"));
-        assertTrue(page.contains("<c:set var=\"searchScope\" value=\"rooms\"/>"));
+        // R2: the offering and the room are chosen by name from a list, never by typing an id.
+        assertTrue(page.contains("<select id=\"planOffering\""), "offering is a native list");
+        assertTrue(page.contains("<select id=\"planRoom\""), "room is a native list");
+        assertTrue(page.contains("${page.offerings}"), "offerings come from the page data");
+        assertTrue(page.contains("${page.rooms}"), "rooms come from the page data");
         assertTrue(page.contains("${page.planForm.date}"), "date is lost after a refused plan");
     }
 

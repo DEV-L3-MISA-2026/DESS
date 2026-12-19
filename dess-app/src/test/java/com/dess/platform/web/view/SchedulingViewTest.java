@@ -43,12 +43,25 @@ class SchedulingViewTest
         SchedulingView view = new SchedulingView(List.of(), List.of(), false,
                 Map.of(), Map.of(), "availability", List.of(), "", List.of(),
                 "", "", List.of(), List.of(), "", false, "", "", List.of(),
-                navigation);
+                navigation, List.of(), "", "");
 
         assertEquals("Monday 23 Nov",
                 view.getAvailabilityNavigation().getSelectedDayLabel());
         assertEquals("?section=availability&day=2026-11-24",
                 view.getAvailabilityNavigation().getNextDayUrl());
+    }
+
+    @Test
+    void exposesTheSelectedTimetableRoom()
+    {
+        AvailabilityNavigation navigation = new AvailabilityNavigation(
+                "", "", "", "", "");
+        SchedulingView view = new SchedulingView(List.of(), List.of(), false,
+                Map.of(), Map.of(), "roomTimetable", List.of(), "", List.of(),
+                "", "", List.of(), List.of(), "", false, "", "", List.of(),
+                navigation, List.of(), "", "A101 - Room A101");
+
+        assertEquals("A101 - Room A101", view.getSelectedTimetableRoom());
     }
 
     @Test
