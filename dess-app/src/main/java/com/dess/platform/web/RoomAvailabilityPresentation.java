@@ -76,7 +76,15 @@ final class RoomAvailabilityPresentation
                 {
                     continue;
                 }
-                for (BookingSlot slot : bookingService.findSlotsByBookingId(booking.id()))
+                List<BookingSlot> bookingSlots =
+                        bookingService.findSlotsByBookingId(booking.id());
+                UUID bookingRoomId = bookingSlots.stream()
+                        .filter(slot -> slot.status() == BookingStatus.ACTIVE
+                                && "ROOM".equals(slot.resourceType()))
+                        .map(BookingSlot::resourceId)
+                        .findFirst()
+                        .orElse(null);
+                for (BookingSlot slot : bookingSlots)
                 {
                     if (slot.status() != BookingStatus.ACTIVE)
                     {
@@ -92,7 +100,8 @@ final class RoomAvailabilityPresentation
                     else if ("PERSON".equals(slot.resourceType()))
                     {
                         personOccupancies.add(new PersonOccupancy(slot.resourceId(),
-                                booking.ownerId(), slot.startsAt(), slot.endsAt()));
+                                booking.ownerId(), slot.startsAt(), slot.endsAt(),
+                                booking.ownerType(), bookingRoomId));
                     }
                 }
             }

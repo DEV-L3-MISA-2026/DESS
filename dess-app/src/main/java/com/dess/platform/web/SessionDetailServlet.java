@@ -28,6 +28,7 @@ import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
+import com.dess.platform.web.view.InvigilatorChoice;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.SessionDetailView;
 import com.dess.platform.web.view.Views;
@@ -197,13 +198,13 @@ public class SessionDetailServlet extends HttpServlet
                                 : personName(id) + " - " + groupLabel(id),
                         session.candidatePersonIds().contains(id)))
                 .toList();
-        List<Option> invigilators = peopleService.listTeachers().stream()
-                .map(TeacherProfile::personId)
-                .sorted(Comparator.comparing(this::personName))
-                .map(id -> Option.of(String.valueOf(id),
-                        personName(id) + " - " + Messages.get("role.professor"),
-                        session.invigilatorPersonIds().contains(id)))
-                .toList();
+        List<InvigilatorChoice> invigilators = InvigilatorAvailabilityPresentation.choices(
+                bookingService, roomService, examSessionService, assessmentService,
+                peopleService.listTeachers().stream()
+                        .map(TeacherProfile::personId).toList(),
+                this::personName,
+                Set.copyOf(session.invigilatorPersonIds()),
+                session.roomId(), session.startsAt(), session.endsAt(), session.id());
         List<Option> rooms = roomService.findAll().stream()
                 .filter(room -> room.active())
                 .map(room -> Option.of(room.id().toString(),

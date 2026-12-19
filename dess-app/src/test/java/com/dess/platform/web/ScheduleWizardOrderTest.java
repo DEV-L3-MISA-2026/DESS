@@ -28,10 +28,10 @@ class ScheduleWizardOrderTest
         assertEquals(2, ScheduleWizardServlet.highestAccessibleStep(draft));
         assertTrue(draft.setCandidates(List.of(), Set.of(), errors));
         assertEquals(3, ScheduleWizardServlet.highestAccessibleStep(draft));
-        assertTrue(draft.setInvigilators(List.of(), Set.of(), errors));
-        assertEquals(4, ScheduleWizardServlet.highestAccessibleStep(draft));
         assertTrue(draft.setSlot("r-1", "2026-12-10T09:00", "2026-12-10T11:00",
                 Set.of("r-1"), errors));
+        assertEquals(4, ScheduleWizardServlet.highestAccessibleStep(draft));
+        assertTrue(draft.setInvigilators(List.of(), Set.of(), errors));
         assertEquals(5, ScheduleWizardServlet.highestAccessibleStep(draft));
     }
 
@@ -40,13 +40,13 @@ class ScheduleWizardOrderTest
     {
         assertEquals(2, ScheduleWizardServlet.createErrorStep(
                 new IllegalArgumentException("candidate is not eligible")));
-        assertEquals(2, ScheduleWizardServlet.createErrorStep(
-                new IllegalArgumentException("room capacity is insufficient")));
         assertEquals(3, ScheduleWizardServlet.createErrorStep(
+                new IllegalArgumentException("room capacity is insufficient")));
+        assertEquals(4, ScheduleWizardServlet.createErrorStep(
                 new IllegalArgumentException("invigilator not found: 21")));
-        assertEquals(4, ScheduleWizardServlet.createErrorStep(
+        assertEquals(3, ScheduleWizardServlet.createErrorStep(
                 new IllegalArgumentException("room is inactive: AMPHI-A")));
-        assertEquals(4, ScheduleWizardServlet.createErrorStep(
+        assertEquals(3, ScheduleWizardServlet.createErrorStep(
                 new IllegalArgumentException("startsAt must be before endsAt")));
     }
 }

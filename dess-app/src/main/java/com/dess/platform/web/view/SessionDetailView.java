@@ -22,7 +22,7 @@ public final class SessionDetailView implements PageView
     private final boolean cancelled;
     private final String cancelledLabel;
     private final List<Option> candidateOptions;
-    private final List<Option> invigilatorOptions;
+    private final List<InvigilatorChoice> invigilatorOptions;
     private final List<Option> roomOptions;
     private final Map<String, String> errors;
     private final RoomAvailabilityPanel roomAvailability;
@@ -31,7 +31,7 @@ public final class SessionDetailView implements PageView
                              String courseLabel, String roomLabel, String startsAtLabel,
                              String endsAtLabel, String startsAtInput, String endsAtInput,
                              String roomId, boolean cancelled, String cancelledLabel,
-                             List<Option> candidateOptions, List<Option> invigilatorOptions,
+                             List<Option> candidateOptions, List<InvigilatorChoice> invigilatorOptions,
                              List<Option> roomOptions, boolean canWrite,
                              Map<String, String> errors)
     {
@@ -45,7 +45,7 @@ public final class SessionDetailView implements PageView
                              String courseLabel, String roomLabel, String startsAtLabel,
                              String endsAtLabel, String startsAtInput, String endsAtInput,
                              String roomId, boolean cancelled, String cancelledLabel,
-                             List<Option> candidateOptions, List<Option> invigilatorOptions,
+                             List<Option> candidateOptions, List<InvigilatorChoice> invigilatorOptions,
                              List<Option> roomOptions, boolean canWrite,
                              Map<String, String> errors,
                              RoomAvailabilityPanel roomAvailability)
@@ -93,7 +93,7 @@ public final class SessionDetailView implements PageView
     public boolean isCancelled() { return cancelled; }
     public String getCancelledLabel() { return cancelledLabel; }
     public List<Option> getCandidateOptions() { return candidateOptions; }
-    public List<Option> getInvigilatorOptions() { return invigilatorOptions; }
+    public List<InvigilatorChoice> getInvigilatorOptions() { return invigilatorOptions; }
     public List<Option> getRoomOptions() { return roomOptions; }
     public Map<String, String> getErrors() { return errors; }
     public RoomAvailabilityPanel getRoomAvailability() { return roomAvailability; }

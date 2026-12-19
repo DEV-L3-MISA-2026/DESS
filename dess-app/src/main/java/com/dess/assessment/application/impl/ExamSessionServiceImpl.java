@@ -486,21 +486,33 @@ public class ExamSessionServiceImpl implements ExamSessionService
         for (int index = 0; index < resources.size(); index++)
         {
             ResourceRef resource = resources.get(index);
-            Booking conflict = findConflict(resource, session.startsAt(), session.endsAt());
-            if (conflict == null)
+            for (Booking conflict : findConflicts(resource, session.startsAt(),
+                    session.endsAt()))
             {
-                continue;
+                if (conflict.ownerId().equals(session.id())
+                        && BookingService.EXAM_SESSION_OWNER.equals(conflict.ownerType()))
+                {
+                    continue;
+                }
+                if (index == 0
+                        && BookingService.EXAM_SESSION_OWNER.equals(conflict.ownerType()))
+                {
+                    continue;
+                }
+                if (index > 0
+                        && BookingService.EXAM_SESSION_OWNER.equals(conflict.ownerType())
+                        && session.roomId().equals(bookingRoomId(conflict)))
+                {
+                    // One invigilator covers the whole shared room.
+                    continue;
+                }
+                String label = index == 0
+                        ? roomLabel
+                        : personLabel(invigilatorPersonIds.get(index - 1));
+                throw new ExamSessionConflictException(BookingConflictMessage.describe(
+                        label, conflict.startsAt(), conflict.endsAt(), conflict.ownerType()),
+                        label, conflict.startsAt(), conflict.endsAt(), conflict.ownerType());
             }
-            if (index == 0 && BookingService.EXAM_SESSION_OWNER.equals(conflict.ownerType()))
-            {
-                continue;
-            }
-            String label = index == 0
-                    ? roomLabel
-                    : personLabel(invigilatorPersonIds.get(index - 1));
-            throw new ExamSessionConflictException(BookingConflictMessage.describe(
-                    label, conflict.startsAt(), conflict.endsAt(), conflict.ownerType()),
-                    label, conflict.startsAt(), conflict.endsAt(), conflict.ownerType());
         }
 
         BookingRequest request = new BookingRequest(BookingService.EXAM_SESSION_OWNER,
@@ -606,8 +618,8 @@ public class ExamSessionServiceImpl implements ExamSessionService
         };
     }
 
-    private Booking findConflict(ResourceRef resource, OffsetDateTime startsAt,
-                                 OffsetDateTime endsAt)
+    private List<Booking> findConflicts(ResourceRef resource, OffsetDateTime startsAt,
+                                        OffsetDateTime endsAt)
     {
         return bookingService.findAll().stream()
                 .filter(booking -> booking.status() == BookingStatus.ACTIVE)
@@ -617,6 +629,15 @@ public class ExamSessionServiceImpl implements ExamSessionService
                                 && slot.resourceId().equals(resource.id())
                                 && slot.startsAt().isBefore(endsAt)
                                 && slot.endsAt().isAfter(startsAt)))
+                .toList();
+    }
+
+    private UUID bookingRoomId(Booking booking)
+    {
+        return bookingService.findSlotsByBookingId(booking.id()).stream()
+                .filter(slot -> slot.status() == BookingStatus.ACTIVE
+                        && ResourceType.ROOM.name().equals(slot.resourceType()))
+                .map(BookingSlot::resourceId)
                 .findFirst()
                 .orElse(null);
     }

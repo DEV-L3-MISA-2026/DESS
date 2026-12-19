@@ -84,7 +84,7 @@ public final class ScheduleDraft
         return assessmentId != null && !assessmentId.isBlank();
     }
 
-    /** True only when room and times passed step 4 validation. */
+    /** True only when room and times passed step 3 validation. */
     public boolean hasSlot()
     {
         return slotChosen && hasSlotCriteria();
@@ -99,7 +99,7 @@ public final class ScheduleDraft
     }
 
     /**
-     * Remembers step 4 criteria exactly as typed, without validating them,
+     * Remembers step 3 criteria exactly as typed, without validating them,
      * so going back, reloading or re-ranking rooms never loses the hours.
      * A blank room keeps the previously remembered room: a room that just
      * became blocked is rendered disabled and is not submitted by browsers,
@@ -117,10 +117,13 @@ public final class ScheduleDraft
         if (!same)
         {
             slotChosen = false;
+            // Kept invigilators must be ranked and checked again for the
+            // new room and time at step 4, never dropped silently.
+            invigilatorsChosen = false;
         }
     }
 
-    /** Criteria stay remembered, but step 4 must validate them again. */
+    /** Criteria stay remembered, but step 3 must validate them again. */
     public void markSlotUnconfirmed()
     {
         slotChosen = false;
@@ -132,7 +135,7 @@ public final class ScheduleDraft
         return candidatesChosen;
     }
 
-    /** True once step 3 was submitted, even with zero invigilators. */
+    /** True once step 4 was submitted, even with zero invigilators. */
     public boolean hasInvigilatorsChoice()
     {
         return invigilatorsChosen;
@@ -212,10 +215,17 @@ public final class ScheduleDraft
             return false;
         }
 
+        boolean sameSlot = java.util.Objects.equals(room, roomId)
+                && java.util.Objects.equals(start, startsAt)
+                && java.util.Objects.equals(end, endsAt);
         roomId = room;
         startsAt = start;
         endsAt = end;
         slotChosen = true;
+        if (!sameSlot)
+        {
+            invigilatorsChosen = false;
+        }
         return true;
     }
 
@@ -287,6 +297,7 @@ public final class ScheduleDraft
         if (!candidateIds.equals(new LinkedHashSet<>(parsed)))
         {
             slotChosen = false;
+            invigilatorsChosen = false;
         }
         candidateIds.clear();
         candidateIds.addAll(parsed);
@@ -322,10 +333,6 @@ public final class ScheduleDraft
             }
         }
 
-        if (!invigilatorIds.equals(new LinkedHashSet<>(parsed)))
-        {
-            slotChosen = false;
-        }
         invigilatorIds.clear();
         invigilatorIds.addAll(parsed);
         invigilatorsChosen = true;

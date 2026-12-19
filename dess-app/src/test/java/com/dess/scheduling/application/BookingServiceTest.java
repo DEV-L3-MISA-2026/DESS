@@ -502,6 +502,86 @@ void roomAvailabilityOnAnEmptyDayIsFullyFree()
         assertEquals("required capacity cannot be negative", exception.getMessage());
     }
 
+
+    @Test
+    void invigilatorMayCoverOverlappingExamsInSameRoomOnly()
+    {
+        OffsetDateTime start = date("2026-12-21T09:00:00+03:00");
+        OffsetDateTime end = date("2026-12-21T11:00:00+03:00");
+        UUID roomA = UUID.randomUUID();
+        UUID roomB = UUID.randomUUID();
+        rooms.save(new Room(roomA, "A", "Salle A", 30));
+        rooms.save(new Room(roomB, "B", "Salle B", 30));
+        UUID person = ResourceRef.personId(42L).id();
+
+        service.createExamSession(new BookingRequest(BookingService.EXAM_SESSION_OWNER,
+                UUID.randomUUID(), start, end,
+                List.of(ResourceRef.room(roomA), ResourceRef.personId(42L))), 10);
+        Booking second = service.createExamSession(new BookingRequest(
+                BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                start.plusMinutes(30), end.plusMinutes(30),
+                List.of(ResourceRef.room(roomA), ResourceRef.personId(42L))), 10);
+
+        assertEquals(BookingStatus.ACTIVE, second.status());
+        assertTrue(service.isExamInvigilatorAvailable(person, roomA, start, end, null));
+        assertFalse(service.isExamInvigilatorAvailable(person, roomB, start, end, null));
+        assertThrows(IllegalArgumentException.class, () -> service.createExamSession(
+                new BookingRequest(BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                        start, end,
+                        List.of(ResourceRef.room(roomB), ResourceRef.personId(42L))), 10));
+    }
+
+    @Test
+    void teachingBookingBlocksExamInvigilatorAndExamBlocksTeaching()
+    {
+        OffsetDateTime start = date("2026-12-21T09:00:00+03:00");
+        OffsetDateTime end = date("2026-12-21T11:00:00+03:00");
+        UUID roomA = UUID.randomUUID();
+        rooms.save(new Room(roomA, "A", "Salle A", 30));
+        service.create(new BookingRequest(BookingService.TEACHING_SESSION_OWNER,
+                UUID.randomUUID(), start, end,
+                List.of(ResourceRef.room(roomA), ResourceRef.personId(42L))));
+
+        assertFalse(service.isExamInvigilatorAvailable(ResourceRef.personId(42L).id(),
+                roomA, start, end, null));
+        assertThrows(IllegalArgumentException.class, () -> service.createExamSession(
+                new BookingRequest(BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                        start, end,
+                        List.of(ResourceRef.room(roomA), ResourceRef.personId(42L))), 10));
+
+        service.createExamSession(new BookingRequest(BookingService.EXAM_SESSION_OWNER,
+                UUID.randomUUID(), start.plusDays(1), end.plusDays(1),
+                List.of(ResourceRef.room(roomA), ResourceRef.personId(43L))), 10);
+        assertThrows(IllegalArgumentException.class, () -> service.create(
+                new BookingRequest(BookingService.TEACHING_SESSION_OWNER,
+                        UUID.randomUUID(), start.plusDays(1), end.plusDays(1),
+                        List.of(ResourceRef.personId(43L)))));
+    }
+
+    @Test
+    void cancellingOneSharedExamKeepsInvigilatorBookedByTheOther()
+    {
+        OffsetDateTime start = date("2026-12-21T09:00:00+03:00");
+        OffsetDateTime end = date("2026-12-21T11:00:00+03:00");
+        UUID roomA = UUID.randomUUID();
+        UUID roomB = UUID.randomUUID();
+        rooms.save(new Room(roomA, "A", "Salle A", 30));
+        rooms.save(new Room(roomB, "B", "Salle B", 30));
+        Booking first = service.createExamSession(new BookingRequest(
+                BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(), start, end,
+                List.of(ResourceRef.room(roomA), ResourceRef.personId(42L))), 10);
+        service.createExamSession(new BookingRequest(BookingService.EXAM_SESSION_OWNER,
+                UUID.randomUUID(), start, end,
+                List.of(ResourceRef.room(roomA), ResourceRef.personId(42L))), 10);
+
+        service.cancel(first.id());
+
+        assertFalse(service.isExamInvigilatorAvailable(ResourceRef.personId(42L).id(),
+                roomB, start, end, null));
+        assertTrue(service.isExamInvigilatorAvailable(ResourceRef.personId(42L).id(),
+                roomA, start, end, null));
+    }
+
     private static OffsetDateTime date(String value)
     {
         return OffsetDateTime.parse(value);

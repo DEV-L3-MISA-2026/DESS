@@ -233,6 +233,55 @@ public class BookingServiceImpl implements BookingService
         return maximum;
     }
 
+    @Override
+    public boolean isExamInvigilatorAvailable(UUID personResourceId, UUID roomId,
+                                              OffsetDateTime startsAt,
+                                              OffsetDateTime endsAt,
+                                              UUID excludingExamSessionId)
+    {
+        return !hasPersonConflict(OwnerType.EXAM_SESSION.name(), excludingExamSessionId,
+                personResourceId, roomId, startsAt, endsAt);
+    }
+
+    private boolean hasPersonConflict(String ownerType, UUID ownerId, UUID personResourceId,
+                                      UUID roomId, OffsetDateTime startsAt,
+                                      OffsetDateTime endsAt)
+    {
+        for (BookingSlot slot : slots.findByResource(ResourceType.PERSON.name(),
+                personResourceId, startsAt, endsAt))
+        {
+            if (slot.status() != BookingStatus.ACTIVE)
+            {
+                continue;
+            }
+            Booking existing = bookings.findById(slot.bookingId()).orElse(null);
+            if (existing != null && OwnerType.EXAM_SESSION.name().equals(ownerType)
+                    && OwnerType.EXAM_SESSION.name().equals(existing.ownerType())
+                    && ownerId != null && ownerId.equals(existing.ownerId()))
+            {
+                continue;
+            }
+            boolean sameExamRoom = OwnerType.EXAM_SESSION.name().equals(ownerType)
+                    && OwnerType.EXAM_SESSION.name().equals(slot.ownerType())
+                    && roomId != null && roomId.equals(bookingRoomId(slot.bookingId()));
+            if (!sameExamRoom)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private UUID bookingRoomId(UUID bookingId)
+    {
+        return slots.findByBookingId(bookingId).stream()
+                .filter(slot -> slot.status() == BookingStatus.ACTIVE
+                        && ResourceType.ROOM.name().equals(slot.resourceType()))
+                .map(BookingSlot::resourceId)
+                .findFirst()
+                .orElse(null);
+    }
+
     private Booking createInternal(String ownerType, UUID ownerId, OffsetDateTime startsAt,
                                    OffsetDateTime endsAt, List<ResourceRequest> resources,
                                    boolean enforceCapacity, boolean sharedExamRoom,
@@ -243,6 +292,22 @@ public class BookingServiceImpl implements BookingService
         {
             throw new IllegalArgumentException("at least one resource is required");
         }
+        // The database exclusion no longer covers exam invigilators, so
+        // every person booking takes the same transaction lock before
+        // its overlap check. Sorted ids keep lock order stable.
+        resources.stream()
+                .filter(resource -> resource != null
+                        && ResourceType.PERSON.name().equals(resource.resourceType()))
+                .map(ResourceRequest::resourceId)
+                .distinct()
+                .sorted(Comparator.comparing(UUID::toString))
+                .forEach(slots::lockPerson);
+        UUID bookedRoomId = resources.stream()
+                .filter(resource -> resource != null
+                        && ResourceType.ROOM.name().equals(resource.resourceType()))
+                .map(ResourceRequest::resourceId)
+                .findFirst()
+                .orElse(null);
 
         for (ResourceRequest resource : resources)
         {
@@ -262,7 +327,12 @@ public class BookingServiceImpl implements BookingService
                 {
                     checkCapacity(resource);
                 }
-                if (slots.hasOverlap(resource.resourceType(), resource.resourceId(), startsAt, endsAt))
+                boolean conflict = ResourceType.PERSON.name().equals(resource.resourceType())
+                        ? hasPersonConflict(ownerType, ownerId, resource.resourceId(),
+                                bookedRoomId, startsAt, endsAt)
+                        : slots.hasOverlap(resource.resourceType(), resource.resourceId(),
+                                startsAt, endsAt);
+                if (conflict)
                 {
                     throw new IllegalArgumentException(describe(resource)
                             + " is already booked for this time range");

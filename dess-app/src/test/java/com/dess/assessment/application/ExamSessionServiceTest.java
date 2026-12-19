@@ -317,6 +317,73 @@ class ExamSessionServiceTest {
         }
 
         @Test
+        void sameInvigilatorMayCoverSharedRoomExamsButNotAnotherRoom() {
+                UUID roomA = UUID.randomUUID();
+                UUID roomB = UUID.randomUUID();
+                roomService.rooms.put(roomA, new Room(roomA, "A", "Salle A", 30));
+                roomService.rooms.put(roomB, new Room(roomB, "B", "Salle B", 30));
+                service.create(UUID.randomUUID(), roomA,
+                                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                                List.of(11L), CREATED_BY);
+                ExamSession second = service.create(UUID.randomUUID(), roomA,
+                                date("2026-11-23T09:30:00Z"), date("2026-11-23T11:30:00Z"),
+                                List.of(11L), CREATED_BY);
+
+                assertEquals(roomA, second.roomId());
+                assertThrows(ExamSessionConflictException.class,
+                                () -> service.create(UUID.randomUUID(), roomB,
+                                                date("2026-11-23T10:00:00Z"),
+                                                date("2026-11-23T12:00:00Z"),
+                                                List.of(11L), CREATED_BY));
+        }
+
+        @Test
+        void invigilatorChangeAndRescheduleRecheckSharedRoomRule() {
+                UUID roomA = UUID.randomUUID();
+                UUID roomB = UUID.randomUUID();
+                roomService.rooms.put(roomA, new Room(roomA, "A", "Salle A", 30));
+                roomService.rooms.put(roomB, new Room(roomB, "B", "Salle B", 30));
+                service.create(UUID.randomUUID(), roomA,
+                                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                                List.of(11L), CREATED_BY);
+                ExamSession second = service.create(UUID.randomUUID(), roomA,
+                                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                                List.of(12L), CREATED_BY);
+
+                ExamSession updated = service.withInvigilators(second.id(), List.of(11L));
+                assertEquals(List.of(11L), updated.invigilatorPersonIds());
+                assertThrows(ExamSessionConflictException.class,
+                                () -> service.reschedule(second.id(), roomB,
+                                                date("2026-11-23T09:00:00Z"),
+                                                date("2026-11-23T11:00:00Z")));
+                ExamSession kept = service.findById(second.id()).orElseThrow();
+                assertEquals(roomA, kept.roomId());
+                assertEquals(List.of(11L), kept.invigilatorPersonIds());
+        }
+
+        @Test
+        void cancellingOneSharedExamKeepsInvigilatorOnTheOther() {
+                UUID roomA = UUID.randomUUID();
+                UUID roomB = UUID.randomUUID();
+                roomService.rooms.put(roomA, new Room(roomA, "A", "Salle A", 30));
+                roomService.rooms.put(roomB, new Room(roomB, "B", "Salle B", 30));
+                ExamSession first = service.create(UUID.randomUUID(), roomA,
+                                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                                List.of(11L), CREATED_BY);
+                service.create(UUID.randomUUID(), roomA,
+                                date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"),
+                                List.of(11L), CREATED_BY);
+
+                service.cancel(first.id(), "admin");
+
+                assertThrows(ExamSessionConflictException.class,
+                                () -> service.create(UUID.randomUUID(), roomB,
+                                                date("2026-11-23T10:00:00Z"),
+                                                date("2026-11-23T12:00:00Z"),
+                                                List.of(11L), CREATED_BY));
+        }
+
+        @Test
         void linksCandidatesWithoutChangingTheBooking() {
                 ExamSession created = service.create(UUID.randomUUID(), UUID.randomUUID(),
                                 date("2026-11-23T09:00:00Z"), date("2026-11-23T11:00:00Z"), CREATED_BY);
@@ -845,14 +912,47 @@ class ExamSessionServiceTest {
                         List<BookingSlot> created = new ArrayList<>();
                         for (ResourceRef resource : request.resources()) {
                                 boolean room = "ROOM".equals(resource.typeName());
-                                boolean conflict = slots.values().stream().flatMap(List::stream)
-                                        .filter(slot -> slot.status() == BookingStatus.ACTIVE)
-                                        .filter(slot -> slot.resourceType().equals(resource.typeName()))
-                                        .filter(slot -> slot.resourceId().equals(resource.id()))
-                                        .filter(slot -> slot.startsAt().isBefore(request.endsAt())
-                                                && slot.endsAt().isAfter(request.startsAt()))
-                                        .anyMatch(slot -> !room
-                                                || !BookingService.EXAM_SESSION_OWNER.equals(slot.ownerType()));
+                                UUID requestedRoom = request.resources().stream()
+                                                .filter(ref -> "ROOM".equals(ref.typeName()))
+                                                .map(ResourceRef::id).findFirst().orElse(null);
+                                boolean conflict = slots.entrySet().stream()
+                                        .filter(entry -> bookings.get(entry.getKey()) != null
+                                                && bookings.get(entry.getKey()).status()
+                                                        == BookingStatus.ACTIVE)
+                                        .flatMap(entry -> entry.getValue().stream()
+                                                .map(slot -> Map.entry(entry.getKey(), slot)))
+                                        .filter(entry -> entry.getValue().status()
+                                                == BookingStatus.ACTIVE)
+                                        .filter(entry -> entry.getValue().resourceType()
+                                                .equals(resource.typeName()))
+                                        .filter(entry -> entry.getValue().resourceId()
+                                                .equals(resource.id()))
+                                        .filter(entry -> entry.getValue().startsAt()
+                                                .isBefore(request.endsAt())
+                                                && entry.getValue().endsAt()
+                                                        .isAfter(request.startsAt()))
+                                        .anyMatch(entry -> {
+                                                BookingSlot slot = entry.getValue();
+                                                if (room) {
+                                                        return !BookingService.EXAM_SESSION_OWNER
+                                                                .equals(slot.ownerType());
+                                                }
+                                                if (!"PERSON".equals(resource.typeName())) {
+                                                        return true;
+                                                }
+                                                UUID existingRoom = slots.getOrDefault(
+                                                                entry.getKey(), List.of()).stream()
+                                                        .filter(other -> other.status()
+                                                                == BookingStatus.ACTIVE
+                                                                && "ROOM".equals(
+                                                                        other.resourceType()))
+                                                        .map(BookingSlot::resourceId)
+                                                        .findFirst().orElse(null);
+                                                return !(BookingService.EXAM_SESSION_OWNER
+                                                                .equals(slot.ownerType())
+                                                        && requestedRoom != null
+                                                        && requestedRoom.equals(existingRoom));
+                                        });
                                 if (conflict) {
                                         throw new IllegalArgumentException("resource already booked");
                                 }

@@ -83,13 +83,21 @@
             </div>
             <p role="status" data-checkbox-count="invigilatorId"></p>
         </div>
-        <ul class="checkbox-list">
+        <ul class="invigilator-choice-list">
             <c:forEach var="teacher" items="${page.invigilatorOptions}">
-                <li><label class="checkbox">
-                    <input type="checkbox" name="invigilatorId" value="${teacher.value}"
-                           ${teacher.selected ? 'checked' : ''} ${canWrite ? '' : 'disabled'}>
-                    <span><c:out value="${teacher.label}"/></span>
-                </label></li>
+                <li>
+                    <label class="invigilator-choice state-${teacher.state} ${teacher.selected ? 'is-selected' : ''} ${teacher.selectable ? '' : 'is-blocked'}">
+                        <span class="invigilator-choice-head">
+                            <input type="checkbox" name="invigilatorId" value="${teacher.value}"
+                                   ${teacher.selected ? 'checked' : ''}
+                                   ${(canWrite and not teacher.checkboxDisabled) ? '' : 'disabled'}>
+                            <span class="invigilator-choice-name"><c:out value="${teacher.name}"/></span>
+                            <span class="invigilator-state-badge state-${teacher.state}"><c:out value="${teacher.stateLabel}"/></span>
+                        </span>
+                        <span class="invigilator-choice-detail"><c:out value="${teacher.detail}"/></span>
+                        <span class="invigilator-choice-load"><c:out value="${teacher.loadLabel}"/></span>
+                    </label>
+                </li>
             </c:forEach>
         </ul>
         <c:if test="${canWrite}">
@@ -198,7 +206,7 @@
         var all = document.querySelector('[data-check-all="' + name + '"]');
         var none = document.querySelector('[data-check-none="' + name + '"]');
         if (all) all.addEventListener('click', function () {
-            boxes.forEach(function (box) { if (!box.closest('li').hidden) box.checked = true; }); refresh();
+            boxes.forEach(function (box) { if (!box.disabled && !box.closest('li').hidden) box.checked = true; }); refresh();
         });
         if (none) none.addEventListener('click', function () {
             boxes.forEach(function (box) { box.checked = false; }); refresh();

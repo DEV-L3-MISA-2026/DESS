@@ -24,4 +24,9 @@ public interface BookingSlotRepository
     default void lockRoom(UUID roomId)
     {
     }
+
+    /** Serializes person overlap checks in the current transaction. */
+    default void lockPerson(UUID personResourceId)
+    {
+    }
 }

@@ -211,4 +211,26 @@ class ExamRoomAvailabilityPlannerTest
                 List.of(), START, Duration.ofHours(12), 10, null, Map.of(),
                 NOW, ZONE).isEmpty());
     }
+
+    @Test
+    void proposalsDoNotBlockInvigilatorAlreadyInSameRoom()
+    {
+        UUID personResource = ResourceRef.personId(7).id();
+        PersonOccupancy sameRoom = new PersonOccupancy(personResource,
+                UUID.randomUUID(), START, END, "EXAM_SESSION", medium.id());
+        PersonOccupancy otherRoom = new PersonOccupancy(personResource,
+                UUID.randomUUID(), START.plusDays(1), END.plusDays(1),
+                "EXAM_SESSION", large.id());
+        List<Proposal> proposals = ExamRoomAvailabilityPlanner.proposals(
+                List.of(medium), List.of(), List.of(sameRoom, otherRoom), START,
+                Duration.ofHours(2), 10, null, Map.of(personResource, 7L),
+                NOW, ZONE);
+        assertTrue(proposals.stream()
+                .filter(proposal -> proposal.startsAt().equals(START))
+                .allMatch(proposal -> proposal.blockedInvigilatorIds().isEmpty()));
+        assertTrue(proposals.stream()
+                .filter(proposal -> proposal.startsAt().equals(START.plusDays(1)))
+                .allMatch(proposal -> proposal.blockedInvigilatorIds()
+                        .equals(List.of(7L))));
+    }
 }

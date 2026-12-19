@@ -81,11 +81,25 @@ public final class ExamRoomAvailabilityPlanner
 
     /** One active occupation of a person, used for invigilator checks. */
     public record PersonOccupancy(UUID personResourceId, UUID ownerId,
-                                  OffsetDateTime startsAt, OffsetDateTime endsAt)
+                                  OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                  String ownerType, UUID roomId)
     {
+        public PersonOccupancy(UUID personResourceId, UUID ownerId,
+                               OffsetDateTime startsAt, OffsetDateTime endsAt)
+        {
+            this(personResourceId, ownerId, startsAt, endsAt,
+                    OwnerType.SESSION.name(), null);
+        }
+
         boolean overlaps(OffsetDateTime from, OffsetDateTime to)
         {
             return startsAt.isBefore(to) && endsAt.isAfter(from);
+        }
+
+        boolean compatibleWithExamRoom(UUID candidateRoomId)
+        {
+            return OwnerType.EXAM_SESSION.name().equals(ownerType)
+                    && candidateRoomId != null && candidateRoomId.equals(roomId);
         }
     }
 
@@ -314,7 +328,8 @@ public final class ExamRoomAvailabilityPlanner
                         continue;
                     }
                     List<Long> blocked = blockedInvigilators(personOccupancies,
-                            invigilatorResources, start, end, excludingOwnerId);
+                            invigilatorResources, start, end, excludingOwnerId,
+                            option.room().id());
                     feasible.add(new Proposal(option.room(), start, end,
                             option.state(), option.remainingPlaces(), blocked));
                 }
@@ -363,7 +378,8 @@ public final class ExamRoomAvailabilityPlanner
     private static List<Long> blockedInvigilators(
             List<PersonOccupancy> personOccupancies,
             Map<UUID, Long> invigilatorResources,
-            OffsetDateTime start, OffsetDateTime end, UUID excludingOwnerId)
+            OffsetDateTime start, OffsetDateTime end, UUID excludingOwnerId,
+            UUID roomId)
     {
         if (invigilatorResources == null || invigilatorResources.isEmpty())
         {
@@ -375,6 +391,7 @@ public final class ExamRoomAvailabilityPlanner
                 .filter(occupancy -> excludingOwnerId == null
                         || !excludingOwnerId.equals(occupancy.ownerId()))
                 .filter(occupancy -> occupancy.overlaps(start, end))
+                .filter(occupancy -> !occupancy.compatibleWithExamRoom(roomId))
                 .map(occupancy -> invigilatorResources.get(occupancy.personResourceId()))
                 .distinct()
                 .sorted()

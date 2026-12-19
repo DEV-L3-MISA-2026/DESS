@@ -199,6 +199,7 @@ class ScheduleDraftTest
 
         assertEquals(List.of(11L, 12L), draft.getCandidateIds());
         assertEquals(List.of(21L), draft.getInvigilatorIds());
+        assertFalse(draft.hasInvigilatorsChoice());
         assertFalse(draft.hasSlot());
         assertTrue(draft.hasSlotCriteria());
         assertEquals("r-1", draft.getRoomId());
@@ -265,5 +266,42 @@ class ScheduleDraftTest
         assertFalse(draft.hasSlot());
         assertTrue(draft.hasSlotCriteria());
         assertEquals("2026-12-10T09:00", draft.getStartsAt());
+    }
+
+    @Test
+    void changingSlotKeepsInvigilatorsButRequiresRecheck()
+    {
+        ScheduleDraft draft = new ScheduleDraft()
+                .withClock(Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"),
+                        ZoneOffset.UTC));
+        Map<String, String> errors = new HashMap<>();
+        assertTrue(draft.setSlot("r-1", "2026-12-10T09:00", "2026-12-10T11:00",
+                Set.of("r-1", "r-2"), errors));
+        assertTrue(draft.setInvigilators(List.of("21"), Set.of(21L), errors));
+        assertTrue(draft.hasSlot());
+        assertTrue(draft.hasInvigilatorsChoice());
+
+        draft.rememberSlotCriteria("r-2", "2026-12-10T09:00", "2026-12-10T11:00");
+
+        assertEquals(List.of(21L), draft.getInvigilatorIds());
+        assertFalse(draft.hasInvigilatorsChoice());
+        assertFalse(draft.hasSlot());
+        assertEquals("r-2", draft.getRoomId());
+    }
+
+    @Test
+    void changingInvigilatorsKeepsConfirmedSlot()
+    {
+        ScheduleDraft draft = new ScheduleDraft()
+                .withClock(Clock.fixed(Instant.parse("2026-12-01T00:00:00Z"),
+                        ZoneOffset.UTC));
+        Map<String, String> errors = new HashMap<>();
+        assertTrue(draft.setSlot("r-1", "2026-12-10T09:00", "2026-12-10T11:00",
+                Set.of("r-1"), errors));
+
+        assertTrue(draft.setInvigilators(List.of("21"), Set.of(21L), errors));
+
+        assertTrue(draft.hasSlot());
+        assertTrue(draft.hasInvigilatorsChoice());
     }
 }

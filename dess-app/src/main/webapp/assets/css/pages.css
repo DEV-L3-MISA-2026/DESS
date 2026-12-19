@@ -1884,10 +1884,20 @@ img, svg { max-width: 100%; }
     .slot-proposal .btn { width: 100%; justify-content: center; }
 }
 
-/* ---------- Exam booking summary, always visible in the wizard ---------- */
-.booking-summary { border: 1px solid var(--dess-border-strong); border-left: 5px solid var(--dess-accent); border-radius: var(--dess-radius-md); background: var(--dess-surface); padding: var(--dess-space-2) var(--dess-space-3); margin: var(--dess-space-3) 0; min-width: 0; overflow-wrap: anywhere; }
-.booking-summary summary { cursor: pointer; font-weight: var(--dess-font-weight-bold); color: var(--dess-primary); min-height: var(--dess-touch-target); display: flex; align-items: center; }
-.booking-summary .import-list { margin: var(--dess-space-2) 0; }
-@media (max-width: 720px) {
-    .booking-summary { padding: var(--dess-space-2); }
-}
+
+/* ---------- Ranked invigilator choices ---------- */
+.invigilator-choice-list { list-style: none; margin: var(--dess-space-3) 0; padding: 0; display: grid; gap: var(--dess-space-3); }
+.invigilator-choice { display: grid; gap: var(--dess-space-2); min-height: var(--dess-touch-target); padding: var(--dess-space-3); border: 1px solid var(--dess-border-strong); border-radius: var(--dess-radius-md); background: var(--dess-surface); cursor: pointer; overflow-wrap: anywhere; }
+.invigilator-choice:hover { border-color: var(--dess-primary); }
+.invigilator-choice:focus-within { box-shadow: var(--dess-focus-ring, 0 0 0 3px var(--dess-blue-soft)); outline: 2px solid var(--dess-primary); outline-offset: 2px; }
+.invigilator-choice.is-selected { border: 2px solid var(--dess-primary); background: var(--dess-blue-soft); }
+.invigilator-choice.is-blocked { background: var(--dess-background); color: var(--dess-text-muted); }
+.invigilator-choice-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dess-space-2); }
+.invigilator-choice-head input[type="checkbox"] { width: 22px; height: 22px; flex: 0 0 auto; accent-color: var(--dess-primary); }
+.invigilator-choice-name { font-weight: var(--dess-font-weight-semibold); }
+.invigilator-state-badge { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: 999px; font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); border: 1px solid currentColor; }
+.invigilator-state-badge.state-free { color: var(--dess-success); background: var(--dess-success-soft); }
+.invigilator-state-badge.state-same-room { color: var(--dess-warning-strong); background: var(--dess-warning-soft); }
+.invigilator-state-badge.state-blocked { color: var(--dess-danger-strong); background: var(--dess-danger-soft); }
+.invigilator-choice-detail { display: block; font-size: var(--dess-font-size-table); }
+.invigilator-choice-load { display: block; color: var(--dess-text-muted); font-size: var(--dess-font-size-label); }

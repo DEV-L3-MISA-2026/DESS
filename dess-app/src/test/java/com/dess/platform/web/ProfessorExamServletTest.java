@@ -64,6 +64,7 @@ class ProfessorExamServletTest
     private ExamSession nextSession;
     private ExamSession laterSession;
     private ExamSession otherProfSession;
+    private ExamSession sharedSameProfSession;
     private Assessment assessment;
 
     @AfterEach
@@ -99,6 +100,10 @@ class ProfessorExamServletTest
                         now.plusDays(1), now.plusDays(1).plusHours(2), "admin")
                 .withCandidates(List.of(STUDENT_ID))
                 .withInvigilators(List.of(OTHER_PROF_ID));
+        sharedSameProfSession = ExamSession.create(assessment.id(), room.id(),
+                        now.plusDays(1), now.plusDays(1).plusHours(2), "admin")
+                .withCandidates(List.of(STUDENT_TWO_ID))
+                .withInvigilators(List.of(PROF_ID));
 
         installServices(room, course);
     }
@@ -111,14 +116,19 @@ class ProfessorExamServletTest
         assertEquals(200, response.status);
         assertEquals("/WEB-INF/views/professor/index.jsp", response.forward);
         ProfessorExamsView view = (ProfessorExamsView) response.page;
-        assertEquals(3, view.getSessions().size());
-        assertEquals(nextSession.id().toString(), view.getSessions().get(0).getSessionId());
-        assertEquals(laterSession.id().toString(), view.getSessions().get(1).getSessionId());
-        assertEquals(pastSession.id().toString(), view.getSessions().get(2).getSessionId());
+        assertEquals(4, view.getSessions().size());
+        assertTrue(view.getSessions().stream().anyMatch(row ->
+                row.getSessionId().equals(nextSession.id().toString())));
+        assertTrue(view.getSessions().stream().anyMatch(row ->
+                row.getSessionId().equals(sharedSameProfSession.id().toString())));
+        assertEquals(laterSession.id().toString(), view.getSessions().get(2).getSessionId());
+        assertEquals(pastSession.id().toString(), view.getSessions().get(3).getSessionId());
         assertEquals("Algorithms exam", view.getSessions().get(0).getAssessment());
         assertEquals("CS101 - Algorithms", view.getSessions().get(0).getCourse());
         assertEquals("R101 - Room 101", view.getSessions().get(0).getRoom());
-        assertEquals(2, view.getSessions().get(0).getCandidateCount());
+        assertEquals(2, view.getSessions().stream()
+                .filter(row -> row.getSessionId().equals(nextSession.id().toString()))
+                .findFirst().orElseThrow().getCandidateCount());
         assertEquals("Confirmed", view.getSessions().get(0).getStatus().getLabel());
         assertEquals("Results not published yet",
                 view.getSessions().get(0).getPublication().getLabel());
@@ -149,6 +159,8 @@ class ProfessorExamServletTest
         assertEquals(3, view.getCandidateCount());
         assertTrue(view.isMultiSession());
         assertTrue(!view.getRows().isEmpty());
+        assertEquals(200, get(professor(), "/session",
+                Map.of("sessionId", sharedSameProfSession.id().toString())).status);
     }
 
     @Test
@@ -232,9 +244,9 @@ class ProfessorExamServletTest
                 (proxy, method, args) -> switch (method.getName())
                 {
                     case "findAll" -> List.of(pastSession, laterSession, otherProfSession,
-                            nextSession);
+                            nextSession, sharedSameProfSession);
                     case "findById" -> List.of(pastSession, nextSession, laterSession,
-                                    otherProfSession).stream()
+                                    otherProfSession, sharedSameProfSession).stream()
                             .filter(session -> session.id().equals(args[0]))
                             .findFirst();
                     // The next session shares its room with the other
@@ -242,7 +254,7 @@ class ProfessorExamServletTest
                     case "sharedRoomSessions" -> nextSession.id().equals(args[0])
                             ? List.of(nextSession, otherProfSession)
                             : List.of(pastSession, nextSession, laterSession,
-                                    otherProfSession).stream()
+                                    otherProfSession, sharedSameProfSession).stream()
                                     .filter(session -> session.id().equals(args[0]))
                                     .toList();
                     case "sharedSeatingList" -> nextSession.id().equals(args[0])

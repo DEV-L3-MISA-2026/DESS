@@ -390,6 +390,77 @@ void databaseRejectsOverlappingStudentGroupSlot() throws Exception
 }
 
 
+    @Test
+    void sameInvigilatorSharesOneExamRoomButNotAnotherRoomInPostgres() throws Exception
+    {
+        UUID roomA = createRoom("A101", 30);
+        UUID roomB = createRoom("B101", 30);
+        UUID person = UUID.randomUUID();
+        inTransaction(service -> service.createExamSession(new BookingRequest(
+                BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(), START, END,
+                List.of(ResourceRef.room(roomA), ResourceRef.person(person))), 10));
+        inTransaction(service -> service.createExamSession(new BookingRequest(
+                BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                START.plusMinutes(30), END.plusMinutes(30),
+                List.of(ResourceRef.room(roomA), ResourceRef.person(person))), 10));
+
+        assertThrows(IllegalArgumentException.class, () -> inTransaction(service ->
+                service.createExamSession(new BookingRequest(
+                        BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(),
+                        START.plusMinutes(30), END.plusMinutes(30),
+                        List.of(ResourceRef.room(roomB), ResourceRef.person(person))), 10)));
+        assertEquals(2, countRows("booking"));
+    }
+
+    @Test
+    void concurrentSameInvigilatorInDifferentExamRoomsOnlyOneWins() throws Exception
+    {
+        UUID roomA = createRoom("A101", 30);
+        UUID roomB = createRoom("B101", 30);
+        UUID person = UUID.randomUUID();
+        ExecutorService pool = Executors.newFixedThreadPool(2);
+        CountDownLatch ready = new CountDownLatch(2);
+        CountDownLatch go = new CountDownLatch(1);
+        AtomicInteger successes = new AtomicInteger();
+        try
+        {
+            List<Future<?>> futures = new ArrayList<>();
+            for (UUID room : List.of(roomA, roomB))
+            {
+                futures.add(pool.submit(() ->
+                {
+                    ready.countDown();
+                    go.await(10, TimeUnit.SECONDS);
+                    try
+                    {
+                        inTransaction(service -> service.createExamSession(new BookingRequest(
+                                BookingService.EXAM_SESSION_OWNER, UUID.randomUUID(), START, END,
+                                List.of(ResourceRef.room(room), ResourceRef.person(person))), 10));
+                        successes.incrementAndGet();
+                    }
+                    catch (Exception refused)
+                    {
+                        // The person lock serializes both attempts; the loser
+                        // sees the winner in another room and is refused.
+                    }
+                    return null;
+                }));
+            }
+            assertTrue(ready.await(30, TimeUnit.SECONDS));
+            go.countDown();
+            for (Future<?> future : futures)
+            {
+                future.get(60, TimeUnit.SECONDS);
+            }
+        }
+        finally
+        {
+            pool.shutdownNow();
+        }
+        assertEquals(1, successes.get());
+        assertEquals(1, countRows("booking"));
+    }
+
     private static boolean isExpectedGroupConflict(Throwable failure, UUID groupId)
     {
         String expectedMessage = "the student group " + groupId
@@ -426,12 +497,17 @@ void databaseRejectsOverlappingStudentGroupSlot() throws Exception
 
     private UUID createRoom(int capacity) throws Exception
     {
+        return createRoom("A101", capacity);
+    }
+
+    private UUID createRoom(String code, int capacity) throws Exception
+    {
         UUID roomId = UUID.randomUUID();
         EntityManager em = emf.createEntityManager();
         try
         {
             em.getTransaction().begin();
-            new JpaRoomRepository(em).save(new Room(roomId, "A101", "Salle A101", capacity));
+            new JpaRoomRepository(em).save(new Room(roomId, code, "Salle " + code, capacity));
             em.getTransaction().commit();
         }
         finally
@@ -495,6 +571,7 @@ void databaseRejectsOverlappingStudentGroupSlot() throws Exception
                 + "ADD COLUMN layout_blocked_seats VARCHAR(2000)");
         applySqlText("ALTER TABLE booking_slot ADD COLUMN owner_type VARCHAR(30) NOT NULL DEFAULT 'SESSION', "
                 + "ADD COLUMN required_capacity INTEGER NOT NULL DEFAULT 0");
+        applySql(findMigrationFile("V20261219_1600__exam_shared_invigilator.sql"));
     }
 
     private static void applySqlText(String sql) throws Exception

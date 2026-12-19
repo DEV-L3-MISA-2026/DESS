@@ -91,6 +91,15 @@ public class JpaBookingSlotRepository implements BookingSlotRepository
                 .getSingleResult();
     }
 
+    @Override
+    public void lockPerson(UUID personResourceId)
+    {
+        entityManager.createNativeQuery(
+                        "select pg_advisory_xact_lock(hashtext(?1))")
+                .setParameter(1, "dess-person:" + personResourceId)
+                .getSingleResult();
+    }
+
     private BookingSlot toDomain(BookingSlotEntity entity)
     {
         return new BookingSlot(entity.getId(), entity.getBooking().getId(), entity.getOwnerType(),
