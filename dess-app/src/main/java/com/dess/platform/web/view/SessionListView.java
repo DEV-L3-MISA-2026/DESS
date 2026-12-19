@@ -19,6 +19,15 @@ public final class SessionListView implements PageView
     private final Map<String, String> cancelErrors;
     private final String countLabel;
     private final EmptyState sessionsEmpty;
+    private final String status;
+    private final String period;
+    private final String roomId;
+    private final String assessmentId;
+    private final List<Option> roomOptions;
+    private final List<Option> assessmentOptions;
+    private final int pageNumber;
+    private final int pageCount;
+    private final int filteredTotal;
 
     /**
      * @param sessions visible session rows
@@ -32,6 +41,16 @@ public final class SessionListView implements PageView
                            boolean canWrite,
                            Map<String, String> cancelErrors,
                            int totalSessions)
+    {
+        this(sessions, query, canWrite, cancelErrors, totalSessions, "active", "all",
+                "", "", List.of(), List.of(), 1, 1, sessions.size());
+    }
+
+    public SessionListView(List<ManagedSessionRow> sessions, String query, boolean canWrite,
+                           Map<String, String> cancelErrors, int totalSessions,
+                           String status, String period, String roomId, String assessmentId,
+                           List<Option> roomOptions, List<Option> assessmentOptions,
+                           int pageNumber, int pageCount, int filteredTotal)
     {
         this.chrome = PageChrome.builder(Messages.get("examSessions.listTitle"),
                         Messages.get("examSessions.context"), "examinations",
@@ -48,7 +67,17 @@ public final class SessionListView implements PageView
                 Messages.count(totalSessions, "examSessions.sessionCount.one",
                         "examSessions.sessionCount.many"));
 
-        if (!query.isBlank())
+        this.status = status == null ? "active" : status;
+        this.period = period == null ? "all" : period;
+        this.roomId = roomId == null ? "" : roomId;
+        this.assessmentId = assessmentId == null ? "" : assessmentId;
+        this.roomOptions = List.copyOf(roomOptions);
+        this.assessmentOptions = List.copyOf(assessmentOptions);
+        this.pageNumber = Math.max(1, pageNumber);
+        this.pageCount = Math.max(1, pageCount);
+        this.filteredTotal = filteredTotal;
+        if (!query.isBlank() || !"active".equals(this.status) || !"all".equals(this.period)
+                || !this.roomId.isBlank() || !this.assessmentId.isBlank())
         {
             this.sessionsEmpty = EmptyState.withAction(
                     Messages.get("empty.examSessions.searchTitle"),
@@ -57,9 +86,11 @@ public final class SessionListView implements PageView
         }
         else
         {
-            this.sessionsEmpty = EmptyState.of(
+            this.sessionsEmpty = EmptyState.withAction(
                     Messages.get("empty.examSessions.title"),
-                    Messages.get("empty.examSessions.message"));
+                    Messages.get("empty.examSessions.message"),
+                    Messages.get("examSessions.planSession"),
+                    "/app/exam-sessions/schedule");
         }
     }
 
@@ -93,4 +124,16 @@ public final class SessionListView implements PageView
     {
         return sessionsEmpty;
     }
+
+    public String getStatus() { return status; }
+    public String getPeriod() { return period; }
+    public String getRoomId() { return roomId; }
+    public String getAssessmentId() { return assessmentId; }
+    public List<Option> getRoomOptions() { return roomOptions; }
+    public List<Option> getAssessmentOptions() { return assessmentOptions; }
+    public int getPageNumber() { return pageNumber; }
+    public int getPageCount() { return pageCount; }
+    public int getFilteredTotal() { return filteredTotal; }
+    public boolean isHasPreviousPage() { return pageNumber > 1; }
+    public boolean isHasNextPage() { return pageNumber < pageCount; }
 }

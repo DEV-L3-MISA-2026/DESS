@@ -1,7 +1,12 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
+import java.time.DayOfWeek;
+import java.time.LocalDate;
+import java.time.OffsetDateTime;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
@@ -15,7 +20,11 @@ import jakarta.servlet.http.HttpServletResponse;
 
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.ExamSessionService;
+import com.dess.academic.application.CourseService;
+import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.ExamSession;
 import com.dess.platform.web.view.ManagedSessionRow;
+import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.SessionListView;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
@@ -47,6 +56,9 @@ public class SessionListServlet extends HttpServlet
 
     @Inject
     private PeopleService peopleService;
+
+    @Inject
+    private CourseService courseService;
 
     @Inject
     private AuthorizationService authorizationService;
@@ -106,7 +118,7 @@ public class SessionListServlet extends HttpServlet
         {
             examSessionService.cancel(sessionId, Web.currentUser(request).getUsername());
             Web.flash(request, "success",
-                    Messages.get("examSessions.cancelledMessage", sessionId));
+                    Messages.get("examSessions.cancelledMessage"));
         }
         catch (IllegalArgumentException exception)
         {
@@ -124,51 +136,146 @@ public class SessionListServlet extends HttpServlet
         Map<UUID, String> roomLabels = allRooms.stream()
                 .collect(Collectors.toMap(room -> room.id(),
                         room -> room.code() + " - " + room.name()));
-
-        Map<UUID, String> assessmentLabels =
-                AssessmentPresentation.labels(assessmentService.list());
-
-        List<ManagedSessionRow> allSessions = examSessionService.findAll().stream()
-                .map(session -> new ManagedSessionRow(
-                        session.id().toString(),
-                        AssessmentPresentation.label(session.assessmentId(),
-                                assessmentLabels),
-                        Web.moment(session.startsAt()),
-                        Web.moment(session.endsAt()),
-                        roomLabels.getOrDefault(session.roomId(),
-                                Messages.get("examSessions.unknownRoom")),
-                        session.candidatePersonIds().size(),
-                        session.invigilatorPersonIds().stream()
-                                .map(this::personName)
-                                .collect(Collectors.joining(", ")),
-                        session.createdBy() + " · "
-                                + Web.moment(session.createdAt()),
-                        session.isCancelled()
-                                ? Messages.get("examSessions.cancelledBy",
-                                        session.cancelledBy(),
-                                        Web.moment(session.cancelledAt()))
-                                : "",
-                        session.isCancelled()))
-                .toList();
+        List<Assessment> assessments = assessmentService.list();
+        Map<UUID, Assessment> assessmentById = assessments.stream()
+                .collect(Collectors.toMap(Assessment::id, a -> a));
+        Map<UUID, String> assessmentLabels = AssessmentPresentation.labels(assessments);
+        Map<UUID, String> courseLabels = courseService == null ? Map.of()
+                : courseService.list().stream().collect(Collectors.toMap(
+                        course -> course.id(),
+                        course -> course.code() + " - " + course.title()));
 
         String query = Web.param(request, "q");
-        List<ManagedSessionRow> sessions = allSessions.stream()
-                .filter(session -> query.isBlank()
-                        || session.getId().toLowerCase().contains(query.toLowerCase()))
+        String requestedStatus = Web.param(request, "status");
+        final String status = List.of("active", "cancelled", "all").contains(requestedStatus)
+                ? requestedStatus : "active";
+        String requestedPeriod = Web.param(request, "period");
+        final String period = List.of("all", "upcoming", "past", "today", "week")
+                .contains(requestedPeriod) ? requestedPeriod : "all";
+        String roomId = Web.param(request, "roomId");
+        String assessmentId = Web.param(request, "assessmentId");
+        OffsetDateTime now = OffsetDateTime.now();
+        LocalDate today = Web.today();
+        String needle = query.toLowerCase(Locale.ROOT);
+
+        List<ExamSession> filtered = examSessionService.findAll().stream()
+                .filter(session -> switch (status)
+                {
+                    case "cancelled" -> session.isCancelled();
+                    case "all" -> true;
+                    default -> !session.isCancelled();
+                })
+                .filter(session -> roomId.isBlank()
+                        || session.roomId().toString().equals(roomId))
+                .filter(session -> assessmentId.isBlank()
+                        || session.assessmentId().toString().equals(assessmentId))
+                .filter(session -> switch (period)
+                {
+                    case "upcoming" -> !session.endsAt().isBefore(now);
+                    case "past" -> session.endsAt().isBefore(now);
+                    case "today" -> session.startsAt().atZoneSameInstant(Web.INSTITUTION_ZONE)
+                            .toLocalDate().equals(today);
+                    case "week" -> {
+                        LocalDate day = session.startsAt()
+                                .atZoneSameInstant(Web.INSTITUTION_ZONE).toLocalDate();
+                        LocalDate monday = today.with(DayOfWeek.MONDAY);
+                        yield !day.isBefore(monday) && !day.isAfter(monday.plusDays(6));
+                    }
+                    default -> true;
+                })
+                .filter(session -> needle.isBlank()
+                        || searchable(session, assessmentById, assessmentLabels,
+                                courseLabels, roomLabels).contains(needle))
+                .sorted((left, right) -> {
+                    int leftGroup = left.isCancelled() ? 2 : left.endsAt().isBefore(now) ? 1 : 0;
+                    int rightGroup = right.isCancelled() ? 2 : right.endsAt().isBefore(now) ? 1 : 0;
+                    if (leftGroup != rightGroup)
+                    {
+                        return Integer.compare(leftGroup, rightGroup);
+                    }
+                    return leftGroup == 0 ? left.startsAt().compareTo(right.startsAt())
+                            : right.startsAt().compareTo(left.startsAt());
+                })
+                .toList();
+
+        int pageSize = 20;
+        int pageCount = Math.max(1, (filtered.size() + pageSize - 1) / pageSize);
+        int pageNumber = 1;
+        try
+        {
+            pageNumber = Math.min(pageCount, Math.max(1,
+                    Integer.parseInt(Web.param(request, "page"))));
+        }
+        catch (NumberFormatException ignored)
+        {
+            pageNumber = 1;
+        }
+        int from = (pageNumber - 1) * pageSize;
+        int to = Math.min(filtered.size(), from + pageSize);
+        List<ManagedSessionRow> sessions = filtered.subList(from, to).stream()
+                .map(session -> row(session, assessmentById, assessmentLabels,
+                        courseLabels, roomLabels))
+                .toList();
+        List<Option> roomOptions = allRooms.stream()
+                .map(room -> Option.of(room.id().toString(),
+                        room.code() + " - " + room.name() + " (" + room.capacity() + ")",
+                        room.id().toString().equals(roomId)))
+                .toList();
+        List<Option> assessmentOptions = assessments.stream()
+                .map(a -> Option.of(a.id().toString(), a.title(),
+                        a.id().toString().equals(assessmentId)))
                 .toList();
 
         SessionListView view = new SessionListView(sessions, query,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
-                cancelErrors, allSessions.size());
-
+                cancelErrors, examSessionService.findAll().size(), status, period, roomId,
+                assessmentId, roomOptions, assessmentOptions, pageNumber, pageCount,
+                filtered.size());
         Views.render(request, response, view);
+    }
+
+    private ManagedSessionRow row(ExamSession session, Map<UUID, Assessment> assessmentById,
+                                  Map<UUID, String> assessmentLabels,
+                                  Map<UUID, String> courseLabels,
+                                  Map<UUID, String> roomLabels)
+    {
+        Assessment assessment = assessmentById.get(session.assessmentId());
+        return new ManagedSessionRow(session.id().toString(),
+                AssessmentPresentation.label(session.assessmentId(), assessmentLabels),
+                Web.moment(session.startsAt()), Web.moment(session.endsAt()),
+                roomLabels.getOrDefault(session.roomId(),
+                        Messages.get("examSessions.unknownRoom")),
+                session.candidatePersonIds().size(),
+                session.invigilatorPersonIds().stream().map(this::personName)
+                        .collect(Collectors.joining(", ")),
+                session.createdBy() + " · " + Web.moment(session.createdAt()),
+                session.isCancelled() ? Messages.get("examSessions.cancelledBy",
+                        session.cancelledBy(), Web.moment(session.cancelledAt())) : "",
+                session.isCancelled(), session.assessmentId().toString(),
+                assessment == null ? "" : courseLabels.getOrDefault(assessment.courseId(), ""));
+    }
+
+    private String searchable(ExamSession session, Map<UUID, Assessment> assessmentById,
+                              Map<UUID, String> assessmentLabels,
+                              Map<UUID, String> courseLabels,
+                              Map<UUID, String> roomLabels)
+    {
+        Assessment assessment = assessmentById.get(session.assessmentId());
+        String course = assessment == null ? ""
+                : courseLabels.getOrDefault(assessment.courseId(), "");
+        String invigilators = session.invigilatorPersonIds().stream()
+                .map(this::personName).collect(Collectors.joining(" "));
+        return (session.id() + " " + AssessmentPresentation.label(session.assessmentId(),
+                assessmentLabels) + " " + course + " "
+                + roomLabels.getOrDefault(session.roomId(), "") + " " + invigilators)
+                .toLowerCase(Locale.ROOT);
     }
 
     private String personName(long personId)
     {
         return peopleService.findById(personId)
-                .map(person -> person.firstName() + " " + person.lastName()
-                        + " (" + personId + ")")
-                .orElse("Person " + personId);
+                .map(person -> (person.firstName() + " " + person.lastName()).trim())
+                .filter(name -> !name.isBlank())
+                .orElse(Messages.get("seating.candidate", personId));
     }
 }

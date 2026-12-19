@@ -16,6 +16,8 @@ public final class ManagedSessionRow
     private final String createdBy;
     private final String cancelledLabel;
     private final boolean cancelled;
+    private final String assessmentId;
+    private final String course;
 
     /**
      * @param id session id
@@ -33,6 +35,15 @@ public final class ManagedSessionRow
                              String room, int candidateCount, String invigilators,
                              String createdBy, String cancelledLabel, boolean cancelled)
     {
+        this(id, assessment, startsAt, endsAt, room, candidateCount, invigilators,
+                createdBy, cancelledLabel, cancelled, "", "");
+    }
+
+    public ManagedSessionRow(String id, String assessment, String startsAt, String endsAt,
+                             String room, int candidateCount, String invigilators,
+                             String createdBy, String cancelledLabel, boolean cancelled,
+                             String assessmentId, String course)
+    {
         this.id = Objects.requireNonNull(id, "id is required");
         this.assessment = Objects.requireNonNull(assessment, "assessment is required");
         this.startsAt = Objects.requireNonNull(startsAt, "startsAt is required");
@@ -45,6 +56,8 @@ public final class ManagedSessionRow
         this.cancelledLabel =
                 Objects.requireNonNull(cancelledLabel, "cancelledLabel is required");
         this.cancelled = cancelled;
+        this.assessmentId = assessmentId == null ? "" : assessmentId;
+        this.course = course == null ? "" : course;
     }
 
     public String getId()
@@ -101,4 +114,7 @@ public final class ManagedSessionRow
     {
         return cancelledLabel;
     }
+
+    public String getAssessmentId() { return assessmentId; }
+    public String getCourse() { return course; }
 }

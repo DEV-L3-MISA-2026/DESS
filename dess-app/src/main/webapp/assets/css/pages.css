@@ -1820,3 +1820,10 @@
 .checkbox-toolbar .field { min-width: min(320px, 100%); }
 .calendar-pop { width: min(340px, calc(100vw - 32px)); }
 .dp-day { min-width: 0; width: 100%; }
+.session-id-small { font-size: .72rem; overflow-wrap: anywhere; }
+.session-actions { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); }
+.pagination { display: flex; flex-wrap: wrap; gap: var(--dess-space-3); align-items: center; margin-top: var(--dess-space-4); }
+.detail-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: var(--dess-space-3); }
+.detail-grid > div { border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); padding: var(--dess-space-3); background: var(--dess-surface); }
+.detail-grid dt { color: var(--dess-text-muted); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
+.detail-grid dd { margin: 4px 0 0; font-weight: var(--dess-font-weight-semibold); overflow-wrap: anywhere; }

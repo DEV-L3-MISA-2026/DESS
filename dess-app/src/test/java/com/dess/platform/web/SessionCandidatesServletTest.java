@@ -96,19 +96,14 @@ class SessionCandidatesServletTest
     }
 
     @Test
-    void eligibleStudentsAreShownWithTheirLinkState() throws Exception
+    void eligibleStudentsRedirectToEditableSessionDetail() throws Exception
     {
         params.put("sessionId", SESSION_ID.toString());
 
         servlet.doGet(request(), response());
 
-        assertTrue(forwarded.get().contains("session-candidates"));
-        SessionCandidatesView view = (SessionCandidatesView) attributes.get("page");
-        assertEquals(1, view.getGroup().getCandidates().size());
-        assertEquals("Miora Ranaivo (9200002)",
-                view.getGroup().getCandidates().get(0).getLabel());
-        assertEquals("selected",
-                view.getGroup().getCandidates().get(0).getSelectedAttribute());
+        assertTrue(forwarded.get().contains("/app/exam-sessions/detail?sessionId="));
+        assertTrue(forwarded.get().contains("#candidates"));
     }
 
     @Test
@@ -195,6 +190,11 @@ class SessionCandidatesServletTest
                     case "sendError" ->
                     {
                         errorStatus.set((int) args[0]);
+                        yield null;
+                    }
+                    case "sendRedirect" ->
+                    {
+                        forwarded.set((String) args[0]);
                         yield null;
                     }
                     default -> null;

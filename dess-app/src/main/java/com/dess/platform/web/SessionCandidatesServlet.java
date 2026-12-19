@@ -64,6 +64,13 @@ public class SessionCandidatesServlet extends HttpServlet
         }
 
         Web.exposeFlash(request);
+        String sessionId = Web.param(request, "sessionId");
+        if (!sessionId.isBlank())
+        {
+            Web.redirect(request, response,
+                    "/app/exam-sessions/detail?sessionId=" + sessionId + "#candidates");
+            return;
+        }
         showPage(request, response);
     }
 
@@ -81,7 +88,7 @@ public class SessionCandidatesServlet extends HttpServlet
 
         if (session == null)
         {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND, "Unknown session.");
+            response.sendError(HttpServletResponse.SC_NOT_FOUND, com.dess.shared.i18n.Messages.get("results.entry.unknownSession"));
             return;
         }
 
@@ -89,10 +96,10 @@ public class SessionCandidatesServlet extends HttpServlet
                 AssessmentPresentation.labels(assessmentService.list());
         String roomLabel = roomService.findById(session.roomId())
                 .map(room -> room.code() + " - " + room.name())
-                .orElse("Unknown room");
+                .orElse(com.dess.shared.i18n.Messages.get("examSessions.unknownRoom"));
         String sessionLabel = AssessmentPresentation.label(session.assessmentId(),
                 assessmentLabels) + " - " + roomLabel + " - "
-                + Web.moment(session.startsAt()) + " to "
+                + Web.moment(session.startsAt()) + " - "
                 + Web.moment(session.endsAt());
 
         List<Long> studentIds = peopleService.listStudents().stream()
@@ -116,9 +123,9 @@ public class SessionCandidatesServlet extends HttpServlet
     private String candidateLabel(long personId)
     {
         return peopleService.findById(personId)
-                .map(person -> person.firstName() + " " + person.lastName()
-                        + " (" + personId + ")")
-                .orElse("Candidate " + personId);
+                .map(person -> (person.firstName() + " " + person.lastName()).trim())
+                .filter(name -> !name.isBlank())
+                .orElse(com.dess.shared.i18n.Messages.get("seating.candidate", personId));
     }
 
     private UUID parseSessionId(HttpServletRequest request, HttpServletResponse response)
@@ -128,7 +135,7 @@ public class SessionCandidatesServlet extends HttpServlet
 
         if (value == null || value.isBlank())
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing session id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, com.dess.shared.i18n.Messages.get("results.entry.missingSession"));
             return null;
         }
 
@@ -138,7 +145,7 @@ public class SessionCandidatesServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid session id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, com.dess.shared.i18n.Messages.get("results.entry.invalidSession"));
             return null;
         }
     }

@@ -96,7 +96,7 @@
                     <tbody>
                     <c:forEach var="assessment" items="${page.assessments}">
                         <tr>
-                            <td><c:out value="${assessment.title}"/></td>
+                            <td><a href="${ctx}/app/exam-sessions/exam?assessmentId=${assessment.id}"><c:out value="${assessment.title}"/></a></td>
                             <td><c:out value="${assessment.course}"/></td>
                             <td><c:out value="${assessment.studentGroup}"/></td>
                             <td><c:out value="${assessment.type}"/></td>
@@ -109,6 +109,8 @@
                             <td class="mono"><c:out value="${assessment.createdAt}"/></td>
                             <td>
                                 <div class="row-actions">
+                                    <a class="btn btn-ghost btn-sm"
+                                       href="${ctx}/app/exam-sessions/exam?assessmentId=${assessment.id}"><fmt:message key="examSessions.sessionsOfExam"/></a>
                                     <a class="btn btn-ghost btn-sm"
                                        href="${ctx}${assessment.eligibilityHref}"><fmt:message key="assessments.eligibility"/></a>
                                     <c:if test="${canWrite}">
