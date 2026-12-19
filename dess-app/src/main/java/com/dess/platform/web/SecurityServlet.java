@@ -113,7 +113,6 @@ public class SecurityServlet extends HttpServlet
             case "propagande" -> propagande(request,response);
             case "activateAccount" -> setAccountActive(request, response, true);
             case "deactivateAccount" -> setAccountActive(request, response, false);
-            case "assignRoles" -> assignRoles(request, response);
             case "deleteAccount" -> deleteAccount(request, response);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     Messages.get("security.unknownAction"));
@@ -609,31 +608,6 @@ public class SecurityServlet extends HttpServlet
         catch (IllegalArgumentException exception)
         {
             Web.flash(request, "warning", Messages.get("security.accountUpdateFailed"));
-        }
-        Web.redirect(request, response, LIST_PATH);
-    }
-
-    private void assignRoles(HttpServletRequest request,
-                             HttpServletResponse response)
-            throws IOException
-    {
-        String id = Web.param(request, "accountId");
-        String role = Web.param(request, "role");
-        if (id.isBlank() || role.isBlank())
-        {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "The account or role is missing.");
-            return;
-        }
-
-        try
-        {
-            userManagementService.assignRoles(id, selectedRoleCodes(request, role));
-            Web.flash(request, "success", Messages.get("security.rolesUpdated"));
-        }
-        catch (IllegalArgumentException exception)
-        {
-            Web.flash(request, "warning", Messages.get("security.rolesUpdateFailed"));
         }
         Web.redirect(request, response, LIST_PATH);
     }
