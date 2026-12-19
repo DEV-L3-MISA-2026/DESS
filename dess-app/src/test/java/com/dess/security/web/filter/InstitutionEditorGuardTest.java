@@ -27,8 +27,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * @brief Holds the read-only rule of the institution editor in place (issue #145).
  *
- * <p>The tests run the real {@link SecurityFilter#doFilter} with a signed-in session. A professor
- * may read the editor and download the XML, but every write is refused with 403. The root pages
+ * <p>The tests run the real {@link SecurityFilter#doFilter} with a signed-in session. Since the
+ * professor exam space landed, a non-administrator professor is restricted to that space: the
+ * editor, the XML download and every write are refused with 403. The root pages
  * are read from the webapp sources, so a new page is covered without editing this test. The
  * institution page itself is guarded by its servlet; see {@code InstitutionServletTest}.</p>
  */
@@ -39,14 +40,14 @@ class InstitutionEditorGuardTest
     private final SecurityFilter filter = new SecurityFilter();
 
     @Test
-    void professorCanReadTheEditorAndDownloadTheXml() throws Exception
+    void professorCannotReadTheEditorOrDownloadTheXml() throws Exception
     {
         for (String path : List.of("/", "/index.jsp", "/export.jsp"))
         {
             Outcome outcome = run(RoleCatalog.professor(), "GET", path, path);
 
-            assertTrue(outcome.passed, "GET " + path + " must reach the page");
-            assertEquals(0, outcome.status, "GET " + path);
+            assertFalse(outcome.passed, "GET " + path + " must stay in the professor exam space");
+            assertEquals(HttpServletResponse.SC_FORBIDDEN, outcome.status, "GET " + path);
         }
     }
 
@@ -99,11 +100,12 @@ class InstitutionEditorGuardTest
     @Test
     void otherApplicationAreasKeepTheirOwnChecks() throws Exception
     {
-        // Per-module permissions now guard /app/people too: a professor may read it,
-        // but a write needs PEOPLE_WRITE, which only an administrator has here.
+        // A non-administrator professor is restricted to the professor exam
+        // space: even reading the full people list is refused, and a write
+        // needs PEOPLE_WRITE, which only an administrator has here.
         Outcome read = run(RoleCatalog.professor(), "GET", "/app/people", "/app/people");
-        assertTrue(read.passed);
-        assertEquals(0, read.status);
+        assertFalse(read.passed);
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, read.status);
 
         Outcome write = run(RoleCatalog.professor(), "POST", "/app/people", "/app/people");
         assertFalse(write.passed);

@@ -37,98 +37,8 @@
         </p>
     </c:if>
 
-    <div class="seating-counters" aria-label="<fmt:message key='seating.planTitle'/>">
-        <div><strong><c:out value="${page.capacity}"/></strong><span><fmt:message key="seating.capacity"/></span></div>
-        <div><strong><c:out value="${page.seatedCandidateCount}"/>/<c:out value="${page.candidateCount}"/></strong><span><fmt:message key="seating.candidatesPlaced"/></span></div>
-        <div><strong><c:out value="${page.freeCount}"/></strong><span><fmt:message key="seating.placesFree"/></span></div>
-        <div><strong><c:out value="${page.unseatedCandidateCount}"/></strong><span><fmt:message key="seating.unseated"/></span></div>
-        <c:if test="${page.blockedCount gt 0}">
-            <div><strong><c:out value="${page.blockedCount}"/></strong><span><fmt:message key="seating.placesBlocked"/></span></div>
-        </c:if>
-    </div>
-
-    <c:if test="${not empty page.legend}">
-        <div class="seating-legend" aria-label="<fmt:message key='seating.legend'/>">
-            <h3><fmt:message key="seating.legend"/></h3>
-            <ul>
-                <c:forEach var="item" items="${page.legend}">
-                    <li>
-                        <span class="seating-swatch seating-color-${item.colorIndex}" aria-hidden="true"></span>
-                        <span><strong><c:out value="${item.label}"/></strong>
-                        <small><c:out value="${item.detail}"/> -
-                        <fmt:message key="seating.legendCount">
-                            <fmt:param value="${item.seatedCount}"/><fmt:param value="${item.candidateCount}"/>
-                        </fmt:message></small></span>
-                    </li>
-                </c:forEach>
-            </ul>
-        </div>
-    </c:if>
-
-    <div class="field seating-search no-print">
-        <label for="seating-search"><fmt:message key="seating.searchCandidate"/></label>
-        <input id="seating-search" type="search" autocomplete="off"
-               placeholder="<fmt:message key='seating.searchPlaceholder'/>">
-    </div>
-    <p class="hint no-print"><fmt:message key="seating.manualHint"/></p>
-    <p class="seating-selection-status" id="seating-selection-status" role="status" aria-live="polite"></p>
-
-    <div class="seating-room" role="group" aria-label="<fmt:message key='seating.planTitle'/>">
-        <div class="seating-front">
-            <span class="seating-door" aria-label="<fmt:message key='seating.door'/>">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17M3 21h18M13 12h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
-                <fmt:message key="seating.door"/>
-            </span>
-            <span class="seating-board"><fmt:message key="seating.board"/></span>
-            <span class="seating-door-spacer" aria-hidden="true"></span>
-        </div>
-
-        <c:forEach var="row" items="${page.rows}" varStatus="rowStatus">
-            <div class="seating-row" style="--seating-columns:${page.gridColumns}">
-                <span class="seating-row-label">
-                    <fmt:message key="seating.row"><fmt:param value="${rowStatus.index + 1}"/></fmt:message>
-                </span>
-                <c:forEach var="seat" items="${row}">
-                    <button type="button"
-                            class="seating-seat seating-${seat.state} seating-color-${seat.colorIndex}"
-                            style="grid-column:${seat.gridColumn + 1}"
-                            data-seat-number="${seat.seatNumber}"
-                            data-state="${seat.state}"
-                            data-candidate-key="<c:if test='${seat.occupied}'>${seat.sessionId}:${seat.personId}</c:if>"
-                            data-candidate-name="<c:out value='${seat.candidateLabel}'/>"
-                            data-search="<c:out value='${seat.searchText}'/>"
-                            aria-label="<c:out value='${seat.ariaLabel}'/>"
-                            aria-pressed="false"
-                            <c:if test="${seat.blocked}">disabled</c:if>>
-                        <svg class="seating-desk-icon" viewBox="0 0 48 36" aria-hidden="true">
-                            <rect x="7" y="7" width="34" height="13" rx="3"></rect>
-                            <path d="M12 20v8M36 20v8M15 29h18"></path>
-                            <path d="M17 31v3M31 31v3"></path>
-                        </svg>
-                        <span class="seating-seat-number"><c:out value="${seat.seatNumber}"/></span>
-                        <c:choose>
-                            <c:when test="${seat.occupied}">
-                                <span class="seating-initials" aria-hidden="true"><c:out value="${seat.initials}"/></span>
-                                <span class="seating-name"><c:out value="${seat.candidateLabel}"/></span>
-                                <c:if test="${not empty seat.groupLabel}">
-                                    <span class="seating-group"><c:out value="${seat.groupLabel}"/></span>
-                                </c:if>
-                                <c:if test="${seat.proposed}">
-                                    <span class="seating-state-label"><fmt:message key="seating.proposed"/></span>
-                                </c:if>
-                            </c:when>
-                            <c:when test="${seat.blocked}">
-                                <span class="seating-state-label"><fmt:message key="seating.blocked"/></span>
-                            </c:when>
-                            <c:otherwise>
-                                <span class="seating-state-label"><fmt:message key="seating.free"/></span>
-                            </c:otherwise>
-                        </c:choose>
-                    </button>
-                </c:forEach>
-            </div>
-        </c:forEach>
-    </div>
+    <c:set var="planReadOnly" value="${false}"/>
+    <%@ include file="/WEB-INF/views/components/seating-plan.jspf" %>
 
     <c:if test="${canWrite and not empty page.unseatedCandidates}">
         <section class="seating-unseated no-print" aria-labelledby="seating-unseated-title">
@@ -258,65 +168,11 @@
         </details>
     </c:if>
 
-    <section class="seating-print-list" aria-labelledby="seating-list-title">
-        <h3 id="seating-list-title"><fmt:message key="seating.listByGroup"/></h3>
-        <c:choose>
-            <c:when test="${empty page.seats}">
-                <c:set var="emptyState" value="${page.seatsEmpty}"/>
-                <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
-            </c:when>
-            <c:otherwise>
-                <div class="table-wrap" tabindex="0">
-                    <table class="table-stack">
-                        <thead><tr>
-                            <th scope="col"><fmt:message key="seating.seat"/></th>
-                            <th scope="col"><fmt:message key="results.candidate"/></th>
-                            <th scope="col"><fmt:message key="seating.group"/></th>
-                            <th scope="col"><fmt:message key="seating.session"/></th>
-                            <th scope="col"><fmt:message key="seating.source"/></th>
-                        </tr></thead>
-                        <tbody>
-                        <c:forEach var="seat" items="${page.seats}">
-                            <tr>
-                                <td data-label="<fmt:message key='seating.seat'/>"><c:out value="${seat.seatNumber}"/></td>
-                                <td data-label="<fmt:message key='results.candidate'/>"><c:out value="${seat.candidateLabel}"/></td>
-                                <td data-label="<fmt:message key='seating.group'/>">
-                                    <c:choose><c:when test="${empty seat.groupLabel}"><fmt:message key="seating.noGroup"/></c:when>
-                                    <c:otherwise><c:out value="${seat.groupLabel}"/></c:otherwise></c:choose>
-                                </td>
-                                <td data-label="<fmt:message key='seating.session'/>"><c:out value="${seat.sessionLabel}"/></td>
-                                <td data-label="<fmt:message key='seating.source'/>">
-                                    <c:choose><c:when test="${seat.source eq 'AUTOMATIC'}"><fmt:message key="seating.sourceAutomatic"/></c:when>
-                                    <c:otherwise><fmt:message key="seating.sourceManual"/></c:otherwise></c:choose>
-                                </td>
-                            </tr>
-                        </c:forEach>
-                        </tbody>
-                    </table>
-                </div>
-            </c:otherwise>
-        </c:choose>
-    </section>
+    <%@ include file="/WEB-INF/views/components/seating-list.jspf" %>
 </section>
 
 <script>
 (function () {
-    var printButton = document.getElementById('print-seating');
-    if (printButton) printButton.addEventListener('click', function () { window.print(); });
-
-    var search = document.getElementById('seating-search');
-    var seats = Array.prototype.slice.call(document.querySelectorAll('.seating-seat'));
-    if (search) {
-        search.addEventListener('input', function () {
-            var query = search.value.trim().toLocaleLowerCase();
-            seats.forEach(function (seat) {
-                var match = query && (seat.getAttribute('data-search') || '').indexOf(query) >= 0;
-                seat.classList.toggle('seating-search-match', !!match);
-                seat.classList.toggle('seating-search-dim', !!query && !match);
-            });
-        });
-    }
-
     var selectedCandidate = '';
     var selectedCandidateName = '';
     var selectedSeat = '';

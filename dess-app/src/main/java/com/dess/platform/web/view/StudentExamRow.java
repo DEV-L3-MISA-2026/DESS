@@ -11,19 +11,21 @@ public final class StudentExamRow
     private final String type;
     private final String course;
     private final String room;
+    private final String seat;
     private final Badge status;
 
     /**
-     * @param startsAt formatted UTC start
-     * @param endsAt formatted UTC end
+     * @param startsAt formatted Madagascar local start
+     * @param endsAt formatted Madagascar local end
      * @param assessment assessment title
      * @param type assessment type label
      * @param course course code and title
      * @param room room label
+     * @param seat own seat label, or the not assigned yet label
      * @param status confirmed or cancelled badge
      */
     public StudentExamRow(String startsAt, String endsAt, String assessment, String type,
-                          String course, String room, Badge status)
+                          String course, String room, String seat, Badge status)
     {
         this.startsAt = Objects.requireNonNull(startsAt, "startsAt is required");
         this.endsAt = Objects.requireNonNull(endsAt, "endsAt is required");
@@ -31,6 +33,7 @@ public final class StudentExamRow
         this.type = Objects.requireNonNull(type, "type is required");
         this.course = Objects.requireNonNull(course, "course is required");
         this.room = Objects.requireNonNull(room, "room is required");
+        this.seat = Objects.requireNonNull(seat, "seat is required");
         this.status = Objects.requireNonNull(status, "status is required");
     }
 
@@ -62,6 +65,11 @@ public final class StudentExamRow
     public String getRoom()
     {
         return room;
+    }
+
+    public String getSeat()
+    {
+        return seat;
     }
 
     public Badge getStatus()

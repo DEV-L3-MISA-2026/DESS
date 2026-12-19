@@ -78,6 +78,12 @@ import jakarta.servlet.http.HttpServletResponse;
  * The request never carries a student identifier, so a student cannot read another
  * student's data by changing a parameter. The security filter blocks the student role
  * from the administrative routes, and this servlet checks the role again.</p>
+ *
+ * <p>Exam scope: a student sees only their own seat number, never the other
+ * candidates or the full room plan, even when several levels share the room.
+ * A result is shown only after its whole assessment result set is published
+ * through the existing publication service; before that, no score and no
+ * result status reach this page or the dashboard count.</p>
  */
 @WebServlet(urlPatterns = {"/app/student", "/app/student/*"})
 public class StudentDashboardServlet extends HttpServlet
@@ -238,9 +244,10 @@ public class StudentDashboardServlet extends HttpServlet
                 .map(session -> sessionRow(session, data))
                 .toList();
 
+        // Cancelled future sessions stay visible with a cancelled badge, so a
+        // cancellation or a reschedule never looks like a silent disappearance.
         List<StudentExamRow> upcomingExams = data.exams().stream()
-                .filter(session -> !session.isCancelled())
-                .filter(session -> !session.startsAt().isBefore(now))
+                .filter(session -> !session.endsAt().isBefore(now))
                 .sorted(Comparator.comparing(ExamSession::startsAt)
                         .thenComparing(ExamSession::id))
                 .limit(DASHBOARD_LIMIT)
@@ -365,7 +372,23 @@ public class StudentDashboardServlet extends HttpServlet
                 .collect(Collectors.toMap(Assessment::id, Function.identity(),
                         (first, second) -> first));
 
-        List<Result> results = resultService.listByStudent(identity.personId());
+        // Only this student's own seat per session is kept. The seating list
+        // of the shared room is never exposed to a student.
+        Map<UUID, Integer> seatBySession = new HashMap<>();
+        for (ExamSession exam : exams)
+        {
+            examSessionService.seatingList(exam.id()).stream()
+                    .filter(seat -> seat.personId() == identity.personId())
+                    .findFirst()
+                    .ifPresent(seat -> seatBySession.put(exam.id(), seat.seatNumber()));
+        }
+
+        // Publication gate: an unpublished result set shows nothing at all,
+        // neither score nor status, here or in the dashboard count.
+        List<Result> results = resultService.listByStudent(identity.personId()).stream()
+                .filter(result -> resultService.publicationFor(result.assessmentId())
+                        .isPresent())
+                .toList();
 
         List<ProgramEnrollment> programEnrollments =
                 programEnrollmentService.listByStudent(identity.personId());
@@ -386,7 +409,7 @@ public class StudentDashboardServlet extends HttpServlet
 
         return new StudentData(groupEnrollments, groupsById, periodsById, offerings,
                 coursesById, roomsById, teachingSessions, exams, assessmentsById,
-                results, programEnrollments, versionsById, programsById);
+                seatBySession, results, programEnrollments, versionsById, programsById);
     }
 
     private StudentSessionRow sessionRow(TeachingSession stored, StudentData data)
@@ -426,9 +449,14 @@ public class StudentDashboardServlet extends HttpServlet
         Badge status = session.isCancelled()
                 ? Badge.booking(false)
                 : Badge.confirmed();
+        Integer seat = data.seatBySession().get(session.id());
+        String seatLabel = seat == null
+                ? Messages.get("student.seat.none")
+                : Messages.get("student.seat.label", seat);
 
         return new StudentExamRow(Web.moment(session.startsAt()),
-                Web.moment(session.endsAt()), title, type, course, roomLabel, status);
+                Web.moment(session.endsAt()), title, type, course, roomLabel,
+                seatLabel, status);
     }
 
     private StudentResultRow resultRow(Result result, StudentData data)
@@ -538,6 +566,7 @@ public class StudentDashboardServlet extends HttpServlet
             List<TeachingSession> teachingSessions,
             List<ExamSession> exams,
             Map<UUID, Assessment> assessmentsById,
+            Map<UUID, Integer> seatBySession,
             List<Result> results,
             List<ProgramEnrollment> programEnrollments,
             Map<Long, ProgramVersion> versionsById,

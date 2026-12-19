@@ -54,7 +54,9 @@ import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.Result;
+import com.dess.assessment.domain.ResultPublication;
 import com.dess.assessment.domain.ResultStatus;
+import com.dess.assessment.domain.SeatAssignment;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
@@ -103,6 +105,9 @@ class StudentDashboardServletTest
     private ExamSession otherExam;
     private Result ownResult;
     private Result otherResult;
+    private Assessment unpublishedAssessment;
+    private Result unpublishedResult;
+    private boolean seatAssigned = true;
     private Room room;
     private ProgramVersion programVersion;
     private AcademicProgram program;
@@ -158,6 +163,10 @@ class StudentDashboardServletTest
 
         ownResult = Result.create(ownAssessment.id(), ownExam.id(), OWN_ID,
                 new BigDecimal("15.00"), ResultStatus.SCORED, "admin");
+        unpublishedAssessment = Assessment.create(ownCourse.id(), "Unpublished exam",
+                AssessmentType.EXAM, new BigDecimal("20.00"), 60);
+        unpublishedResult = Result.create(unpublishedAssessment.id(), ownExam.id(), OWN_ID,
+                new BigDecimal("18.00"), ResultStatus.SCORED, "admin");
         otherResult = Result.create(otherAssessment.id(), otherExam.id(), OTHER_ID,
                 new BigDecimal("10.00"), ResultStatus.SCORED, "admin");
 
@@ -196,6 +205,7 @@ class StudentDashboardServletTest
         assertEquals("CS101 - Algorithms", view.getUpcomingSessions().get(0).getCourse());
         assertEquals(1, view.getUpcomingExams().size());
         assertEquals("Own exam", view.getUpcomingExams().get(0).getAssessment());
+        assertEquals("Seat 7", view.getUpcomingExams().get(0).getSeat());
         assertTrue(requestedStudentIds.stream().allMatch(id -> id == OWN_ID));
     }
 
@@ -242,6 +252,7 @@ class StudentDashboardServletTest
         assertEquals("Exam", examsView.getExams().get(0).getType());
         assertEquals("CS101 - Algorithms", examsView.getExams().get(0).getCourse());
         assertEquals("1 exam session", examsView.getCountLabel());
+        assertEquals("Seat 7", examsView.getExams().get(0).getSeat());
     }
 
     @Test
@@ -258,6 +269,50 @@ class StudentDashboardServletTest
         assertEquals("15 / 20", view.getResults().get(0).getScore());
         assertEquals("Scored", view.getResults().get(0).getStatus().getLabel());
         assertTrue(requestedStudentIds.stream().allMatch(id -> id == OWN_ID));
+    }
+
+    @Test
+    void unpublishedResultShowsNoScoreAndNoStatus() throws Exception
+    {
+        PageResult response = get(student(), "/results", Map.of());
+
+        StudentResultsView view = (StudentResultsView) response.page;
+        assertEquals(1, view.getResults().size());
+        assertEquals("Own exam", view.getResults().get(0).getAssessment());
+        assertTrue(view.getResults().stream()
+                .noneMatch(row -> row.getAssessment().contains("Unpublished")));
+        assertTrue(view.getResults().stream()
+                .noneMatch(row -> row.getScore().contains("18")));
+
+        PageResult dashboard = get(student(), null, Map.of());
+        StudentDashboardView dashboardView = (StudentDashboardView) dashboard.page;
+        assertEquals(1, dashboardView.getStats().get(3).getValue());
+    }
+
+    @Test
+    void seatNotAssignedYetIsSaidClearly() throws Exception
+    {
+        seatAssigned = false;
+
+        PageResult response = get(student(), "/exams", Map.of());
+
+        StudentExamsView view = (StudentExamsView) response.page;
+        assertEquals("Seat not assigned yet", view.getExams().get(0).getSeat());
+    }
+
+    @Test
+    void cancelledFutureExamStaysVisibleWithItsStatus() throws Exception
+    {
+        ownExam = ownExam.cancelled("admin", OffsetDateTime.now(ZoneOffset.UTC));
+
+        PageResult dashboard = get(student(), null, Map.of());
+        StudentDashboardView view = (StudentDashboardView) dashboard.page;
+        assertEquals(1, view.getUpcomingExams().size());
+        assertEquals("Cancelled", view.getUpcomingExams().get(0).getStatus().getLabel());
+
+        PageResult exams = get(student(), "/exams", Map.of());
+        StudentExamsView examsView = (StudentExamsView) exams.page;
+        assertEquals("Cancelled", examsView.getExams().get(0).getStatus().getLabel());
     }
 
     @Test
@@ -347,21 +402,38 @@ class StudentDashboardServletTest
                     return List.of();
                 }));
         setField(servlet, "examSessionService", proxy(ExamSessionService.class,
-                (proxy, method, args) -> "findAll".equals(method.getName())
-                        ? List.of(ownExam, otherExam) : null));
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "findAll" -> List.of(ownExam, otherExam);
+                    // The shared room list also holds another candidate. The
+                    // student page must keep only the own seat number.
+                    case "seatingList" -> seatAssigned
+                            ? List.of(new SeatAssignment(ownExam.id(), OWN_ID, 7),
+                                    new SeatAssignment(ownExam.id(), OTHER_ID, 8))
+                            : List.of();
+                    default -> null;
+                }));
         setField(servlet, "assessmentService", proxy(AssessmentService.class,
                 (proxy, method, args) -> "list".equals(method.getName())
-                        ? List.of(ownAssessment, otherAssessment) : null));
+                        ? List.of(ownAssessment, otherAssessment, unpublishedAssessment)
+                        : null));
         setField(servlet, "resultService", proxy(ResultService.class,
                 (proxy, method, args) ->
                 {
+                    if ("publicationFor".equals(method.getName()))
+                    {
+                        return ownAssessment.id().equals(args[0])
+                                ? Optional.of(ResultPublication.publish(
+                                        ownAssessment.id(), "admin"))
+                                : Optional.empty();
+                    }
                     if (!"listByStudent".equals(method.getName()))
                     {
                         return null;
                     }
                     long studentId = (Long) args[0];
                     requestedStudentIds.add(studentId);
-                    return List.of(ownResult, otherResult).stream()
+                    return List.of(ownResult, otherResult, unpublishedResult).stream()
                             .filter(result -> result.studentPersonId() == studentId)
                             .toList();
                 }));

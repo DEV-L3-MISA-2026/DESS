@@ -38,6 +38,7 @@ public class SecurityFilter implements Filter
     private static final String SETUP_PATH = "/setup";
     private static final String SECURITY_AREA = "/app/security";
     private static final String STUDENT_AREA = "/app/student";
+    private static final String PROFESSOR_AREA = "/app/professor";
     private static final String JSON_401 =
             "{\"code\":\"UNAUTHORIZED\",\"message\":\"Authentication required\"}";
     private static final String JSON_403 =
@@ -88,17 +89,20 @@ public class SecurityFilter implements Filter
             return;
         }
 
-        // The student role is a read-only space. It may only open the student
-        // pages, sign out or change its own password. Every administrative
-        // route stays refused even though the student role carries the broad
-        // read permissions used by the service layer.
-        if (isStudentOnly(user))
+        // The student and professor roles are read-only spaces. A
+        // non-administrator student may only open the student pages, and a
+        // non-administrator professor only the professor exam pages, plus
+        // signing out or changing their own password. Every administrative
+        // route, including the full people list, stays refused even though
+        // those roles carry the broad read permissions used by the service
+        // layer. An account holding both roles may open both spaces.
+        if (isRestricted(user))
         {
             String method = request.getMethod();
             String resolved = servletPath(request);
 
-            if (!estCheminEtudiant(path, method)
-                    || (resolved != null && !estCheminEtudiant(resolved, method)))
+            if (!estCheminRestreint(user, path, method)
+                    || (resolved != null && !estCheminRestreint(user, resolved, method)))
             {
                 denyForbidden(request, response);
                 return;
@@ -106,6 +110,12 @@ public class SecurityFilter implements Filter
         }
 
         if (matchesArea(path, STUDENT_AREA) && !user.hasRole(RoleCatalog.STUDENT))
+        {
+            denyForbidden(request, response);
+            return;
+        }
+
+        if (matchesArea(path, PROFESSOR_AREA) && !user.hasRole(RoleCatalog.PROFESSOR))
         {
             denyForbidden(request, response);
             return;
@@ -196,6 +206,67 @@ public class SecurityFilter implements Filter
     private static boolean isStudentOnly(SessionUser user)
     {
         return user.hasRole(RoleCatalog.STUDENT) && !user.isAdmin();
+    }
+
+    private static boolean isProfessorOnly(SessionUser user)
+    {
+        return user.hasRole(RoleCatalog.PROFESSOR) && !user.isAdmin();
+    }
+
+    private static boolean isRestricted(SessionUser user)
+    {
+        return isStudentOnly(user) || isProfessorOnly(user);
+    }
+
+    /**
+     * Tells whether a restricted account may call a path with a method,
+     * according to the spaces its roles open.
+     */
+    public boolean estCheminRestreint(SessionUser user, String path, String method)
+    {
+        if (user == null)
+        {
+            return false;
+        }
+        if (isStudentOnly(user) && estCheminEtudiant(path, method))
+        {
+            return true;
+        }
+        return isProfessorOnly(user) && estCheminProfesseur(path, method);
+    }
+
+    /**
+     * Tells whether a professor-only account may call a path with a method.
+     *
+     * <p>Reads are limited to the overview redirect and the professor exam
+     * space. The only writes allowed are signing out and changing the
+     * account password.</p>
+     *
+     * @param path application-relative path
+     * @param method HTTP method
+     * @return true when a professor-only account may continue
+     */
+    public boolean estCheminProfesseur(String path, String method)
+    {
+        if (path == null
+                || path.contains("/../")
+                || path.endsWith("/..")
+                || path.contains("/./")
+                || path.endsWith("/."))
+        {
+            return false;
+        }
+
+        if (isReadMethod(method))
+        {
+            return path.equals("/app") || path.equals("/app/")
+                    || path.equals("/app/index.jsp")
+                    || matchesArea(path, PROFESSOR_AREA);
+        }
+
+        return path.equals(LOGOUT_PATH)
+                || path.equals("/api/auth/logout")
+                || path.equals("/api/auth/password");
     }
 
     /**

@@ -1747,6 +1747,8 @@
     text-align: center;
 }
 .seating-seat:hover { border-color: var(--dess-primary); }
+.seating-seat.seating-readonly { cursor: default; }
+.seating-seat.seating-readonly:hover { border-color: var(--dess-border-strong); }
 .seating-seat:focus-visible { box-shadow: var(--dess-focus-ring); }
 .seating-desk-icon { width: 54px; height: 40px; }
 .seating-desk-icon rect { fill: currentColor; opacity: .18; stroke: currentColor; stroke-width: 2; }

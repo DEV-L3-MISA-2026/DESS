@@ -1,0 +1,25 @@
+<%-- Inside of one seat in the room plan: desk icon, number, occupant or state in text. --%>
+                                <svg class="seating-desk-icon" viewBox="0 0 48 36" aria-hidden="true">
+                                    <rect x="7" y="7" width="34" height="13" rx="3"></rect>
+                                    <path d="M12 20v8M36 20v8M15 29h18"></path>
+                                    <path d="M17 31v3M31 31v3"></path>
+                                </svg>
+                                <span class="seating-seat-number"><c:out value="${seat.seatNumber}"/></span>
+                                <c:choose>
+                                    <c:when test="${seat.occupied}">
+                                        <span class="seating-initials" aria-hidden="true"><c:out value="${seat.initials}"/></span>
+                                        <span class="seating-name"><c:out value="${seat.candidateLabel}"/></span>
+                                        <c:if test="${not empty seat.groupLabel}">
+                                            <span class="seating-group"><c:out value="${seat.groupLabel}"/></span>
+                                        </c:if>
+                                        <c:if test="${seat.proposed}">
+                                            <span class="seating-state-label"><fmt:message key="seating.proposed"/></span>
+                                        </c:if>
+                                    </c:when>
+                                    <c:when test="${seat.blocked}">
+                                        <span class="seating-state-label"><fmt:message key="seating.blocked"/></span>
+                                    </c:when>
+                                    <c:otherwise>
+                                        <span class="seating-state-label"><fmt:message key="seating.free"/></span>
+                                    </c:otherwise>
+                                </c:choose>

@@ -68,6 +68,17 @@ public final class Web
     }
 
     /**
+     * @param user signed-in user, may be null
+     * @return true when the account is a professor without the administrator role
+     */
+    public static boolean isProfessorOnly(SessionUser user)
+    {
+        return user != null
+                && user.hasRole(com.dess.security.domain.RoleCatalog.PROFESSOR)
+                && !user.isAdmin();
+    }
+
+    /**
      * Stores a message for the next page.
      *
      * @param request current request

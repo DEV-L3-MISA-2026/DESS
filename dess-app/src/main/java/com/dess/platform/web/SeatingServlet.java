@@ -1,12 +1,9 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
-import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -27,15 +24,10 @@ import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.domain.SeatAssignment;
 import com.dess.people.application.PeopleService;
-import com.dess.platform.web.view.Option;
-import com.dess.platform.web.view.SeatingLegendItem;
-import com.dess.platform.web.view.SeatingRow;
-import com.dess.platform.web.view.SeatingSeatCell;
 import com.dess.platform.web.view.SeatingView;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Room;
-import com.dess.scheduling.domain.RoomLayout;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.shared.i18n.Messages;
@@ -54,12 +46,6 @@ public class SeatingServlet extends HttpServlet
     @Inject private GroupEnrollmentService groupEnrollmentService;
     @Inject private StudentGroupService studentGroupService;
     @Inject private AuthorizationService authorizationService;
-
-    private record CandidateInfo(UUID sessionId, long personId, String name,
-                                 String groupKey, String groupLabel, String sessionLabel)
-    {
-        String key() { return sessionId + ":" + personId; }
-    }
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -269,44 +255,20 @@ public class SeatingServlet extends HttpServlet
                 AssessmentPresentation.label(session.assessmentId(), assessmentLabels),
                 roomLabel, Web.moment(session.startsAt()), Web.moment(session.endsAt()));
 
-        List<CandidateInfo> candidates = new ArrayList<>();
-        Map<String, CandidateInfo> candidateByKey = new LinkedHashMap<>();
-        for (ExamSession sharedSession : shared)
-        {
-            String label = AssessmentPresentation.label(sharedSession.assessmentId(),
-                    assessmentLabels);
-            for (Long personId : sharedSession.candidatePersonIds())
-            {
-                CandidateInfo info = candidateInfo(sharedSession, personId, label, assessments);
-                candidates.add(info);
-                candidateByKey.put(info.key(), info);
-            }
-        }
-        candidates.sort(Comparator.comparing(CandidateInfo::groupLabel)
-                .thenComparing(CandidateInfo::name));
-
-        Map<Integer, SeatAssignment> seatByNumber = new LinkedHashMap<>();
-        Map<String, SeatAssignment> seatByCandidate = new HashMap<>();
-        for (SeatAssignment seat : examSessionService.sharedSeatingList(sessionId))
-        {
-            seatByNumber.put(seat.seatNumber(), seat);
-            seatByCandidate.put(seat.sessionId() + ":" + seat.personId(), seat);
-        }
-
+        SeatingPlanBuilder builder = planBuilder();
         String previewMode = Web.param(request, "previewMode");
         boolean previewRedo = "true".equals(Web.param(request, "previewRedo"));
-        Map<Integer, SeatAssignment> proposedByNumber = new LinkedHashMap<>();
+        List<SeatAssignment> proposed = List.of();
         Map<String, String> errors = new LinkedHashMap<>(seatErrors);
         if (previewMode != null && !previewMode.isBlank())
         {
             try
             {
                 SeatAutoAssigner.Mode mode = SeatAutoAssigner.Mode.valueOf(previewMode);
-                for (SeatAssignment seat : examSessionService.previewAutoSeats(sessionId,
-                        autoCandidates(shared, candidates), mode, previewRedo))
-                {
-                    proposedByNumber.put(seat.seatNumber(), seat);
-                }
+                proposed = examSessionService.previewAutoSeats(sessionId,
+                        builder.autoCandidates(shared,
+                                builder.candidateInfos(shared, assessments, assessmentLabels)),
+                        mode, previewRedo);
             }
             catch (IllegalArgumentException exception)
             {
@@ -319,168 +281,20 @@ public class SeatingServlet extends HttpServlet
             previewMode = "";
         }
 
-        RoomLayout layout = room == null
-                ? RoomLayout.defaultForCapacity(Math.max(1, candidates.size()))
-                : room.effectiveLayout();
-        boolean multiSession = shared.size() > 1;
-        Map<String, Integer> colorByLegend = new LinkedHashMap<>();
-        Map<String, int[]> legendCounts = new LinkedHashMap<>();
-        Map<String, String[]> legendText = new LinkedHashMap<>();
-        for (CandidateInfo info : candidates)
-        {
-            String key = legendKey(info, multiSession);
-            colorByLegend.putIfAbsent(key, colorByLegend.size() % 6);
-            int[] counts = legendCounts.computeIfAbsent(key, ignored -> new int[2]);
-            counts[0]++;
-            if (seatByCandidate.containsKey(info.key())
-                    || proposedByNumber.values().stream().anyMatch(s ->
-                    (s.sessionId() + ":" + s.personId()).equals(info.key())))
-            {
-                counts[1]++;
-            }
-            legendText.putIfAbsent(key, new String[] {
-                    info.groupLabel().isBlank() ? info.sessionLabel() : info.groupLabel(),
-                    info.sessionLabel()});
-        }
-        boolean multiGroup = colorByLegend.size() > 1;
-        List<SeatingLegendItem> legend = new ArrayList<>();
-        if (multiSession || multiGroup)
-        {
-            legendCounts.forEach((key, counts) -> legend.add(new SeatingLegendItem(
-                    legendText.get(key)[0], legendText.get(key)[1], counts[0], counts[1],
-                    colorByLegend.get(key))));
-        }
-
-        List<List<SeatingSeatCell>> rows = new ArrayList<>();
-        int occupied = 0;
-        int free = 0;
-        int blocked = 0;
-        for (RoomLayout.SeatPosition position : layout.positions())
-        {
-            while (rows.size() < position.row())
-            {
-                rows.add(new ArrayList<>());
-            }
-            int seatNumber = position.seatNumber();
-            SeatAssignment proposed = proposedByNumber.get(seatNumber);
-            SeatAssignment seat = proposed == null ? seatByNumber.get(seatNumber) : proposed;
-            boolean isBlocked = layout.isBlocked(seatNumber);
-            String state;
-            CandidateInfo info = null;
-            if (isBlocked)
-            {
-                state = "blocked";
-                blocked++;
-            }
-            else if (seat != null)
-            {
-                state = proposed == null ? "occupied" : "proposed";
-                occupied++;
-                info = candidateByKey.get(seat.sessionId() + ":" + seat.personId());
-            }
-            else
-            {
-                state = "free";
-                free++;
-            }
-            String name = info == null ? "" : info.name();
-            String group = info == null ? "" : info.groupLabel();
-            String aria = switch (state)
-            {
-                case "blocked" -> Messages.get("seating.seatAriaBlocked", seatNumber, position.row());
-                case "free" -> Messages.get("seating.seatAriaFree", seatNumber, position.row());
-                default -> Messages.get("seating.seatAriaOccupied", seatNumber, position.row(),
-                        name, group.isBlank() ? (info == null ? "" : info.sessionLabel()) : group);
-            };
-            int gridColumn = position.column();
-            for (Integer aisle : layout.aisleAfterColumns())
-            {
-                if (position.column() > aisle)
-                {
-                    gridColumn++;
-                }
-            }
-            rows.get(position.row() - 1).add(new SeatingSeatCell(seatNumber, position.row(),
-                    position.column(), gridColumn, state, name, initials(name), group,
-                    info == null ? "" : info.sessionLabel(),
-                    seat == null ? "" : seat.sessionId().toString(),
-                    seat == null ? 0 : seat.personId(),
-                    seat == null ? "" : seat.source().name(),
-                    info == null ? 0 : colorByLegend.getOrDefault(
-                            legendKey(info, multiSession), 0),
-                    aria, (name + " " + group + " " + (info == null ? "" : info.sessionLabel()))
-                            .toLowerCase(Locale.ROOT)));
-        }
-        int gridColumns = layout.columns() + layout.aisleAfterColumns().size();
-
-        List<Option> candidateOptions = candidates.stream()
-                .map(info -> Option.of(info.key(), candidateOptionLabel(info, seatByCandidate),
-                        info.key().equals(seatForm.get("candidateKey"))))
-                .toList();
-        List<Option> unseated = candidates.stream()
-                .filter(info -> !seatByCandidate.containsKey(info.key()))
-                .map(info -> Option.of(info.key(), candidateOptionLabel(info, seatByCandidate)))
-                .toList();
-        List<SeatingRow> seatRows = examSessionService.sharedSeatingList(sessionId).stream()
-                .map(seat -> {
-                    CandidateInfo info = candidateByKey.get(
-                            seat.sessionId() + ":" + seat.personId());
-                    return new SeatingRow(seat.seatNumber(), seat.personId(),
-                            info == null ? personName(seat.personId()) : info.name(),
-                            info == null ? "" : info.groupLabel(),
-                            info == null ? "" : info.sessionLabel(), seat.source().name());
-                })
-                .toList();
-        int seatedCandidates = (int) candidates.stream()
-                .filter(info -> seatByCandidate.containsKey(info.key())).count();
-
-        SeatingView.Plan plan = new SeatingView.Plan(rows, legend, unseated, gridColumns,
-                layout.usableSeats(), occupied, free, blocked, candidates.size(),
-                seatedCandidates, multiSession, shared.size(), multiGroup,
-                room != null && room.hasConfiguredLayout(), roomLabel, previewMode,
-                previewRedo, proposedByNumber.size());
-        SeatingView view = new SeatingView(sessionId.toString(), sessionLabel, candidateOptions,
-                seatRows, Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
-                seatForm, errors, plan);
+        SeatingPlanBuilder.Built built = builder.build(shared, assessments, assessmentLabels,
+                room, roomLabel, examSessionService.sharedSeatingList(sessionId), proposed,
+                previewMode, previewRedo, seatForm.get("candidateKey"));
+        SeatingView view = new SeatingView(sessionId.toString(), sessionLabel,
+                built.candidates(), built.seats(),
+                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
+                seatForm, errors, built.plan());
         Views.render(request, response, view);
     }
 
-    private CandidateInfo candidateInfo(ExamSession session, long personId, String sessionLabel,
-                                        Map<UUID, Assessment> assessments)
+    private SeatingPlanBuilder planBuilder()
     {
-        String groupKey = "";
-        String groupLabel = "";
-        Assessment assessment = assessments.get(session.assessmentId());
-        UUID preferredGroup = assessment == null ? null : assessment.studentGroupId();
-        if (groupEnrollmentService != null && studentGroupService != null)
-        {
-            List<UUID> groupIds = groupEnrollmentService.listByStudent(personId).stream()
-                    .map(enrollment -> enrollment.groupId()).toList();
-            UUID chosen = preferredGroup != null && groupIds.contains(preferredGroup)
-                    ? preferredGroup : (groupIds.isEmpty() ? null : groupIds.get(0));
-            if (chosen != null)
-            {
-                var group = studentGroupService.findById(chosen).orElse(null);
-                if (group != null)
-                {
-                    groupKey = group.id().toString();
-                    groupLabel = group.code() == null || group.code().isBlank()
-                            ? group.name() : group.code() + " - " + group.name();
-                }
-            }
-        }
-        if (groupLabel.isBlank() && preferredGroup != null && studentGroupService != null)
-        {
-            var group = studentGroupService.findById(preferredGroup).orElse(null);
-            if (group != null)
-            {
-                groupKey = group.id().toString();
-                groupLabel = group.code() == null || group.code().isBlank()
-                        ? group.name() : group.code() + " - " + group.name();
-            }
-        }
-        return new CandidateInfo(session.id(), personId, personName(personId), groupKey,
-                groupLabel, sessionLabel);
+        return new SeatingPlanBuilder(peopleService, groupEnrollmentService,
+                studentGroupService);
     }
 
     private List<SeatAutoAssigner.Candidate> autoCandidates(List<ExamSession> shared)
@@ -488,54 +302,9 @@ public class SeatingServlet extends HttpServlet
         Map<UUID, Assessment> assessments = new HashMap<>();
         assessmentService.list().forEach(a -> assessments.put(a.id(), a));
         Map<UUID, String> labels = AssessmentPresentation.labels(List.copyOf(assessments.values()));
-        List<CandidateInfo> infos = new ArrayList<>();
-        for (ExamSession session : shared)
-        {
-            for (Long personId : session.candidatePersonIds())
-            {
-                infos.add(candidateInfo(session, personId,
-                        AssessmentPresentation.label(session.assessmentId(), labels), assessments));
-            }
-        }
-        return autoCandidates(shared, infos);
-    }
-
-    private List<SeatAutoAssigner.Candidate> autoCandidates(List<ExamSession> shared,
-                                                            List<CandidateInfo> infos)
-    {
-        boolean multiSession = shared.size() > 1;
-        return infos.stream()
-                .map(info -> new SeatAutoAssigner.Candidate(info.sessionId(), info.personId(),
-                        !info.groupKey().isBlank() ? info.groupKey()
-                                : (multiSession ? "session:" + info.sessionId() : ""),
-                        info.name()))
-                .toList();
-    }
-
-    private String legendKey(CandidateInfo info, boolean multiSession)
-    {
-        if (!info.groupKey().isBlank())
-        {
-            return "group:" + info.groupKey() + "|" + info.sessionId();
-        }
-        return multiSession ? "session:" + info.sessionId() : "single";
-    }
-
-    private String candidateOptionLabel(CandidateInfo info,
-                                        Map<String, SeatAssignment> seatByCandidate)
-    {
-        StringBuilder label = new StringBuilder(info.name());
-        if (!info.groupLabel().isBlank())
-        {
-            label.append(" - ").append(info.groupLabel());
-        }
-        SeatAssignment seat = seatByCandidate.get(info.key());
-        if (seat != null)
-        {
-            label.append(" - ").append(Messages.get("seating.seat")).append(" ")
-                    .append(seat.seatNumber());
-        }
-        return label.toString();
+        SeatingPlanBuilder builder = planBuilder();
+        return builder.autoCandidates(shared,
+                builder.candidateInfos(shared, assessments, labels));
     }
 
     private record CandidateRef(UUID sessionId, long personId) { }
@@ -654,35 +423,6 @@ public class SeatingServlet extends HttpServlet
             errors.put(field, Messages.get("seating.enterSeatNumber"));
             return null;
         }
-    }
-
-    private String personName(long personId)
-    {
-        if (peopleService == null)
-        {
-            return Messages.get("seating.candidate", personId);
-        }
-        return peopleService.findById(personId)
-                .map(person -> (person.firstName() + " " + person.lastName()).trim())
-                .filter(name -> !name.isBlank())
-                .orElse(Messages.get("seating.candidate", personId));
-    }
-
-    private String initials(String name)
-    {
-        if (name == null || name.isBlank())
-        {
-            return "";
-        }
-        StringBuilder result = new StringBuilder();
-        for (String part : name.trim().split("\\s+"))
-        {
-            if (!part.isEmpty() && result.length() < 2)
-            {
-                result.append(Character.toUpperCase(part.charAt(0)));
-            }
-        }
-        return result.toString();
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,
