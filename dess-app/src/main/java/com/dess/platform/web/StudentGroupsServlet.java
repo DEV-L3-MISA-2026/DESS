@@ -325,6 +325,10 @@ public class StudentGroupsServlet extends HttpServlet
         {
             errors.put("groupName", Messages.get("academic.enterGroupName"));
         }
+        else if (form.get("name").trim().length() > StudentGroup.NAME_MAX_LENGTH)
+        {
+            errors.put("groupName", Messages.get("academic.groupNameTooLong", StudentGroup.NAME_MAX_LENGTH));
+        }
         if (form.get("owningUnitId").isBlank())
         {
             errors.put("owningUnitId", Messages.get("academic.enterOwningUnit"));

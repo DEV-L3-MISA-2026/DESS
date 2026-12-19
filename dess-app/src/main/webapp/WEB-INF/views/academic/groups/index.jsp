@@ -67,7 +67,7 @@
             <input type="hidden" name="action" value="createGroup">
             <div class="field grow">
                 <label for="groupName"><fmt:message key="academic.name"/> *</label>
-                <input id="groupName" name="name" type="text" required value="<c:out value='${page.groupForm.name}'/>"
+                <input id="groupName" name="name" type="text" required maxlength="200" value="<c:out value='${page.groupForm.name}'/>"
                        <c:if test="${not empty page.groupErrors.groupName}">aria-invalid="true" aria-describedby="groupName-error"</c:if>>
                 <c:if test="${not empty page.groupErrors.groupName}">
                     <p class="field-error" id="groupName-error"><c:out value="${page.groupErrors.groupName}"/></p>

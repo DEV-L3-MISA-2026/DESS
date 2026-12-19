@@ -149,6 +149,46 @@ class StudentGroupsServletTest
         assertTrue(groupRepository.findByPeriod(PERIOD_ID).isEmpty());
     }
 
+    /**
+     * GRP-1: a name longer than the column used to reach PostgreSQL and end in an HTTP 500.
+     */
+    @Test
+    void createGroupWithTooLongNameReturns400WithAClearFieldError() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+        String name = "G".repeat(201);
+
+        servlet.doPost(request(admin(), Map.of(
+                "action", "createGroup",
+                "name", name,
+                "owningUnitId", UNIT_ID,
+                "periodId", String.valueOf(PERIOD_ID)),
+                attributes, new HashMap<>(), forward), response.proxy());
+
+        assertEquals(400, response.status);
+        GroupsView view = (GroupsView) attributes.get("page");
+        assertEquals("The group name can have at most 200 characters.", view.getGroupErrors().get("groupName"));
+        assertEquals(name, view.getGroupForm().get("name"), "the typed name is kept");
+        assertTrue(groupRepository.findByPeriod(PERIOD_ID).isEmpty());
+    }
+
+    @Test
+    void createGroupWithAName200CharactersLongIsSaved() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "action", "createGroup",
+                "name", "G".repeat(200),
+                "owningUnitId", UNIT_ID,
+                "periodId", String.valueOf(PERIOD_ID)),
+                new HashMap<>(), new HashMap<>(), new AtomicReference<>()), response.proxy());
+
+        assertEquals(1, groupRepository.findByPeriod(PERIOD_ID).size());
+    }
+
     @Test
     void membersPageDoesNotPreloadTheStudentList() throws Exception
     {
