@@ -70,6 +70,18 @@ public class JpaTeachingAssignmentRepository implements TeachingAssignmentReposi
     }
 
     @Override
+    public List<TeachingAssignment> findByTeacher(long teacherPersonId)
+    {
+        return entityManager.createQuery(
+                        "select a from TeachingAssignmentEntity a "
+                                + "where a.teacherPersonId = :teacherId "
+                                + "order by a.assignedAt asc, a.id asc",
+                        TeachingAssignmentEntity.class)
+                .setParameter("teacherId", teacherPersonId)
+                .getResultStream().map(this::toDomain).toList();
+    }
+
+    @Override
     public void delete(TeachingAssignment assignment)
     {
         TeachingAssignmentEntity entity = entityManager.find(TeachingAssignmentEntity.class,

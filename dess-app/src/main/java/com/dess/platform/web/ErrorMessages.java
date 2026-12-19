@@ -153,6 +153,39 @@ public final class ErrorMessages
                 return Messages.get("error.sessionIneligibleCandidates",
                         ineligible.group(1));
             }
+            if (failure.getMessage().startsWith(
+                    "professor does not teach this course offering"))
+            {
+                return Messages.get("error.requestNotTaught");
+            }
+            if (failure.getMessage().startsWith(
+                    "assessment does not belong to this course offering")
+                    || failure.getMessage().startsWith(
+                    "assessment group does not belong to this course offering"))
+            {
+                return Messages.get("error.requestWrongCourse");
+            }
+            if (failure.getMessage().startsWith(
+                    "exam session request already decided"))
+            {
+                return Messages.get("error.requestAlreadyDecided");
+            }
+            if (failure.getMessage().startsWith(
+                    "exam session request outside unit scope"))
+            {
+                return Messages.get("error.requestOutsideScope");
+            }
+            if (failure.getMessage().startsWith(
+                    "exam session request rejection reason required"))
+            {
+                return Messages.get("error.requestRejectReason");
+            }
+            if (failure.getMessage().startsWith("at least one invigilator is required")
+                    || failure.getMessage().startsWith(
+                    "invigilator must be a professor"))
+            {
+                return Messages.get("error.requestInvigilator");
+            }
             Matcher capacity = Pattern.compile(
                     "room capacity is insufficient: room (.+) holds (\\d+), (\\d+) places already used.*?, (\\d+) candidates requested")
                     .matcher(failure.getMessage());

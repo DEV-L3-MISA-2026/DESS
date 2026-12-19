@@ -107,3 +107,17 @@ work.
   layout, or inconsistent behavior that can cause user error.
 - **Minor:** visual inconsistency, spacing issue, unclear copy, or a
   non-blocking accessibility improvement.
+
+## Hierarchy, eligibility and requests
+
+- Never show a course in Mes cours unless the professor is assigned to
+  teach that offering. Direct URLs to other courses are refused server side.
+- Always show the faculty, mention and parcours path next to a taught
+  course and next to a session request, so the professor and the
+  administrator see where the exam belongs.
+- A pending session request must say clearly that nothing is reserved yet.
+- Candidate lists for a session or a request contain eligible students
+  only, and the server rechecks eligibility on every write.
+- The Université d Antananarivo template is a test model, labelled as
+  such, with fictional students and professors. It is installed only in
+  explicit demo mode.

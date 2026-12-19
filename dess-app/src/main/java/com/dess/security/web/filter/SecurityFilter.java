@@ -264,13 +264,14 @@ public class SecurityFilter implements Filter
                     || matchesArea(path, PROFESSOR_AREA);
         }
 
-        // Attendance is the one professor write: scan, manual roll
-        // call, seats and closure for a session they invigilate. The
-        // servlet checks the invigilator list again.
+        // Professor writes are narrow: attendance for a session they
+        // invigilate, and a session request for a course they teach.
+        // Both servlets check the person again.
         return path.equals(LOGOUT_PATH)
                 || path.equals("/api/auth/logout")
                 || path.equals("/api/auth/password")
-                || path.equals("/app/professor/attendance");
+                || path.equals("/app/professor/attendance")
+                || path.equals("/app/professor/request-session");
     }
 
     /**

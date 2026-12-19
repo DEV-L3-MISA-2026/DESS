@@ -32,6 +32,15 @@ public interface TeachingAssignmentRepository
     List<TeachingAssignment> findByOffering(UUID courseOfferingId);
 
     /**
+     * @param teacherPersonId numeric Person id
+     * @return the assignments of the teacher, in assignment order
+     */
+    default List<TeachingAssignment> findByTeacher(long teacherPersonId)
+    {
+        return List.of();
+    }
+
+    /**
      * @param assignment assignment to remove
      */
     void delete(TeachingAssignment assignment);

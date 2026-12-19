@@ -2,9 +2,11 @@ package com.dess.assessment.cdi;
 
 import com.dess.assessment.application.spi.AttendanceRepository;
 import com.dess.assessment.application.spi.ExamSessionRepository;
+import com.dess.assessment.application.spi.ExamSessionRequestRepository;
 import com.dess.assessment.application.spi.SeatAssignmentRepository;
 import com.dess.assessment.infrastructure.persistence.JpaAttendanceRepository;
 import com.dess.assessment.infrastructure.persistence.JpaExamSessionRepository;
+import com.dess.assessment.infrastructure.persistence.JpaExamSessionRequestRepository;
 import com.dess.assessment.infrastructure.persistence.JpaSeatAssignmentRepository;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.enterprise.inject.Produces;
@@ -28,6 +30,13 @@ public class AssessmentProducers
     public ExamSessionRepository examSessionRepository()
     {
         return new JpaExamSessionRepository(entityManager);
+    }
+
+    @Produces
+    @ApplicationScoped
+    public ExamSessionRequestRepository examSessionRequestRepository()
+    {
+        return new JpaExamSessionRequestRepository(entityManager);
     }
 
     @Produces

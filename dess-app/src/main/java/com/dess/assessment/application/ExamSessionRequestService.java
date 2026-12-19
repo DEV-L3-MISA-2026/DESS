@@ -1,0 +1,37 @@
+package com.dess.assessment.application;
+
+import java.time.OffsetDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.dess.assessment.domain.ExamSessionRequest;
+
+/**
+ * Professor requests for a session of an existing assessment, and the
+ * administrator decision that creates the real session.
+ */
+public interface ExamSessionRequestService
+{
+    ExamSessionRequest create(long professorPersonId, UUID courseOfferingId,
+                              UUID assessmentId, UUID roomId,
+                              OffsetDateTime startsAt, OffsetDateTime endsAt,
+                              List<Long> candidatePersonIds,
+                              List<Long> invigilatorPersonIds);
+
+    Optional<ExamSessionRequest> findById(UUID id);
+
+    List<ExamSessionRequest> findByProfessor(long professorPersonId);
+
+    List<ExamSessionRequest> findAll();
+
+    /** True when the request hierarchy path is inside the administrator scope. */
+    boolean inScope(ExamSessionRequest request, String scopeUnitId);
+
+    ExamSessionRequest approve(UUID requestId, UUID roomId, OffsetDateTime startsAt,
+                               OffsetDateTime endsAt, List<Long> invigilatorPersonIds,
+                               String decidedBy, String scopeUnitId);
+
+    ExamSessionRequest reject(UUID requestId, String reason, String decidedBy,
+                              String scopeUnitId);
+}

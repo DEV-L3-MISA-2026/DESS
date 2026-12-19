@@ -40,4 +40,13 @@ public interface TeachingAssignmentService
      * @return the stored assignments of the offering
      */
     List<TeachingAssignment> findByOffering(UUID courseOfferingId);
+
+    /**
+     * @param teacherPersonId numeric Person id of a professor
+     * @return every offering the professor teaches, co-teaching included
+     */
+    default List<TeachingAssignment> findByTeacher(long teacherPersonId)
+    {
+        return List.of();
+    }
 }

@@ -432,3 +432,23 @@ accounts with person records.
 Authentication pages, person details and editing, and page-level academic
 workflows do not yet have complete specifications. Resolve their user-facing
 requirements before treating this document as complete application coverage.
+
+## Professor courses and session requests
+
+- Mes cours lists only course offerings where the signed-in professor is an
+  assigned teacher, co-teaching included. Each course shows its full
+  hierarchy path: university, faculty, mention, parcours, level and group.
+- A professor requests a session only for an existing active assessment of
+  a taught course. The form proposes the assessment duration as the initial
+  end time, editable, ranked available rooms with the day timeline and slot
+  proposals, eligible candidates only, and proposed invigilators.
+- A pending request reserves nothing. The professor sees Pending, Approved
+  or Rejected, with the rejection reason.
+- Administrators decide requests under Examens, Demandes de session. They
+  can adjust room, time and invigilators before approval. Approval creates
+  the real session with every conflict, capacity, shared room, shared
+  invigilator, hierarchy and eligibility check. A scoped administrator
+  only sees requests inside the assigned unit.
+- An assessment cannot be created or edited without a valid hierarchy
+  path, and an exam session cannot be created or edited without at least
+  one eligible candidate. Refusals name the reason in French and English.
