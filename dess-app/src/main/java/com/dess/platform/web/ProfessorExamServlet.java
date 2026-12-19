@@ -913,26 +913,28 @@ public class ProfessorExamServlet extends HttpServlet
             {
                 continue;
             }
-            String hierarchy = offering.groupIds().stream()
+            List<String> hierarchyParts = offering.groupIds().stream()
                     .flatMap(groupId -> hierarchyService
                             .pathsForCourse(course.id(), groupId).stream())
-                    .map(AssessmentHierarchyService.Path::label)
-                    .distinct().collect(Collectors.joining(" ; "));
-            String groups = offering.groupIds().stream()
+                    .findFirst()
+                    .map(path -> path.units().stream()
+                            .map(unit -> unit.name()).toList())
+                    .orElse(List.of());
+            List<String> groupLabels = offering.groupIds().stream()
                     .map(groupId -> studentGroupService.findById(groupId)
-                            .map(group -> group.code() + " - " + group.name())
+                            .map(group -> group.code())
                             .orElse(groupId.toString()))
-                    .collect(Collectors.joining(", "));
+                    .distinct().sorted().toList();
             String period = periodService.listAll().stream()
                     .filter(item -> item.id() != null
                             && item.id() == offering.academicPeriodId())
                     .map(item -> item.academicYear() + " - " + item.label())
                     .findFirst().orElse(String.valueOf(offering.academicPeriodId()));
-            String teachers = teachingAssignmentService.findByOffering(offering.id())
-                    .stream()
+            List<String> teacherNames = teachingAssignmentService
+                    .findByOffering(offering.id()).stream()
                     .map(item -> SessionRequestPresentation.personName(
                             peopleService, item.teacherPersonId()))
-                    .collect(Collectors.joining(", "));
+                    .distinct().sorted().toList();
             List<ProfessorCoursesView.AssessmentLink> assessments =
                     assessmentService.listByCourse(course.id()).stream()
                             .filter(Assessment::active)
@@ -943,8 +945,8 @@ public class ProfessorExamServlet extends HttpServlet
                                     item.durationMinutes(), item.isRetake()))
                             .toList();
             courses.add(new ProfessorCoursesView.CourseRow(offering.id().toString(),
-                    SessionRequestPresentation.courseLabel(course), hierarchy, groups,
-                    period, teachers, assessments));
+                    course.code(), course.title(), hierarchyParts, groupLabels,
+                    period, teacherNames, assessments));
         }
         var requests = requestService.findByProfessor(identity.personId()).stream()
                 .map(item -> SessionRequestPresentation.row(item, peopleService,

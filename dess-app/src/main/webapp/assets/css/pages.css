@@ -2158,3 +2158,73 @@ img, svg { max-width: 100%; }
 @media print {
     .no-print { display: none !important; }
 }
+
+
+/* ---------- Professor courses: grouped cards, no dense table ---------- */
+.professor-courses, .professor-requests { min-width: 0; }
+.professor-courses-head, .professor-requests-head { margin-bottom: var(--dess-space-4); }
+.professor-courses-head .section-title, .professor-requests-head .section-title { margin-bottom: var(--dess-space-1); }
+.professor-course-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dess-space-3); margin: 0 0 var(--dess-space-4); padding: 0; list-style: none; }
+.professor-course-summary li { display: grid; gap: 2px; min-width: 0; padding: var(--dess-space-4); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); background: var(--dess-blue-soft); }
+.professor-course-summary li:nth-child(2) { background: var(--dess-accent-soft); }
+.professor-course-summary li:nth-child(3) { background: var(--dess-success-soft); }
+.professor-course-summary strong { font-size: var(--dess-font-size-page-title); line-height: 1.1; }
+.professor-course-summary span { color: var(--dess-text-muted); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
+.professor-course-toolbar { display: grid; grid-template-columns: minmax(220px, 2fr) repeat(4, minmax(130px, 1fr)) auto; gap: var(--dess-space-3); align-items: end; padding: var(--dess-space-4); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); background: var(--dess-surface); box-shadow: var(--dess-shadow-panel); }
+.professor-course-toolbar label { display: grid; gap: var(--dess-space-1); min-width: 0; font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
+.professor-course-toolbar input, .professor-course-toolbar select { width: 100%; min-width: 0; min-height: var(--dess-touch-target); box-sizing: border-box; }
+.professor-course-toolbar .btn { min-height: var(--dess-touch-target); }
+.professor-course-results { margin: var(--dess-space-3) 0 0; color: var(--dess-text-muted); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
+.professor-course-group { margin-top: var(--dess-space-6); min-width: 0; }
+.professor-course-group-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--dess-space-3); align-items: start; margin-bottom: var(--dess-space-3); padding-bottom: var(--dess-space-3); border-bottom: 2px solid var(--dess-accent); }
+.professor-course-group-head h3 { display: flex; flex-wrap: wrap; gap: var(--dess-space-1) var(--dess-space-2); margin: 0; font-size: var(--dess-font-size-section-title); line-height: var(--dess-line-height-heading); overflow-wrap: anywhere; }
+.professor-hierarchy-separator { color: var(--dess-primary); font-weight: var(--dess-font-weight-bold); }
+.professor-course-group-count { flex: none; padding: 4px 10px; border: 1px solid var(--dess-primary); border-radius: 999px; color: var(--dess-primary); background: var(--dess-blue-soft); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
+.professor-course-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--dess-space-4); align-items: stretch; }
+.professor-course-card { display: flex; flex-direction: column; gap: var(--dess-space-3); min-width: 0; padding: var(--dess-space-5); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-lg); background: var(--dess-surface); box-shadow: var(--dess-shadow-panel); overflow-wrap: anywhere; }
+.professor-course-card[hidden], .professor-course-group[hidden] { display: none; }
+.professor-course-card-head { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); align-items: center; justify-content: space-between; }
+.professor-course-code { padding: 4px 10px; border-radius: 999px; color: var(--dess-text-on-accent); background: var(--dess-accent); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-bold); letter-spacing: 0.02em; }
+.professor-course-exam-count { color: var(--dess-text-muted); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
+.professor-course-card h4 { margin: 0; font-size: 1.25rem; line-height: var(--dess-line-height-heading); }
+.professor-course-meta, .professor-request-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--dess-space-3); margin: 0; }
+.professor-course-meta div, .professor-request-meta div { min-width: 0; }
+.professor-course-meta dt, .professor-request-meta dt, .professor-course-label { color: var(--dess-text-muted); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
+.professor-course-meta dd, .professor-request-meta dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+.professor-course-groups-row { display: grid; gap: var(--dess-space-2); }
+.professor-course-chips { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); margin: 0; padding: 0; list-style: none; }
+.professor-course-chips li { padding: 4px 10px; border: 1px solid var(--dess-border-strong); border-radius: 999px; background: var(--dess-background); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
+.professor-course-exams { display: grid; gap: var(--dess-space-2); padding-top: var(--dess-space-3); border-top: 1px solid var(--dess-border); }
+.professor-course-exams h5 { margin: 0; font-size: var(--dess-font-size-component-title); }
+.professor-course-exams ul { display: grid; gap: var(--dess-space-2); margin: 0; padding: 0; list-style: none; }
+.professor-course-exams li { display: grid; gap: var(--dess-space-3); padding: var(--dess-space-3); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); background: var(--dess-background); }
+.professor-course-exam-main { display: grid; gap: 2px; min-width: 0; }
+.professor-course-exam-main span { color: var(--dess-text-muted); font-size: var(--dess-font-size-label); }
+.professor-course-exam-actions { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); }
+.professor-course-exam-actions .btn, .professor-course-card-actions .btn, .professor-request-card .btn { min-height: var(--dess-touch-target); }
+.professor-course-no-exam { margin: 0; color: var(--dess-text-muted); }
+.professor-course-card-actions { margin-top: auto; padding-top: var(--dess-space-2); }
+.professor-requests { margin-top: var(--dess-space-8); }
+.professor-request-list { display: grid; gap: var(--dess-space-3); margin: 0; padding: 0; list-style: none; }
+.professor-request-card { display: flex; flex-wrap: wrap; gap: var(--dess-space-4); align-items: flex-start; justify-content: space-between; min-width: 0; padding: var(--dess-space-4); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); background: var(--dess-surface); box-shadow: var(--dess-shadow-panel); overflow-wrap: anywhere; }
+.professor-request-main { display: grid; flex: 1 1 520px; gap: var(--dess-space-2); min-width: 0; }
+.professor-request-title-row { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); align-items: center; }
+.professor-request-title-row h3 { margin: 0; font-size: var(--dess-font-size-component-title); }
+.professor-request-course { margin: 0; font-weight: var(--dess-font-weight-semibold); }
+.professor-request-hierarchy { margin: 0; color: var(--dess-text-muted); font-size: var(--dess-font-size-label); }
+.professor-request-meta { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (max-width: 1100px) {
+    .professor-course-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .professor-course-search { grid-column: 1 / -1; }
+}
+@media (max-width: 820px) {
+    .professor-course-grid { grid-template-columns: minmax(0, 1fr); }
+    .professor-request-meta { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+    .professor-course-summary { grid-template-columns: minmax(0, 1fr); }
+    .professor-course-toolbar { grid-template-columns: minmax(0, 1fr); padding: var(--dess-space-3); }
+    .professor-course-card { padding: var(--dess-space-4); }
+    .professor-course-meta { grid-template-columns: minmax(0, 1fr); }
+    .professor-course-exam-actions .btn, .professor-course-card-actions .btn, .professor-request-card .btn { width: 100%; justify-content: center; }
+}
