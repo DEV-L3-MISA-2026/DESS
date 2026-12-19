@@ -220,15 +220,16 @@ class ProgramAverageIntegrationTest
         // Program version with two modules: A = 4 credits, B = 2 credits.
         Course courseA = courses.create(new CreateCourseCommand("AVG-A", "Course A"));
         Course courseB = courses.create(new CreateCourseCommand("AVG-B", "Course B"));
-        AcademicProgram program = programs.create(new CreateProgramCommand("AVG", "Average"));
+        AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
+        AcademicProgram program = programs.create(new CreateProgramCommand("AVG", "Average",
+                List.of(period.id())));
         programs.activate(program.id());
         ProgramVersion version = programs.createVersion(new CreateProgramVersionCommand(
-                program.id(), "2026", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30)));
+                program.id(), "2026", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30), period.id()));
         curriculum.addModule(new AddProgramVersionModuleCommand(version.id(), courseA.id(), 4));
         curriculum.addModule(new AddProgramVersionModuleCommand(version.id(), courseB.id(), 2));
         programs.activateVersion(version.id());
 
-        AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
         StudentGroup group = groups.save(new StudentGroup("AVG-G", "Group G", "unit-1",
                 period.id()));
         StudentGroup otherGroup = groups.save(new StudentGroup("AVG-H", "Group H", "unit-1",

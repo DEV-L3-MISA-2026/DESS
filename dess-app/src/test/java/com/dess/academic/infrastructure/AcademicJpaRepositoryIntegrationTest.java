@@ -139,7 +139,7 @@ class AcademicJpaRepositoryIntegrationTest {
             JpaProgramRepository programs = new JpaProgramRepository(entityManager);
             JpaProgramVersionRepository versions = new JpaProgramVersionRepository(entityManager);
             AcademicPeriod period = periods.create(new CreatePeriodCommand("2031-2032", 1));
-            AcademicProgram program = programs.create(new CreateProgramCommand("M1-PER", "Master periode"));
+            AcademicProgram program = programs.create(new CreateProgramCommand("M1-PER", "Master periode", java.util.List.of(period.id())));
 
             ProgramVersion draft = versions.create(new CreateProgramVersionCommand(
                     program.id(), "2031-M1", LocalDate.of(2031, 9, 1), null, period.id()));
