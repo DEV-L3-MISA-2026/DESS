@@ -55,6 +55,37 @@ INSERT INTO course_offering_group (course_offering_id, group_id, position)
 SELECT '00000000-0000-4000-8000-00000000f003', id, 0 FROM student_group WHERE code = 'L1'
 ON CONFLICT (course_offering_id, group_id) DO NOTHING;
 
+-- Offres démo en double : garder l'offre historique du même cours et de la
+-- même période, retirer celle créée par ce seed si elle fait doublon.
+DELETE FROM course_offering_teacher WHERE course_offering_id IN
+  ('00000000-0000-4000-8000-00000000f001',
+   '00000000-0000-4000-8000-00000000f002',
+   '00000000-0000-4000-8000-00000000f003')
+  AND EXISTS (SELECT 1 FROM course_offering mine
+              JOIN course_offering other
+                ON other.course_id = mine.course_id
+               AND other.academic_period_id = mine.academic_period_id
+               AND other.id <> mine.id
+              WHERE mine.id = course_offering_teacher.course_offering_id);
+DELETE FROM course_offering_group WHERE course_offering_id IN
+  ('00000000-0000-4000-8000-00000000f001',
+   '00000000-0000-4000-8000-00000000f002',
+   '00000000-0000-4000-8000-00000000f003')
+  AND EXISTS (SELECT 1 FROM course_offering mine
+              JOIN course_offering other
+                ON other.course_id = mine.course_id
+               AND other.academic_period_id = mine.academic_period_id
+               AND other.id <> mine.id
+              WHERE mine.id = course_offering_group.course_offering_id);
+DELETE FROM course_offering mine
+WHERE mine.id IN ('00000000-0000-4000-8000-00000000f001',
+                  '00000000-0000-4000-8000-00000000f002',
+                  '00000000-0000-4000-8000-00000000f003')
+  AND EXISTS (SELECT 1 FROM course_offering other
+              WHERE other.course_id = mine.course_id
+                AND other.academic_period_id = mine.academic_period_id
+                AND other.id <> mine.id);
+
 -- Examens anciens sans groupe : rattachés au groupe cohérent.
 UPDATE assessment SET student_group_id = (SELECT id FROM student_group WHERE code = 'L1')
 WHERE title IN ('Examen Développement web', 'Examen Systèmes L1')
@@ -95,13 +126,22 @@ ON CONFLICT (id) DO NOTHING;
 
 -- Affectations enseignants : Voary sur Algorithmique et Développement web,
 -- co-enseignant info, Jean sur Bases de données, profs UA sur leurs mentions.
-INSERT INTO course_offering_teacher (id, course_offering_id, teacher_person_id) VALUES
-    ('00000000-0000-4000-8000-00000000f101', '00000000-0000-4000-8000-00000000f001', 9101),
-    ('00000000-0000-4000-8000-00000000f102', '00000000-0000-4000-8000-00000000f003', 9101),
-    ('00000000-0000-4000-8000-00000000f103', '00000000-0000-4000-8000-00000000f001', 9300001),
-    ('00000000-0000-4000-8000-00000000f104', '00000000-0000-4000-8000-00000000f003', 9300001),
-    ('00000000-0000-4000-8000-00000000f105', '00000000-0000-4000-8000-00000000f002', 9102),
-    ('00000000-0000-4000-8000-00000000f106', '00000000-0000-4000-8000-00000000f002', 9300001)
+INSERT INTO course_offering_teacher (id, course_offering_id, teacher_person_id)
+SELECT md5('demo-teacher-' || teacher_id || '-' || offering_id)::uuid,
+       offering_id, teacher_id
+FROM (
+    SELECT o.id AS offering_id, teacher_id
+    FROM course_offering o
+    JOIN course c ON c.id = o.course_id
+    CROSS JOIN LATERAL (SELECT unnest(
+        CASE c.code
+            WHEN 'ALGO101' THEN ARRAY[9101, 9300001]
+            WHEN 'WEB101' THEN ARRAY[9101, 9300001]
+            WHEN 'BD201' THEN ARRAY[9102, 9300001]
+            ELSE ARRAY[]::bigint[]
+        END) AS teacher_id) picked
+    WHERE o.academic_period_id = 9001
+) mapped
 ON CONFLICT DO NOTHING;
 
 INSERT INTO course_offering_teacher (id, course_offering_id, teacher_person_id)
