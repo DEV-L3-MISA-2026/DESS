@@ -7,12 +7,10 @@ import com.dess.institution.application.ConfigurationStatus;
 import com.dess.institution.application.InstitutionInfo;
 import com.dess.institution.application.InstitutionService;
 import com.dess.people.application.PeopleService;
-import com.dess.platform.web.view.BookingRow;
 import com.dess.platform.web.view.DashboardView;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
-import com.dess.scheduling.domain.BookingStatus;
 import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.RoleCatalog;
 import jakarta.inject.Inject;
@@ -23,12 +21,6 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
-import java.util.List;
-import java.util.Map;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Overview page.
@@ -88,21 +80,6 @@ public class HomeServlet extends HttpServlet
             return;
         }
 
-        var allBookings = bookingService.findAll();
-        Map<UUID, String> roomCodes = roomService.findAll().stream()
-                .collect(Collectors.toMap(room -> room.id(), room -> room.code()));
-        List<BookingRow> upcoming = BookingPresentation
-                .upcoming(allBookings, OffsetDateTime.now(ZoneOffset.UTC), 6)
-                .stream()
-                .map(booking -> new BookingRow(
-                        BookingPresentation.ownerLabel(booking.ownerType()),
-                        BookingPresentation.resources(
-                                bookingService.findSlotsByBookingId(booking.id()), roomCodes),
-                        Web.moment(booking.startsAt()),
-                        Web.moment(booking.endsAt()),
-                        booking.status() == BookingStatus.ACTIVE))
-                .toList();
-
         DashboardView view = new DashboardView(
                 user != null && user.isAdmin(),
                 peopleService.listStudents().size(),
@@ -110,9 +87,8 @@ public class HomeServlet extends HttpServlet
                 periodService.listAll().size(),
                 programService.listAll().size(),
                 roomService.findAll().size(),
-                allBookings.size(),
+                bookingService.findAll().size(),
                 userManagementService.findAll().size(),
-                upcoming,
                 institutionIdentity());
 
         Views.render(request, response, view);
