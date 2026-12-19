@@ -3,14 +3,20 @@ package com.dess.assessment.infrastructure;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.math.BigDecimal;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -34,6 +40,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import com.dess.PostgresTestImage;
 import com.dess.assessment.application.impl.ExamSessionServiceImpl;
+import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.AssessmentType;
+import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.infrastructure.persistence.JpaExamSessionRepository;
 import com.dess.assessment.infrastructure.persistence.JpaSeatAssignmentRepository;
 import com.dess.people.application.impl.PeopleServiceImpl;
@@ -175,6 +184,159 @@ class ExamSessionConcurrencyTest
                 statement.execute("TRUNCATE exam_session, exam_session_candidate, "
                         + "exam_session_invigilator, booking_slot, booking, room CASCADE");
             }
+        }
+    }
+
+    /**
+     * QUA-4: a normal session and its retake, booked at the same moment for one room at
+     * overlapping times, cannot both succeed. The retake goes through the same booking
+     * contract as a normal session (SCH-2), so the same guards must stop it.
+     */
+    @Test
+    void normalSessionAndOverlappingRetakeCannotBothBookOneRoom() throws Exception
+    {
+        for (int round = 0; round < ROUNDS; round++)
+        {
+            Assessment normal = normalAssessment();
+            Assessment retake = retakeOf(normal);
+            UUID roomId = createRoom(30);
+            OffsetDateTime start = START.plusDays(round);
+            OffsetDateTime end = END.plusDays(round);
+
+            List<Throwable> refusals = race(
+                    () -> createSession(normal.id(), roomId, start, end),
+                    () -> createSession(retake.id(), roomId, start.plusHours(1), end.plusHours(1)));
+
+            long accepted = refusals.stream().filter(refusal -> refusal == null).count();
+            assertEquals(1, accepted, "round " + round + ": exactly one session wins");
+            Throwable refusal = refusals.stream().filter(r -> r != null).findFirst().orElseThrow();
+            assertTrue(isCleanRefusal(refusal),
+                    "round " + round + ": the loser is refused by the conflict check or the "
+                            + "overlap constraint, not by another error: " + refusal);
+            assertEquals(1, countRows("exam_session"),
+                    "round " + round + ": one session row survives");
+            assertEquals(1, countRows("booking"), "round " + round + ": one booking survives");
+            assertEquals(1, countRows("booking_slot"), "round " + round + ": one slot survives");
+
+            truncate();
+        }
+    }
+
+    /** QUA-4, success case: a retake at another time in the same room is booked as well. */
+    @Test
+    void normalSessionAndRetakeAtSeparateTimesAreBothBooked() throws Exception
+    {
+        Assessment normal = normalAssessment();
+        Assessment retake = retakeOf(normal);
+        UUID roomId = createRoom(30);
+
+        List<Throwable> refusals = race(
+                () -> createSession(normal.id(), roomId, START, END),
+                () -> createSession(retake.id(), roomId, START.plusDays(14), END.plusDays(14)));
+
+        assertEquals(Arrays.asList(null, null), refusals, "both sessions are accepted");
+        assertEquals(2, countRows("exam_session"));
+        assertEquals(2, countRows("booking"));
+        assertEquals(2, countRows("booking_slot"));
+    }
+
+    private static Assessment normalAssessment()
+    {
+        return Assessment.create(UUID.randomUUID(), "Algorithmique", AssessmentType.EXAM,
+                new BigDecimal("20"), 120);
+    }
+
+    /**
+     * The exam_session table holds the assessment id without a foreign key, so the retake is
+     * built in memory. EXM-1 tests the rule that a retake needs a normal session first.
+     */
+    private static Assessment retakeOf(Assessment normal)
+    {
+        return Assessment.createRetake(normal, "Rattrapage - Algorithmique", AssessmentType.EXAM,
+                new BigDecimal("20"), 120);
+    }
+
+    private Void createSession(UUID assessmentId, UUID roomId, OffsetDateTime start,
+                               OffsetDateTime end) throws Exception
+    {
+        return inTransaction(service ->
+        {
+            service.create(assessmentId, roomId, start, end, "admin");
+            return null;
+        });
+    }
+
+    /**
+     * @brief Starts every attempt at the same moment, each in its own thread and transaction.
+     * @param attempts the competing calls
+     * @return one entry per attempt, in order: null when it succeeded, otherwise its failure
+     */
+    private static List<Throwable> race(Callable<?>... attempts) throws Exception
+    {
+        ExecutorService pool = Executors.newFixedThreadPool(attempts.length);
+        CountDownLatch ready = new CountDownLatch(attempts.length);
+        CountDownLatch go = new CountDownLatch(1);
+        try
+        {
+            List<Future<Throwable>> futures = new ArrayList<>();
+            for (Callable<?> attempt : attempts)
+            {
+                futures.add(pool.submit(() ->
+                {
+                    ready.countDown();
+                    go.await(10, TimeUnit.SECONDS);
+                    try
+                    {
+                        attempt.call();
+                        return null;
+                    }
+                    catch (Exception refused)
+                    {
+                        return refused;
+                    }
+                }));
+            }
+            assertTrue(ready.await(30, TimeUnit.SECONDS));
+            go.countDown();
+            List<Throwable> outcomes = new ArrayList<>();
+            for (Future<Throwable> future : futures)
+            {
+                outcomes.add(future.get(60, TimeUnit.SECONDS));
+            }
+            return outcomes;
+        }
+        finally
+        {
+            pool.shutdownNow();
+        }
+    }
+
+    /**
+     * A clean refusal is the service conflict check, or PostgreSQL's overlap exclusion
+     * constraint (SQLSTATE 23P01) when both transactions passed the check at the same time.
+     */
+    private static boolean isCleanRefusal(Throwable refusal)
+    {
+        for (Throwable cause = refusal; cause != null; cause = cause.getCause())
+        {
+            if (cause instanceof ExamSessionConflictException)
+            {
+                return true;
+            }
+            if (cause instanceof SQLException sql && "23P01".equals(sql.getSQLState()))
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static void truncate() throws Exception
+    {
+        try (Connection connection = jdbc(); Statement statement = connection.createStatement())
+        {
+            statement.execute("TRUNCATE exam_session, exam_session_candidate, "
+                    + "exam_session_invigilator, booking_slot, booking, room CASCADE");
         }
     }
 
