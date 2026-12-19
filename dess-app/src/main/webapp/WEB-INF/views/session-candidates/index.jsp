@@ -6,7 +6,7 @@
 <section class="panel" aria-labelledby="candidates-title">
     <div class="panel-head">
         <div>
-            <h2 class="section-title" id="candidates-title">Eligible students</h2>
+            <h2 class="section-title" id="candidates-title"><fmt:message key="sessionCandidates.listTitle"/></h2>
             <p class="panel-note"><c:out value="${page.group.sessionLabel}"/></p>
             <p class="panel-note"><c:out value="${page.countLabel}"/></p>
         </div>
@@ -18,22 +18,22 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="Eligible students">
-                <table>
+            <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='sessionCandidates.listTitle'/>">
+                <table class="table-stack">
                     <thead>
                     <tr>
-                        <th scope="col">Student</th>
-                        <th scope="col">Linked</th>
+                        <th scope="col"><fmt:message key="sessionCandidates.student"/></th>
+                        <th scope="col"><fmt:message key="sessionCandidates.linked"/></th>
                     </tr>
                     </thead>
                     <tbody>
                     <c:forEach var="candidate" items="${page.group.candidates}">
                         <tr>
-                            <td><c:out value="${candidate.label}"/></td>
-                            <td>
+                            <td data-label="<fmt:message key='sessionCandidates.student'/>"><c:out value="${candidate.label}"/></td>
+                            <td data-label="<fmt:message key='sessionCandidates.linked'/>">
                                 <c:choose>
-                                    <c:when test="${candidate.selected}">Yes</c:when>
-                                    <c:otherwise>No</c:otherwise>
+                                    <c:when test="${candidate.selected}"><fmt:message key="sessionCandidates.yes"/></c:when>
+                                    <c:otherwise><fmt:message key="sessionCandidates.no"/></c:otherwise>
                                 </c:choose>
                             </td>
                         </tr>
@@ -41,8 +41,8 @@
                     </tbody>
                 </table>
             </div>
-            <p class="hint">Link students from
-                <a href="${ctx}/app/exam-sessions/sessions">the management page</a>.</p>
+            <p class="hint"><fmt:message key="sessionCandidates.linkHint"/>
+                <a href="${ctx}/app/exam-sessions/sessions"><fmt:message key="sessionCandidates.sessionList"/></a></p>
         </c:otherwise>
     </c:choose>
 </section>

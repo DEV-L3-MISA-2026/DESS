@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.List;
 import java.util.Objects;
 
@@ -18,26 +20,26 @@ public final class SessionCandidatesView implements PageView
      */
     public SessionCandidatesView(CandidateLinkGroup group, int ineligibleCount)
     {
-        this.chrome = PageChrome.builder("Session candidates", "Exam sessions",
-                        "examinations", "/WEB-INF/views/session-candidates/index.jsp")
-                .description("Eligible students of one exam session. "
-                        + "Link them from the management page.")
-                .breadcrumb("Overview", "/app")
-                .section("Manage exam sessions", "/app/exam-sessions")
-                .headerAction("Manage sessions", "/app/exam-sessions")
+        this.chrome = PageChrome.builder(Messages.get("sessionCandidates.title"),
+                        Messages.get("sessionCandidates.context"), "examinations",
+                        "/WEB-INF/views/session-candidates/index.jsp")
+                .description(Messages.get("sessionCandidates.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("examSessions.title"), "/app/exam-sessions")
+                .headerAction(Messages.get("examinations.manageSessions"), "/app/exam-sessions")
                 .writable(false)
                 .build();
         this.group = Objects.requireNonNull(group, "group is required");
         this.ineligibleCount = ineligibleCount;
         int eligible = group.getCandidates().size();
-        this.countLabel = eligible + (eligible == 1 ? " eligible student." : " eligible students.")
+        this.countLabel = Messages.count(eligible, "sessionCandidates.eligible.one",
+                "sessionCandidates.eligible.many")
                 + (ineligibleCount > 0
-                        ? " " + ineligibleCount
-                                + (ineligibleCount == 1 ? " student is" : " students are")
-                                + " not eligible."
+                        ? " " + Messages.count(ineligibleCount, "sessionCandidates.ineligible.one",
+                                "sessionCandidates.ineligible.many")
                         : "");
-        this.candidatesEmpty = EmptyState.of("No eligible student for this session.",
-                "Enroll students in a program so the eligibility check accepts them.");
+        this.candidatesEmpty = EmptyState.of(Messages.get("empty.sessionCandidates.title"),
+                Messages.get("empty.sessionCandidates.message"));
     }
 
     @Override
