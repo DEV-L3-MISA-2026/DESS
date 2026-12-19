@@ -168,6 +168,7 @@
                     <h2 class="section-title" id="create-student-title"><fmt:message key="people.addStudentTitle"/></h2>
                     <p class="panel-note"><fmt:message key="people.uniqueNote"/></p>
                 </div>
+                <a class="btn btn-ghost btn-sm" href="${ctx}/app/people/import"><fmt:message key="studentImport.link"/></a>
             </div>
 
             <c:if test="${not empty page.errors.form}">

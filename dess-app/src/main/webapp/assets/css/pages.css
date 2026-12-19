@@ -1660,6 +1660,17 @@
     }
 }
 
+/* Student import (PPL-1) */
+
+.import-sample {
+    margin: 0;
+    padding: var(--dess-space-3);
+    overflow-x: auto;
+    background: var(--dess-background);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+}
+
 /* Line-by-line reasons of an import report (PPL-1, ASM-2) */
 
 .import-problems {
