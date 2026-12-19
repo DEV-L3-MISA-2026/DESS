@@ -30,6 +30,7 @@
                         <th scope="col"><fmt:message key="student.column.room"/></th>
                         <th scope="col"><fmt:message key="student.column.seat"/></th>
                         <th scope="col"><fmt:message key="student.column.status"/></th>
+                        <th scope="col"><fmt:message key="attendance.student.open"/></th>
                     </tr>
                     </thead>
                     <tbody>
@@ -45,6 +46,9 @@
                             <td data-label="<fmt:message key='student.column.status'/>">
                                 <c:set var="badge" value="${exam.status}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                            </td>
+                            <td data-label="<fmt:message key='attendance.student.open'/>">
+                                <a class="btn btn-sm" href="${ctx}/app/student/exam-qr?sessionId=${exam.sessionId}"><fmt:message key="attendance.student.open"/></a>
                             </td>
                         </tr>
                     </c:forEach>

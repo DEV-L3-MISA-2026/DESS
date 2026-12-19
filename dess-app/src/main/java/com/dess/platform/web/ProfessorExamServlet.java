@@ -272,7 +272,8 @@ public class ProfessorExamServlet extends HttpServlet
                 publicationBadge(publication),
                 publication.map(published -> Messages.get("professor.publication.publishedAt",
                         Web.moment(published.publishedAt()))).orElse(""),
-                invigilators, candidates, built.seats(), built.plan()));
+                invigilators, candidates, built.seats(), built.plan())
+                .withSessionId(sessionId.toString()));
     }
 
     private ProfessorExamRow examRow(ExamSession session, Context context)

@@ -2122,3 +2122,39 @@ img, svg { max-width: 100%; }
 .account-manage-form .btn {
     justify-self: start;
 }
+
+/* ---------- Exam attendance QR ---------- */
+.attendance-counters { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: var(--dess-space-3); margin: var(--dess-space-4) 0; }
+.attendance-counters div { display: grid; gap: 2px; padding: var(--dess-space-3); border: 1px solid var(--dess-border-strong); border-radius: var(--dess-radius-md); background: var(--dess-surface); text-align: center; }
+.attendance-counters strong { font-size: 1.8rem; line-height: 1.1; }
+.attendance-counters span { color: var(--dess-text-muted); font-size: var(--dess-font-size-label); }
+.attendance-mode { display: grid; gap: var(--dess-space-3); margin: var(--dess-space-4) 0; }
+.attendance-mode fieldset { display: grid; gap: var(--dess-space-2); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); padding: var(--dess-space-3); min-width: 0; }
+.attendance-mode .btn { justify-self: start; }
+.attendance-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr)); gap: var(--dess-space-4); margin: var(--dess-space-4) 0; }
+.attendance-card { display: grid; align-content: start; gap: var(--dess-space-3); padding: var(--dess-space-4); border: 1px solid var(--dess-border-strong); border-radius: var(--dess-radius-md); background: var(--dess-surface); min-width: 0; }
+.attendance-card form { display: grid; gap: var(--dess-space-2); }
+.attendance-card input[type="text"] { width: 100%; box-sizing: border-box; min-height: var(--dess-touch-target); }
+.attendance-video { width: 100%; max-height: 360px; border-radius: var(--dess-radius-md); background: #111; }
+.attendance-status { display: inline-flex; padding: 2px 10px; border-radius: 999px; border: 1px solid currentColor; font-weight: var(--dess-font-weight-semibold); font-size: var(--dess-font-size-label); white-space: nowrap; }
+.attendance-status.is-present { color: var(--dess-success); background: var(--dess-success-soft); }
+.attendance-status.is-late { color: var(--dess-warning-strong); background: var(--dess-warning-soft); }
+.attendance-status.is-absent { color: var(--dess-danger-strong); background: var(--dess-danger-soft); }
+.attendance-status.is-not-called { color: var(--dess-text-muted); background: var(--dess-background); }
+.attendance-table tr.is-selected { outline: 2px solid var(--dess-primary); outline-offset: -2px; background: var(--dess-blue-soft); }
+.attendance-manual-form { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); align-items: center; }
+.attendance-reason { flex: 1 1 160px; min-height: var(--dess-touch-target); }
+.attendance-seat-form { display: flex; flex-wrap: wrap; gap: var(--dess-space-3); align-items: end; margin-bottom: var(--dess-space-3); }
+.attendance-seat-form label { display: grid; gap: var(--dess-space-1); }
+.attendance-seat-plan { display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: var(--dess-space-2); }
+.attendance-seat { display: grid; gap: 2px; align-content: start; min-height: 76px; padding: var(--dess-space-2); border: 1px solid var(--dess-border-strong); border-radius: var(--dess-radius-md); background: var(--dess-surface); color: var(--dess-text); cursor: pointer; overflow-wrap: anywhere; text-align: left; }
+.attendance-seat strong { font-size: 1.1rem; }
+.attendance-seat span, .attendance-seat small { font-size: var(--dess-font-size-label); color: var(--dess-text-muted); }
+.attendance-seat.is-occupied { background: var(--dess-blue-soft); border-color: var(--dess-primary); }
+.attendance-seat.is-blocked { background: var(--dess-background); color: var(--dess-text-muted); cursor: not-allowed; }
+.attendance-history { display: grid; gap: var(--dess-space-1); padding-left: 1.2rem; overflow-wrap: anywhere; }
+.attendance-qr { width: min(320px, 90vw); height: auto; display: block; margin: var(--dess-space-4) auto; border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); }
+.attendance-code { font-size: 2rem; letter-spacing: 0.12em; text-align: center; font-weight: var(--dess-font-weight-semibold); }
+@media print {
+    .no-print { display: none !important; }
+}

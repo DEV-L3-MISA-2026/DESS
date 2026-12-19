@@ -389,6 +389,8 @@ class SecurityFilterTest
         assertAllowed(professor, "/dess-app/app/professor/session", "/dess-app", "GET");
         assertAllowed(professor, "/dess-app/logout", "/dess-app", "POST");
         assertAllowed(professor, "/dess-app/api/auth/password", "/dess-app", "POST");
+        assertAllowed(professor, "/dess-app/app/professor/attendance", "/dess-app", "GET");
+        assertAllowed(professor, "/dess-app/app/professor/attendance", "/dess-app", "POST");
         assertAllowed(professor, "/dess-app/language", "/dess-app", "POST");
     }
 

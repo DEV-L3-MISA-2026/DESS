@@ -13,6 +13,7 @@
             <p class="panel-note"><fmt:message key="professor.localTime"/></p>
         </div>
         <div class="form-actions compact no-print">
+            <a class="btn" href="${ctx}/app/professor/attendance?sessionId=${page.sessionId}"><fmt:message key="attendance.scanButton"/></a>
             <button type="button" class="btn btn-ghost" id="print-seating"><fmt:message key="seating.print"/></button>
             <a class="btn btn-ghost" href="${ctx}/app/professor"><fmt:message key="professor.backToSessions"/></a>
         </div>

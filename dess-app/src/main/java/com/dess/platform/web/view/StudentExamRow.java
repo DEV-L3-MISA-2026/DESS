@@ -13,6 +13,7 @@ public final class StudentExamRow
     private final String room;
     private final String seat;
     private final Badge status;
+    private final String sessionId;
 
     /**
      * @param startsAt formatted Madagascar local start
@@ -27,6 +28,13 @@ public final class StudentExamRow
     public StudentExamRow(String startsAt, String endsAt, String assessment, String type,
                           String course, String room, String seat, Badge status)
     {
+        this(startsAt, endsAt, assessment, type, course, room, seat, status, "");
+    }
+
+    public StudentExamRow(String startsAt, String endsAt, String assessment, String type,
+                          String course, String room, String seat, Badge status,
+                          String sessionId)
+    {
         this.startsAt = Objects.requireNonNull(startsAt, "startsAt is required");
         this.endsAt = Objects.requireNonNull(endsAt, "endsAt is required");
         this.assessment = Objects.requireNonNull(assessment, "assessment is required");
@@ -35,6 +43,7 @@ public final class StudentExamRow
         this.room = Objects.requireNonNull(room, "room is required");
         this.seat = Objects.requireNonNull(seat, "seat is required");
         this.status = Objects.requireNonNull(status, "status is required");
+        this.sessionId = sessionId == null ? "" : sessionId;
     }
 
     public String getStartsAt()
@@ -75,5 +84,10 @@ public final class StudentExamRow
     public Badge getStatus()
     {
         return status;
+    }
+
+    public String getSessionId()
+    {
+        return sessionId;
     }
 }

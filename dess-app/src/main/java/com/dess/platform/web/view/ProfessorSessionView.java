@@ -17,6 +17,7 @@ import java.util.Objects;
 public final class ProfessorSessionView implements PageView
 {
     private final PageChrome chrome;
+    private String sessionId;
     private final String assessment;
     private final String course;
     private final String room;
@@ -45,6 +46,7 @@ public final class ProfessorSessionView implements PageView
                 .description(Messages.get("professor.session.description"))
                 .breadcrumb(Messages.get("nav.professorExams"), "/app/professor")
                 .build();
+        this.sessionId = "";
         this.assessment = Objects.requireNonNull(assessment, "assessment is required");
         this.course = Objects.requireNonNull(course, "course is required");
         this.room = Objects.requireNonNull(room, "room is required");
@@ -67,6 +69,17 @@ public final class ProfessorSessionView implements PageView
     public PageChrome getChrome()
     {
         return chrome;
+    }
+
+    public ProfessorSessionView withSessionId(String sessionId)
+    {
+        this.sessionId = sessionId == null ? "" : sessionId;
+        return this;
+    }
+
+    public String getSessionId()
+    {
+        return sessionId;
     }
 
     public String getAssessment()

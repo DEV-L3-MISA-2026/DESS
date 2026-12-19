@@ -34,11 +34,14 @@ import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingSession;
 import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.AttendanceService;
+import com.dess.assessment.application.AttendanceTokenService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.ResultService;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.Result;
+import com.dess.assessment.domain.PlacementMode;
 import com.dess.assessment.domain.ResultStatus;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
@@ -50,6 +53,7 @@ import com.dess.platform.web.view.StudentCourseRow;
 import com.dess.platform.web.view.StudentDashboardView;
 import com.dess.platform.web.view.StudentExamRow;
 import com.dess.platform.web.view.StudentExamsView;
+import com.dess.platform.web.view.StudentQrView;
 import com.dess.platform.web.view.StudentGroupRow;
 import com.dess.platform.web.view.StudentMessageView;
 import com.dess.platform.web.view.StudentProgramRow;
@@ -129,6 +133,12 @@ public class StudentDashboardServlet extends HttpServlet
     @Inject
     private ProgramService programService;
 
+    @Inject
+    private AttendanceService attendanceService;
+
+    @Inject
+    private AttendanceTokenService attendanceTokenService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -173,6 +183,7 @@ public class StudentDashboardServlet extends HttpServlet
                 case "schedule" -> renderSchedule(request, response, identity);
                 case "exams" -> renderExams(request, response, identity);
                 case "results" -> renderResults(request, response, identity);
+                case "exam-qr" -> renderExamQr(request, response, identity);
                 default -> response.sendError(HttpServletResponse.SC_NOT_FOUND);
             }
         }
@@ -198,6 +209,7 @@ public class StudentDashboardServlet extends HttpServlet
             case "/schedule" -> "schedule";
             case "/exams" -> "exams";
             case "/results" -> "results";
+            case "/exam-qr" -> "exam-qr";
             default -> null;
         };
     }
@@ -307,6 +319,66 @@ public class StudentDashboardServlet extends HttpServlet
                 .toList();
 
         Views.render(request, response, new StudentExamsView(exams));
+    }
+
+    /**
+     * Personal attendance QR for one session where this student is a
+     * candidate. Another session, or another student, is refused:
+     * the request never carries a student identifier.
+     */
+    private void renderExamQr(HttpServletRequest request, HttpServletResponse response,
+                              StudentIdentity identity) throws ServletException, IOException
+    {
+        UUID sessionId;
+        try
+        {
+            sessionId = UUID.fromString(Web.param(request, "sessionId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            return;
+        }
+        ExamSession session = examSessionService.findById(sessionId).orElse(null);
+        if (session == null)
+        {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        if (!session.candidatePersonIds().contains(identity.personId())
+                || session.isCancelled())
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        StudentData data = loadData(identity);
+        Assessment assessment = data.assessmentsById().get(session.assessmentId());
+        Room room = data.roomsById().get(session.roomId());
+        OffsetDateTime expiresAt = session.endsAt().plusHours(2);
+        String token = attendanceTokenService.issue(session.id(), identity.personId(),
+                expiresAt);
+        String seatLabel;
+        if (attendanceService.state(session.id()).placementMode() == PlacementMode.FREE)
+        {
+            seatLabel = Messages.get("attendance.student.seatFree");
+        }
+        else
+        {
+            Integer seat = data.seatBySession().get(session.id());
+            seatLabel = seat == null
+                    ? Messages.get("attendance.student.seatUnknown")
+                    : Messages.get("attendance.student.seatAssigned", seat);
+        }
+        Views.render(request, response, new StudentQrView(
+                assessment == null ? Messages.get("student.unknownAssessment")
+                        : assessment.title(),
+                courseLabel(data.course(assessment == null ? null : assessment.courseId())),
+                room == null ? Messages.get("student.unknownRoom")
+                        : room.code() + " - " + room.name(),
+                Web.moment(session.startsAt()), Web.moment(session.endsAt()),
+                seatLabel, QrSvg.render(token),
+                attendanceTokenService.manualCode(session.id(), identity.personId()),
+                Messages.get("attendance.student.expires", Web.moment(expiresAt))));
     }
 
     private void renderResults(HttpServletRequest request, HttpServletResponse response,
@@ -456,7 +528,7 @@ public class StudentDashboardServlet extends HttpServlet
 
         return new StudentExamRow(Web.moment(session.startsAt()),
                 Web.moment(session.endsAt()), title, type, course, roomLabel,
-                seatLabel, status);
+                seatLabel, status, session.id().toString());
     }
 
     private StudentResultRow resultRow(Result result, StudentData data)
