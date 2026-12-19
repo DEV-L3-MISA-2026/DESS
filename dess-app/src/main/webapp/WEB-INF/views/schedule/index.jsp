@@ -90,7 +90,7 @@
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="action" value="next2">
                 <div class="field">
-                    <label for="wizardDateText"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                    <label for="wizardDateText" id="wizardDateLabel"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                     <div class="date-picker" data-date-picker hidden>
                         <input id="wizardDateText" type="text" readonly autocomplete="off"
                                aria-labelledby="wizardDateLabel"
