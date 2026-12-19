@@ -111,6 +111,7 @@
         <class>com.dess.academic.infrastructure.CoursePrerequisiteEntity</class>
         <class>com.dess.academic.infrastructure.StudentGroupEntity</class>
         <class>com.dess.academic.infrastructure.GroupEnrollmentEntity</class>
+        <class>com.dess.academic.infrastructure.ProgramVersionModuleEntity</class>
         <class>com.dess.academic.infrastructure.AcademicProgramEntity</class>
         <class>com.dess.academic.infrastructure.ProgramVersionEntity</class>
         <class>com.dess.academic.infrastructure.ProgramEnrollmentEntity</class>
