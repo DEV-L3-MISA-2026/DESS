@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.dess.academic.domain.StudentGroup;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.RoleLabels;
 import com.dess.shared.i18n.Messages;
 
 /**
@@ -102,33 +103,13 @@ public final class SecurityView implements PageView
 
     private static List<Option> roleOptions(String selectedCode)
     {
-        java.util.ArrayList<Option> options = new java.util.ArrayList<>();
+        List<Option> options = new java.util.ArrayList<>();
         options.add(Option.of("", Messages.get("security.chooseRole"), selectedCode.isBlank()));
-        RoleCatalog.assignableRoles().forEach(role -> options.add(Option.of(role.code(),
-                roleLabel(role.code()), role.code().equals(selectedCode))));
-        return List.copyOf(options);
-    }
-
-    private static String roleLabel(String code)
-    {
-        return switch (code)
+        for (String code : RoleCatalog.assignableCodes())
         {
-            case RoleCatalog.ADMIN -> Messages.get("role.admin");
-            case RoleCatalog.PROFESSOR -> Messages.get("role.professor");
-            case RoleCatalog.STUDENT -> Messages.get("role.student");
-            case "INSTITUTION_READER" -> Messages.get("role.institutionReader");
-            case "INSTITUTION_EDITOR" -> Messages.get("role.institutionEditor");
-            case "PEOPLE_READER" -> Messages.get("role.peopleReader");
-            case "PEOPLE_EDITOR" -> Messages.get("role.peopleEditor");
-            case "ACADEMIC_READER" -> Messages.get("role.academicReader");
-            case "ACADEMIC_EDITOR" -> Messages.get("role.academicEditor");
-            case "SCHEDULING_READER" -> Messages.get("role.schedulingReader");
-            case "SCHEDULING_EDITOR" -> Messages.get("role.schedulingEditor");
-            case "ASSESSMENT_READER" -> Messages.get("role.assessmentReader");
-            case "ASSESSMENT_EDITOR" -> Messages.get("role.assessmentEditor");
-            case "SECURITY_MANAGER" -> Messages.get("role.securityManager");
-            default -> code;
-        };
+            options.add(Option.of(code, RoleLabels.of(code), code.equals(selectedCode)));
+        }
+        return List.copyOf(options);
     }
 
 
