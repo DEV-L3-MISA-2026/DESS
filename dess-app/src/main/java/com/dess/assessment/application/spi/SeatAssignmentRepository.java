@@ -24,4 +24,10 @@ public interface SeatAssignmentRepository
      * @return that session's assignments, lowest seat number first
      */
     List<SeatAssignment> findBySessionId(UUID sessionId);
+
+    /** Removes one candidate's seat; no-op when the candidate has none. */
+    default void delete(UUID sessionId, long personId)
+    {
+        throw new UnsupportedOperationException("seat deletion is not supported");
+    }
 }

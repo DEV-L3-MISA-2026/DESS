@@ -54,6 +54,39 @@ public interface BookingService {
                 request.endsAt(), resources);
     }
 
+    /**
+     * Creates an exam booking whose room may be shared with other exam
+     * sessions at the same time, as long as the combined candidate
+     * count fits the room. A teaching booking in the room stays a
+     * conflict, and people keep the usual no-overlap rule.
+     */
+    default Booking createExamSession(BookingRequest request, int candidateCount) {
+        throw new UnsupportedOperationException("shared exam room is not supported");
+    }
+
+    /**
+     * Rechecks and updates the candidate count of an existing exam
+     * room booking, for candidate changes after creation.
+     */
+    default void updateExamRoomCapacity(UUID examSessionId, UUID roomId,
+                                        OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                        int candidateCount) {
+        throw new UnsupportedOperationException("shared exam room is not supported");
+    }
+
+    /** True when an exam session can use the room for this many candidates. */
+    default boolean isExamRoomAvailable(UUID roomId, OffsetDateTime startsAt,
+                                        OffsetDateTime endsAt, int candidateCount,
+                                        UUID excludingExamSessionId) {
+        return isAvailable(ResourceRef.room(roomId), startsAt, endsAt);
+    }
+
+    /** Candidate places already used by overlapping exam sessions in a room. */
+    default int examRoomUsedCapacity(UUID roomId, OffsetDateTime startsAt,
+                                     OffsetDateTime endsAt, UUID excludingExamSessionId) {
+        return 0;
+    }
+
     Booking cancel(UUID bookingId);
 
     /**

@@ -35,6 +35,7 @@ import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingStatus;
 import com.dess.scheduling.domain.Room;
+import com.dess.scheduling.domain.RoomLayout;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.shared.i18n.Messages;
@@ -163,6 +164,33 @@ public class SchedulingServlet extends HttpServlet {
             return;
         }
 
+        if ("updateRoomLayout".equals(action)) {
+            try {
+                RoomLayout layout = parseLayout(request);
+                Room room = roomService.updateLayout(
+                        UUID.fromString(Web.param(request, "roomId")), layout);
+                Web.flash(request, "success",
+                        Messages.get("scheduling.layoutSaved", room.code()));
+            } catch (IllegalArgumentException exception) {
+                Web.flash(request, "error", ErrorMessages.of(exception));
+            }
+            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            return;
+        }
+
+        if ("clearRoomLayout".equals(action)) {
+            try {
+                Room room = roomService.clearLayout(
+                        UUID.fromString(Web.param(request, "roomId")));
+                Web.flash(request, "success",
+                        Messages.get("scheduling.layoutCleared", room.code()));
+            } catch (IllegalArgumentException exception) {
+                Web.flash(request, "error", ErrorMessages.of(exception));
+            }
+            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            return;
+        }
+
         if ("deactivateRoom".equals(action)) {
             try {
                 Room room = roomService.deactivate(
@@ -179,7 +207,7 @@ public class SchedulingServlet extends HttpServlet {
             try {
                 Room room = roomService.activate(
                         UUID.fromString(Web.param(request, "roomId")));
-                Web.flash(request, "success", "Room " + room.code() + " was reactivated.");
+                Web.flash(request, "success", Messages.get("scheduling.roomReactivated", room.code()));
             } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", exception.getMessage());
             }
@@ -290,7 +318,7 @@ public class SchedulingServlet extends HttpServlet {
             return;
         }
 
-        Map<String, String> form = Web.form(request, "code", "name", "capacity");
+        Map<String, String> form = Web.form(request, "code", "name", "capacity", "rowLengths", "aisleAfterColumns", "blockedSeats");
         Map<String, String> errors = Web.errors();
 
         if (form.get("code").isBlank()) {
@@ -301,14 +329,25 @@ public class SchedulingServlet extends HttpServlet {
         }
 
         int capacity = 0;
-
-        try {
-            capacity = Integer.parseInt(form.get("capacity"));
-            if (capacity < 1) {
+        RoomLayout layout = null;
+        if (!form.get("rowLengths").isBlank()) {
+            try {
+                layout = RoomLayout.configured(
+                        RoomLayout.parseRowLengths(form.get("rowLengths")),
+                        RoomLayout.parseNumberSet(form.get("aisleAfterColumns")),
+                        RoomLayout.parseNumberSet(form.get("blockedSeats")));
+            } catch (IllegalArgumentException exception) {
+                errors.put("form", ErrorMessages.of(exception));
+            }
+        } else {
+            try {
+                capacity = Integer.parseInt(form.get("capacity"));
+                if (capacity < 1) {
+                    errors.put("roomCapacity", Messages.get("scheduling.enterCapacity"));
+                }
+            } catch (NumberFormatException exception) {
                 errors.put("roomCapacity", Messages.get("scheduling.enterCapacity"));
             }
-        } catch (NumberFormatException exception) {
-            errors.put("roomCapacity", Messages.get("scheduling.enterCapacity"));
         }
 
         if (!errors.isEmpty()) {
@@ -317,13 +356,22 @@ public class SchedulingServlet extends HttpServlet {
         }
 
         try {
-            Room room = roomService.create(form.get("code"), form.get("name"), capacity);
+            Room room = layout == null
+                    ? roomService.create(form.get("code"), form.get("name"), capacity)
+                    : roomService.create(form.get("code"), form.get("name"), layout);
             Web.flash(request, "success", Messages.get("scheduling.roomCreated", room.code()));
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
         } catch (IllegalArgumentException exception) {
             errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
         }
+    }
+
+    private RoomLayout parseLayout(HttpServletRequest request) {
+        return RoomLayout.configured(
+                RoomLayout.parseRowLengths(Web.param(request, "rowLengths")),
+                RoomLayout.parseNumberSet(Web.param(request, "aisleAfterColumns")),
+                RoomLayout.parseNumberSet(Web.param(request, "blockedSeats")));
     }
 
     private void render(HttpServletRequest request, HttpServletResponse response,
@@ -410,7 +458,11 @@ public class SchedulingServlet extends HttpServlet {
         List<RoomRow> rooms = allRooms.stream()
                 .map(room -> new RoomRow(room.id().toString(), room.code(), room.name(),
                         room.capacity(), room.active(),
-                        upcomingByRoom.getOrDefault(room.id(), List.of())))
+                        upcomingByRoom.getOrDefault(room.id(), List.of()),
+                        room.hasConfiguredLayout(),
+                        room.hasConfiguredLayout() ? room.layout().rowLengthsText() : "",
+                        room.hasConfiguredLayout() ? room.layout().aisleAfterColumnsText() : "",
+                        room.hasConfiguredLayout() ? room.layout().blockedSeatsText() : ""))
                 .toList();
 
         List<TreeNode> tree = new ArrayList<>();

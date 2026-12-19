@@ -3,6 +3,8 @@ package com.dess.scheduling.application.impl;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -20,6 +22,8 @@ import com.dess.scheduling.application.spi.BookingSlotRepository;
 import com.dess.scheduling.application.spi.RoomRepository;
 import com.dess.scheduling.domain.Booking;
 import com.dess.scheduling.domain.BookingSlot;
+import com.dess.scheduling.domain.BookingStatus;
+import com.dess.scheduling.domain.OwnerType;
 import com.dess.scheduling.domain.ResourceType;
 import com.dess.scheduling.domain.Room;
 
@@ -44,7 +48,7 @@ public class BookingServiceImpl implements BookingService
     public Booking create(String ownerType, UUID ownerId, OffsetDateTime startsAt,
                           OffsetDateTime endsAt, List<ResourceRequest> resources)
     {
-        return createInternal(ownerType, ownerId, startsAt, endsAt, resources, true);
+        return createInternal(ownerType, ownerId, startsAt, endsAt, resources, true, false, 0);
     }
 
     /**
@@ -60,12 +64,175 @@ public class BookingServiceImpl implements BookingService
                 .map(ref -> new ResourceRequest(ref.typeName(), ref.id()))
                 .toList();
         return createInternal(request.ownerType(), request.ownerId(), request.startsAt(),
-                request.endsAt(), resources, false);
+                request.endsAt(), resources, false, false, 0);
+    }
+
+    @Override
+    public Booking createExamSession(BookingRequest request, int candidateCount)
+    {
+        if (!OwnerType.EXAM_SESSION.name().equals(request.ownerType()))
+        {
+            throw new IllegalArgumentException("shared room booking is for exam sessions only");
+        }
+        if (candidateCount < 0)
+        {
+            throw new IllegalArgumentException("candidate count cannot be negative");
+        }
+        List<ResourceRequest> resources = request.resources().stream()
+                .map(ref -> new ResourceRequest(ref.typeName(), ref.id(),
+                        ResourceType.ROOM.name().equals(ref.typeName()) ? candidateCount : 0))
+                .toList();
+        return createInternal(request.ownerType(), request.ownerId(), request.startsAt(),
+                request.endsAt(), resources, true, true, candidateCount);
+    }
+
+    @Override
+    public void updateExamRoomCapacity(UUID examSessionId, UUID roomId,
+                                       OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                       int candidateCount)
+    {
+        requireExamRoom(roomId, startsAt, endsAt, candidateCount, examSessionId);
+        List<BookingSlot> own = bookings.findByOwner(OwnerType.EXAM_SESSION.name(), examSessionId)
+                .stream()
+                .filter(booking -> booking.status() == BookingStatus.ACTIVE)
+                .flatMap(booking -> slots.findByBookingId(booking.id()).stream())
+                .filter(slot -> slot.status() == BookingStatus.ACTIVE
+                        && ResourceType.ROOM.name().equals(slot.resourceType())
+                        && slot.resourceId().equals(roomId))
+                .toList();
+        if (own.isEmpty())
+        {
+            createExamSession(new BookingRequest(OwnerType.EXAM_SESSION.name(), examSessionId,
+                    startsAt, endsAt, List.of(com.dess.scheduling.domain.ResourceRef.room(roomId))),
+                    candidateCount);
+            return;
+        }
+        own.forEach(slot -> slots.save(slot.withRequiredCapacity(candidateCount)));
+    }
+
+    @Override
+    public boolean isExamRoomAvailable(UUID roomId, OffsetDateTime startsAt,
+                                       OffsetDateTime endsAt, int candidateCount,
+                                       UUID excludingExamSessionId)
+    {
+        try
+        {
+            requireExamRoom(roomId, startsAt, endsAt, candidateCount, excludingExamSessionId);
+            return true;
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return false;
+        }
+    }
+
+    @Override
+    public int examRoomUsedCapacity(UUID roomId, OffsetDateTime startsAt,
+                                    OffsetDateTime endsAt, UUID excludingExamSessionId)
+    {
+        Room room = rooms.findById(roomId).orElse(null);
+        if (room == null)
+        {
+            return 0;
+        }
+        List<BookingSlot> overlapping = overlappingRoomSlots(roomId, startsAt, endsAt,
+                excludingExamSessionId);
+        if (overlapping.stream().anyMatch(slot ->
+                !OwnerType.EXAM_SESSION.name().equals(slot.ownerType())))
+        {
+            return room.capacity();
+        }
+        return maxConcurrentCapacity(overlapping, startsAt, endsAt, room.capacity());
+    }
+
+    private void requireExamRoom(UUID roomId, OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                 int candidateCount, UUID excludingExamSessionId)
+    {
+        if (candidateCount < 0)
+        {
+            throw new IllegalArgumentException("candidate count cannot be negative");
+        }
+        Room room = rooms.findById(roomId)
+                .orElseThrow(() -> new IllegalArgumentException("room not found: " + roomId));
+        if (!room.active())
+        {
+            throw new IllegalArgumentException("room is inactive: " + room.code());
+        }
+        List<BookingSlot> overlapping = overlappingRoomSlots(roomId, startsAt, endsAt,
+                excludingExamSessionId);
+        for (BookingSlot slot : overlapping)
+        {
+            if (!OwnerType.EXAM_SESSION.name().equals(slot.ownerType()))
+            {
+                throw new IllegalArgumentException("the room " + room.code()
+                        + " is already booked for this time range");
+            }
+        }
+        int used = maxConcurrentCapacity(overlapping, startsAt, endsAt, room.capacity());
+        if (used + candidateCount > room.capacity())
+        {
+            throw new IllegalArgumentException("room capacity is insufficient: room "
+                    + room.code() + " holds " + room.capacity() + ", " + used
+                    + " places already used by overlapping exam sessions, "
+                    + candidateCount + " candidates requested");
+        }
+    }
+
+    private List<BookingSlot> overlappingRoomSlots(UUID roomId, OffsetDateTime startsAt,
+                                                   OffsetDateTime endsAt,
+                                                   UUID excludingExamSessionId)
+    {
+        return slots.findByResource(ResourceType.ROOM.name(), roomId, startsAt, endsAt)
+                .stream()
+                .filter(slot -> slot.status() == BookingStatus.ACTIVE)
+                .filter(slot -> excludingExamSessionId == null
+                        || bookings.findById(slot.bookingId())
+                                .map(booking -> !(OwnerType.EXAM_SESSION.name()
+                                        .equals(booking.ownerType())
+                                        && excludingExamSessionId.equals(booking.ownerId())))
+                                .orElse(true))
+                .toList();
+    }
+
+    private int maxConcurrentCapacity(List<BookingSlot> overlapping, OffsetDateTime startsAt,
+                                      OffsetDateTime endsAt, int roomCapacity)
+    {
+        if (overlapping.isEmpty())
+        {
+            return 0;
+        }
+        List<OffsetDateTime> points = new ArrayList<>();
+        points.add(startsAt);
+        points.add(endsAt);
+        overlapping.forEach(slot ->
+        {
+            points.add(slot.startsAt().isBefore(startsAt) ? startsAt : slot.startsAt());
+            points.add(slot.endsAt().isAfter(endsAt) ? endsAt : slot.endsAt());
+        });
+        points.sort(Comparator.naturalOrder());
+        int maximum = 0;
+        for (int index = 0; index + 1 < points.size(); index++)
+        {
+            OffsetDateTime from = points.get(index);
+            OffsetDateTime to = points.get(index + 1);
+            if (!from.isBefore(to))
+            {
+                continue;
+            }
+            int used = overlapping.stream()
+                    .filter(slot -> slot.startsAt().isBefore(to) && slot.endsAt().isAfter(from))
+                    .mapToInt(slot -> slot.requiredCapacity() > 0
+                            ? slot.requiredCapacity() : roomCapacity)
+                    .sum();
+            maximum = Math.max(maximum, used);
+        }
+        return maximum;
     }
 
     private Booking createInternal(String ownerType, UUID ownerId, OffsetDateTime startsAt,
                                    OffsetDateTime endsAt, List<ResourceRequest> resources,
-                                   boolean enforceCapacity)
+                                   boolean enforceCapacity, boolean sharedExamRoom,
+                                   int candidateCount)
     {
         Booking booking = Booking.create(ownerType, ownerId, startsAt, endsAt);
         if (resources == null || resources.isEmpty())
@@ -79,20 +246,30 @@ public class BookingServiceImpl implements BookingService
             {
                 throw new IllegalArgumentException("resource is required");
             }
-            if (enforceCapacity)
+            boolean sharedRoom = sharedExamRoom
+                    && ResourceType.ROOM.name().equals(resource.resourceType());
+            if (sharedRoom)
             {
-                checkCapacity(resource);
+                requireExamRoom(resource.resourceId(), startsAt, endsAt, candidateCount, ownerId);
             }
-            if (slots.hasOverlap(resource.resourceType(), resource.resourceId(), startsAt, endsAt))
+            else
             {
-                throw new IllegalArgumentException(describe(resource)
-                        + " is already booked for this time range");
+                if (enforceCapacity)
+                {
+                    checkCapacity(resource);
+                }
+                if (slots.hasOverlap(resource.resourceType(), resource.resourceId(), startsAt, endsAt))
+                {
+                    throw new IllegalArgumentException(describe(resource)
+                            + " is already booked for this time range");
+                }
             }
         }
 
         Booking saved = bookings.save(booking);
-        resources.forEach(resource -> slots.save(BookingSlot.create(saved.id(),
-                resource.resourceType(), resource.resourceId(), startsAt, endsAt)));
+        resources.forEach(resource -> slots.save(BookingSlot.create(saved.id(), ownerType,
+                resource.resourceType(), resource.resourceId(), startsAt, endsAt,
+                resource.requiredCapacity())));
         return saved;
     }
 

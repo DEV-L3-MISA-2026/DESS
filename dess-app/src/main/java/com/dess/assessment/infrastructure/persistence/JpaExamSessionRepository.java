@@ -2,6 +2,7 @@ package com.dess.assessment.infrastructure.persistence;
 
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,7 @@ public class JpaExamSessionRepository implements ExamSessionRepository
                     session.startsAt(), session.endsAt(), session.candidatePersonIds(),
                     session.invigilatorPersonIds(), session.createdAt(), session.createdBy(),
                     session.status(), session.cancelledBy(), session.cancelledAt());
+            entity.setClientRequestId(session.clientRequestId());
             entityManager.persist(entity);
         }
         else
@@ -55,6 +57,20 @@ public class JpaExamSessionRepository implements ExamSessionRepository
     }
 
     @Override
+    public Optional<ExamSession> findByClientRequestId(UUID clientRequestId)
+    {
+        if (clientRequestId == null)
+        {
+            return Optional.empty();
+        }
+        return entityManager.createQuery(
+                        "select s from ExamSessionEntity s where s.clientRequestId = :requestId",
+                        ExamSessionEntity.class)
+                .setParameter("requestId", clientRequestId)
+                .getResultStream().findFirst().map(this::toDomain);
+    }
+
+    @Override
     public List<ExamSession> findAll()
     {
         return entityManager.createQuery(
@@ -66,8 +82,11 @@ public class JpaExamSessionRepository implements ExamSessionRepository
     @Override
     public List<ExamSession> findByDay(LocalDate day)
     {
-        OffsetDateTime from = day.atStartOfDay().atOffset(ZoneOffset.UTC);
-        OffsetDateTime to = day.plusDays(1).atStartOfDay().atOffset(ZoneOffset.UTC);
+        ZoneId zone = ZoneId.of("Indian/Antananarivo");
+        OffsetDateTime from = day.atStartOfDay(zone).toOffsetDateTime()
+                .withOffsetSameInstant(ZoneOffset.UTC);
+        OffsetDateTime to = day.plusDays(1).atStartOfDay(zone).toOffsetDateTime()
+                .withOffsetSameInstant(ZoneOffset.UTC);
         return entityManager.createQuery(
                         "select s from ExamSessionEntity s "
                                 + "where s.startsAt >= :from and s.startsAt < :to "
@@ -83,6 +102,7 @@ public class JpaExamSessionRepository implements ExamSessionRepository
         return new ExamSession(entity.getId(), entity.getAssessmentId(), entity.getRoomId(),
                 entity.getStartsAt(), entity.getEndsAt(), entity.getCandidatePersonIds(),
                 entity.getInvigilatorPersonIds(), entity.getCreatedAt(), entity.getCreatedBy(),
-                entity.getStatus(), entity.getCancelledBy(), entity.getCancelledAt());
+                entity.getStatus(), entity.getCancelledBy(), entity.getCancelledAt(),
+                entity.getClientRequestId());
     }
 }

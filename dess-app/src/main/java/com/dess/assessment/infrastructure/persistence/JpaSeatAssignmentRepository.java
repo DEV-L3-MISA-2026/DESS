@@ -31,11 +31,13 @@ public class JpaSeatAssignmentRepository implements SeatAssignmentRepository
         {
             entity = new SeatAssignmentEntity(assignment.sessionId(), assignment.personId(),
                     assignment.seatNumber());
+            entity.setSource(assignment.source().name());
             entityManager.persist(entity);
         }
         else
         {
             entity.setSeatNumber(assignment.seatNumber());
+            entity.setSource(assignment.source().name());
         }
 
         return toDomain(entity);
@@ -53,9 +55,21 @@ public class JpaSeatAssignmentRepository implements SeatAssignmentRepository
                 .getResultStream().map(this::toDomain).toList();
     }
 
+    @Override
+    public void delete(UUID sessionId, long personId)
+    {
+        SeatAssignmentEntity entity = entityManager.find(SeatAssignmentEntity.class,
+                new SeatAssignmentId(sessionId, personId));
+        if (entity != null)
+        {
+            entityManager.remove(entity);
+        }
+    }
+
     private SeatAssignment toDomain(SeatAssignmentEntity entity)
     {
         return new SeatAssignment(entity.getSessionId(), entity.getPersonId(),
-                entity.getSeatNumber());
+                entity.getSeatNumber(),
+                SeatAssignment.Source.valueOf(entity.getSource()));
     }
 }

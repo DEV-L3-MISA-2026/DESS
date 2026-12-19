@@ -29,6 +29,15 @@ public class RoomEntity
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(name = "layout_row_lengths", length = 1000)
+    private String layoutRowLengths;
+
+    @Column(name = "layout_aisle_after_columns", length = 500)
+    private String layoutAisleAfterColumns;
+
+    @Column(name = "layout_blocked_seats", length = 2000)
+    private String layoutBlockedSeats;
+
     protected RoomEntity()
     {
     }
@@ -52,11 +61,31 @@ public class RoomEntity
     public String getName() { return name; }
     public int getCapacity() { return capacity; }
     public boolean isActive() { return active; }
+    public String getLayoutRowLengths() { return layoutRowLengths; }
+    public String getLayoutAisleAfterColumns() { return layoutAisleAfterColumns; }
+    public String getLayoutBlockedSeats() { return layoutBlockedSeats; }
+    public void setLayout(String rowLengths, String aisleAfterColumns, String blockedSeats)
+    {
+        this.layoutRowLengths = rowLengths;
+        this.layoutAisleAfterColumns = aisleAfterColumns;
+        this.layoutBlockedSeats = blockedSeats;
+    }
 
     public void update(String name, int capacity, boolean active)
+    {
+        update(name, capacity, active, layoutRowLengths, layoutAisleAfterColumns,
+                layoutBlockedSeats);
+    }
+
+    public void update(String name, int capacity, boolean active,
+                       String layoutRowLengths, String layoutAisleAfterColumns,
+                       String layoutBlockedSeats)
     {
         this.name = name;
         this.capacity = capacity;
         this.active = active;
+        this.layoutRowLengths = layoutRowLengths;
+        this.layoutAisleAfterColumns = layoutAisleAfterColumns;
+        this.layoutBlockedSeats = layoutBlockedSeats;
     }
 }

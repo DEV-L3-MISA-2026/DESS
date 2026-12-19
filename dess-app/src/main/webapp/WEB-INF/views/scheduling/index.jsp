@@ -91,6 +91,10 @@
                                     </td>
                                     <td data-label="<fmt:message key='scheduling.capacity'/>">
                                         <c:out value="${room.capacity}" />
+                                        <span class="badge ${room.layoutConfigured ? 'ok' : 'off'}">
+                                            <c:choose><c:when test="${room.layoutConfigured}"><fmt:message key="scheduling.layoutConfigured"/></c:when>
+                                            <c:otherwise><fmt:message key="scheduling.layoutDefault"/></c:otherwise></c:choose>
+                                        </span>
                                     </td>
                                     <td data-label="<fmt:message key='scheduling.nextBookings'/>">
                                         <c:choose>
@@ -139,6 +143,44 @@
                                                         aria-label="<fmt:message key='scheduling.roomCapacityLabel'/>">
                                                     <button type="submit" class="btn btn-sm"><fmt:message key="scheduling.update"/></button>
                                                 </form>
+                                                <details class="room-layout-details">
+                                                    <summary><fmt:message key="scheduling.layoutTitle"/></summary>
+                                                    <p class="hint"><fmt:message key="scheduling.layoutHint"/></p>
+                                                    <form method="post" action="${ctx}/app/scheduling" class="grid">
+                                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                        <input type="hidden" name="action" value="updateRoomLayout">
+                                                        <input type="hidden" name="roomId" value="${room.id}">
+                                                        <div class="field">
+                                                            <label for="rowLengths-${room.id}"><fmt:message key="scheduling.rowLengths"/></label>
+                                                            <input id="rowLengths-${room.id}" name="rowLengths" type="text" required
+                                                                   value="<c:out value='${room.rowLengths}'/>"
+                                                                   placeholder="<fmt:message key='scheduling.rowLengthsPlaceholder'/>">
+                                                        </div>
+                                                        <div class="field">
+                                                            <label for="aisleAfter-${room.id}"><fmt:message key="scheduling.aisleAfter"/></label>
+                                                            <input id="aisleAfter-${room.id}" name="aisleAfterColumns" type="text"
+                                                                   value="<c:out value='${room.aisleAfterColumns}'/>"
+                                                                   placeholder="<fmt:message key='scheduling.aislePlaceholder'/>">
+                                                        </div>
+                                                        <div class="field">
+                                                            <label for="blockedSeats-${room.id}"><fmt:message key="scheduling.blockedSeats"/></label>
+                                                            <input id="blockedSeats-${room.id}" name="blockedSeats" type="text"
+                                                                   value="<c:out value='${room.blockedSeats}'/>"
+                                                                   placeholder="<fmt:message key='scheduling.blockedPlaceholder'/>">
+                                                        </div>
+                                                        <div class="form-actions">
+                                                            <button type="submit" class="btn btn-sm"><fmt:message key="scheduling.saveLayout"/></button>
+                                                        </div>
+                                                    </form>
+                                                    <c:if test="${room.layoutConfigured}">
+                                                        <form method="post" action="${ctx}/app/scheduling">
+                                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                                            <input type="hidden" name="action" value="clearRoomLayout">
+                                                            <input type="hidden" name="roomId" value="${room.id}">
+                                                            <button type="submit" class="btn btn-ghost btn-sm"><fmt:message key="scheduling.clearLayout"/></button>
+                                                        </form>
+                                                    </c:if>
+                                                </details>
                                                 <form method="post" action="${ctx}/app/scheduling"
                                                     class="inline-form">
                                                     <input type="hidden" name="csrfToken"
@@ -224,7 +266,7 @@
                     <div class="field field-small">
                         <label for="roomCapacity">Capacity <span class="req" aria-hidden="true">*</span><span
                                 class="visually-hidden"> (required)</span></label>
-                        <input id="roomCapacity" name="capacity" type="number" min="1" step="1" required
+                        <input id="roomCapacity" name="capacity" type="number" min="1" step="1"
                             value="<c:out value='${page.roomForm.capacity}'/>" <c:if
                             test="${not empty page.roomErrors.roomCapacity}">aria-invalid="true"
                         aria-describedby="roomCapacity-error"</c:if>>
@@ -234,6 +276,30 @@
                             </p>
                         </c:if>
                     </div>
+                    <details class="room-layout-details span-2">
+                        <summary><fmt:message key="scheduling.layoutTitle"/></summary>
+                        <p class="hint"><fmt:message key="scheduling.layoutHint"/></p>
+                        <div class="grid">
+                            <div class="field">
+                                <label for="newRowLengths"><fmt:message key="scheduling.rowLengths"/></label>
+                                <input id="newRowLengths" name="rowLengths" type="text"
+                                       value="<c:out value='${page.roomForm.rowLengths}'/>"
+                                       placeholder="<fmt:message key='scheduling.rowLengthsPlaceholder'/>">
+                            </div>
+                            <div class="field">
+                                <label for="newAisleAfter"><fmt:message key="scheduling.aisleAfter"/></label>
+                                <input id="newAisleAfter" name="aisleAfterColumns" type="text"
+                                       value="<c:out value='${page.roomForm.aisleAfterColumns}'/>"
+                                       placeholder="<fmt:message key='scheduling.aislePlaceholder'/>">
+                            </div>
+                            <div class="field">
+                                <label for="newBlockedSeats"><fmt:message key="scheduling.blockedSeats"/></label>
+                                <input id="newBlockedSeats" name="blockedSeats" type="text"
+                                       value="<c:out value='${page.roomForm.blockedSeats}'/>"
+                                       placeholder="<fmt:message key='scheduling.blockedPlaceholder'/>">
+                            </div>
+                        </div>
+                    </details>
                     <div class="form-actions compact">
                         <button class="btn" type="submit"><fmt:message key="scheduling.addRoomAction"/></button>
                     </div>

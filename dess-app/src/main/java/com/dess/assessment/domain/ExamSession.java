@@ -50,8 +50,21 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                           List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
                           OffsetDateTime createdAt, String createdBy,
                           ExamSessionStatus status,
-                          String cancelledBy, OffsetDateTime cancelledAt)
+                          String cancelledBy, OffsetDateTime cancelledAt,
+                          UUID clientRequestId)
 {
+    public ExamSession(UUID id, UUID assessmentId, UUID roomId,
+                       OffsetDateTime startsAt, OffsetDateTime endsAt,
+                       List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
+                       OffsetDateTime createdAt, String createdBy,
+                       ExamSessionStatus status,
+                       String cancelledBy, OffsetDateTime cancelledAt)
+    {
+        this(id, assessmentId, roomId, startsAt, endsAt, candidatePersonIds,
+                invigilatorPersonIds, createdAt, createdBy, status,
+                cancelledBy, cancelledAt, null);
+    }
+
     public ExamSession
     {
         Objects.requireNonNull(id, "id is required");
@@ -140,7 +153,14 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(UUID.randomUUID(), assessmentId, roomId, startsAt, endsAt,
                 List.of(), List.of(), OffsetDateTime.now(ZoneOffset.UTC), createdBy,
-                ExamSessionStatus.ACTIVE, null, null);
+                ExamSessionStatus.ACTIVE, null, null, null);
+    }
+
+    public ExamSession withClientRequestId(UUID requestId)
+    {
+        return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds, createdAt, createdBy, status,
+                cancelledBy, cancelledAt, requestId);
     }
 
     /** Returns a copy of this session with the given candidates. */
@@ -148,7 +168,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidates, invigilatorPersonIds, createdAt, createdBy, status,
-                cancelledBy, cancelledAt);
+                cancelledBy, cancelledAt, clientRequestId);
     }
 
     /** Returns a copy of this session with the given invigilators. */
@@ -156,7 +176,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilators, createdAt, createdBy, status,
-                cancelledBy, cancelledAt);
+                cancelledBy, cancelledAt, clientRequestId);
     }
 
     /**
@@ -168,7 +188,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilatorPersonIds, createdAt, createdBy,
-                ExamSessionStatus.CANCELLED, cancelledBy, cancelledAt);
+                ExamSessionStatus.CANCELLED, cancelledBy, cancelledAt, clientRequestId);
     }
 
     /** @return true when the session was cancelled */
@@ -182,7 +202,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilatorPersonIds, createdAt, createdBy, status,
-                cancelledBy, cancelledAt);
+                cancelledBy, cancelledAt, clientRequestId);
     }
 
     /**

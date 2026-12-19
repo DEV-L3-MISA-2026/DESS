@@ -11,6 +11,7 @@ import jakarta.transaction.Transactional;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.application.spi.RoomRepository;
 import com.dess.scheduling.domain.Room;
+import com.dess.scheduling.domain.RoomLayout;
 
 @ApplicationScoped
 @Transactional
@@ -32,10 +33,37 @@ public class RoomServiceImpl implements RoomService {
     }
 
     @Override
+    public Room create(String code, String name, RoomLayout layout) {
+        if (rooms.findByCode(code).isPresent()) {
+            throw new IllegalArgumentException("room code already exists: " + code);
+        }
+        return rooms.save(Room.create(code, name, layout));
+    }
+
+    @Override
     public Room update(UUID id, String name, int capacity) {
         Room room = rooms.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("room not found: " + id));
-        return rooms.save(new Room(room.id(), room.code(), name, capacity, room.active()));
+        if (room.hasConfiguredLayout() && capacity != room.capacity()) {
+            throw new IllegalArgumentException(
+                    "capacity follows the room layout; change the layout instead");
+        }
+        return rooms.save(new Room(room.id(), room.code(), name, capacity, room.active(),
+                room.layout()));
+    }
+
+    @Override
+    public Room updateLayout(UUID id, RoomLayout layout) {
+        Room room = rooms.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("room not found: " + id));
+        return rooms.save(room.withLayout(layout));
+    }
+
+    @Override
+    public Room clearLayout(UUID id) {
+        Room room = rooms.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("room not found: " + id));
+        return rooms.save(room.withoutLayout());
     }
 
     @Override
