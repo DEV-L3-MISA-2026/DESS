@@ -1,27 +1,49 @@
 package com.dess.platform.web.view;
 
+import java.util.List;
 import java.util.Objects;
 
-/** One account row on the security page. */
-public record AccountRow(String username, String displayName, String roles, Badge status)
+/**
+ * One account row on the security page.
+ *
+ * @param id account id, used only in the management forms
+ * @param username sign-in name
+ * @param displayName visible name
+ * @param roles translated role names, separated by commas
+ * @param status active or inactive badge
+ * @param active whether the account may sign in
+ * @param self whether the row is the signed-in administrator's own account
+ * @param roleChoices every assignable role, the account's roles selected
+ */
+public record AccountRow(String id, String username, String displayName, String roles,
+                         Badge status, boolean active, boolean self, List<Option> roleChoices)
 {
     /**
+     * Row without management data, for a read-only list.
+     *
      * @param username sign-in name
      * @param displayName visible name
-     * @param roles comma-separated role codes
+     * @param roles translated role names
      * @param active whether the account is active
      */
     public AccountRow(String username, String displayName, String roles, boolean active)
     {
-        this(username, displayName, roles, Badge.active(active));
+        this("", username, displayName, roles, Badge.active(active), active, false, List.of());
     }
 
     public AccountRow
     {
+        Objects.requireNonNull(id, "id is required");
         Objects.requireNonNull(username, "username is required");
         Objects.requireNonNull(displayName, "displayName is required");
         Objects.requireNonNull(roles, "roles is required");
         Objects.requireNonNull(status, "status is required");
+        roleChoices = List.copyOf(roleChoices);
+    }
+
+    public String getId()
+    {
+        return id;
     }
 
     public String getUsername()
@@ -42,5 +64,20 @@ public record AccountRow(String username, String displayName, String roles, Badg
     public Badge getStatus()
     {
         return status;
+    }
+
+    public boolean isActive()
+    {
+        return active;
+    }
+
+    public boolean isSelf()
+    {
+        return self;
+    }
+
+    public List<Option> getRoleChoices()
+    {
+        return roleChoices;
     }
 }

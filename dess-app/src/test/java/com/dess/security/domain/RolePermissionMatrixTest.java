@@ -8,6 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -321,6 +322,42 @@ class RolePermissionMatrixTest
         assertTrue(authzService.isPermitted(reader, RoleCatalog.ASSESSMENT_READ));
         assertFalse(authzService.isPermitted(reader, RoleCatalog.ASSESSMENT_WRITE));
         assertFalse(authzService.isPermitted(reader, RoleCatalog.ACADEMIC_READ));
+    }
+
+    @Test
+    @DisplayName("byCode lit les rôles par module, sans distinction de casse")
+    void byCode_lit_les_roles_par_module()
+    {
+        Role editor = RoleCatalog.byCode("academic_editor").orElseThrow();
+        UserAccount account = new UserAccount("u-acad", "acad", "Acad", "hash", true, Set.of(editor));
+
+        assertEquals("ACADEMIC_EDITOR", editor.code());
+        assertTrue(authzService.isPermitted(account, RoleCatalog.ACADEMIC_WRITE));
+        assertFalse(authzService.isPermitted(account, RoleCatalog.PEOPLE_READ));
+        assertEquals("SCHEDULING_READER", RoleCatalog.byCode(" Scheduling_Reader ").orElseThrow().code());
+        assertTrue(RoleCatalog.byCode("SECURITY_MANAGER").orElseThrow().permissions().stream()
+                .anyMatch(permission -> RoleCatalog.SECURITY_MANAGE.equals(permission.code())));
+    }
+
+    @ParameterizedTest(name = "byCode refuse le code inventé {0}")
+    @ValueSource(strings = {"ACADEMIC_ADMIN", "SECURITY_READER", "SECURITY_EDITOR", "_EDITOR",
+            "PEOPLE", "FINANCE_EDITOR", "ACADEMIC_EDITOR_EXTRA"})
+    void byCode_refuse_un_role_de_module_invente(String code)
+    {
+        assertTrue(RoleCatalog.byCode(code).isEmpty());
+    }
+
+    @Test
+    @DisplayName("Chaque code attribuable se relit en un rôle du même code")
+    void chaque_code_attribuable_se_relit()
+    {
+        List<String> codes = RoleCatalog.assignableCodes();
+
+        assertEquals(14, codes.size());
+        for (String code : codes)
+        {
+            assertEquals(code, RoleCatalog.byCode(code).orElseThrow().code());
+        }
     }
 
     @Test
