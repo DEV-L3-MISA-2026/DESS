@@ -283,6 +283,36 @@ understandable.
   default architecture must not add multi-level controls or an invented
   level label.
 
+### Student exam view
+- In My exams and in the dashboard next exams, the student sees only their
+  own seat number, or a clear "seat not assigned yet" text. The other
+  candidates and the full room plan are never shown to a student, even when
+  several levels share the room.
+- A cancelled future session stays visible with a cancelled status in
+  words; a rescheduled session shows its new Madagascar local time.
+- Student results show a result only after the whole result set of its
+  assessment is published. Before publication there is no score and no
+  result status, in the list or in the dashboard count, and the empty state
+  says that no result is published yet.
+
+### Professor exam view
+- A professor without the administrator role lands in a dedicated exam
+  space with its own sidebar menu, never on the administrative overview,
+  and the menu does not offer the full people list.
+- The home list shows only the sessions this professor invigilates, next
+  ones first, with Madagascar local time, room, exam, course, candidate
+  count, session status in words and results publication state.
+- The session detail is read only: candidates with their seats, the shared
+  room plan in icons, a printable plan and seat list, the other
+  invigilators, and the publication state of the linked assessment. There
+  is no score entry and no publication action, and no course, group or
+  teaching session in this space.
+- The account is linked to the professor profile by email, like the
+  student space. A missing profile shows a clear message. A session this
+  professor does not invigilate is refused even by direct address, and a
+  non-administrator professor is restricted to this space by route, not
+  only by menu.
+
 ### Eligibility
 
 - Explain which assessment is being checked and show eligible and ineligible

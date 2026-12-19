@@ -40,6 +40,12 @@ Review pages against the visual direction in
       no level label.
 - [ ] Automatic seat filling previews before it applies, and cancelling the
       preview changes nothing. Manual seats survive an automatic refill.
+- [ ] A student sees only their own seat number, never the other candidates
+      or the full room plan, and an unpublished result shows no score and
+      no result status.
+- [ ] A non-administrator professor lands in the professor exam space, sees
+      only sessions they invigilate, and cannot open another professor's
+      session or an administrative route by direct address.
 
 ## Accessibility
 

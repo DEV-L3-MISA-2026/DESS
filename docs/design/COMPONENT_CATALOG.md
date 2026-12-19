@@ -182,6 +182,11 @@ sessions share one room at overlapping times, the plan is common to all of
 them, with counters per level and in total, a candidate search that
 highlights the seat, and a printable plan plus a list per level.
 
+The same plan renders read only in the professor session detail: seats are
+labelled blocks instead of buttons, the candidate search and the printable
+plan and list stay, and no assignment control is shown. A student never
+sees this plan; the student sees only their own seat number.
+
 ### Empty state
 
 Say what is missing or why there are no matches. Offer the next useful action
