@@ -183,12 +183,11 @@
     font-weight: var(--dess-font-weight-semibold);
 }
 
+/* The note wraps instead of being cut: a narrow card must still say what it counts. */
 .stat-note {
-    overflow: hidden;
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-meta);
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
 }
 
 .stat-icon {
