@@ -11,6 +11,7 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,6 +23,7 @@ import com.dess.security.application.spi.PasswordEncoder;
 import com.dess.security.domain.AccountInvitation;
 import com.dess.security.domain.AccountInvitationRepository;
 import com.dess.security.domain.InvitationStatus;
+import com.dess.security.application.ScopedAccountManagementException;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.infrastructure.persistence.InMemoryUserAccountRepository;
@@ -105,6 +107,30 @@ class InvitationServiceImplTest
         assertTrue(account.roles().stream().anyMatch(role -> "ACADEMIC_EDITOR".equals(role.code())));
         assertTrue(account.roles().stream().flatMap(role -> role.permissions().stream())
                 .anyMatch(permission -> RoleCatalog.ACADEMIC_WRITE.equals(permission.code())));
+    }
+
+    @Test
+    void theUnitOfTheInvitationBecomesTheScopeOfTheAccount()
+    {
+        AccountInvitation invitation = service.invite("fac@example.org", "PEOPLE_EDITOR", ADMIN,
+                "unit-sciences");
+
+        UserAccount account = service.accept(invitation.token(), "Faculty", "secret123");
+
+        assertEquals("unit-sciences", invitation.scopeUnitId());
+        assertEquals("unit-sciences", account.scopeUnitId());
+        assertEquals("unit-sciences", users.findById(account.id()).orElseThrow().scopeUnitId());
+    }
+
+    @Test
+    void anAdministratorInvitationCannotBeLimitedToAUnit()
+    {
+        assertThrows(ScopedAccountManagementException.class, () -> service.invite(
+                "boss@example.org", RoleCatalog.ADMIN, ADMIN, "unit-sciences"));
+        assertThrows(ScopedAccountManagementException.class, () -> service.invite(
+                "sec@example.org", "SECURITY_MANAGER", ADMIN, "unit-sciences"));
+        assertNull(service.invite("plain@example.org", RoleCatalog.ADMIN, ADMIN, " ")
+                .scopeUnitId(), "a blank unit means the whole institution");
     }
 
     @Test

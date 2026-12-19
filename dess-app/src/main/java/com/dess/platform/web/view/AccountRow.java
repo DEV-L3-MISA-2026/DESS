@@ -14,9 +14,14 @@ import java.util.Objects;
  * @param active whether the account may sign in
  * @param self whether the row is the signed-in administrator's own account
  * @param roleChoices every assignable role, the account's roles selected
+ * @param scopeName unit path the account is limited to (PPL-4), or empty for the whole
+ *                  institution
+ * @param scopeAllowed false for an account that manages accounts
+ * @param scopeChoices units offered as a scope, the current one selected
  */
 public record AccountRow(String id, String username, String displayName, String roles,
-                         Badge status, boolean active, boolean self, List<Option> roleChoices)
+                         Badge status, boolean active, boolean self, List<Option> roleChoices,
+                         String scopeName, boolean scopeAllowed, List<Option> scopeChoices)
 {
     /**
      * Row without management data, for a read-only list.
@@ -28,7 +33,8 @@ public record AccountRow(String id, String username, String displayName, String 
      */
     public AccountRow(String username, String displayName, String roles, boolean active)
     {
-        this("", username, displayName, roles, Badge.active(active), active, false, List.of());
+        this("", username, displayName, roles, Badge.active(active), active, false, List.of(),
+                "", false, List.of());
     }
 
     public AccountRow
@@ -39,6 +45,34 @@ public record AccountRow(String id, String username, String displayName, String 
         Objects.requireNonNull(roles, "roles is required");
         Objects.requireNonNull(status, "status is required");
         roleChoices = List.copyOf(roleChoices);
+        scopeName = scopeName == null ? "" : scopeName;
+        scopeChoices = List.copyOf(scopeChoices);
+    }
+
+    /**
+     * @return the unit the account is limited to (task PPL-4), or an empty text for the whole
+     *         institution
+     */
+    public String getScopeName()
+    {
+        return scopeName;
+    }
+
+    /**
+     * @return false for an account that manages accounts: it always covers the whole
+     *         institution
+     */
+    public boolean isScopeAllowed()
+    {
+        return scopeAllowed;
+    }
+
+    /**
+     * @return the units offered as a scope, the current one selected
+     */
+    public List<Option> getScopeChoices()
+    {
+        return scopeChoices;
     }
 
     public String getId()

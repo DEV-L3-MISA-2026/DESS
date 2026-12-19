@@ -26,13 +26,16 @@ public final class SessionUser
     private final String username;
     private final String displayName;
     private final Set<Role> roles;
+    private final String scopeUnitId;
 
-    private SessionUser(String id, String username, String displayName, Set<Role> roles)
+    private SessionUser(String id, String username, String displayName, Set<Role> roles,
+                        String scopeUnitId)
     {
         this.id = id;
         this.username = username;
         this.displayName = displayName;
         this.roles = Set.copyOf(roles);
+        this.scopeUnitId = scopeUnitId;
     }
 
     /**
@@ -44,7 +47,7 @@ public final class SessionUser
     public static SessionUser from(UserAccount account)
     {
         return new SessionUser(account.id(), account.username(), account.displayName(),
-                account.roles());
+                account.roles(), account.scopeUnitId());
     }
 
     public String getId()
@@ -65,6 +68,23 @@ public final class SessionUser
     public Set<String> getRoleCodes()
     {
         return roles.stream().map(Role::code).collect(Collectors.toUnmodifiableSet());
+    }
+
+    /**
+     * @return the unit this account is limited to (task PPL-4), or null for the whole
+     *         institution
+     */
+    public String getScopeUnitId()
+    {
+        return scopeUnitId;
+    }
+
+    /**
+     * @return true when the account sees and creates only the people of one unit
+     */
+    public boolean isScoped()
+    {
+        return scopeUnitId != null;
     }
 
     public boolean isAdmin()
@@ -161,6 +181,6 @@ public final class SessionUser
      */
     public UserAccount toAccount()
     {
-        return new UserAccount(id, username, displayName, null, true, roles);
+        return new UserAccount(id, username, displayName, null, true, roles, scopeUnitId);
     }
 }

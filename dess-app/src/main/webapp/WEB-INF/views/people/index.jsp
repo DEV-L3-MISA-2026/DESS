@@ -12,6 +12,10 @@
        <c:if test="${page.section == 'teachers'}">aria-current="page"</c:if>><fmt:message key="people.teachers"/></a>
 </nav>
 
+<c:if test="${not empty page.scopeNote}">
+    <div class="flash info" role="note"><c:out value="${page.scopeNote}"/></div>
+</c:if>
+
 <c:if test="${page.section == 'students'}">
     <section class="panel" aria-labelledby="student-list-title">
         <div class="panel-head">
@@ -222,6 +226,24 @@
                             <p class="field-error" id="registrationNumber-error"><c:out value="${page.errors.registrationNumber}"/></p>
                         </c:if>
                     </div>
+
+                    <c:if test="${not empty page.scopeNote}">
+                        <div class="field">
+                            <label for="create-group"><fmt:message key="people.scopeClass"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                            <select id="create-group" name="groupId" required
+                                    aria-describedby="create-group-hint<c:if test='${not empty page.errors.groupId}'> create-group-error</c:if>"
+                                    <c:if test="${not empty page.errors.groupId}">aria-invalid="true"</c:if>>
+                                <option value=""><fmt:message key="people.scopeChooseClass"/></option>
+                                <c:forEach var="group" items="${page.groupOptions}">
+                                    <option value="<c:out value='${group.value}'/>" <c:if test="${group.value == page.form.groupId}">selected</c:if>><c:out value="${group.label}"/></option>
+                                </c:forEach>
+                            </select>
+                            <p class="hint" id="create-group-hint"><fmt:message key="people.scopeClassHint"/></p>
+                            <c:if test="${not empty page.errors.groupId}">
+                                <p class="field-error" id="create-group-error"><c:out value="${page.errors.groupId}"/></p>
+                            </c:if>
+                        </div>
+                    </c:if>
                 </div>
 
                 <p class="hint"><fmt:message key="people.allRequired"/></p>
