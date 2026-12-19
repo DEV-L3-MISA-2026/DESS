@@ -20,6 +20,10 @@ public interface PeopleService {
         throw new UnsupportedOperationException("Student deactivation is not implemented by this service");
     }
 
+    default void reactivateStudent(long id) {
+        throw new UnsupportedOperationException("Student reactivation is not implemented by this service");
+    }
+
     TeacherProfile createTeacher(CreateTeacherCommand command);
 
     default Person updateTeacher(long id, UpdateTeacherCommand command) {
@@ -28,6 +32,10 @@ public interface PeopleService {
 
     default void deactivateTeacher(long id) {
         throw new UnsupportedOperationException("Teacher deactivation is not implemented by this service");
+    }
+
+    default void reactivateTeacher(long id) {
+        throw new UnsupportedOperationException("Teacher reactivation is not implemented by this service");
     }
 
     Optional<Person> findById(long id);

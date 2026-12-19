@@ -56,6 +56,12 @@ public class PeopleServiceImpl implements PeopleService {
     }
 
     @Override
+    public void reactivateStudent(long id) {
+        if (id <= 0) throw new IllegalArgumentException("L’identifiant doit être positif");
+        studentRepository.reactivate(id);
+    }
+
+    @Override
     public TeacherProfile createTeacher(CreateTeacherCommand command) {
         if (command == null) throw new IllegalArgumentException("La commande est obligatoire");
         return teacherRepository.create(command);
@@ -72,6 +78,12 @@ public class PeopleServiceImpl implements PeopleService {
     public void deactivateTeacher(long id) {
         if (id <= 0) throw new IllegalArgumentException("L’identifiant doit être positif");
         teacherRepository.deactivate(id);
+    }
+
+    @Override
+    public void reactivateTeacher(long id) {
+        if (id <= 0) throw new IllegalArgumentException("L’identifiant doit être positif");
+        teacherRepository.reactivate(id);
     }
 
     @Override

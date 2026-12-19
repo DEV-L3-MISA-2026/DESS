@@ -132,7 +132,7 @@ public class AcademicServlet extends HttpServlet
             Course created = courseService.create(
                     new CreateCourseCommand(generatedCode, form.get("title")));
             Web.flash(request, "success",
-                    Messages.get("academic.courseAdded", created.code()));
+                    Messages.get("academic.courseAdded", created.title()));
             Web.redirect(request, response, LIST_PATH + "#courses");
         }
         catch (DuplicateCourseCodeException exception)
