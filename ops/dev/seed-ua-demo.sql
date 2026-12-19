@@ -186,9 +186,13 @@ ON CONFLICT (id) DO NOTHING;
 -- Salles démo avec architecture, si absentes.
 INSERT INTO room (id, code, name, capacity, active, layout_row_lengths,
                   layout_aisle_after_columns, layout_blocked_seats) VALUES
-    ('00000000-0000-4000-8000-00000000f201', 'UA-AMPHI-1', 'Amphi UA démo 1', 58, TRUE, '10,12,12,12,12', '6', '7'),
+    ('00000000-0000-4000-8000-00000000f201', 'UA-AMPHI-1', 'Amphi UA démo 1', 57, TRUE, '10,12,12,12,12', '6', '7'),
     ('00000000-0000-4000-8000-00000000f202', 'UA-SALLE-1', 'Salle UA démo 1', 26, TRUE, '6,8,8,6', '3', '7,22')
 ON CONFLICT (id) DO NOTHING;
+
+UPDATE room SET capacity = 57, layout_row_lengths = '10,12,12,12,12',
+    layout_aisle_after_columns = '6', layout_blocked_seats = '7'
+WHERE code = 'UA-AMPHI-1';
 
 -- Sessions actives anciennes sans candidat : candidats éligibles ajoutés.
 INSERT INTO exam_session_candidate (session_id, person_id, position)
