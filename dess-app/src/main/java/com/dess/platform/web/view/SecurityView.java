@@ -5,6 +5,7 @@ import java.util.Map;
 
 import com.dess.academic.domain.StudentGroup;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.RoleLabels;
 import com.dess.shared.i18n.Messages;
 
 /**
@@ -102,14 +103,13 @@ public final class SecurityView implements PageView
 
     private static List<Option> roleOptions(String selectedCode)
     {
-        return List.of(
-                Option.of("", Messages.get("security.chooseRole"), selectedCode.isBlank()),
-                Option.of(RoleCatalog.STUDENT, Messages.get("role.student"),
-                        RoleCatalog.STUDENT.equals(selectedCode)),
-                Option.of(RoleCatalog.PROFESSOR, Messages.get("role.professor"),
-                        RoleCatalog.PROFESSOR.equals(selectedCode)),
-                Option.of(RoleCatalog.ADMIN, Messages.get("role.admin"),
-                        RoleCatalog.ADMIN.equals(selectedCode)));
+        List<Option> options = new java.util.ArrayList<>();
+        options.add(Option.of("", Messages.get("security.chooseRole"), selectedCode.isBlank()));
+        for (String code : RoleCatalog.assignableCodes())
+        {
+            options.add(Option.of(code, RoleLabels.of(code), code.equals(selectedCode)));
+        }
+        return List.copyOf(options);
     }
 
 

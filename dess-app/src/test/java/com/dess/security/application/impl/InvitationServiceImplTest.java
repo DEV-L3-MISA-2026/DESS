@@ -96,6 +96,27 @@ class InvitationServiceImplTest
     }
 
     @Test
+    void aModuleRoleTravelsFromTheInvitationToTheAccount()
+    {
+        AccountInvitation invitation = service.invite("bob@example.org", "academic_editor", ADMIN);
+
+        assertEquals("ACADEMIC_EDITOR", invitation.roleCode());
+        UserAccount account = service.accept(invitation.token(), "Bob", "secret123");
+        assertTrue(account.roles().stream().anyMatch(role -> "ACADEMIC_EDITOR".equals(role.code())));
+        assertTrue(account.roles().stream().flatMap(role -> role.permissions().stream())
+                .anyMatch(permission -> RoleCatalog.ACADEMIC_WRITE.equals(permission.code())));
+    }
+
+    @Test
+    void anInventedModuleRoleIsRefused()
+    {
+        assertThrows(IllegalArgumentException.class,
+                () -> service.invite("bob@example.org", "ACADEMIC_ADMIN", ADMIN));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.invite("bob@example.org", "SECURITY_READER", ADMIN));
+    }
+
+    @Test
     void inviteRejectsAnAddressTooLongToBecomeAUsername()
     {
         String longAddress = "a".repeat(95) + "@example.org";
