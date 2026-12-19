@@ -12,36 +12,35 @@
     </div>
 
     <c:if test="${not page.active}">
-        <div class="flash info" role="status">This assessment is inactive, so no
-            student is eligible. Reactivate it from the assessments list to
-            accept new results again.</div>
+        <div class="flash info" role="status"><fmt:message key="eligibility.inactiveNotice"/></div>
     </c:if>
 
-    <div class="table-wrap" tabindex="0" role="region" aria-label="Assessment details">
+    <fmt:message key="eligibility.detailsLabel" var="detailsLabel"/>
+    <div class="table-wrap" tabindex="0" role="region" aria-label="${detailsLabel}">
         <table>
             <tbody>
             <tr>
-                <th scope="row">Course</th>
+                <th scope="row"><fmt:message key="assessments.course"/></th>
                 <td><c:out value="${page.course}"/></td>
             </tr>
             <tr>
-                <th scope="row">Class group</th>
+                <th scope="row"><fmt:message key="assessments.classGroup"/></th>
                 <td><c:out value="${page.studentGroup}"/></td>
             </tr>
             <tr>
-                <th scope="row">Type</th>
+                <th scope="row"><fmt:message key="assessments.type"/></th>
                 <td><c:out value="${page.type}"/></td>
             </tr>
             <tr>
-                <th scope="row">Maximum score</th>
+                <th scope="row"><fmt:message key="assessments.maximumScore"/></th>
                 <td class="mono"><c:out value="${page.maximumScore}"/></td>
             </tr>
             <tr>
-                <th scope="row">Duration</th>
+                <th scope="row"><fmt:message key="assessments.duration"/></th>
                 <td><c:out value="${page.duration}"/></td>
             </tr>
             <tr>
-                <th scope="row">Status</th>
+                <th scope="row"><fmt:message key="assessments.status"/></th>
                 <td>
                     <c:set var="badge" value="${page.status}"/>
                     <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
@@ -52,9 +51,8 @@
     </div>
 
     <c:if test="${not empty page.prerequisites}">
-        <h3 class="form-section-title">Prerequisites</h3>
-        <p class="panel-note">Declared for this course, shown as information
-            only. Eligibility does not reject a student on a prerequisite yet.</p>
+        <h3 class="form-section-title"><fmt:message key="eligibility.prerequisites"/></h3>
+        <p class="panel-note"><fmt:message key="eligibility.prerequisitesNote"/></p>
         <ul>
             <c:forEach var="prerequisite" items="${page.prerequisites}">
                 <li><c:out value="${prerequisite}"/></li>
@@ -63,12 +61,18 @@
     </c:if>
 </section>
 
+<fmt:message key="eligibility.student" var="colStudent"/>
+<fmt:message key="people.registrationNumber" var="colRegistration"/>
+<fmt:message key="assessments.classGroup" var="colGroup"/>
+<fmt:message key="assessments.eligibility" var="colEligibility"/>
+<fmt:message key="eligibility.reason" var="colReason"/>
+
 <c:choose>
     <c:when test="${not page.hasStudents}">
         <section class="panel" aria-labelledby="eligibility-students-title">
             <div class="panel-head">
                 <div>
-                    <h2 class="section-title" id="eligibility-students-title">Students</h2>
+                    <h2 class="section-title" id="eligibility-students-title"><fmt:message key="eligibility.students"/></h2>
                 </div>
             </div>
             <c:set var="emptyState" value="${page.studentsEmpty}"/>
@@ -79,34 +83,35 @@
         <section class="panel" aria-labelledby="eligible-title">
             <div class="panel-head">
                 <div>
-                    <h2 class="section-title" id="eligible-title">Eligible students</h2>
+                    <h2 class="section-title" id="eligible-title"><fmt:message key="eligibility.eligibleTitle"/></h2>
                     <p class="panel-note"><c:out value="${page.eligibleCountLabel}"/></p>
                 </div>
             </div>
             <c:choose>
                 <c:when test="${empty page.eligibleStudents}">
                     <div class="empty">
-                        <strong>No student is eligible for this assessment.</strong>
+                        <strong><fmt:message key="eligibility.noneEligible"/></strong>
                     </div>
                 </c:when>
                 <c:otherwise>
-                    <div class="table-wrap" tabindex="0" role="region" aria-label="Eligible students">
-                        <table>
+                    <fmt:message key="eligibility.eligibleTitle" var="eligibleLabel"/>
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="${eligibleLabel}">
+                        <table class="table-stack">
                             <thead>
                             <tr>
-                                <th scope="col">Student</th>
-                                <th scope="col">Registration number</th>
-                                <th scope="col">Class group</th>
-                                <th scope="col">Eligibility</th>
+                                <th scope="col"><fmt:message key="eligibility.student"/></th>
+                                <th scope="col"><fmt:message key="people.registrationNumber"/></th>
+                                <th scope="col"><fmt:message key="assessments.classGroup"/></th>
+                                <th scope="col"><fmt:message key="assessments.eligibility"/></th>
                             </tr>
                             </thead>
                             <tbody>
                             <c:forEach var="student" items="${page.eligibleStudents}">
                                 <tr>
-                                    <td><c:out value="${student.studentName}"/></td>
-                                    <td class="mono"><c:out value="${student.registrationNumber}"/></td>
-                                    <td><c:out value="${student.classGroup}"/></td>
-                                    <td>
+                                    <td class="cell-wrap" data-label="${colStudent}"><c:out value="${student.studentName}"/></td>
+                                    <td class="mono" data-label="${colRegistration}"><c:out value="${student.registrationNumber}"/></td>
+                                    <td data-label="${colGroup}"><c:out value="${student.classGroup}"/></td>
+                                    <td data-label="${colEligibility}">
                                         <c:set var="badge" value="${student.status}"/>
                                         <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                     </td>
@@ -122,39 +127,40 @@
         <section class="panel" aria-labelledby="ineligible-title">
             <div class="panel-head">
                 <div>
-                    <h2 class="section-title" id="ineligible-title">Students who are not eligible</h2>
+                    <h2 class="section-title" id="ineligible-title"><fmt:message key="eligibility.ineligibleTitle"/></h2>
                     <p class="panel-note"><c:out value="${page.ineligibleCountLabel}"/></p>
                 </div>
             </div>
             <c:choose>
                 <c:when test="${empty page.ineligibleStudents}">
                     <div class="empty">
-                        <strong>Every student is eligible for this assessment.</strong>
+                        <strong><fmt:message key="eligibility.allEligible"/></strong>
                     </div>
                 </c:when>
                 <c:otherwise>
-                    <div class="table-wrap" tabindex="0" role="region" aria-label="Students who are not eligible">
-                        <table>
+                    <fmt:message key="eligibility.ineligibleTitle" var="ineligibleLabel"/>
+                    <div class="table-wrap" tabindex="0" role="region" aria-label="${ineligibleLabel}">
+                        <table class="table-stack">
                             <thead>
                             <tr>
-                                <th scope="col">Student</th>
-                                <th scope="col">Registration number</th>
-                                <th scope="col">Class group</th>
-                                <th scope="col">Eligibility</th>
-                                <th scope="col">Reason</th>
+                                <th scope="col"><fmt:message key="eligibility.student"/></th>
+                                <th scope="col"><fmt:message key="people.registrationNumber"/></th>
+                                <th scope="col"><fmt:message key="assessments.classGroup"/></th>
+                                <th scope="col"><fmt:message key="assessments.eligibility"/></th>
+                                <th scope="col"><fmt:message key="eligibility.reason"/></th>
                             </tr>
                             </thead>
                             <tbody>
                             <c:forEach var="student" items="${page.ineligibleStudents}">
                                 <tr>
-                                    <td><c:out value="${student.studentName}"/></td>
-                                    <td class="mono"><c:out value="${student.registrationNumber}"/></td>
-                                    <td><c:out value="${student.classGroup}"/></td>
-                                    <td>
+                                    <td class="cell-wrap" data-label="${colStudent}"><c:out value="${student.studentName}"/></td>
+                                    <td class="mono" data-label="${colRegistration}"><c:out value="${student.registrationNumber}"/></td>
+                                    <td data-label="${colGroup}"><c:out value="${student.classGroup}"/></td>
+                                    <td data-label="${colEligibility}">
                                         <c:set var="badge" value="${student.status}"/>
                                         <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                                     </td>
-                                    <td><c:out value="${student.reason}"/></td>
+                                    <td data-label="${colReason}"><c:out value="${student.reason}"/></td>
                                 </tr>
                             </c:forEach>
                             </tbody>

@@ -56,14 +56,13 @@ public final class EligibilityView implements PageView
                            List<EligibilityRow> ineligibleStudents,
                            List<String> prerequisites)
     {
-        this.chrome = PageChrome.builder("Eligibility", "Assessment eligibility",
+        this.chrome = PageChrome.builder(Messages.get("eligibility.title"),
+                        Messages.get("eligibility.context"),
                         "assessments", "/WEB-INF/views/eligibility/index.jsp")
-                .description("Who may sit this assessment, and why the other "
-                        + "students may not. Every student is checked through "
-                        + "the eligibility service.")
-                .breadcrumb("Overview", "/app")
-                .section("Assessments", "/app/assessments")
-                .headerAction("Back to assessments",
+                .description(Messages.get("eligibility.description"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("assessments.title"), "/app/assessments")
+                .headerAction(Messages.get("eligibility.backToAssessments"),
                         Objects.requireNonNull(backHref, "backHref is required"))
                 .build();
         this.assessmentTitle = Objects.requireNonNull(assessmentTitle,
@@ -87,10 +86,9 @@ public final class EligibilityView implements PageView
                 "assessments.eligibleCount.one", "assessments.eligibleCount.many");
         this.ineligibleCountLabel = Messages.count(ineligibleStudents.size(),
                 "assessments.ineligibleCount.one", "assessments.ineligibleCount.many");
-        this.studentsEmpty = EmptyState.withAction("No student yet.",
-                "Eligibility is checked for every student. Add students "
-                        + "before checking who may sit this assessment.",
-                "Open people", "/app/people");
+        this.studentsEmpty = EmptyState.withAction(Messages.get("eligibility.noStudents.title"),
+                Messages.get("eligibility.noStudents.body"),
+                Messages.get("eligibility.noStudents.action"), "/app/people");
     }
 
     /** View without a class group, kept for existing callers and tests. */
@@ -101,7 +99,7 @@ public final class EligibilityView implements PageView
                            List<EligibilityRow> ineligibleStudents,
                            List<String> prerequisites)
     {
-        this(assessmentTitle, course, "No group", type, maximumScore, duration,
+        this(assessmentTitle, course, Messages.get("assessments.noGroup"), type, maximumScore, duration,
                 active, backHref, eligibleStudents, ineligibleStudents,
                 prerequisites);
     }

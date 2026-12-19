@@ -78,8 +78,16 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
+            <fmt:message key="assessments.titleColumn" var="colTitle"/>
+            <fmt:message key="assessments.course" var="colCourse"/>
+            <fmt:message key="assessments.classGroup" var="colGroup"/>
+            <fmt:message key="assessments.type" var="colType"/>
+            <fmt:message key="assessments.maximumScore" var="colMaximum"/>
+            <fmt:message key="assessments.duration" var="colDuration"/>
+            <fmt:message key="assessments.status" var="colStatus"/>
+            <fmt:message key="assessments.actions" var="colActions"/>
             <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='assessments.listLabel'/>">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="assessments.titleColumn"/></th>
@@ -89,25 +97,23 @@
                         <th scope="col"><fmt:message key="assessments.maximumScore"/></th>
                         <th scope="col"><fmt:message key="assessments.duration"/></th>
                         <th scope="col"><fmt:message key="assessments.status"/></th>
-                        <th scope="col"><fmt:message key="assessments.created"/></th>
                         <th scope="col"><fmt:message key="assessments.actions"/></th>
                     </tr>
                     </thead>
                     <tbody>
                     <c:forEach var="assessment" items="${page.assessments}">
                         <tr>
-                            <td><c:out value="${assessment.title}"/></td>
-                            <td><c:out value="${assessment.course}"/></td>
-                            <td><c:out value="${assessment.studentGroup}"/></td>
-                            <td><c:out value="${assessment.type}"/></td>
-                            <td class="mono"><c:out value="${assessment.maximumScore}"/></td>
-                            <td><c:out value="${assessment.duration}"/></td>
-                            <td>
+                            <td class="cell-wrap" data-label="${colTitle}"><c:out value="${assessment.title}"/></td>
+                            <td class="cell-wrap" data-label="${colCourse}"><c:out value="${assessment.course}"/></td>
+                            <td data-label="${colGroup}"><c:out value="${assessment.studentGroup}"/></td>
+                            <td data-label="${colType}"><c:out value="${assessment.type}"/></td>
+                            <td class="mono" data-label="${colMaximum}"><c:out value="${assessment.maximumScore}"/></td>
+                            <td data-label="${colDuration}"><c:out value="${assessment.duration}"/></td>
+                            <td data-label="${colStatus}">
                                 <c:set var="badge" value="${assessment.status}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
-                            <td class="mono"><c:out value="${assessment.createdAt}"/></td>
-                            <td>
+                            <td data-label="${colActions}">
                                 <div class="row-actions">
                                     <a class="btn btn-ghost btn-sm"
                                        href="${ctx}${assessment.eligibilityHref}"><fmt:message key="assessments.eligibility"/></a>
@@ -119,11 +125,12 @@
                                                 data-assessment-id="<c:out value='${assessment.id}'/>"
                                                 data-title="<c:out value='${assessment.title}'/>"
                                                 data-course-id="<c:out value='${assessment.courseId}'/>"
+                                                data-course-label="<c:out value='${assessment.course}'/>"
                                                 data-student-group-id="<c:out value='${assessment.studentGroupId}'/>"
                                                 data-type="<c:out value='${assessment.typeValue}'/>"
                                                 data-maximum-score="<c:out value='${assessment.maximumScore}'/>"
                                                 data-duration-minutes="<c:out value='${assessment.durationMinutes}'/>">
-                                            Edit
+                                            <fmt:message key="assessments.edit"/>
                                         </button>
                                         <c:choose>
                                             <c:when test="${assessment.active}">
@@ -134,7 +141,7 @@
                                                         data-action="deactivateAssessment"
                                                         data-assessment-id="<c:out value='${assessment.id}'/>"
                                                         data-title="<c:out value='${assessment.title}'/>">
-                                                    Deactivate
+                                                    <fmt:message key="assessments.deactivate"/>
                                                 </button>
                                             </c:when>
                                             <c:otherwise>
@@ -145,7 +152,7 @@
                                                         data-action="reactivateAssessment"
                                                         data-assessment-id="<c:out value='${assessment.id}'/>"
                                                         data-title="<c:out value='${assessment.title}'/>">
-                                                    Reactivate
+                                                    <fmt:message key="assessments.reactivateAction"/>
                                                 </button>
                                             </c:otherwise>
                                         </c:choose>
@@ -316,8 +323,7 @@
             <div class="dialog-head">
                 <div>
                     <h2 id="edit-assessment-title"><fmt:message key="assessments.editTitle"/></h2>
-                    <p>Update the definition. Existing results are kept, and the
-                        maximum score cannot go below the highest existing result.</p>
+                    <p><fmt:message key="assessments.editNote"/></p>
                 </div>
                 <button type="button" class="icon-btn" data-close-dialog
                         aria-label="<fmt:message key='common.closeDialog'/>">&times;</button>
@@ -514,7 +520,7 @@
             document.querySelectorAll('[data-open-create-dialog]'),
             function (button) {
                 button.addEventListener('click', function () {
-                    openDialog(createDialog, '#courseId');
+                    openDialog(createDialog, '#courseId-input');
                 });
             });
 
@@ -526,8 +532,14 @@
                         button.getAttribute('data-assessment-id') || '';
                     document.getElementById('editTitle').value =
                         button.getAttribute('data-title') || '';
-                    document.getElementById('editCourseId').value =
-                        button.getAttribute('data-course-id') || '';
+                    // The course field is a search-select: set its hidden value,
+                    // the text people see, and its clear button together.
+                    var courseRoot = editDialog.querySelector('[data-search-select]');
+                    var courseId = button.getAttribute('data-course-id') || '';
+                    courseRoot.querySelector('[data-search-value]').value = courseId;
+                    document.getElementById('editCourseId-input').value =
+                        button.getAttribute('data-course-label') || '';
+                    courseRoot.querySelector('[data-search-clear]').hidden = !courseId;
                     document.getElementById('editStudentGroupId').value =
                         button.getAttribute('data-student-group-id') || '';
                     document.getElementById('editType').value =
@@ -536,7 +548,7 @@
                         button.getAttribute('data-maximum-score') || '';
                     document.getElementById('editDurationMinutes').value =
                         button.getAttribute('data-duration-minutes') || '';
-                    openDialog(editDialog, '#editCourseId');
+                    openDialog(editDialog, '#editCourseId-input');
                 });
             });
 
@@ -567,10 +579,10 @@
             });
 
         if (createDialog && createDialog.hasAttribute('data-open-on-load')) {
-            openDialog(createDialog, '#courseId');
+            openDialog(createDialog, '#courseId-input');
         }
         if (editDialog && editDialog.hasAttribute('data-open-on-load')) {
-            openDialog(editDialog, '#editCourseId');
+            openDialog(editDialog, '#editCourseId-input');
         }
     })();
     </script>

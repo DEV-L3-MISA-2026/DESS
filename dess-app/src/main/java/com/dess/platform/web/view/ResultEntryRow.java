@@ -8,6 +8,7 @@ public final class ResultEntryRow
 {
     private final long studentPersonId;
     private final String studentName;
+    private String registrationNumber = "";
     private final boolean eligible;
     private final String ineligibilityReason;
     private final List<Option> statusOptions;
@@ -62,6 +63,26 @@ public final class ResultEntryRow
     public String getStudentName()
     {
         return studentName;
+    }
+
+    /**
+     * @brief Registration number shown under the name.
+     * @return the number, or an empty string when the student has none
+     */
+    public String getRegistrationNumber()
+    {
+        return registrationNumber;
+    }
+
+    /**
+     * @brief Sets the registration number shown under the name.
+     * @param registrationNumber the number, or null when unknown
+     * @return this row
+     */
+    public ResultEntryRow withRegistrationNumber(String registrationNumber)
+    {
+        this.registrationNumber = registrationNumber == null ? "" : registrationNumber;
+        return this;
     }
 
     public boolean isEligible()

@@ -2,7 +2,9 @@ package com.dess.platform.web;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
@@ -18,6 +20,7 @@ import com.dess.assessment.domain.Result;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.ResultNotFoundException;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.ResultCorrectionRow;
 import com.dess.platform.web.view.ResultDetailView;
 import com.dess.platform.web.view.Views;
@@ -125,7 +128,20 @@ public class ResultDetailServlet extends HttpServlet
                 Web.moment(result.updatedAt()),
                 corrections);
 
+        view.withRegistrationNumber(registrationNumbers().get(result.studentPersonId()));
         Views.render(request, response, view);
+    }
+
+    /** Registration numbers by person id, read once per page. */
+    private Map<Long, String> registrationNumbers()
+    {
+        if (peopleService == null)
+        {
+            return Map.of();
+        }
+        return peopleService.listStudentsIncludingInactive().stream()
+                .collect(Collectors.toMap(StudentProfile::personId,
+                        StudentProfile::registrationNumber, (first, second) -> first));
     }
 
     private String studentName(long studentPersonId)

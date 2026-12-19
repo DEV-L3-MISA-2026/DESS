@@ -36,6 +36,7 @@ import com.dess.platform.web.view.EligibilityView;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 
 /**
  * @brief Candidate eligibility for one assessment definition.
@@ -56,7 +57,6 @@ import com.dess.security.domain.RoleCatalog;
 @WebServlet("/app/eligibility")
 public class EligibilityServlet extends HttpServlet
 {
-    private static final String UNKNOWN_COURSE = "Unknown course";
 
     @Inject
     private AssessmentService assessmentService;
@@ -93,7 +93,7 @@ public class EligibilityServlet extends HttpServlet
         if (rawId.isEmpty())
         {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "Missing assessment id.");
+                    Messages.get("eligibility.missingAssessment"));
             return;
         }
 
@@ -105,7 +105,7 @@ public class EligibilityServlet extends HttpServlet
         catch (IllegalArgumentException exception)
         {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "Invalid assessment id.");
+                    Messages.get("eligibility.invalidAssessment"));
             return;
         }
 
@@ -117,13 +117,13 @@ public class EligibilityServlet extends HttpServlet
         catch (AssessmentNotFoundException exception)
         {
             response.sendError(HttpServletResponse.SC_NOT_FOUND,
-                    "Assessment not found.");
+                    Messages.get("eligibility.assessmentNotFound"));
             return;
         }
         if (assessment == null)
         {
             response.sendError(HttpServletResponse.SC_NOT_FOUND,
-                    "Assessment not found.");
+                    Messages.get("eligibility.assessmentNotFound"));
             return;
         }
 
@@ -155,9 +155,10 @@ public class EligibilityServlet extends HttpServlet
                     outcome.eligible(),
                     EligibilityPresentation.reasonMessages(outcome,
                             student.personId()),
-                    assessment.studentGroupId() == null ? "—"
+                    assessment.studentGroupId() == null ? "\u2014"
                             : classGroupMembers.contains(student.personId())
-                                    ? "In class group" : "Not in class group");
+                                    ? Messages.get("eligibility.inClassGroup")
+                                    : Messages.get("eligibility.notInClassGroup"));
             if (outcome.eligible())
             {
                 eligible.add(row);
@@ -170,23 +171,20 @@ public class EligibilityServlet extends HttpServlet
 
         List<String> prerequisites = eligibilityService
                 .prerequisitesOf(assessmentId).stream()
-                .map(prerequisite -> prerequisite.requiredCourseCode() + " - "
-                        + prerequisite.requiredCourseTitle()
-                        + " (minimum grade "
-                        + prerequisite.minimumGrade().toPlainString() + ")")
+                .map(prerequisite -> Messages.get("eligibility.prerequisite",
+                        prerequisite.requiredCourseTitle(),
+                        prerequisite.minimumGrade().toPlainString()))
                 .toList();
 
         EligibilityView view = new EligibilityView(
                 assessment.title(),
                 courseLabel(assessment.courseId()),
-                assessment.studentGroupId() == null ? "No group"
-                        : studentGroup == null ? "Unknown group"
-                                : studentGroup.code() + " - " + studentGroup.name()
-                                        + (studentGroup.active()
-                                                ? "" : " (inactive)"),
+                assessment.studentGroupId() == null ? Messages.get("assessments.noGroup")
+                        : studentGroup == null ? Messages.get("assessments.unknownGroup")
+                                : CatalogLabels.group(studentGroup),
                 AssessmentPresentation.typeLabel(assessment.type()),
                 assessment.maximumScore().toPlainString(),
-                assessment.durationMinutes() + " min",
+                Messages.get("assessments.durationValue", assessment.durationMinutes()),
                 assessment.active(),
                 backHref(request),
                 eligible,
@@ -203,14 +201,13 @@ public class EligibilityServlet extends HttpServlet
             Course course = courseService.get(courseId);
             if (course == null)
             {
-                return UNKNOWN_COURSE;
+                return Messages.get("assessments.unknownCourse");
             }
-            String label = course.code() + " - " + course.title();
-            return course.active() ? label : label + " (inactive)";
+            return CatalogLabels.course(course);
         }
         catch (CourseNotFoundException exception)
         {
-            return UNKNOWN_COURSE;
+            return Messages.get("assessments.unknownCourse");
         }
     }
 
@@ -219,7 +216,7 @@ public class EligibilityServlet extends HttpServlet
         return peopleService.findById(studentPersonId)
                 .map(person -> (person.firstName() + " " + person.lastName()).trim())
                 .filter(name -> !name.isEmpty())
-                .orElse("Person " + studentPersonId);
+                .orElse(Messages.get("results.entry.person", studentPersonId));
     }
 
     private static String backHref(HttpServletRequest request)

@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import com.dess.shared.i18n.Messages;
+
 import java.util.Objects;
 
 /**
@@ -39,7 +41,7 @@ public final class EligibilityRow
                 "registrationNumber is required");
         this.eligible = eligible;
         this.status = Badge.of(eligible ? "ok" : "warn",
-                eligible ? "Eligible" : "Not eligible");
+                Messages.get(eligible ? "eligibility.eligible" : "eligibility.notEligible"));
         this.reason = Objects.requireNonNull(reason, "reason is required");
         this.classGroup = Objects.requireNonNull(classGroup,
                 "classGroup is required");

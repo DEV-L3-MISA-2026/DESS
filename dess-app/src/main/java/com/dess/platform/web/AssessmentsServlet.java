@@ -18,6 +18,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.Course;
@@ -67,6 +68,9 @@ public class AssessmentsServlet extends HttpServlet
 
     @Inject
     private StudentGroupService studentGroupService;
+
+    @Inject
+    private PeriodService periodService;
 
     @Inject
     private AuthorizationService authorizationService;
@@ -495,12 +499,14 @@ public class AssessmentsServlet extends HttpServlet
 
         List<StudentGroup> groups = studentGroupService == null
                 ? List.of() : studentGroupService.listAll();
+        Map<Long, String> periodLabels = periodService == null
+                ? Map.of() : CatalogLabels.periodLabels(periodService.listAll());
         Map<UUID, String> groupLabels = new LinkedHashMap<>();
         List<Option> groupOptions = new ArrayList<>();
         List<Option> groupFilterOptions = new ArrayList<>();
         for (StudentGroup group : groups)
         {
-            String label = groupLabel(group);
+            String label = CatalogLabels.group(group, periodLabels);
             groupLabels.put(group.id(), label);
             groupOptions.add(Option.of(group.id().toString(), label,
                     group.id().toString().equals(form.get("studentGroupId"))));
@@ -632,17 +638,9 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
-    private static String groupLabel(StudentGroup group)
-    {
-        String label = group.code() + " - " + group.name();
-        return group.active() ? label : label + " (inactive)";
-    }
-
     private static String courseLabel(Course course)
     {
-        String label = course.code() + " - " + course.title();
-
-        return course.active() ? label : label + " (inactive)";
+        return CatalogLabels.course(course);
     }
 
     private void renderCreateError(HttpServletRequest request,
