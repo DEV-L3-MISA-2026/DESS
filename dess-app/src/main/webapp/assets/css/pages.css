@@ -1660,6 +1660,22 @@
     }
 }
 
+/* Student import (PPL-1) */
+
+.import-sample {
+    margin: 0;
+    padding: var(--dess-space-3);
+    overflow-x: auto;
+    background: var(--dess-background);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+}
+
+.import-problems {
+    margin: 0;
+    padding-left: var(--dess-space-4);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .stat-card,
     .menu-card {

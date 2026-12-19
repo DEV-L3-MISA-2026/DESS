@@ -20,7 +20,8 @@ class PeoplePagesMarkupTest
 {
     private static final Path VIEWS = Path.of("src/main/webapp/WEB-INF/views");
     private static final String[] PAGES = {
-            "people/index.jsp", "academic/index.jsp", "academic/programs/detail.jsp"};
+            "people/index.jsp", "people/import.jsp", "academic/index.jsp",
+            "academic/programs/detail.jsp"};
 
     @Test
     void courseListsShowTitlesWithoutIdsOrGeneratedCodes() throws IOException
