@@ -3,6 +3,7 @@ package com.dess.platform.web;
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -176,7 +177,7 @@ public class ProfessorExamServlet extends HttpServlet
                 .toList();
         // Next sessions first, cancelled future ones included with their
         // badge, then past sessions from the most recent.
-        List<ExamSession> ordered = new java.util.ArrayList<>();
+        List<ExamSession> ordered = new ArrayList<>();
         mine.stream()
                 .filter(session -> !session.endsAt().isBefore(now))
                 .sorted(Comparator.comparing(ExamSession::startsAt)

@@ -23,10 +23,8 @@
                 <table class="table-stack">
                     <thead>
                     <tr>
-                        <th scope="col"><fmt:message key="student.column.starts"/></th>
-                        <th scope="col"><fmt:message key="student.column.ends"/></th>
+                        <th scope="col"><fmt:message key="professor.column.schedule"/></th>
                         <th scope="col"><fmt:message key="student.column.assessment"/></th>
-                        <th scope="col"><fmt:message key="student.column.course"/></th>
                         <th scope="col"><fmt:message key="student.column.room"/></th>
                         <th scope="col"><fmt:message key="professor.column.candidates"/></th>
                         <th scope="col"><fmt:message key="student.column.status"/></th>
@@ -37,10 +35,8 @@
                     <tbody>
                     <c:forEach var="session" items="${page.sessions}">
                         <tr>
-                            <td class="mono" data-label="<fmt:message key='student.column.starts'/>"><c:out value="${session.startsAt}"/></td>
-                            <td class="mono" data-label="<fmt:message key='student.column.ends'/>"><c:out value="${session.endsAt}"/></td>
-                            <td data-label="<fmt:message key='student.column.assessment'/>"><c:out value="${session.assessment}"/></td>
-                            <td data-label="<fmt:message key='student.column.course'/>"><c:out value="${session.course}"/></td>
+                            <td class="mono" data-label="<fmt:message key='professor.column.schedule'/>"><c:out value="${session.startsAt}"/><br><c:out value="${session.endsAt}"/></td>
+                            <td data-label="<fmt:message key='student.column.assessment'/>"><c:out value="${session.assessment}"/><br><small><c:out value="${session.course}"/></small></td>
                             <td data-label="<fmt:message key='student.column.room'/>"><c:out value="${session.room}"/></td>
                             <td data-label="<fmt:message key='professor.column.candidates'/>"><c:out value="${session.candidateCount}"/></td>
                             <td data-label="<fmt:message key='student.column.status'/>">

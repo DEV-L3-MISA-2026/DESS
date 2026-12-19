@@ -1541,6 +1541,10 @@
         border: 0;
     }
 
+    .table-stack td .badge {
+        align-self: flex-start;
+    }
+
     .table-stack td::before {
         content: attr(data-label);
         color: var(--dess-text-muted);
@@ -1837,3 +1841,7 @@ img, svg { max-width: 100%; }
     .form-actions .btn, .panel-head .btn { width: 100%; justify-content: center; }
     .session-actions .btn { flex: 1 1 140px; justify-content: center; }
 }
+
+.student-exam-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--dess-space-3); }
+.student-exam-list li { display: grid; gap: 2px; padding: var(--dess-space-3); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); background: var(--dess-surface); overflow-wrap: anywhere; }
+.student-exam-list .badge { justify-self: start; }

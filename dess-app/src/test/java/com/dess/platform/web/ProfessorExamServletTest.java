@@ -145,8 +145,9 @@ class ProfessorExamServletTest
                 .findFirst().orElseThrow().getSeat());
         assertEquals(2, view.getInvigilators().size());
         assertEquals("Results not published yet", view.getPublication().getLabel());
-        assertEquals(1, view.getSeats().size());
-        assertTrue(view.getCandidateCount() >= 2);
+        assertEquals(2, view.getSeats().size());
+        assertEquals(3, view.getCandidateCount());
+        assertTrue(view.isMultiSession());
         assertTrue(!view.getRows().isEmpty());
     }
 
@@ -236,11 +237,19 @@ class ProfessorExamServletTest
                                     otherProfSession).stream()
                             .filter(session -> session.id().equals(args[0]))
                             .findFirst();
-                    case "sharedRoomSessions" -> List.of(pastSession, nextSession, laterSession,
+                    // The next session shares its room with the other
+                    // professor's session: the plan is common to both.
+                    case "sharedRoomSessions" -> nextSession.id().equals(args[0])
+                            ? List.of(nextSession, otherProfSession)
+                            : List.of(pastSession, nextSession, laterSession,
                                     otherProfSession).stream()
-                            .filter(session -> session.id().equals(args[0]))
-                            .toList();
-                    case "sharedSeatingList", "seatingList" -> nextSession.id().equals(args[0])
+                                    .filter(session -> session.id().equals(args[0]))
+                                    .toList();
+                    case "sharedSeatingList" -> nextSession.id().equals(args[0])
+                            ? List.of(new SeatAssignment(nextSession.id(), STUDENT_ID, 5),
+                                    new SeatAssignment(otherProfSession.id(), STUDENT_ID, 6))
+                            : List.of();
+                    case "seatingList" -> nextSession.id().equals(args[0])
                             ? List.of(new SeatAssignment(nextSession.id(), STUDENT_ID, 5))
                             : List.of();
                     default -> null;
