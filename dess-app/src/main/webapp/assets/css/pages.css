@@ -207,7 +207,7 @@
     height: 20px;
 }
 
-/* The bookings table keeps the width; the shortcuts column stays narrow. */
+/* Two columns: the main panel keeps the width, the side panel stays narrow. */
 .overview-grid {
     display: grid;
     grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
@@ -218,39 +218,6 @@
 
 .overview-grid .panel {
     margin-top: 0;
-}
-
-.overview-grid-single {
-    grid-template-columns: minmax(0, 1fr);
-}
-
-.overview-bookings table td:first-child {
-    font-weight: var(--dess-font-weight-semibold);
-}
-
-.overview-bookings .mono {
-    white-space: nowrap;
-}
-
-.overview-side {
-    min-width: 0;
-}
-
-.quick-panel {
-    background: var(--dess-surface);
-}
-
-.quick-actions {
-    display: grid;
-    gap: var(--dess-space-2);
-    margin: var(--dess-space-4) 0 0;
-    padding: 0;
-    list-style: none;
-}
-
-.quick-actions .btn {
-    justify-content: flex-start;
-    width: 100%;
 }
 
 /* ---------- Shared page navigation tiles ---------- */
@@ -1675,10 +1642,6 @@
 @media (max-width: 1024px) {
     .overview-grid {
         grid-template-columns: minmax(0, 1fr);
-    }
-
-    .quick-actions {
-        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     }
 
     .timetable-grid {

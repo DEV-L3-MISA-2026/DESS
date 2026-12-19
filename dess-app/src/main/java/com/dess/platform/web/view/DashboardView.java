@@ -6,14 +6,12 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Overview page model: summary figures and the next active bookings.
+ * Overview page model: the institution banner and the summary figures.
  */
 public final class DashboardView implements PageView
 {
     private final PageChrome chrome;
     private final List<StatCard> stats;
-    private final List<BookingRow> bookings;
-    private final EmptyState bookingsEmpty;
     private final Identity institution;
 
     /**
@@ -65,14 +63,12 @@ public final class DashboardView implements PageView
      * @param roomCount number of rooms
      * @param bookingCount number of bookings
      * @param accountCount number of sign-in accounts
-     * @param bookings next active bookings
      */
     public DashboardView(boolean admin, int studentCount, int courseCount, int periodCount,
-                         int programCount, int roomCount, int bookingCount, int accountCount,
-                         List<BookingRow> bookings)
+                         int programCount, int roomCount, int bookingCount, int accountCount)
     {
         this(admin, studentCount, courseCount, periodCount, programCount, roomCount,
-                bookingCount, accountCount, bookings, null);
+                bookingCount, accountCount, null);
     }
 
     /**
@@ -84,12 +80,11 @@ public final class DashboardView implements PageView
      * @param roomCount number of rooms
      * @param bookingCount number of bookings
      * @param accountCount number of sign-in accounts
-     * @param bookings next active bookings
      * @param institution stored institution identity, or {@code null} when unavailable
      */
     public DashboardView(boolean admin, int studentCount, int courseCount, int periodCount,
                          int programCount, int roomCount, int bookingCount, int accountCount,
-                         List<BookingRow> bookings, Identity institution)
+                         Identity institution)
     {
         this.chrome = PageChrome.builder(Messages.get("overview.title"),
                         Messages.get("overview.context"), "overview",
@@ -118,9 +113,6 @@ public final class DashboardView implements PageView
         }
 
         this.stats = List.copyOf(cards);
-        this.bookings = List.copyOf(bookings);
-        this.bookingsEmpty = EmptyState.of(Messages.get("empty.bookings.title"),
-                Messages.get("empty.bookings.message"));
         this.institution = institution;
     }
 
@@ -133,16 +125,6 @@ public final class DashboardView implements PageView
     public List<StatCard> getStats()
     {
         return stats;
-    }
-
-    public List<BookingRow> getBookings()
-    {
-        return bookings;
-    }
-
-    public EmptyState getBookingsEmpty()
-    {
-        return bookingsEmpty;
     }
 
     /**

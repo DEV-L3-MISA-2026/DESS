@@ -1,10 +1,16 @@
 package com.dess.shared.i18n;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.text.MessageFormat;
 import java.util.Locale;
 import java.util.ResourceBundle;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -129,5 +135,34 @@ class MessagesBundleTest
             assertNotNull(english.getString(key), key);
             assertNotNull(french.getString(key), key);
         }
+    }
+
+    /**
+     * A key removed from the bundles but still used by a page would print
+     * "???key???" on screen. This keeps pages and bundles in step.
+     */
+    @Test
+    void everyKeyUsedByAPageExistsInTheBundle() throws IOException
+    {
+        ResourceBundle english = ResourceBundle.getBundle(Messages.BUNDLE, Locale.ENGLISH);
+        Pattern literalKey = Pattern.compile("<fmt:message\\s+key=\"([^\"$]+)\"");
+        Set<String> missing = new TreeSet<>();
+
+        try (Stream<Path> pages = Files.walk(Path.of("src/main/webapp")))
+        {
+            for (Path page : pages.filter(path -> path.toString().matches(".*\\.jspf?$")).toList())
+            {
+                Matcher matcher = literalKey.matcher(Files.readString(page));
+                while (matcher.find())
+                {
+                    if (!english.containsKey(matcher.group(1)))
+                    {
+                        missing.add(page.getFileName() + ": " + matcher.group(1));
+                    }
+                }
+            }
+        }
+
+        assertTrue(missing.isEmpty(), "Keys used by pages but missing from the bundle: " + missing);
     }
 }
