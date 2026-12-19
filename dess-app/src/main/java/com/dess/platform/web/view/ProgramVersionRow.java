@@ -1,6 +1,7 @@
 package com.dess.platform.web.view;
 
 import com.dess.shared.i18n.Messages;
+import java.time.LocalDate;
 import java.util.Objects;
 
 /**
@@ -32,6 +33,17 @@ public final class ProgramVersionRow
                               int minCredits, Integer maxCredits, boolean selected)
     {
         this(id, code, null, null, status, minCredits, maxCredits, selected, null);
+    }
+
+    /**
+     * @param periodLabel academic period of the version, e.g. "2026-2027 · S1"; {@code null}
+     *                    for a version created before versions were tied to a period
+     */
+    public ProgramVersionRow(long id, String code, String status,
+                              int minCredits, Integer maxCredits, boolean selected,
+                              String periodLabel)
+    {
+        this(id, code, null, null, status, minCredits, maxCredits, selected, periodLabel);
     }
 
     /**
