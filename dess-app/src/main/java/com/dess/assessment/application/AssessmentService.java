@@ -17,6 +17,17 @@ public interface AssessmentService
 {
     Assessment create(CreateAssessmentCommand command);
 
+    /**
+     * @brief Creates a retake of a normal assessment (DEC-2).
+     *
+     * <p>Refused when the original has no exam session that was kept (not cancelled), or
+     * when the original is itself a retake.</p>
+     *
+     * @param command the original and the fields of the retake
+     * @return the new retake, with the course and class group of the original
+     */
+    Assessment createRetake(CreateRetakeCommand command);
+
     Assessment get(UUID id);
 
     List<Assessment> list();

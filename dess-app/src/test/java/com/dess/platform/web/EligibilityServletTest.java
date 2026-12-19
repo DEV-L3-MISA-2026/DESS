@@ -404,6 +404,12 @@ class EligibilityServletTest
         }
 
         @Override
+        public Assessment createRetake(com.dess.assessment.application.CreateRetakeCommand command)
+        {
+            throw new UnsupportedOperationException("not used by this test");
+        }
+
+        @Override
         public List<Assessment> list()
         {
             return List.of(assessment);

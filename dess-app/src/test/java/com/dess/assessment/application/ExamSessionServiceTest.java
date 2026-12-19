@@ -1,5 +1,6 @@
 package com.dess.assessment.application;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -23,6 +24,8 @@ import org.junit.jupiter.api.Test;
 import com.dess.assessment.application.impl.ExamSessionServiceImpl;
 import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.application.spi.SeatAssignmentRepository;
+import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.domain.ExamSessionStatus;
@@ -138,6 +141,51 @@ class ExamSessionServiceTest {
                 assertEquals(List.of(11L),
                                 service.findById(created.id()).orElseThrow().invigilatorPersonIds());
                 assertEquals(BookingStatus.ACTIVE, bookingService.bookings.get(bookingId).status());
+        }
+
+        /** SCH-2: a retake session goes through the same booking contract as a normal one. */
+        @Test
+        void retakeSessionIsBookedLikeANormalSession() {
+                Assessment original = Assessment.create(UUID.randomUUID(), "Algorithmique",
+                                AssessmentType.EXAM, new BigDecimal("20"), 120);
+                Assessment retake = Assessment.createRetake(original, "Rattrapage - Algorithmique",
+                                AssessmentType.EXAM, new BigDecimal("20"), 120);
+                UUID roomId = UUID.randomUUID();
+
+                ExamSession normal = service.create(original.id(), roomId,
+                                date("2027-01-15T09:00:00Z"), date("2027-01-15T11:00:00Z"), List.of(11L),
+                                CREATED_BY);
+                ExamSession second = service.create(retake.id(), roomId,
+                                date("2027-02-15T09:00:00Z"), date("2027-02-15T11:00:00Z"), List.of(11L),
+                                CREATED_BY);
+
+                Booking normalBooking = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                                normal.id()).get(0);
+                Booking retakeBooking = bookingService.findByOwner(BookingService.EXAM_SESSION_OWNER,
+                                second.id()).get(0);
+                assertEquals(normalBooking.ownerType(), retakeBooking.ownerType());
+                assertEquals(BookingStatus.ACTIVE, retakeBooking.status());
+                assertEquals(bookingService.findSlotsByBookingId(normalBooking.id()).size(),
+                                bookingService.findSlotsByBookingId(retakeBooking.id()).size());
+                assertEquals(retake.id(), second.assessmentId());
+        }
+
+        @Test
+        void retakeSessionMeetsTheSameRoomConflictAsANormalSession() {
+                Assessment original = Assessment.create(UUID.randomUUID(), "Algorithmique",
+                                AssessmentType.EXAM, new BigDecimal("20"), 120);
+                Assessment retake = Assessment.createRetake(original, "Rattrapage - Algorithmique",
+                                AssessmentType.EXAM, new BigDecimal("20"), 120);
+                UUID roomId = UUID.randomUUID();
+                service.create(original.id(), roomId, date("2027-01-15T09:00:00Z"),
+                                date("2027-01-15T11:00:00Z"), CREATED_BY);
+
+                assertThrows(ExamSessionConflictException.class,
+                                () -> service.create(retake.id(), roomId, date("2027-01-15T10:00:00Z"),
+                                                date("2027-01-15T12:00:00Z"), CREATED_BY));
+
+                assertEquals(1, service.findAll().size());
+                assertEquals(1, bookingService.bookings.size());
         }
 
         @Test

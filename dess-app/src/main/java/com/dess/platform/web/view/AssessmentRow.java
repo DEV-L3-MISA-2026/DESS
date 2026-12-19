@@ -20,6 +20,7 @@ public final class AssessmentRow
     private final Badge status;
     private final String createdAt;
     private final String eligibilityHref;
+    private final String retakeOfTitle;
 
     /**
      * @param id assessment id, used by the row actions
@@ -45,6 +46,23 @@ public final class AssessmentRow
                          String durationMinutes, String duration, boolean active,
                          String createdAt, String eligibilityHref)
     {
+        this(id, title, courseId, course, studentGroupId, studentGroup, typeValue, type,
+                maximumScore, durationMinutes, duration, active, createdAt, eligibilityHref,
+                "");
+    }
+
+    /**
+     * Row that may be a retake.
+     *
+     * @param retakeOfTitle title of the retaken assessment, or empty for a normal one
+     */
+    public AssessmentRow(String id, String title, String courseId, String course,
+                         String studentGroupId, String studentGroup,
+                         String typeValue, String type, String maximumScore,
+                         String durationMinutes, String duration, boolean active,
+                         String createdAt, String eligibilityHref, String retakeOfTitle)
+    {
+        this.retakeOfTitle = Objects.requireNonNull(retakeOfTitle, "retakeOfTitle is required");
         this.id = Objects.requireNonNull(id, "id is required");
         this.title = Objects.requireNonNull(title, "title is required");
         this.courseId = Objects.requireNonNull(courseId, "courseId is required");
@@ -81,6 +99,17 @@ public final class AssessmentRow
     public String getId()
     {
         return id;
+    }
+
+    /** @return the retaken assessment's title, or empty for a normal assessment */
+    public String getRetakeOfTitle()
+    {
+        return retakeOfTitle;
+    }
+
+    public boolean isRetake()
+    {
+        return !retakeOfTitle.isEmpty();
     }
 
     public String getTitle()
