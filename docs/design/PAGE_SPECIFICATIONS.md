@@ -260,9 +260,28 @@ understandable.
 - Candidates and invigilators are editable here with search, counters and
   select-all controls. Saving rechecks combined room capacity and names any
   invigilator conflict with the person and the overlapping local time range.
-- Rescheduling is a form (room, local start, local end), not drag and drop
-  only. Cancellation asks for confirmation naming the exam. A cancelled
-  session is read-only.
+- Rescheduling is a form (local start, local end, then ranked rooms), not
+  drag and drop only. Cancellation asks for confirmation naming the exam.
+  A cancelled session is read-only.
+- Room choice is a visible process, never a bare select, in rescheduling
+  and in the wizard room step: pick the date and times first, then rooms
+  are ranked as cards (free rooms that fit first, tightest first, then
+  shareable with exact seats left, then blocked: class occupation, full,
+  too small), each with code, name, usable seats, defined architecture or
+  default plan, the state in words and the blocking reason with local
+  times. A day timeline bar (gold frame for the requested range, named
+  exam and class blocks) plus a text list shows the day; on phones the
+  list replaces the bar. Selection is a radio card, click or keyboard,
+  and confirmation stays disabled until a fitting room is chosen.
+- When no room fits, or on request, up to five concrete alternative
+  slots of the same duration are proposed: weekdays, 7:00 to 18:00
+  Madagascar local time, never in the past, within 14 days after the
+  requested day, each with date, times, room, seats and a short ranking
+  reason. One click fills date, times and room in the form and saves
+  nothing. Rescheduling excludes the session itself and flags a current
+  invigilator who is busy at a proposed slot; creation ranks on known
+  candidates when chosen, otherwise on capacity and sharing only, and
+  says so.
 
 ### Shared room and seating plan
 - Several exam sessions at different levels may share one room at overlapping

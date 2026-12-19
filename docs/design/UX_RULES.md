@@ -35,6 +35,9 @@ Review pages against the visual direction in
       Madagascar local time and say so; storage stays in UTC.
 - [ ] A shared exam room shows every overlapping session in one plan, with
       the level or group named in text beside its color.
+- [ ] Room choice shows ranked availability cards with the state in words
+      and a day timeline, never a bare select, and alternative slots fill
+      the form without saving.
 - [ ] The simple seating case (one session, one level, unknown group, or no
       defined room architecture) shows no multi-level controls and invents
       no level label.
