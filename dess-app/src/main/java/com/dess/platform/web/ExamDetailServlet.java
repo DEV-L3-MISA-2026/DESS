@@ -17,18 +17,29 @@ import jakarta.servlet.http.HttpServletResponse;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.AssessmentHierarchyService;
+import com.dess.assessment.application.ExamSessionRequestService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.ExamSessionRequestStatus;
 import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.ExamDetailView;
 import com.dess.platform.web.view.ManagedSessionRow;
+import com.dess.platform.web.view.SessionRequestRow;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.SessionUser;
 import com.dess.shared.i18n.Messages;
 
-/** Exam summary and its sessions. Read-only around Fabien's definitions. */
+/**
+ * Exam summary and its sessions.
+ *
+ * <p>Pending professor requests for this assessment appear in the
+ * sessions list, in scope, with a link to the requested session detail
+ * where the administrator approves or disapproves.</p>
+ */
 @WebServlet("/app/exam-sessions/exam")
 public class ExamDetailServlet extends HttpServlet
 {
@@ -39,6 +50,8 @@ public class ExamDetailServlet extends HttpServlet
     @Inject private CourseService courseService;
     @Inject private StudentGroupService studentGroupService;
     @Inject private AuthorizationService authorizationService;
+    @Inject private ExamSessionRequestService requestService;
+    @Inject private AssessmentHierarchyService hierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -91,12 +104,28 @@ public class ExamDetailServlet extends HttpServlet
         String groupLabel = assessment.studentGroupId() == null || studentGroupService == null
                 ? "" : studentGroupService.findById(assessment.studentGroupId())
                         .map(group -> group.code() + " - " + group.name()).orElse("");
+        boolean canWrite = Web.canWrite(request, authorizationService,
+                RoleCatalog.ASSESSMENT_WRITE);
+        SessionUser user = Web.currentUser(request);
+        String scope = user == null ? null : user.getScopeUnitId();
+        List<SessionRequestRow> pending = !canWrite || requestService == null
+                ? List.of()
+                : requestService.findAll().stream()
+                        .filter(item -> item.assessmentId().equals(assessmentId))
+                        .filter(item -> item.status()
+                                == ExamSessionRequestStatus.PENDING)
+                        .filter(item -> requestService.inScope(item, scope))
+                        .sorted(Comparator.comparing(item -> item.startsAt()))
+                        .map(item -> SessionRequestPresentation.row(item,
+                                peopleService, assessmentService, courseService,
+                                hierarchyService, roomService))
+                        .toList();
         ExamDetailView view = new ExamDetailView(assessmentId.toString(), assessment.title(),
                 courseLabel(assessment), groupLabel,
                 AssessmentPresentation.typeLabel(assessment.type()),
                 Messages.get("examSessions.minutes", assessment.durationMinutes()),
                 assessment.maximumScore().toPlainString(), assessment.active(), sessions,
-                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE));
+                canWrite, canWrite, pending);
         Views.render(request, response, view);
     }
 

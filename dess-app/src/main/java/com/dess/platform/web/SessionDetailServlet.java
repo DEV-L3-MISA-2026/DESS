@@ -1,6 +1,8 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
@@ -21,14 +23,20 @@ import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.EligibilityService;
+import com.dess.assessment.application.AssessmentHierarchyService;
+import com.dess.assessment.application.ExamSessionRequestService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.domain.ExamSessionRequest;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.InvigilatorChoice;
+import com.dess.platform.web.view.PersonChoice;
+import com.dess.platform.web.view.RequestedSessionDetailView;
+import com.dess.platform.web.view.SessionRequestRow;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.SessionDetailView;
 import com.dess.platform.web.view.Views;
@@ -37,9 +45,18 @@ import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.SessionUser;
 import com.dess.shared.i18n.Messages;
 
-/** Editable session detail using existing exam session services. */
+/**
+ * Editable session detail using existing exam session services.
+ *
+ * <p>The same detail route also shows a session requested by a professor
+ * when {@code requestId} is present. Approval and disapproval happen
+ * only in that requested session detail, reached from the assessment
+ * detail sessions list. There is no separate requests page in the main
+ * path.</p>
+ */
 @WebServlet("/app/exam-sessions/detail")
 public class SessionDetailServlet extends HttpServlet
 {
@@ -53,6 +70,8 @@ public class SessionDetailServlet extends HttpServlet
     @Inject private GroupEnrollmentService groupEnrollmentService;
     @Inject private StudentGroupService studentGroupService;
     @Inject private AuthorizationService authorizationService;
+    @Inject private ExamSessionRequestService requestService;
+    @Inject private AssessmentHierarchyService hierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -64,6 +83,11 @@ public class SessionDetailServlet extends HttpServlet
             return;
         }
         Web.exposeFlash(request);
+        if (!Web.param(request, "requestId").isBlank())
+        {
+            showRequested(request, response, null, "", false);
+            return;
+        }
         showPage(request, response, Map.of(), null, false, "");
     }
 
@@ -78,6 +102,11 @@ public class SessionDetailServlet extends HttpServlet
             return;
         }
         String action = Web.param(request, "action");
+        if (!Web.param(request, "requestId").isBlank())
+        {
+            handleRequestedPost(request, response, action);
+            return;
+        }
         UUID sessionId;
         try
         {
@@ -158,6 +187,192 @@ public class SessionDetailServlet extends HttpServlet
             showPage(request, response, Map.of("form", ErrorMessages.of(exception)),
                     rescheduleForm(request), false, "");
         }
+    }
+
+
+    private record RequestForm(String requestId, String startsAt, String endsAt,
+                               String roomId, List<Long> invigilatorIds)
+    {
+    }
+
+    private void handleRequestedPost(HttpServletRequest request,
+                                     HttpServletResponse response,
+                                     String action)
+            throws ServletException, IOException
+    {
+        SessionUser user = Web.currentUser(request);
+        String verb = action == null ? "" : action.split(":", 2)[0];
+        try
+        {
+            switch (verb)
+            {
+                case "checkApproval", "proposeApproval",
+                        "applyApprovalProposal" ->
+                        showRequested(request, response,
+                                requestForm(request, action), "",
+                                "proposeApproval".equals(verb));
+                case "approveRequest" -> {
+                    UUID requestId = UUID.fromString(
+                            Web.param(request, "requestId"));
+                    UUID roomId = UUID.fromString(Web.param(request, "roomId"));
+                    requestService.approve(requestId, roomId,
+                            Web.parseLocal(Web.param(request, "startsAt")),
+                            Web.parseLocal(Web.param(request, "endsAt")),
+                            personIds(request, "invigilatorIds"),
+                            user.getUsername(), user.getScopeUnitId());
+                    Web.flash(request, "success",
+                            Messages.get("sessionRequests.approved"));
+                    Web.redirect(request, response,
+                            "/app/exam-sessions/detail?requestId=" + requestId);
+                }
+                case "rejectRequest" -> {
+                    UUID requestId = UUID.fromString(
+                            Web.param(request, "requestId"));
+                    requestService.reject(requestId, Web.param(request, "reason"),
+                            user.getUsername(), user.getScopeUnitId());
+                    Web.flash(request, "success",
+                            Messages.get("sessionRequests.rejected"));
+                    Web.redirect(request, response,
+                            "/app/exam-sessions/detail?requestId=" + requestId);
+                }
+                default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                        Messages.get("error.unknownAction"));
+            }
+        }
+        catch (RuntimeException exception)
+        {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            showRequested(request, response, safeRequestForm(request, action),
+                    ErrorMessages.of(exception), true);
+        }
+    }
+
+    private RequestForm safeRequestForm(HttpServletRequest request, String action)
+    {
+        try
+        {
+            return requestForm(request, action);
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
+        }
+    }
+
+    private RequestForm requestForm(HttpServletRequest request, String action)
+    {
+        String startsAt = Web.param(request, "startsAt");
+        String endsAt = Web.param(request, "endsAt");
+        String roomId = Web.param(request, "roomId");
+        if (action != null && action.startsWith("applyApprovalProposal:"))
+        {
+            String[] parts = action.substring("applyApprovalProposal:".length())
+                    .split("\\|");
+            if (parts.length == 3)
+            {
+                roomId = parts[0];
+                startsAt = parts[1];
+                endsAt = parts[2];
+            }
+        }
+        return new RequestForm(Web.param(request, "requestId"), startsAt, endsAt,
+                roomId, personIds(request, "invigilatorIds"));
+    }
+
+    private static List<Long> personIds(HttpServletRequest request, String name)
+    {
+        String[] values = request.getParameterValues(name);
+        List<Long> ids = new ArrayList<>();
+        if (values != null)
+        {
+            for (String value : values)
+            {
+                ids.add(Long.parseLong(value));
+            }
+        }
+        return ids;
+    }
+
+    private void showRequested(HttpServletRequest request,
+                               HttpServletResponse response,
+                               RequestForm form, String error,
+                               boolean forceProposals)
+            throws ServletException, IOException
+    {
+        boolean canWrite = Web.canWrite(request, authorizationService,
+                RoleCatalog.ASSESSMENT_WRITE);
+        if (!canWrite)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.forbiddenAction"));
+            return;
+        }
+        UUID requestId;
+        try
+        {
+            requestId = UUID.fromString(Web.param(request, "requestId"));
+        }
+        catch (RuntimeException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("error.requestOutsideScope"));
+            return;
+        }
+        SessionUser user = Web.currentUser(request);
+        String scope = user == null ? null : user.getScopeUnitId();
+        ExamSessionRequest selected = requestService == null ? null
+                : requestService.findById(requestId).orElse(null);
+        if (selected == null || !requestService.inScope(selected, scope))
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.requestOutsideScope"));
+            return;
+        }
+        SessionRequestRow row = SessionRequestPresentation.row(selected,
+                peopleService, assessmentService, courseService,
+                hierarchyService, roomService);
+        String startsAt = form != null && form.startsAt() != null
+                && !form.startsAt().isBlank()
+                ? form.startsAt() : Web.localInput(selected.startsAt());
+        String endsAt = form != null && form.endsAt() != null
+                && !form.endsAt().isBlank()
+                ? form.endsAt() : Web.localInput(selected.endsAt());
+        String roomId = form != null && form.roomId() != null
+                && !form.roomId().isBlank()
+                ? form.roomId() : selected.roomId().toString();
+        List<Long> invigilatorIds = form != null
+                && !form.invigilatorIds().isEmpty()
+                ? form.invigilatorIds() : selected.invigilatorPersonIds();
+        List<PersonChoice> invigilators = peopleService.listTeachers().stream()
+                .map(teacher -> new PersonChoice(teacher.personId(),
+                        SessionRequestPresentation.personName(peopleService,
+                                teacher.personId()),
+                        "", invigilatorIds.contains(teacher.personId())))
+                .toList();
+        RoomAvailabilityPanel panel = RoomAvailabilityPanel.waiting(false, 0);
+        try
+        {
+            OffsetDateTime starts = Web.parseLocal(startsAt);
+            OffsetDateTime ends = Web.parseLocal(endsAt);
+            if (starts.isBefore(ends))
+            {
+                panel = RoomAvailabilityPresentation.panel(bookingService,
+                        roomService.findAll(), starts, ends,
+                        selected.candidatePersonIds().size(), null, roomId,
+                        invigilatorIds,
+                        id -> SessionRequestPresentation.personName(
+                                peopleService, id),
+                        forceProposals);
+            }
+        }
+        catch (RuntimeException ignored)
+        {
+            panel = RoomAvailabilityPanel.waiting(true,
+                    selected.candidatePersonIds().size());
+        }
+        Views.render(request, response, new RequestedSessionDetailView(row,
+                selected.assessmentId().toString(), startsAt, endsAt,
+                invigilators, panel, error, canWrite));
     }
 
     private void showPage(HttpServletRequest request, HttpServletResponse response,

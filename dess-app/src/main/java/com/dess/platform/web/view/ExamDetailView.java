@@ -4,7 +4,13 @@ import com.dess.shared.i18n.Messages;
 
 import java.util.List;
 
-/** Read-only exam summary with its sessions. Definitions stay untouched. */
+/**
+ * Exam summary with its sessions.
+ *
+ * <p>Pending professor session requests for this assessment are listed
+ * with its sessions, for accounts that may decide them and inside their
+ * scope. The decision itself happens in the requested session detail.</p>
+ */
 public final class ExamDetailView implements PageView
 {
     private final PageChrome chrome;
@@ -17,11 +23,26 @@ public final class ExamDetailView implements PageView
     private final String maximumScoreLabel;
     private final boolean active;
     private final List<ManagedSessionRow> sessions;
+    private final boolean showRequests;
+    private final List<SessionRequestRow> pendingRequests;
+    private final String pendingCountLabel;
 
     public ExamDetailView(String assessmentId, String title, String courseLabel,
                           String groupLabel, String typeLabel, String durationLabel,
                           String maximumScoreLabel, boolean active,
                           List<ManagedSessionRow> sessions, boolean canWrite)
+    {
+        this(assessmentId, title, courseLabel, groupLabel, typeLabel,
+                durationLabel, maximumScoreLabel, active, sessions, canWrite,
+                false, List.of());
+    }
+
+    public ExamDetailView(String assessmentId, String title, String courseLabel,
+                          String groupLabel, String typeLabel, String durationLabel,
+                          String maximumScoreLabel, boolean active,
+                          List<ManagedSessionRow> sessions, boolean canWrite,
+                          boolean showRequests,
+                          List<SessionRequestRow> pendingRequests)
     {
         this.chrome = PageChrome.builder(Messages.get("examSessions.examDetail"),
                         Messages.get("examSessions.context"), "examinations",
@@ -40,6 +61,11 @@ public final class ExamDetailView implements PageView
         this.maximumScoreLabel = maximumScoreLabel == null ? "" : maximumScoreLabel;
         this.active = active;
         this.sessions = List.copyOf(sessions);
+        this.showRequests = showRequests;
+        this.pendingRequests = List.copyOf(pendingRequests);
+        this.pendingCountLabel = Messages.count(this.pendingRequests.size(),
+                "sessionRequests.pendingCount.one",
+                "sessionRequests.pendingCount.many");
     }
 
     @Override public PageChrome getChrome() { return chrome; }
@@ -52,4 +78,11 @@ public final class ExamDetailView implements PageView
     public String getMaximumScoreLabel() { return maximumScoreLabel; }
     public boolean isActive() { return active; }
     public List<ManagedSessionRow> getSessions() { return sessions; }
+    public boolean isShowRequests() { return showRequests; }
+    public List<SessionRequestRow> getPendingRequests()
+    {
+        return pendingRequests;
+    }
+    public int getPendingCount() { return pendingRequests.size(); }
+    public String getPendingCountLabel() { return pendingCountLabel; }
 }

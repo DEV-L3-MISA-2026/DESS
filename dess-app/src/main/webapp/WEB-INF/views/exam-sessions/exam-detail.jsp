@@ -30,8 +30,48 @@
 <section class="panel" aria-labelledby="exam-sessions-title">
     <h2 class="section-title" id="exam-sessions-title"><fmt:message key="examSessions.sessionsOfExam"/></h2>
     <p class="panel-note"><fmt:message key="examSessions.localTimeNote"/></p>
+    <c:if test="${page.showRequests and not empty page.pendingRequests}">
+        <h3 class="section-title"><fmt:message key="sessionRequests.pendingForExam"/></h3>
+        <p class="panel-note"><c:out value="${page.pendingCountLabel}"/></p>
+        <div class="table-wrap" tabindex="0" role="region">
+            <table class="table-stack">
+                <thead><tr>
+                    <th scope="col"><fmt:message key="sessionRequests.professor"/></th>
+                    <th scope="col"><fmt:message key="professor.column.schedule"/></th>
+                    <th scope="col"><fmt:message key="student.column.room"/></th>
+                    <th scope="col"><fmt:message key="examSessions.candidates"/></th>
+                    <th scope="col"><fmt:message key="student.column.status"/></th>
+                    <th scope="col"><fmt:message key="examSessions.actions"/></th>
+                </tr></thead>
+                <tbody>
+                <c:forEach var="item" items="${page.pendingRequests}">
+                    <tr>
+                        <td data-label="<fmt:message key='sessionRequests.professor'/>">
+                            <c:out value="${item.professor}"/><br>
+                            <small><c:out value="${item.hierarchy}"/></small>
+                        </td>
+                        <td class="mono" data-label="<fmt:message key='professor.column.schedule'/>">
+                            <c:out value="${item.startsAt}"/><br><c:out value="${item.endsAt}"/>
+                        </td>
+                        <td data-label="<fmt:message key='student.column.room'/>"><c:out value="${item.room}"/></td>
+                        <td data-label="<fmt:message key='examSessions.candidates'/>"><c:out value="${item.candidateCount}"/></td>
+                        <td data-label="<fmt:message key='student.column.status'/>">
+                            <c:set var="badge" value="${item.status}"/>
+                            <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                        </td>
+                        <td data-label="<fmt:message key='examSessions.actions'/>">
+                            <a class="btn btn-sm" href="${ctx}/app/exam-sessions/detail?requestId=${item.id}">
+                                <fmt:message key="sessionRequests.open"/>
+                            </a>
+                        </td>
+                    </tr>
+                </c:forEach>
+                </tbody>
+            </table>
+        </div>
+    </c:if>
     <c:choose>
-        <c:when test="${empty page.sessions}">
+        <c:when test="${empty page.sessions and empty page.pendingRequests}">
             <p class="hint"><fmt:message key="examSessions.noSessionsForExam"/></p>
             <c:if test="${canWrite and page.active}">
                 <a class="btn" href="${ctx}/app/exam-sessions/schedule?assessmentId=${page.assessmentId}&amp;step=2">
@@ -39,7 +79,7 @@
                 </a>
             </c:if>
         </c:when>
-        <c:otherwise>
+        <c:when test="${not empty page.sessions}">
             <div class="table-wrap" tabindex="0">
                 <table class="table-stack">
                     <thead><tr>
@@ -73,7 +113,7 @@
                     </tbody>
                 </table>
             </div>
-        </c:otherwise>
+        </c:when>
     </c:choose>
 </section>
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>
