@@ -18,6 +18,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.dess.assessment.application.CorrectResultCommand;
+import com.dess.assessment.application.impl.ResultBatchServiceImpl;
 import com.dess.assessment.application.RecordResultCommand;
 import com.dess.assessment.application.ResultService;
 import com.dess.assessment.application.spi.NotificationSender;
@@ -153,7 +154,20 @@ class ResultEntryBatchTest
     }
 
     @Test
-    void keepsTheOtherRowsWhenOneRowFails()
+    void savesNothingWhileOneRowIsWrong()
+    {
+        ResultEntryBatch.Outcome outcome = save(
+                row(STUDENT, "SCORED", "12"),
+                row(SECOND_STUDENT, "SCORED", "25"),
+                row(THIRD_STUDENT, "ABSENT", ""));
+
+        assertTrue(outcome.saved().isEmpty());
+        assertEquals(Set.of(SECOND_STUDENT), outcome.errors().keySet());
+        assertTrue(service.recorded.isEmpty(), "a row was saved before the whole form was valid");
+    }
+
+    @Test
+    void reportsTheRowTheServerRefusedAndShowsNothingAsSaved()
     {
         service.failFor(SECOND_STUDENT);
 
@@ -162,13 +176,23 @@ class ResultEntryBatchTest
                 row(SECOND_STUDENT, "SCORED", "13"),
                 row(THIRD_STUDENT, "ABSENT", ""));
 
-        assertEquals(Set.of(STUDENT, THIRD_STUDENT), outcome.saved());
+        // The transaction of ResultBatchServiceImpl rolls the first row back in the
+        // application; this fake has no transaction, so only the outcome is checked here.
+        assertTrue(outcome.saved().isEmpty());
         assertEquals(1, outcome.errors().size());
         assertEquals(Messages.get("error.invalidResult"),
                 outcome.errors().get(SECOND_STUDENT).message());
-        assertTrue(service.findByAssessmentAndStudent(ASSESSMENT_ID, STUDENT).isPresent());
-        assertTrue(service.findByAssessmentAndStudent(ASSESSMENT_ID, THIRD_STUDENT).isPresent());
-        assertFalse(service.findByAssessmentAndStudent(ASSESSMENT_ID, SECOND_STUDENT).isPresent());
+        assertFalse(service.findByAssessmentAndStudent(ASSESSMENT_ID, THIRD_STUDENT).isPresent());
+    }
+
+    @Test
+    void acceptsADecimalComma()
+    {
+        ResultEntryBatch.Outcome outcome = save(row(STUDENT, "SCORED", "12,5"));
+
+        assertEquals(Set.of(STUDENT), outcome.saved());
+        assertEquals(0, new BigDecimal("12.5").compareTo(
+                service.findByAssessmentAndStudent(ASSESSMENT_ID, STUDENT).orElseThrow().score()));
     }
 
     @Test
@@ -187,7 +211,8 @@ class ResultEntryBatchTest
         List<ResultEntryBatch.SubmittedRow> rows = new ArrayList<>();
         rows.add(row);
         rows.addAll(List.of(more));
-        return ResultEntryBatch.save(service, ASSESSMENT_ID, SESSION_ID, MAXIMUM, rows,
+        return ResultEntryBatch.save(new ResultBatchServiceImpl(service), ASSESSMENT_ID,
+                SESSION_ID, MAXIMUM, rows,
                 "professor@example.com");
     }
 

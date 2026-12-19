@@ -1,20 +1,20 @@
 package com.dess.platform.web;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import com.dess.assessment.application.CorrectResultCommand;
-import com.dess.assessment.application.RecordResultCommand;
-import com.dess.assessment.application.ResultService;
-import com.dess.assessment.domain.Result;
+import com.dess.assessment.application.ResultBatchOutcome;
+import com.dess.assessment.application.ResultBatchService;
+import com.dess.assessment.application.ResultEntry;
+import com.dess.assessment.application.ResultScoreRules;
 import com.dess.assessment.domain.ResultStatus;
+import com.dess.assessment.exception.ResultBatchFailedException;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.DuplicateResultException;
 import com.dess.assessment.exception.IneligibleCandidateException;
@@ -24,11 +24,11 @@ import com.dess.shared.i18n.Messages;
 /**
  * Saves the rows of the bulk result-entry form.
  *
- * <p>Every row is saved through its own call to {@link ResultService}, so one
- * rejected row never rolls back the rows that were already saved. A row is
- * skipped when the user leaves it as "not entered", and an unchanged result is
- * not sent to the service. The errors come back per student, ready for the page
- * to show beside the row that failed.</p>
+ * <p>Every row is checked first with the rules shared with the sheet import
+ * ({@link ResultScoreRules}). The rows are then saved together through
+ * {@link ResultBatchService}, all or nothing. A row is skipped when the user
+ * leaves it as "not entered", and an unchanged result is not sent again. The
+ * errors come back per student, ready for the page to show beside the row.</p>
  */
 final class ResultEntryBatch
 {
@@ -99,9 +99,13 @@ final class ResultEntryBatch
     }
 
     /**
-     * Saves a list of rows, continuing after a rejected row.
+     * Checks every row, then saves all of them in one batch, or none.
      *
-     * @param results result application service
+     * <p>ASM-2: nothing is saved while one row is wrong, so the page never shows part of the
+     * sheet as saved. A refusal from the server while saving rolls the whole batch back and is
+     * shown beside the row it concerns.</p>
+     *
+     * @param batch transactional batch service
      * @param assessmentId assessment of the session
      * @param examSessionId session the result belongs to
      * @param maximumScore assessment maximum score
@@ -109,18 +113,17 @@ final class ResultEntryBatch
      * @param enteredBy the signed-in account
      * @return the saved, unchanged and rejected rows
      */
-    static Outcome save(ResultService results, UUID assessmentId, UUID examSessionId,
+    static Outcome save(ResultBatchService batch, UUID assessmentId, UUID examSessionId,
                         BigDecimal maximumScore, List<SubmittedRow> rows, String enteredBy)
     {
-        Objects.requireNonNull(results, "results is required");
+        Objects.requireNonNull(batch, "batch is required");
         Objects.requireNonNull(assessmentId, "assessmentId is required");
         Objects.requireNonNull(examSessionId, "examSessionId is required");
         Objects.requireNonNull(maximumScore, "maximumScore is required");
         Objects.requireNonNull(rows, "rows is required");
         Objects.requireNonNull(enteredBy, "enteredBy is required");
 
-        Set<Long> saved = new LinkedHashSet<>();
-        Set<Long> unchanged = new LinkedHashSet<>();
+        List<ResultEntry> entries = new ArrayList<>();
         Map<Long, RowError> errors = new LinkedHashMap<>();
         int skipped = 0;
 
@@ -162,7 +165,7 @@ final class ResultEntryBatch
             {
                 try
                 {
-                    score = new BigDecimal(rawScore);
+                    score = ResultScoreRules.parse(rawScore);
                 }
                 catch (NumberFormatException exception)
                 {
@@ -170,87 +173,35 @@ final class ResultEntryBatch
                             Messages.get("results.entry.scoreNumber")));
                     continue;
                 }
-
-                if (score.compareTo(BigDecimal.ZERO) < 0)
-                {
-                    errors.put(row.studentPersonId(), RowError.score(
-                            Messages.get("results.entry.scoreNegative")));
-                    continue;
-                }
-                if (score.scale() > 2)
-                {
-                    errors.put(row.studentPersonId(), RowError.score(
-                            Messages.get("results.entry.scoreDecimals")));
-                    continue;
-                }
             }
 
-            if (status == ResultStatus.SCORED)
+            String problem = ResultScoreRules.problem(status, score, maximumScore);
+            if (problem != null)
             {
-                if (score == null)
-                {
-                    errors.put(row.studentPersonId(), RowError.score(
-                            Messages.get("results.entry.scoreRequired")));
-                    continue;
-                }
-                if (score.compareTo(maximumScore) > 0)
-                {
-                    errors.put(row.studentPersonId(), RowError.score(
-                            Messages.get("results.entry.scoreTooHigh", plain(maximumScore))));
-                    continue;
-                }
-            }
-            else if (score != null)
-            {
-                errors.put(row.studentPersonId(), RowError.score(
-                        Messages.get("results.entry.scoreClear")));
+                errors.put(row.studentPersonId(), RowError.score(problem));
                 continue;
             }
-
-            try
-            {
-                Optional<Result> existing = results.findByAssessmentAndStudent(assessmentId,
-                        row.studentPersonId());
-
-                if (existing.isPresent() && sameResult(existing.get(), status, score))
-                {
-                    unchanged.add(row.studentPersonId());
-                    continue;
-                }
-
-                if (existing.isPresent())
-                {
-                    results.correctResult(existing.get().id(),
-                            new CorrectResultCommand(score, status, enteredBy));
-                }
-                else
-                {
-                    results.recordResult(new RecordResultCommand(assessmentId,
-                            examSessionId, row.studentPersonId(), score, status, enteredBy));
-                }
-                saved.add(row.studentPersonId());
-            }
-            catch (RuntimeException failure)
-            {
-                errors.put(row.studentPersonId(), RowError.general(failureMessage(failure)));
-            }
+            entries.add(new ResultEntry(row.studentPersonId(), status, score));
         }
 
-        return new Outcome(skipped, saved, unchanged, errors);
-    }
-
-    private static boolean sameResult(Result existing, ResultStatus status, BigDecimal score)
-    {
-        return existing.status() == status && sameScore(existing.score(), score);
-    }
-
-    private static boolean sameScore(BigDecimal left, BigDecimal right)
-    {
-        if (left == null || right == null)
+        if (!errors.isEmpty() || entries.isEmpty())
         {
-            return left == right;
+            return new Outcome(skipped, Set.of(), Set.of(), errors);
         }
-        return left.compareTo(right) == 0;
+
+        try
+        {
+            ResultBatchOutcome outcome = batch.saveAll(assessmentId, examSessionId, entries,
+                    enteredBy);
+            return new Outcome(skipped, outcome.saved(), outcome.unchanged(), Map.of());
+        }
+        catch (ResultBatchFailedException failure)
+        {
+            RuntimeException cause = failure.getCause() instanceof RuntimeException runtime
+                    ? runtime : failure;
+            return new Outcome(skipped, Set.of(), Set.of(), Map.of(failure.getStudentPersonId(),
+                    RowError.general(failureMessage(cause))));
+        }
     }
 
     private static String failureMessage(RuntimeException failure)
@@ -273,11 +224,6 @@ final class ResultEntryBatch
         }
 
         return ErrorMessages.of(failure);
-    }
-
-    private static String plain(BigDecimal value)
-    {
-        return value.stripTrailingZeros().toPlainString();
     }
 
     private static String trim(String value)

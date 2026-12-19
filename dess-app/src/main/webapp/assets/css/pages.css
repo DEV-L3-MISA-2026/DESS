@@ -1660,6 +1660,13 @@
     }
 }
 
+/* Line-by-line reasons of an import report (PPL-1, ASM-2) */
+
+.import-problems {
+    margin: 0;
+    padding-left: var(--dess-space-4);
+}
+
 @media (prefers-reduced-motion: reduce) {
     .stat-card,
     .menu-card {

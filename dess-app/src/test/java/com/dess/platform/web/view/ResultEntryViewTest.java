@@ -1,5 +1,11 @@
 package com.dess.platform.web.view;
 
+import com.dess.assessment.application.ResultSheetLine;
+import com.dess.assessment.application.ResultSheetReport;
+import com.dess.assessment.domain.ResultStatus;
+import java.math.BigDecimal;
+import java.util.Set;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -27,6 +33,48 @@ class ResultEntryViewTest
         ResultEntryView view = view(List.of(row(21L), row(22L)), 1, 1);
 
         assertEquals("1 result was saved. 1 row needs attention.", view.getErrorSummary());
+    }
+
+    @Test
+    void showsACheckedSheetLineByLineWithTheNextStep()
+    {
+        ResultSheetReport report = new ResultSheetReport(List.of(
+                new ResultSheetLine(2, "REG-1", "Ada Lovelace", "12", 21L, ResultStatus.SCORED,
+                        new BigDecimal("12"), List.of()),
+                new ResultSheetLine(3, "REG-9", "", "10", null, ResultStatus.SCORED,
+                        new BigDecimal("10"), List.of("Not a candidate."))),
+                List.of(), List.of("nom"), 1, false, Set.of(), Set.of());
+
+        ResultEntryView view = view(List.of(row(21L)), 0, 0).withSheet(report, null);
+
+        assertTrue(view.isHasSheetReport());
+        assertEquals("1 ready, 1 refused.", view.getSheetSummary());
+        assertEquals(List.of("Ready", "Refused"),
+                view.getSheetRows().stream().map(ResultSheetRow::getStatusLabel).toList());
+        assertEquals(List.of("info", "danger"),
+                view.getSheetRows().stream().map(ResultSheetRow::getTone).toList());
+        assertTrue(view.getSheetNotes().get(0).startsWith("No result was saved."));
+        assertTrue(view.getSheetNotes().contains(
+                "1 candidate of the session is not in the sheet and stays as it was."));
+        assertTrue(view.getSheetNotes().contains("Columns not read: nom."));
+    }
+
+    @Test
+    void showsWhatAnImportedSheetSaved()
+    {
+        ResultSheetReport report = new ResultSheetReport(List.of(
+                new ResultSheetLine(2, "REG-1", "Ada Lovelace", "12", 21L, ResultStatus.SCORED,
+                        new BigDecimal("12"), List.of()),
+                new ResultSheetLine(3, "REG-2", "Alan Turing", "ABS", 22L, ResultStatus.ABSENT,
+                        null, List.of())),
+                List.of(), List.of(), 0, true, Set.of(21L), Set.of(22L));
+
+        ResultEntryView view = view(List.of(row(21L)), 0, 0).withSheet(report, null);
+
+        assertTrue(view.isSheetImported());
+        assertEquals("Sheet imported: 1 saved, 1 unchanged.", view.getSheetSummary());
+        assertEquals(List.of("Saved", "Unchanged"),
+                view.getSheetRows().stream().map(ResultSheetRow::getStatusLabel).toList());
     }
 
     @Test
