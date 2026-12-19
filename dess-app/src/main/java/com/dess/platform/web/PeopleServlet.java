@@ -3,10 +3,13 @@ package com.dess.platform.web;
 import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.application.UnitScopeService;
 import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.AcademicException;
+import com.dess.academic.exception.OutsideUnitScopeException;
+import com.dess.institution.application.HierarchyService;
 import com.dess.people.application.PeopleService;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
@@ -28,6 +31,7 @@ import com.dess.platform.web.view.TeacherRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.SessionUser;
 import com.dess.shared.application.PageResult;
 import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
@@ -60,6 +64,8 @@ public class PeopleServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/people";
     private static final int PAGE_SIZE = 25;
+    /** Largest page the people service returns; a limited account reads its list in such pages. */
+    private static final int SCAN_SIZE = 200;
 
     @Inject
     private PeopleService peopleService;
@@ -75,6 +81,12 @@ public class PeopleServlet extends HttpServlet
 
     @Inject
     private PeriodService periodService;
+
+    @Inject
+    private UnitScopeService unitScopeService;
+
+    @Inject
+    private HierarchyService hierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -103,17 +115,29 @@ public class PeopleServlet extends HttpServlet
         }
 
         Map<String, String> form = Web.form(request, "firstName", "lastName", "email",
-                "registrationNumber", "academicRank");
+                "registrationNumber", "academicRank", "groupId");
+        String scope = scopeOf(request);
         Map<String, String> errors = Web.errors();
 
         String section = Web.param(request, "section");
         if ("teachers".equals(section))
         {
+            // PPL-4: teachers belong to no unit, so only an account without a limit manages them.
+            if (scope != null)
+            {
+                forbidOutsideScope(response);
+                return;
+            }
             handleTeacherPost(request, response, form, errors);
             return;
         }
 
         String action = Web.param(request, "action");
+        if (scope != null && !studentActionInScope(request, action, scope))
+        {
+            forbidOutsideScope(response);
+            return;
+        }
         if ("enrollGroup".equals(action))
         {
             enrollGroup(request, response);
@@ -135,6 +159,19 @@ public class PeopleServlet extends HttpServlet
             return;
         }
 
+        UUID scopedGroup = null;
+        if (scope != null)
+        {
+            scopedGroup = parseGroup(form.get("groupId"));
+            if (scopedGroup == null)
+            {
+                addRequiredErrors(form, errors);
+                errors.put("groupId", Messages.get("people.scopeClassRequired"));
+                renderWithErrors(request, response, form, errors);
+                return;
+            }
+        }
+
         try
         {
             CreateStudentCommand command = new CreateStudentCommand(
@@ -143,12 +180,30 @@ public class PeopleServlet extends HttpServlet
                     form.get("firstName"),
                     form.get("registrationNumber"));
 
-            StudentProfile profile = peopleService.createStudent(command);
+            if (scopedGroup == null)
+            {
+                peopleService.createStudent(command);
+            }
+            else
+            {
+                // PPL-4: a limited account creates the student straight into one of its classes.
+                unitScopeService.createStudentInGroup(command, scopedGroup, scope);
+            }
 
             Web.flash(request, "success", Messages.get("people.created",
                     form.get("firstName") + " " + form.get("lastName"),
-                    profile.registrationNumber()));
+                    form.get("registrationNumber").trim()));
             Web.redirect(request, response, LIST_PATH);
+        }
+        catch (OutsideUnitScopeException exception)
+        {
+            errors.put("groupId", Messages.get("people.scopeClassOutside"));
+            renderWithErrors(request, response, form, errors);
+        }
+        catch (AcademicException exception)
+        {
+            errors.put("groupId", ErrorMessages.of(exception));
+            renderWithErrors(request, response, form, errors);
         }
         catch (DuplicateEmailException exception)
         {
@@ -194,6 +249,8 @@ public class PeopleServlet extends HttpServlet
         List<Option> groupOptions = List.of();
         long totalItems;
 
+        String scope = scopeOf(request);
+
         if ("teachers".equals(section))
         {
             PageResult<TeacherProfile> result = peopleService.pageTeachers(query,
@@ -208,8 +265,9 @@ public class PeopleServlet extends HttpServlet
         }
         else
         {
-            PageResult<StudentProfile> result = peopleService.pageStudents(query,
-                    includeInactive, page, PAGE_SIZE);
+            PageResult<StudentProfile> result = scope == null
+                    ? peopleService.pageStudents(query, includeInactive, page, PAGE_SIZE)
+                    : scopedStudentPage(query, includeInactive, page, scope);
             studentRows = result.items().stream()
                     .flatMap(student -> peopleService.findById(student.personId()).stream()
                             .map(person -> new PersonRow(student.personId(),
@@ -243,20 +301,28 @@ public class PeopleServlet extends HttpServlet
                     .map(StudentGroup::parentId)
                     .filter(Objects::nonNull)
                     .collect(Collectors.toSet());
-            // Only leaf groups are classes, so only they are offered for enrollment.
+            // Only leaf groups are classes, so only they are offered for enrollment. A limited
+            // account (PPL-4) is offered only the classes of its unit.
             groupOptions = allGroups.stream()
                     .filter(StudentGroup::active)
                     .filter(group -> !parents.contains(group.id()))
+                    .filter(group -> scope == null
+                            || unitScopeService.unitInScope(group.owningUnitId(), scope))
                     .map(group -> Option.of(group.id().toString(),
                             groupLabel(group, groupsById, periodLabels)))
                     .sorted(Comparator.comparing(Option::getLabel, String.CASE_INSENSITIVE_ORDER))
                     .toList();
         }
 
+        boolean canWrite = Web.canWrite(request, authorizationService, RoleCatalog.PEOPLE_WRITE)
+                && (scope == null || !"teachers".equals(section));
         PeopleView view = new PeopleView(studentRows, teacherRows, query,
-                section, includeInactive,
-                Web.canWrite(request, authorizationService, RoleCatalog.PEOPLE_WRITE),
+                section, includeInactive, canWrite,
                 form, errors, studentGroups, groupOptions, page, PAGE_SIZE, totalItems);
+        if (scope != null)
+        {
+            view.limitedTo(unitName(scope));
+        }
 
         Views.render(request, response, view);
     }
@@ -347,6 +413,96 @@ public class PeopleServlet extends HttpServlet
         }
 
         Web.redirect(request, response, LIST_PATH + "?section=students");
+    }
+
+    /**
+     * @return the unit the signed-in account is limited to (PPL-4), or null for the whole
+     *         institution
+     */
+    private static String scopeOf(HttpServletRequest request)
+    {
+        SessionUser user = Web.currentUser(request);
+        return user == null ? null : user.getScopeUnitId();
+    }
+
+    /**
+     * A limited account sees only the students of its unit. The database pages the whole
+     * list, so the filter runs here on the matching students, read 200 at a time.
+     */
+    private PageResult<StudentProfile> scopedStudentPage(String query, boolean includeInactive,
+                                                         int page, String scope)
+    {
+        Set<Long> allowed = unitScopeService.studentsInScope(scope);
+        List<StudentProfile> matches = new ArrayList<>();
+        int chunk = 1;
+        PageResult<StudentProfile> result;
+        do
+        {
+            result = peopleService.pageStudents(query, includeInactive, chunk++, SCAN_SIZE);
+            result.items().stream()
+                    .filter(student -> allowed.contains(student.personId()))
+                    .forEach(matches::add);
+        }
+        while ((long) (chunk - 1) * SCAN_SIZE < result.totalItems());
+        return PageResult.of(matches, page, PAGE_SIZE);
+    }
+
+    /**
+     * Checks that a student action of a limited account stays inside its unit: the student,
+     * and for an enrollment the group too. A malformed value is left to the action, which
+     * refuses it with its usual message.
+     */
+    private boolean studentActionInScope(HttpServletRequest request, String action, String scope)
+    {
+        try
+        {
+            return switch (action)
+            {
+                case "enrollGroup" -> unitScopeService.studentInScope(
+                        Long.parseLong(Web.param(request, "studentId")), scope)
+                        && unitScopeService.groupInScope(
+                        UUID.fromString(Web.param(request, "groupId")), scope);
+                case "update", "deactivate", "reactivate" -> unitScopeService.studentInScope(
+                        Long.parseLong(Web.param(request, "id")), scope);
+                default -> true;
+            };
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return true;
+        }
+    }
+
+    private static void forbidOutsideScope(HttpServletResponse response) throws IOException
+    {
+        response.sendError(HttpServletResponse.SC_FORBIDDEN, Messages.get("people.scopeForbidden"));
+    }
+
+    private static UUID parseGroup(String value)
+    {
+        try
+        {
+            return value == null || value.isBlank() ? null : UUID.fromString(value.trim());
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+    }
+
+    /**
+     * @return the unit name, or its identifier when the configuration no longer has it
+     */
+    private String unitName(String unitId)
+    {
+        try
+        {
+            return hierarchyService.getById(unitId).map(unit -> unit.name()).orElse(unitId);
+        }
+        catch (RuntimeException exception)
+        {
+            return unitId;
+        }
     }
 
     private void renderWithErrors(HttpServletRequest request, HttpServletResponse response,

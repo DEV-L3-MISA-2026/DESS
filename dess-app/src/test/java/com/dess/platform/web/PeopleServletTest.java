@@ -1,5 +1,10 @@
 package com.dess.platform.web;
 
+import com.dess.academic.application.UnitScopeService;
+import com.dess.academic.exception.OutsideUnitScopeException;
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.people.application.CreateStudentCommand;
 import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.StudentGroupService;
@@ -53,6 +58,8 @@ class PeopleServletTest
     private Map<Long, Person> people;
     private List<GroupEnrollment> enrollments;
     private InMemoryGroupRepository groups;
+    private List<String> createdInClass;
+    private static final UUID SCIENCE_CLASS = UUID.randomUUID();
 
     @BeforeEach
     void setUp() throws Exception
@@ -69,6 +76,9 @@ class PeopleServletTest
         setField(servlet, "groupEnrollmentService", enrollmentService());
         setField(servlet, "studentGroupService", new StudentGroupService(groups));
         setField(servlet, "periodService", periodService());
+        setField(servlet, "unitScopeService", unitScope());
+        setField(servlet, "hierarchyService", hierarchy());
+        createdInClass = new ArrayList<>();
     }
 
     @Test
@@ -183,6 +193,124 @@ class PeopleServletTest
         String option = view.getGroupOptions().get(0).getLabel();
         assertTrue(option.startsWith("Licence 3 Info · 2026-2027"), option);
         assertFalse(option.contains("L3-INFO"), option);
+    }
+
+    @Test
+    void aLimitedAccountCannotManageTeachers() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+        Map<String, Object> attributes = new HashMap<>();
+
+        servlet.doPost(request(facultyEditor(), Map.of("section", "teachers", "action",
+                "reactivate", "id", String.valueOf(TEACHER_ID)), new HashMap<>()), response.proxy());
+        servlet.doGet(request(facultyEditor(), Map.of("section", "teachers"), attributes),
+                new FakeResponse().proxy());
+
+        assertEquals(403, response.status);
+        assertFalse(people.get(TEACHER_ID).active());
+        assertEquals(Boolean.FALSE, attributes.get("canWrite"), "no teacher form is shown");
+        assertTrue(((PeopleView) attributes.get("page")).getScopeNote()
+                .contains("Faculty of Sciences"));
+    }
+
+    @Test
+    void aLimitedAccountCannotTouchAStudentOutsideItsUnit() throws Exception
+    {
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(facultyEditor(), Map.of("section", "students", "action",
+                "reactivate", "id", String.valueOf(STUDENT_ID)), new HashMap<>()),
+                response.proxy());
+
+        assertEquals(403, response.status);
+        assertFalse(people.get(STUDENT_ID).active());
+    }
+
+    @Test
+    void aLimitedAccountSeesOnlyTheStudentsOfItsUnit() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+
+        servlet.doGet(request(facultyEditor(), Map.of("includeInactive", "true"), attributes),
+                new FakeResponse().proxy());
+
+        PeopleView view = (PeopleView) attributes.get("page");
+        assertTrue(view.getStudents().isEmpty(), "Ada is in no class of the unit");
+        assertEquals(Boolean.TRUE, attributes.get("canWrite"));
+        assertTrue(view.getScopeNote().contains("Faculty of Sciences"), view.getScopeNote());
+    }
+
+    @Test
+    void aLimitedAccountMustCreateTheStudentInOneOfItsClasses() throws Exception
+    {
+        Map<String, String> student = Map.of("section", "students", "action", "create",
+                "firstName", "Hery", "lastName", "Rakoto", "email", "hery@example.org",
+                "registrationNumber", "SCI-1");
+        Map<String, Object> noClass = new HashMap<>();
+        Map<String, Object> outside = new HashMap<>();
+        FakeResponse missing = new FakeResponse();
+        FakeResponse refused = new FakeResponse();
+        FakeResponse created = new FakeResponse();
+
+        servlet.doPost(request(facultyEditor(), student, noClass), missing.proxy());
+        servlet.doPost(request(facultyEditor(), with(student, "groupId",
+                UUID.randomUUID().toString()), outside), refused.proxy());
+        servlet.doPost(request(facultyEditor(), with(student, "groupId", SCIENCE_CLASS.toString()),
+                new HashMap<>()), created.proxy());
+
+        assertEquals(400, missing.status);
+        assertTrue(((PeopleView) noClass.get("page")).getErrors().containsKey("groupId"));
+        assertEquals(400, refused.status);
+        assertEquals("hery@example.org", ((PeopleView) outside.get("page")).getForm().get("email"),
+                "the typed values stay after a refusal");
+        assertEquals(302, created.status);
+        assertEquals(List.of("SCI-1"), createdInClass);
+    }
+
+    private static Map<String, String> with(Map<String, String> base, String key, String value)
+    {
+        Map<String, String> copy = new HashMap<>(base);
+        copy.put(key, value);
+        return copy;
+    }
+
+    private static SessionUser facultyEditor()
+    {
+        return SessionUser.from(new UserAccount("u-fac", "fac", "Faculty Editor", "hash", true,
+                Set.of(RoleCatalog.forModule("people", true)), "fac-sci"));
+    }
+
+    /** Ada and every group of the tests are outside the faculty; only SCIENCE_CLASS is in. */
+    private UnitScopeService unitScope()
+    {
+        return (UnitScopeService) Proxy.newProxyInstance(UnitScopeService.class.getClassLoader(),
+                new Class<?>[]{UnitScopeService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "studentsInScope" -> Set.of();
+                    case "studentInScope", "unitInScope" -> false;
+                    case "groupInScope" -> SCIENCE_CLASS.equals(args[0]);
+                    case "createStudentInGroup" ->
+                    {
+                        if (!SCIENCE_CLASS.equals(args[1]))
+                        {
+                            throw new OutsideUnitScopeException("test");
+                        }
+                        createdInClass.add(((CreateStudentCommand) args[0]).registrationNumber());
+                        yield 500L;
+                    }
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    private static HierarchyService hierarchy()
+    {
+        return (HierarchyService) Proxy.newProxyInstance(HierarchyService.class.getClassLoader(),
+                new Class<?>[]{HierarchyService.class},
+                (proxy, method, args) -> "getById".equals(method.getName())
+                        ? Optional.of(new OrganizationalUnit("fac-sci", "SCI", "Faculty of Sciences",
+                        null, "faculty", null, Map.of()))
+                        : null);
     }
 
     private static SessionUser admin()
