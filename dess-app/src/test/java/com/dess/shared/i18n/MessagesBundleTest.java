@@ -2,10 +2,6 @@ package com.dess.shared.i18n;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-    }
-
-    /**
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.MessageFormat;
