@@ -29,6 +29,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.LocalDate;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -100,8 +101,11 @@ class AcademicJpaRepositoryIntegrationTest {
         try {
             JpaProgramRepository programs = new JpaProgramRepository(entityManager);
             JpaProgramVersionRepository versions = new JpaProgramVersionRepository(entityManager);
+            JpaPeriodRepository periods = new JpaPeriodRepository(entityManager);
+            AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
 
-            AcademicProgram program = programs.create(new CreateProgramCommand("L3-INF", "Licence Informatique"));
+            AcademicProgram program = programs.create(new CreateProgramCommand(
+                    "L3-INF", "Licence Informatique", List.of(period.id())));
             assertEquals(AcademicProgramStatus.ACTIVE, program.status());
 
             ProgramVersion draft = versions.create(new CreateProgramVersionCommand(
@@ -134,9 +138,11 @@ class AcademicJpaRepositoryIntegrationTest {
             JpaProgramRepository programs = new JpaProgramRepository(entityManager);
             JpaProgramVersionRepository versions = new JpaProgramVersionRepository(entityManager);
             ProgramService service = new ProgramServiceImpl(programs, versions);
+            JpaPeriodRepository periods = new JpaPeriodRepository(entityManager);
+            AcademicPeriod period = periods.create(new CreatePeriodCommand("2026-2027", 1));
 
             AcademicProgram program = service.create(new CreateProgramCommand(
-                    "L3-LIFECYCLE-54", "Licence cycle 54"));
+                    "L3-LIFECYCLE-54", "Licence cycle 54", List.of(period.id())));
             ProgramVersion draft = service.createVersion(new CreateProgramVersionCommand(
                     program.id(), "2026-L3-LIFECYCLE-54",
                     LocalDate.of(2026, 9, 1), null));

@@ -191,6 +191,26 @@
                                    href="${ctx}/app/academic/programs?programId=${program.id}">
                                     <fmt:message key="academic.versions"/>
                                 </a>
+                                <c:if test="${canWrite and program.inactive}">
+                                    <fmt:message key="academic.confirmActivateProgram" var="activateProgramConfirm"/>
+                                    <form method="post" action="${ctx}/app/academic" class="inline"
+                                          data-confirm="<c:out value='${activateProgramConfirm}'/>">
+                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                        <input type="hidden" name="action" value="activateProgram">
+                                        <input type="hidden" name="programId" value="${program.id}">
+                                        <button class="btn btn-sm" type="submit"><fmt:message key="academic.activateProgram"/></button>
+                                    </form>
+                                </c:if>
+                                <c:if test="${canWrite and program.active}">
+                                    <fmt:message key="academic.confirmDeactivateProgram" var="deactivateProgramConfirm"/>
+                                    <form method="post" action="${ctx}/app/academic" class="inline"
+                                          data-confirm="<c:out value='${deactivateProgramConfirm}'/>">
+                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                        <input type="hidden" name="action" value="deactivateProgram">
+                                        <input type="hidden" name="programId" value="${program.id}">
+                                        <button class="btn btn-ghost btn-sm" type="submit"><fmt:message key="academic.deactivateProgram"/></button>
+                                    </form>
+                                </c:if>
                             </td>
                         </tr>
                     </c:forEach>
@@ -226,6 +246,21 @@
                        <c:if test="${not empty page.programErrors.programName}">aria-invalid="true" aria-describedby="programName-error"</c:if>>
                 <c:if test="${not empty page.programErrors.programName}">
                     <p class="field-error" id="programName-error"><c:out value="${page.programErrors.programName}"/></p>
+                </c:if>
+            </div>
+            <div class="field grow">
+                <label for="programPeriods"><fmt:message key="academic.programPeriods"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                <select id="programPeriods" name="periodIds" required
+                        <c:if test="${not empty page.programErrors.programPeriods}">aria-invalid="true" aria-describedby="programPeriods-error"</c:if>>
+                    <option value=""><fmt:message key="academic.selectProgramPeriod"/></option>
+                    <c:forEach var="period" items="${page.periods}">
+                        <c:if test="${not empty period.id}">
+                            <option value="${period.id}"><c:out value="${period.termLabel}"/> — <c:out value="${period.academicYear}"/></option>
+                        </c:if>
+                    </c:forEach>
+                </select>
+                <c:if test="${not empty page.programErrors.programPeriods}">
+                    <p class="field-error" id="programPeriods-error"><c:out value="${page.programErrors.programPeriods}"/></p>
                 </c:if>
             </div>
             <div class="form-actions compact">

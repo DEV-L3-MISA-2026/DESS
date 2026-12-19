@@ -28,8 +28,6 @@
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="academic.versionCode"/></th>
-                        <th scope="col"><fmt:message key="academic.effectiveFrom"/></th>
-                        <th scope="col"><fmt:message key="academic.effectiveTo"/></th>
                         <th scope="col"><fmt:message key="academic.credits"/></th>
                         <th scope="col"><fmt:message key="academic.status"/></th>
                         <th scope="col"><fmt:message key="people.actions"/></th>
@@ -44,8 +42,6 @@
                                     <c:out value="${version.code}"/>
                                 </a>
                             </td>
-                            <td class="mono"><c:out value="${version.effectiveFromLabel}"/></td>
-                            <td class="mono"><c:out value="${version.effectiveToLabel}"/></td>
                             <td class="mono"><c:out value="${version.creditsLabel}"/></td>
                             <td>
                                 <c:set var="badge" value="${version.statusBadge}"/>
@@ -63,6 +59,17 @@
                                         <button class="btn btn-sm" type="submit"><fmt:message key="academic.activateVersion"/></button>
                                     </form>
                                 </c:if>
+                                <c:if test="${page.canWrite and version.deactivatable}">
+                                    <fmt:message key="academic.confirmDeactivateVersion" var="deactivateConfirm"/>
+                                    <form method="post" action="${ctx}/app/academic/programs" class="inline"
+                                          data-confirm="<c:out value='${deactivateConfirm}'/>">
+                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                        <input type="hidden" name="programId" value="${page.programId}">
+                                        <input type="hidden" name="versionId" value="${version.id}">
+                                        <input type="hidden" name="action" value="deactivateVersion">
+                                        <button class="btn btn-ghost btn-sm" type="submit"><fmt:message key="academic.deactivateVersion"/></button>
+                                    </form>
+                                </c:if>
                                 <c:if test="${page.canWrite and version.archivable}">
                                     <fmt:message key="academic.confirmArchiveVersion" var="archiveConfirm"/>
                                     <form method="post" action="${ctx}/app/academic/programs" class="inline"
@@ -72,6 +79,17 @@
                                         <input type="hidden" name="versionId" value="${version.id}">
                                         <input type="hidden" name="action" value="archiveVersion">
                                         <button class="btn btn-ghost btn-sm" type="submit"><fmt:message key="academic.archiveVersion"/></button>
+                                    </form>
+                                </c:if>
+                                <c:if test="${page.canWrite and version.unarchivable}">
+                                    <fmt:message key="academic.confirmUnarchiveVersion" var="unarchiveConfirm"/>
+                                    <form method="post" action="${ctx}/app/academic/programs" class="inline"
+                                          data-confirm="<c:out value='${unarchiveConfirm}'/>">
+                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                        <input type="hidden" name="programId" value="${page.programId}">
+                                        <input type="hidden" name="versionId" value="${version.id}">
+                                        <input type="hidden" name="action" value="unarchiveVersion">
+                                        <button class="btn btn-sm" type="submit"><fmt:message key="academic.unarchiveVersion"/></button>
                                     </form>
                                 </c:if>
                             </td>
@@ -101,24 +119,6 @@
                        <c:if test="${not empty page.versionErrors.versionCode}">aria-invalid="true" aria-describedby="versionCode-error"</c:if>>
                 <c:if test="${not empty page.versionErrors.versionCode}">
                     <p class="field-error" id="versionCode-error"><c:out value="${page.versionErrors.versionCode}"/></p>
-                </c:if>
-            </div>
-            <div class="field">
-                <label for="effectiveFrom"><fmt:message key="academic.effectiveFrom"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                <input id="effectiveFrom" name="effectiveFrom" type="date" required
-                       value="<c:out value='${page.versionForm.effectiveFrom}'/>"
-                       <c:if test="${not empty page.versionErrors.effectiveFrom}">aria-invalid="true" aria-describedby="effectiveFrom-error"</c:if>>
-                <c:if test="${not empty page.versionErrors.effectiveFrom}">
-                    <p class="field-error" id="effectiveFrom-error"><c:out value="${page.versionErrors.effectiveFrom}"/></p>
-                </c:if>
-            </div>
-            <div class="field">
-                <label for="effectiveTo"><fmt:message key="academic.effectiveTo"/></label>
-                <input id="effectiveTo" name="effectiveTo" type="date"
-                       value="<c:out value='${page.versionForm.effectiveTo}'/>"
-                       <c:if test="${not empty page.versionErrors.effectiveTo}">aria-invalid="true" aria-describedby="effectiveTo-error"</c:if>>
-                <c:if test="${not empty page.versionErrors.effectiveTo}">
-                    <p class="field-error" id="effectiveTo-error"><c:out value="${page.versionErrors.effectiveTo}"/></p>
                 </c:if>
             </div>
             <div class="form-actions compact">

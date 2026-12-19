@@ -32,6 +32,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -99,6 +100,8 @@ public class AcademicServlet extends HttpServlet
             case "createCourse" -> createCourse(request, response);
             case "createPeriod" -> createPeriod(request, response);
             case "createProgram" -> createProgram(request, response);
+            case "activateProgram" -> changeProgramStatus(request, response, true);
+            case "deactivateProgram" -> changeProgramStatus(request, response, false);
             default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
                     Messages.get("error.unknownAction"));
         }
@@ -248,10 +251,40 @@ public class AcademicServlet extends HttpServlet
     {
         Map<String, String> form = Web.form(request, "code", "name");
         Map<String, String> errors = Web.errors();
+        List<Long> periodIds = new ArrayList<>();
+
+        String[] selectedPeriods = request.getParameterValues("periodIds");
+        if (selectedPeriods == null || selectedPeriods.length == 0)
+        {
+            errors.put("programPeriods", Messages.get("academic.chooseProgramPeriod"));
+        }
+        else
+        {
+            for (String value : selectedPeriods)
+            {
+                try
+                {
+                    long periodId = Long.parseLong(value);
+                    if (periodId <= 0) throw new NumberFormatException();
+                    periodIds.add(periodId);
+                }
+                catch (NumberFormatException exception)
+                {
+                    errors.put("programPeriods", Messages.get("academic.chooseProgramPeriod"));
+                    break;
+                }
+            }
+        }
+
+        if (!errors.isEmpty())
+        {
+            renderError(request, response, "program", form, errors);
+            return;
+        }
 
         try
         {
-            programService.create(new CreateProgramCommand(form.get("code"), form.get("name")));
+            programService.create(new CreateProgramCommand(form.get("code"), form.get("name"), periodIds));
             Web.flash(request, "success",
                     Messages.get("academic.programCreated", form.get("code").toUpperCase()));
             Web.redirect(request, response, LIST_PATH + "#programs");
@@ -271,6 +304,55 @@ public class AcademicServlet extends HttpServlet
         }
     }
 
+    private void changeProgramStatus(HttpServletRequest request, HttpServletResponse response,
+                                     boolean activate)
+            throws ServletException, IOException
+    {
+        long programId;
+        try
+        {
+            programId = Long.parseLong(Web.param(request, "programId"));
+            if (programId <= 0) throw new NumberFormatException();
+        }
+        catch (NumberFormatException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("error.invalidInput"));
+            return;
+        }
+
+        try
+        {
+            if (activate)
+            {
+                programService.activate(programId);
+                Web.flash(request, "success", programStatusMessage("academic.programActivated", "Programme activé"));
+            }
+            else
+            {
+                programService.deactivate(programId);
+                Web.flash(request, "success", programStatusMessage("academic.programDeactivated", "Programme désactivé"));
+            }
+        }
+        catch (AcademicException | IllegalArgumentException | IllegalStateException exception)
+        {
+            Web.flash(request, "error", ErrorMessages.of(exception));
+        }
+        Web.redirect(request, response, LIST_PATH + "#programs");
+    }
+
+    private String programStatusMessage(String key, String fallback)
+    {
+        try
+        {
+            return Messages.get(key);
+        }
+        catch (java.util.MissingResourceException exception)
+        {
+            return fallback;
+        }
+    }
+
     private void render(HttpServletRequest request, HttpServletResponse response,
                         Map<String, String> periodForm, Map<String, String> periodErrors,
                         Map<String, String> programForm, Map<String, String> programErrors,
@@ -278,7 +360,7 @@ public class AcademicServlet extends HttpServlet
             throws ServletException, IOException
     {
         List<PeriodRow> periods = periodService.listAll().stream()
-                .map(period -> new PeriodRow(period.academicYear(), period.term(), period.type(),
+                .map(period -> new PeriodRow(period.id(), period.academicYear(), period.term(), period.type(),
                         period.periodCount(), period.label(), period.owningUnitId(),
                         owningUnitName(period.owningUnitId())))
                 .toList();

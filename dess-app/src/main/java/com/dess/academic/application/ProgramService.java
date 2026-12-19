@@ -14,7 +14,9 @@ public interface ProgramService {
 
     ProgramVersion createVersion(CreateProgramVersionCommand command);
     ProgramVersion activateVersion(long programVersionId);
+    ProgramVersion deactivateVersion(long programVersionId);
     ProgramVersion archiveVersion(long programVersionId);
+    ProgramVersion unarchiveVersion(long programVersionId);
     List<ProgramVersion> listVersions(long programId);
     Optional<ProgramVersion> findVersion(long programVersionId);
 }

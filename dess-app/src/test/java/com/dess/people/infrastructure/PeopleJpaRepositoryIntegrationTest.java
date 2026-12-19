@@ -265,8 +265,8 @@ class PeopleJpaRepositoryIntegrationTest {
                             "SELECT id FROM academic_program WHERE code = 'HIST'")
                     .getSingleResult()).longValue();
             entityManager.createNativeQuery(
-                            "INSERT INTO program_version (program_id, code, effective_from, status) "
-                                    + "VALUES (:programId, 'HIST-V1', DATE '2026-01-01', 'ACTIVE')")
+                            "INSERT INTO program_version (program_id, code, status) "
+                                    + "VALUES (:programId, 'HIST-V1', 'ACTIVE')")
                     .setParameter("programId", programId)
                     .executeUpdate();
             Long versionId = ((Number) entityManager.createNativeQuery(

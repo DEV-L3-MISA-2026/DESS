@@ -44,7 +44,17 @@ public class ProgramServiceImpl implements ProgramService {
 
     @Override
     public AcademicProgram deactivate(long programId) {
-        return programRepository.updateStatus(programId, AcademicProgramStatus.INACTIVE);
+        AcademicProgram program = programRepository.findById(programId)
+                .orElseThrow(() -> new ProgramNotFoundException("Programme introuvable : " + programId));
+        AcademicProgram deactivated = programRepository.updateStatus(programId,
+                AcademicProgramStatus.INACTIVE);
+
+        for (ProgramVersion version : versionRepository.findByProgramId(programId)) {
+            if (version.status() == ProgramVersionStatus.ACTIVE) {
+                versionRepository.updateStatus(version.id(), ProgramVersionStatus.DRAFT);
+            }
+        }
+        return deactivated;
     }
 
     @Override
@@ -83,6 +93,26 @@ public class ProgramServiceImpl implements ProgramService {
             throw new IllegalStateException("Transition bloquée : ARCHIVED -> ARCHIVED");
         }
         return versionRepository.updateStatus(programVersionId, ProgramVersionStatus.ARCHIVED);
+    }
+
+    @Override
+    public ProgramVersion deactivateVersion(long programVersionId) {
+        ProgramVersion version = versionRepository.findById(programVersionId)
+                .orElseThrow(() -> new ProgramVersionNotFoundException("Version introuvable : " + programVersionId));
+        if (version.status() != ProgramVersionStatus.ACTIVE) {
+            throw new IllegalStateException("Transition bloquée : " + version.status() + " -> DRAFT");
+        }
+        return versionRepository.updateStatus(programVersionId, ProgramVersionStatus.DRAFT);
+    }
+
+    @Override
+    public ProgramVersion unarchiveVersion(long programVersionId) {
+        ProgramVersion version = versionRepository.findById(programVersionId)
+                .orElseThrow(() -> new ProgramVersionNotFoundException("Version introuvable : " + programVersionId));
+        if (version.status() != ProgramVersionStatus.ARCHIVED) {
+            throw new IllegalStateException("Transition bloquée : " + version.status() + " -> DRAFT");
+        }
+        return versionRepository.updateStatus(programVersionId, ProgramVersionStatus.DRAFT);
     }
 
     @Override

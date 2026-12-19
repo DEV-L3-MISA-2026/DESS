@@ -142,6 +142,70 @@ class ProgramServiceImplTest {
         assertThrows(ProgramVersionNotFoundException.class, () -> service.activateVersion(999L));
     }
 
+    @Test
+    void deactivatesActiveVersionBackToDraft() {
+        InMemoryRepositories repositories = new InMemoryRepositories();
+        ProgramService service = repositories.service();
+        AcademicProgram program = service.create(new CreateProgramCommand("LICENCE", "Licence Informatique"));
+        ProgramVersion draft = service.createVersion(new CreateProgramVersionCommand(
+                program.id(), "2026-L3", LocalDate.of(2026, 9, 1), null));
+        ProgramVersion active = service.activateVersion(draft.id());
+
+        assertEquals(ProgramVersionStatus.DRAFT, service.deactivateVersion(active.id()).status());
+    }
+
+    @Test
+    void rejectsDeactivatingNonActiveVersion() {
+        InMemoryRepositories repositories = new InMemoryRepositories();
+        ProgramService service = repositories.service();
+        AcademicProgram program = service.create(new CreateProgramCommand("LICENCE", "Licence Informatique"));
+        ProgramVersion draft = service.createVersion(new CreateProgramVersionCommand(
+                program.id(), "2026-L3", LocalDate.of(2026, 9, 1), null));
+
+        assertThrows(IllegalStateException.class, () -> service.deactivateVersion(draft.id()));
+    }
+
+    @Test
+    void unarchivesArchivedVersionBackToDraft() {
+        InMemoryRepositories repositories = new InMemoryRepositories();
+        ProgramService service = repositories.service();
+        AcademicProgram program = service.create(new CreateProgramCommand("LICENCE", "Licence Informatique"));
+        ProgramVersion draft = service.createVersion(new CreateProgramVersionCommand(
+                program.id(), "2026-L3", LocalDate.of(2026, 9, 1), null));
+        ProgramVersion archived = service.archiveVersion(draft.id());
+
+        assertEquals(ProgramVersionStatus.DRAFT, service.unarchiveVersion(archived.id()).status());
+    }
+
+    @Test
+    void rejectsUnarchivingNonArchivedVersion() {
+        InMemoryRepositories repositories = new InMemoryRepositories();
+        ProgramService service = repositories.service();
+        AcademicProgram program = service.create(new CreateProgramCommand("LICENCE", "Licence Informatique"));
+        ProgramVersion draft = service.createVersion(new CreateProgramVersionCommand(
+                program.id(), "2026-L3", LocalDate.of(2026, 9, 1), null));
+
+        assertThrows(IllegalStateException.class, () -> service.unarchiveVersion(draft.id()));
+    }
+
+    @Test
+    void deactivatingProgramMovesActiveVersionsToDraft() {
+        InMemoryRepositories repositories = new InMemoryRepositories();
+        ProgramService service = repositories.service();
+        AcademicProgram program = service.create(new CreateProgramCommand("LICENCE", "Licence Informatique"));
+        service.activate(program.id());
+        ProgramVersion active = service.createVersion(new CreateProgramVersionCommand(program.id(), "2026"));
+        active = service.activateVersion(active.id());
+
+        service.deactivate(program.id());
+
+        assertEquals(ProgramVersionStatus.DRAFT,
+                service.findVersion(active.id()).orElseThrow().status());
+        assertEquals(AcademicProgramStatus.INACTIVE,
+                service.listAll().stream().filter(p -> p.id().equals(program.id()))
+                        .findFirst().orElseThrow().status());
+    }
+
     private static class InMemoryRepositories {
         private final InMemoryProgramRepository programs = new InMemoryProgramRepository();
         private final InMemoryVersionRepository versions = new InMemoryVersionRepository();

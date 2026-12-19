@@ -159,13 +159,14 @@ public class ProgramEnrollmentServiceImpl implements ProgramEnrollmentService {
         if (endDate != null && endDate.isBefore(startDate)) {
             throw new InvalidEnrollmentException("La fin d'inscription ne peut précéder son début");
         }
-        if (startDate.isBefore(version.effectiveFrom())
-                || (version.effectiveTo() != null && startDate.isAfter(version.effectiveTo()))) {
+        LocalDate effectiveFrom = version.effectiveFrom();
+        LocalDate effectiveTo = version.effectiveTo();
+        if (effectiveFrom != null && (startDate.isBefore(effectiveFrom)
+                || (effectiveTo != null && startDate.isAfter(effectiveTo)))) {
             throw new InvalidEnrollmentException("La date de début est hors de la période d'effet de la version");
         }
-        if (endDate != null
-                && (endDate.isBefore(version.effectiveFrom())
-                    || (version.effectiveTo() != null && endDate.isAfter(version.effectiveTo())))) {
+        if (endDate != null && ((effectiveFrom != null && endDate.isBefore(effectiveFrom))
+                || (effectiveTo != null && endDate.isAfter(effectiveTo)))) {
             throw new InvalidEnrollmentException("La date de fin est hors de la période d'effet de la version");
         }
     }

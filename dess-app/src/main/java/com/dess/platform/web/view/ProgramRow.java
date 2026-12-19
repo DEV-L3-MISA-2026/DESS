@@ -9,6 +9,7 @@ public final class ProgramRow
     private final String code;
     private final String name;
     private final Badge status;
+    private final boolean active;
 
     /**
      * @param code program code
@@ -31,6 +32,7 @@ public final class ProgramRow
         this.id = id;
         this.code = Objects.requireNonNull(code, "code is required");
         this.name = Objects.requireNonNull(name, "name is required");
+        this.active = active;
         this.status = Badge.active(active);
     }
 
@@ -52,5 +54,15 @@ public final class ProgramRow
     public Badge getStatus()
     {
         return status;
+    }
+
+    public boolean isActive()
+    {
+        return active;
+    }
+
+    public boolean isInactive()
+    {
+        return !active;
     }
 }
