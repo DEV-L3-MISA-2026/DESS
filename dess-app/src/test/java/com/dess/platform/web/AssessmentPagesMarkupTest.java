@@ -72,7 +72,7 @@ class AssessmentPagesMarkupTest
         List<String> found = new ArrayList<>();
         for (String name : PAGES)
         {
-            found.addAll(hardCodedText(name, read(name)));
+            found.addAll(JspText.hardCoded(name, read(name)));
         }
         assertEquals(List.of(), found);
     }
@@ -80,8 +80,8 @@ class AssessmentPagesMarkupTest
     @Test
     void theTextCheckFindsAWordBetweenTags()
     {
-        assertEquals(List.of("x: Edit"), hardCodedText("x", "<button>\n    Edit\n</button>"));
-        assertEquals(List.of(), hardCodedText("x", "<button><fmt:message key=\"a\"/></button>"));
+        assertEquals(List.of("x: Edit"), JspText.hardCoded("x", "<button>\n    Edit\n</button>"));
+        assertEquals(List.of(), JspText.hardCoded("x", "<button><fmt:message key=\"a\"/></button>"));
     }
 
     @Test
@@ -95,28 +95,6 @@ class AssessmentPagesMarkupTest
         assertFalse(assessments.contains("getElementById('editCourseId')"));
         assertTrue(assessments.contains("data-course-label="));
         assertTrue(assessments.contains("getElementById('editCourseId-input')"));
-    }
-
-    /** Words written between tags, outside scripts, that the page shows as they are. */
-    private static List<String> hardCodedText(String name, String page)
-    {
-        // JSTL tags may sit inside an HTML attribute, so remove them first; what is left
-        // between two HTML tags is text the browser shows.
-        String markup = page.replaceAll("(?s)<script.*?</script>", "")
-                .replaceAll("(?s)<%.*?%>", "")
-                .replaceAll("(?s)</?(c|fmt|fn):[^>]*>", "");
-        List<String> found = new ArrayList<>();
-        Matcher text = Pattern.compile(">([^<>]*[A-Za-z]{2,}[^<>]*)<").matcher(markup);
-        while (text.find())
-        {
-            String value = text.group(1).trim();
-            if (!value.isEmpty() && !value.startsWith("${") && !value.startsWith("&")
-                    && !value.equals("UTC"))
-            {
-                found.add(name + ": " + value);
-            }
-        }
-        return found;
     }
 
     private static String read(String name) throws IOException

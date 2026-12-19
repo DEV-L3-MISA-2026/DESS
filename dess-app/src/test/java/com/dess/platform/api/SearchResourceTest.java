@@ -18,9 +18,16 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.application.CreateCourseCommand;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
 import com.dess.assessment.domain.Assessment;
@@ -234,6 +241,69 @@ class SearchResourceTest
                 });
     }
 
+    @Test
+    void anInactiveRoomIsNeverSuggested()
+    {
+        SearchOutcome outcome = resource.searchRooms("fermée", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(List.of(), outcome.suggestions());
+    }
+
+    @Test
+    void offeringsMatchEveryTypedWordAndShowNamesNotCodes()
+    {
+        SearchResource search = offeringSearch();
+
+        SearchOutcome outcome = search.searchOfferings("algorithms groupe", 20, professor());
+
+        assertEquals(200, outcome.status());
+        assertEquals(1, outcome.suggestions().size());
+        assertTrue(outcome.suggestions().get(0).label().startsWith("Algorithms \u00b7 Groupe A \u00b7 2026-2027"),
+                outcome.suggestions().get(0).label());
+        assertEquals(List.of(), search.searchOfferings("algorithms zzz", 20, professor()).suggestions());
+        assertEquals(List.of(), search.searchOfferings("CS101", 20, professor()).suggestions());
+    }
+
+    @Test
+    void offeringsNeedSchedulingOrAcademicRead()
+    {
+        SessionUser guard = SessionUser.from(new UserAccount("u-3", "guard",
+                "Guard", "hash", true,
+                Set.of(RoleCatalog.forModule("security", false))));
+        SessionUser scheduler = SessionUser.from(new UserAccount("u-5", "sched",
+                "Sched", "hash", true,
+                Set.of(RoleCatalog.forModule("scheduling", false))));
+
+        assertEquals(403, offeringSearch().searchOfferings("algo", 20, guard).status());
+        assertEquals(200, offeringSearch().searchOfferings("algo", 20, scheduler).status());
+    }
+
+    private SearchResource offeringSearch()
+    {
+        StudentGroup group = new StudentGroup("L3-A", "Groupe A", "unit-1", 1L);
+        Course algorithms = courses.list().get(0);
+        CourseOffering offering = new CourseOffering(UUID.randomUUID(), algorithms.id(), 1L,
+                List.of(group.id()), Instant.now());
+        CourseOfferingService offerings = (CourseOfferingService) Proxy.newProxyInstance(
+                CourseOfferingService.class.getClassLoader(), new Class<?>[]{CourseOfferingService.class},
+                (proxy, method, args) -> "findByPeriod".equals(method.getName())
+                        ? List.of(offering) : null);
+        PeriodService periods = (PeriodService) Proxy.newProxyInstance(
+                PeriodService.class.getClassLoader(), new Class<?>[]{PeriodService.class},
+                (proxy, method, args) -> "listAll".equals(method.getName())
+                        ? List.of(new AcademicPeriod(1L, "2026-2027", 1)) : null);
+        StudentGroupService groups = new StudentGroupService(new StudentGroupRepository()
+        {
+            @Override
+            public Optional<StudentGroup> findById(UUID id)
+            {
+                return group.id().equals(id) ? Optional.of(group) : Optional.empty();
+            }
+        });
+        return new SearchResource(courses, offerings, periods, groups, null);
+    }
+
     private static SessionUser professor()
     {
         return SessionUser.from(new UserAccount("u-1", "prof", "Prof",
@@ -340,7 +410,8 @@ class SearchResourceTest
         private final List<Room> rooms = List.of(
                 new Room(UUID.randomUUID(), "UA-EXAM-01", "Salle examen 01", 30),
                 new Room(UUID.randomUUID(), "UA-EXAM-02", "Salle examen 02", 30),
-                new Room(UUID.randomUUID(), "UA-SC101", "Salle Sciences 101", 120));
+                new Room(UUID.randomUUID(), "UA-SC101", "Salle Sciences 101", 120),
+                new Room(UUID.randomUUID(), "UA-EXAM-03", "Salle examen fermée", 30, false));
 
         @Override
         public Room create(String code, String name, int capacity)

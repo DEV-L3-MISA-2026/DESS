@@ -1,8 +1,11 @@
 package com.dess.platform.api;
 
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import jakarta.enterprise.context.RequestScoped;
@@ -25,8 +28,13 @@ import org.eclipse.microprofile.openapi.annotations.media.Schema;
 import org.eclipse.microprofile.openapi.annotations.responses.APIResponse;
 import org.eclipse.microprofile.openapi.annotations.tags.Tag;
 
+import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.StudentGroup;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.domain.Assessment;
 import com.dess.people.application.PeopleService;
@@ -34,6 +42,7 @@ import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.scheduling.application.RoomService;
 import com.dess.scheduling.domain.Room;
+import com.dess.platform.web.CatalogLabels;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.web.SessionUser;
 import com.dess.shared.ApiError;
@@ -71,6 +80,13 @@ public class SearchResource
 
     @Inject
     private PeopleService peopleService;
+    private CourseOfferingService courseOfferingService;
+
+    @Inject
+    private PeriodService periodService;
+
+    @Inject
+    private StudentGroupService studentGroupService;
 
     @Context
     private HttpServletRequest httpRequest;
@@ -96,6 +112,18 @@ public class SearchResource
         this.assessmentService = assessmentService;
         this.roomService = roomService;
         this.peopleService = peopleService;
+        this.httpRequest = httpRequest;
+    }
+
+    /** Constructor for unit tests of the offering search. */
+    SearchResource(CourseService courseService, CourseOfferingService courseOfferingService,
+                   PeriodService periodService, StudentGroupService studentGroupService,
+                   HttpServletRequest httpRequest)
+    {
+        this.courseService = courseService;
+        this.courseOfferingService = courseOfferingService;
+        this.periodService = periodService;
+        this.studentGroupService = studentGroupService;
         this.httpRequest = httpRequest;
     }
 
@@ -323,6 +351,111 @@ public class SearchResource
     }
 
     /**
+     * @param query typed words, each matched against the course title, the class names
+     *              or the period
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @return up to {@code limit} course offerings, empty when nothing was typed
+     */
+    @GET
+    @Path("/offerings")
+    @Operation(
+        summary = "Suggest course offerings",
+        description = "Returns the course offerings whose course title, class names or period "
+                + "contain every typed word. An empty query returns no row."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Matching offerings, at most the requested limit",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "No signed-in user",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "403",
+        description = "The account may read neither scheduling nor academic data",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    public Response offerings(@QueryParam("q") @DefaultValue("") String query,
+                              @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchOfferings(query, limit, currentUser()));
+    }
+
+    /**
+     * Runs the offering search without touching JAX-RS.
+     *
+     * @param query typed words; every word must appear in the label
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @param user signed-in user, or {@code null} without a session
+     * @return the status, the matches and the error when rejected
+     */
+    SearchOutcome searchOfferings(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.SCHEDULING_READ, RoleCatalog.ACADEMIC_READ);
+
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        String text = needle(query);
+
+        if (text == null)
+        {
+            return ok();
+        }
+
+        List<String> words = Arrays.stream(text.split("\\s+")).filter(word -> !word.isBlank()).toList();
+        Map<Long, String> periodLabels = CatalogLabels.periodLabels(periodService.listAll());
+        List<Suggestion> all = new ArrayList<>();
+        for (Long periodId : periodLabels.keySet())
+        {
+            for (CourseOffering offering : courseOfferingService.findByPeriod(periodId))
+            {
+                String label = offeringLabel(offering, periodLabels);
+                if (label != null && words.stream().allMatch(word -> contains(label, word)))
+                {
+                    all.add(new Suggestion(offering.id().toString(), label));
+                }
+            }
+        }
+
+        return ok(all.stream()
+                .sorted(Comparator.comparing(Suggestion::label, String.CASE_INSENSITIVE_ORDER))
+                .limit(cap(limit))
+                .toList());
+    }
+
+    /** @return the offering label, or null when its course no longer exists */
+    private String offeringLabel(CourseOffering offering, Map<Long, String> periodLabels)
+    {
+        Course course;
+        try
+        {
+            course = courseService.get(offering.courseId());
+        }
+        catch (RuntimeException missing)
+        {
+            return null;
+        }
+        if (course == null)
+        {
+            return null;
+        }
+        List<String> groupNames = offering.groupIds().stream()
+                .map(studentGroupService::findById)
+                .flatMap(Optional::stream)
+                .map(StudentGroup::name)
+                .toList();
+        return CatalogLabels.offering(course.title(), groupNames,
+                periodLabels.get(offering.academicPeriodId()));
+    }
+
+    /**
      * Runs the room search without touching JAX-RS, so unit tests cover the
      * matching, the limit and the permission rules.
      *
@@ -349,7 +482,9 @@ public class SearchResource
         }
 
         int capped = cap(limit);
+        // An inactive room cannot be booked, so it is never suggested.
         List<Suggestion> matches = roomService.findAll().stream()
+                .filter(Room::active)
                 .filter(room -> contains(room.code(), text)
                         || contains(room.name(), text))
                 .sorted(Comparator.comparing(Room::code, String.CASE_INSENSITIVE_ORDER))

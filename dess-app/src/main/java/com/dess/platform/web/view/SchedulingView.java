@@ -165,6 +165,37 @@ public final class SchedulingView implements PageView {
         return offerings;
     }
 
+    private Map<String, String> planForm = Map.of();
+    private String planOfferingLabel = "";
+    private String planRoomLabel = "";
+
+    /**
+     * @brief Values entered in the plan form, shown again after a refused plan.
+     * @param form offering, room, date, startsAt and endsAt as they were posted
+     * @param offeringLabel label of the chosen offering, or an empty string
+     * @param roomLabel label of the chosen room, or an empty string
+     * @return this view
+     */
+    public SchedulingView withPlanForm(Map<String, String> form, String offeringLabel,
+                                       String roomLabel) {
+        this.planForm = Map.copyOf(form);
+        this.planOfferingLabel = offeringLabel == null ? "" : offeringLabel;
+        this.planRoomLabel = roomLabel == null ? "" : roomLabel;
+        return this;
+    }
+
+    public Map<String, String> getPlanForm() {
+        return planForm;
+    }
+
+    public String getPlanOfferingLabel() {
+        return planOfferingLabel;
+    }
+
+    public String getPlanRoomLabel() {
+        return planRoomLabel;
+    }
+
     public AvailabilityNavigation getAvailabilityNavigation() {
         return availabilityNavigation;
     }

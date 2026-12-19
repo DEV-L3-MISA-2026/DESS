@@ -41,7 +41,7 @@ class TimetablePresentationTest
         assertEquals(1, result.size());
         assertEquals(START.toLocalDate(), result.get(0).getDate());
         assertEquals("09:00 - 11:00", result.get(0).getTimeLabel());
-        assertEquals("CS101 - Algorithms", result.get(0).getCourseLabel());
+        assertEquals("Algorithms", result.get(0).getCourseLabel());
         assertEquals("A101", result.get(0).getRoomLabel());
         assertEquals("ACTIVE", result.get(0).getStatusLabel());
     }

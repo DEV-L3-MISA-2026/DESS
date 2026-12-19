@@ -60,6 +60,27 @@ public final class CatalogLabels
     }
 
     /**
+     * @brief Label of a course offering, the way people recognise it.
+     * @param courseTitle title of the offered course
+     * @param groupNames names of the classes that follow it
+     * @param periodLabel label of its period, or null when unknown
+     * @return "Algorithmique · Groupe A, Groupe B · 2026-2027 S1"
+     */
+    public static String offering(String courseTitle, List<String> groupNames, String periodLabel)
+    {
+        StringBuilder label = new StringBuilder(courseTitle);
+        if (!groupNames.isEmpty())
+        {
+            label.append(" \u00b7 ").append(String.join(", ", groupNames));
+        }
+        if (periodLabel != null && !periodLabel.isBlank())
+        {
+            label.append(" \u00b7 ").append(periodLabel);
+        }
+        return label.toString();
+    }
+
+    /**
      * @brief Labels of periods, such as "2026-2027 S1", by period id.
      * @param periods the periods
      * @return the labels by id

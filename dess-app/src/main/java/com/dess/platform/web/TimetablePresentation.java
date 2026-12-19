@@ -5,6 +5,7 @@ import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.TeachingSession;
 import com.dess.platform.web.view.TimetableBlock;
 import com.dess.scheduling.domain.Room;
+import com.dess.shared.i18n.Messages;
 
 import java.time.format.DateTimeFormatter;
 import java.util.Comparator;
@@ -44,9 +45,9 @@ final class TimetablePresentation
                     Course course = courses.get(offering.courseId());
                     Room room = rooms.get(session.roomId());
                     String courseLabel = course == null
-                            ? "Unknown course"
-                            : course.code() + " - " + course.title();
-                    String roomLabel = room == null ? "Unknown room" : room.code();
+                            ? Messages.get("assessments.unknownCourse")
+                            : course.title();
+                    String roomLabel = room == null ? Messages.get("results.unknownRoom") : room.code();
                     return new TimetableBlock(
                             session.startsAt().toLocalDate(),
                             session.startsAt().format(TIME) + " - " + session.endsAt().format(TIME),
