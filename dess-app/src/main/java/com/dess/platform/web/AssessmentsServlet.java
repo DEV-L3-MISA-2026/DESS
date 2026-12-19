@@ -617,8 +617,7 @@ public class AssessmentsServlet extends HttpServlet
             String label = CatalogLabels.group(group, periodLabels);
             List<AssessmentHierarchyService.Path> groupPaths = pathsByCourse.values()
                     .stream().flatMap(List::stream)
-                    .filter(path -> path.group() != null
-                            && path.group().id().equals(group.id()))
+                    .filter(path -> group.id().equals(path.groupId()))
                     .toList();
             if (!groupPaths.isEmpty())
             {

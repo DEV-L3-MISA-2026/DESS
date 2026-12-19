@@ -12,8 +12,8 @@ import jakarta.transaction.Transactional;
 
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.StudentGroupService;
-import com.dess.academic.domain.CourseOffering;
-import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.application.CourseOfferingView;
+import com.dess.academic.application.StudentGroupView;
 import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.institution.application.HierarchyService;
@@ -46,16 +46,16 @@ public class AssessmentHierarchyServiceImpl implements AssessmentHierarchyServic
             return List.of();
         }
         Map<String, Path> found = new LinkedHashMap<>();
-        List<CourseOffering> courseOfferings;
+        List<CourseOfferingView> courseOfferings;
         try
         {
-            courseOfferings = offerings.findByCourse(courseId);
+            courseOfferings = offerings.findViewsByCourse(courseId);
         }
         catch (RuntimeException failure)
         {
             return List.of();
         }
-        for (CourseOffering offering : courseOfferings)
+        for (CourseOfferingView offering : courseOfferings)
         {
             if (offering == null || offering.groupIds() == null
                     || offering.groupIds().isEmpty())
@@ -68,7 +68,7 @@ public class AssessmentHierarchyServiceImpl implements AssessmentHierarchyServic
                 {
                     continue;
                 }
-                StudentGroup group = groups.findById(groupId).orElse(null);
+                StudentGroupView group = groups.findViewById(groupId).orElse(null);
                 if (group == null || !group.active()
                         || group.owningUnitId() == null
                         || group.owningUnitId().isBlank())
@@ -80,7 +80,8 @@ public class AssessmentHierarchyServiceImpl implements AssessmentHierarchyServic
                 {
                     continue;
                 }
-                Path path = new Path(offering.id(), group, units);
+                Path path = new Path(offering.id(), group.id(), group.code(),
+                        group.name(), units);
                 found.putIfAbsent(path.label(), path);
             }
         }

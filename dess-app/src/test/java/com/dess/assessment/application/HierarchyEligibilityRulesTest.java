@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseOfferingView;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.StudentGroup;
@@ -136,10 +137,14 @@ class HierarchyEligibilityRulesTest
                 Proxy.newProxyInstance(getClass().getClassLoader(),
                         new Class<?>[] {CourseOfferingService.class},
                         (proxy, method, args) -> {
-                            if ("findByCourse".equals(method.getName()))
+                            if ("findViewsByCourse".equals(method.getName()))
                             {
                                 return courseId.equals(args[0])
-                                        ? List.of(offering) : List.of();
+                                        ? List.of(new CourseOfferingView(offering.id(),
+                                                offering.courseId(),
+                                                offering.academicPeriodId(),
+                                                offering.groupIds()))
+                                        : List.of();
                             }
                             throw new UnsupportedOperationException(method.getName());
                         });

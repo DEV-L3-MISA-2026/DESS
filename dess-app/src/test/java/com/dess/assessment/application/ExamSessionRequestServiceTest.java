@@ -18,6 +18,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseOfferingView;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.academic.application.UnitScopeService;
@@ -163,10 +164,16 @@ class ExamSessionRequestServiceTest
         CourseOfferingService offerings = proxy(CourseOfferingService.class,
                 (method, args) -> switch (method)
                 {
-                    case "findById" -> offering.id().equals(args[0])
-                            ? Optional.of(offering) : Optional.empty();
-                    case "findByCourse" -> courseId.equals(args[0])
-                            ? List.of(offering) : List.of();
+                    case "findViewById" -> offering.id().equals(args[0])
+                            ? Optional.of(new CourseOfferingView(offering.id(),
+                                    offering.courseId(), offering.academicPeriodId(),
+                                    offering.groupIds()))
+                            : Optional.empty();
+                    case "findViewsByCourse" -> courseId.equals(args[0])
+                            ? List.of(new CourseOfferingView(offering.id(),
+                                    offering.courseId(), offering.academicPeriodId(),
+                                    offering.groupIds()))
+                            : List.of();
                     default -> throw new UnsupportedOperationException(method);
                 });
         AssessmentService assessments = proxy(AssessmentService.class,

@@ -11,7 +11,7 @@ import java.util.UUID;
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.academic.application.UnitScopeService;
-import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.application.CourseOfferingView;
 import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.EligibilityService;
@@ -178,7 +178,7 @@ public class ExamSessionRequestServiceImpl implements ExamSessionRequestService
         {
             throw new IllegalArgumentException("professor profile required");
         }
-        CourseOffering offering = offerings.findById(courseOfferingId)
+        CourseOfferingView offering = offerings.findViewById(courseOfferingId)
                 .orElseThrow(() -> new IllegalArgumentException(
                         "course offering not found: " + courseOfferingId));
         boolean teaches = teaching.findByOffering(courseOfferingId).stream()

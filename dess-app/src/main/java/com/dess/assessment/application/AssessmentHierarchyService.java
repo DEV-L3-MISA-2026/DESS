@@ -3,7 +3,6 @@ package com.dess.assessment.application;
 import java.util.List;
 import java.util.UUID;
 
-import com.dess.academic.domain.StudentGroup;
 import com.dess.assessment.domain.Assessment;
 import com.dess.institution.domain.OrganizationalUnit;
 
@@ -19,7 +18,8 @@ import com.dess.institution.domain.OrganizationalUnit;
 public interface AssessmentHierarchyService
 {
     /** One valid attachment path, from the institution root to the class group. */
-    record Path(UUID offeringId, StudentGroup group, List<OrganizationalUnit> units)
+    record Path(UUID offeringId, UUID groupId, String groupCode, String groupName,
+                List<OrganizationalUnit> units)
     {
         public Path
         {
@@ -38,13 +38,17 @@ public interface AssessmentHierarchyService
                 }
                 label.append(unit.name());
             }
-            if (group != null)
+            if (groupCode != null && !groupCode.isBlank())
             {
                 if (!label.isEmpty())
                 {
                     label.append(" / ");
                 }
-                label.append(group.code()).append(" - ").append(group.name());
+                label.append(groupCode);
+                if (groupName != null && !groupName.isBlank())
+                {
+                    label.append(" - ").append(groupName);
+                }
             }
             return label.toString();
         }

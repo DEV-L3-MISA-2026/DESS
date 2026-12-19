@@ -170,6 +170,13 @@ public class StudentGroupService
         return id == null ? Optional.empty() : repository.findById(id);
     }
 
+    /** Read view for other modules, without exposing the academic domain. */
+    public Optional<StudentGroupView> findViewById(UUID id)
+    {
+        return findById(id).map(group -> new StudentGroupView(group.id(),
+                group.code(), group.name(), group.owningUnitId(), group.active()));
+    }
+
     public List<StudentGroup> listByPeriod(long periodId)
     {
         if (periodId <= 0)
