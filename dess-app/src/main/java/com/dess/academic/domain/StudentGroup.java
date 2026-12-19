@@ -24,6 +24,13 @@ public record StudentGroup(
         }
         code = normalizeCode(code);
         name = requireText(name, "Le nom du groupe est obligatoire");
+        // The table stores at most 200 characters (student_group.name). A longer name used to
+        // reach PostgreSQL and fail with an HTTP 500 (GRP-1).
+        if (name.length() > NAME_MAX_LENGTH)
+        {
+            throw new IllegalArgumentException(
+                    "Le nom du groupe ne doit pas dépasser " + NAME_MAX_LENGTH + " caractères");
+        }
         Objects.requireNonNull(createdAt, "createdAt");
     }
 
@@ -32,6 +39,9 @@ public record StudentGroup(
         this(UUID.randomUUID(), code, name, owningUnitId, academicPeriodId,
                 true, Instant.now());
     }
+
+    /** Longest name the {@code student_group.name} column accepts. */
+    public static final int NAME_MAX_LENGTH = 200;
 
     public StudentGroup renamed(String newName)
     {
