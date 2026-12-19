@@ -198,13 +198,22 @@ public class JoinServlet extends HttpServlet
 
     private static String roleLabel(String roleCode)
     {
-        return switch (roleCode)
+        if (roleCode == null || roleCode.isBlank())
         {
-            case RoleCatalog.ADMIN -> Messages.get("role.admin");
-            case RoleCatalog.PROFESSOR -> Messages.get("role.professor");
-            case RoleCatalog.STUDENT -> Messages.get("role.student");
-            default -> RoleCatalog.byCode(roleCode).map(Role::name).orElse(roleCode);
-        };
+            return roleCode == null ? "" : roleCode;
+        }
+
+        return java.util.Arrays.stream(roleCode.split(","))
+                .map(String::trim)
+                .filter(code -> !code.isBlank())
+                .map(code -> switch (code)
+                {
+                    case RoleCatalog.ADMIN -> Messages.get("role.admin");
+                    case RoleCatalog.PROFESSOR -> Messages.get("role.professor");
+                    case RoleCatalog.STUDENT -> Messages.get("role.student");
+                    default -> RoleCatalog.byCode(code).map(Role::name).orElse(code);
+                })
+                .collect(java.util.stream.Collectors.joining(", "));
     }
 
     private static OffsetDateTime now()

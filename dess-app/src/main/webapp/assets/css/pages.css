@@ -615,6 +615,126 @@
     font-size: var(--dess-font-size-label);
 }
 
+.security-actions-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--dess-space-4);
+}
+
+.security-actions-grid > .panel,
+.security-actions-grid + .panel {
+    margin-top: 0;
+}
+
+.security-workflow {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 220px;
+    align-items: start;
+    gap: var(--dess-space-5);
+}
+
+.security-panel-description {
+    max-width: 52rem;
+    margin: calc(-1 * var(--dess-space-2)) 0 var(--dess-space-4);
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    line-height: var(--dess-line-height-body);
+}
+
+.security-permissions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--dess-space-2);
+    margin-top: var(--dess-space-3);
+}
+
+.security-permission-option {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    min-height: 44px;
+    padding: var(--dess-space-2) var(--dess-space-3);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-surface);
+}
+
+.security-permission-option input {
+    width: 18px;
+    height: 18px;
+}
+
+.security-permission-option:has(input:disabled) {
+    color: var(--dess-text-muted);
+    background: var(--dess-background);
+    cursor: not-allowed;
+}
+
+.security-permission-modes {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--dess-space-2);
+}
+
+.security-permission-modes label {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    gap: var(--dess-space-2);
+    padding: var(--dess-space-2) var(--dess-space-3);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.security-permission-modes input:checked + span {
+    color: var(--dess-primary);
+    font-weight: var(--dess-font-weight-semibold);
+}
+
+.security-details {
+    margin-top: var(--dess-space-5);
+}
+
+.security-details > summary {
+    min-height: 44px;
+    padding: var(--dess-space-3) var(--dess-space-4);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-md);
+    background: var(--dess-surface);
+    cursor: pointer;
+}
+
+.security-details[open] > summary {
+    border-radius: var(--dess-radius-md) var(--dess-radius-md) 0 0;
+}
+
+.security-details > .panel {
+    margin-top: 0;
+    border-radius: 0 0 var(--dess-radius-md) var(--dess-radius-md);
+}
+
+.security-account-actions {
+    display: grid;
+    gap: var(--dess-space-2);
+    min-width: 180px;
+}
+
+.security-role-form {
+    display: grid;
+    grid-template-columns: minmax(120px, 1fr) auto;
+    gap: var(--dess-space-2);
+}
+
+.security-role-form select {
+    min-width: 120px;
+}
+
+.security-table-email {
+    max-width: 280px;
+    overflow-wrap: anywhere;
+}
+
 .invite-result {
     margin-top: var(--dess-space-4);
     padding: var(--dess-space-4);
@@ -661,14 +781,6 @@
     color: var(--dess-text-muted);
     font-size: var(--dess-font-size-label);
     overflow-wrap: anywhere;
-}
-
-/* Seven columns do not fit a phone, so the invitations table keeps its
-   readable width and the documented .table-wrap scrolls instead of squeezing
-   every cell into a tall column. */
-.table-wide .identity strong {
-    overflow-wrap: normal;
-    white-space: nowrap;
 }
 
 .row-actions {
@@ -1593,7 +1705,7 @@
 @media (max-width: 900px) {
 
     .timetable-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -1626,6 +1738,10 @@
     .menu-grid {
         grid-template-columns: minmax(0, 1fr);
     }
+
+    .security-permissions {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 @media (max-width: 560px) {
@@ -1643,6 +1759,10 @@
     }
 
     .timetable-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .security-permissions {
         grid-template-columns: minmax(0, 1fr);
     }
 }

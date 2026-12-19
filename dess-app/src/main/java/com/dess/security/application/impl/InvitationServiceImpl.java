@@ -3,7 +3,9 @@ package com.dess.security.application.impl;
 import java.security.SecureRandom;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -18,6 +20,7 @@ import com.dess.security.domain.AccountInvitationRepository;
 import com.dess.security.domain.EmailAddress;
 import com.dess.security.domain.InvitationStatus;
 import com.dess.security.domain.PasswordPolicy;
+import com.dess.security.domain.Role;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 
@@ -207,8 +210,12 @@ public class InvitationServiceImpl implements InvitationService
             throw new IllegalArgumentException("This invitation is no longer available");
         }
 
-        return users.create(invitation.email(), password, name,
-                Set.of(invitation.roleCode()));
+        Set<String> roleCodes = Arrays.stream(invitation.roleCode().split(","))
+                .map(String::trim)
+                .filter(code -> !code.isBlank())
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+
+        return users.create(invitation.email(), password, name, roleCodes);
     }
 
     /**
@@ -235,9 +242,24 @@ public class InvitationServiceImpl implements InvitationService
      */
     public static String requireRole(String roleCode)
     {
-        return RoleCatalog.byCode(roleCode)
-                .map(role -> role.code())
-                .orElseThrow(() -> new IllegalArgumentException("Choose a valid role"));
+        if (roleCode == null || roleCode.isBlank())
+        {
+            throw new IllegalArgumentException("Choose a valid role");
+        }
+
+        Set<String> canonical = Arrays.stream(roleCode.split(","))
+                .map(String::trim)
+                .filter(code -> !code.isBlank())
+                .map(code -> RoleCatalog.byCode(code)
+                        .map(Role::code)
+                        .orElseThrow(() -> new IllegalArgumentException("Choose a valid role")))
+                .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+
+        if (canonical.isEmpty())
+        {
+            throw new IllegalArgumentException("Choose a valid role");
+        }
+        return String.join(",", canonical);
     }
 
     private static String newToken()

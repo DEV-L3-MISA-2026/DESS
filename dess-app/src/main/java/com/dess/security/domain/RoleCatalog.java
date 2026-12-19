@@ -1,5 +1,6 @@
 package com.dess.security.domain;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -57,7 +58,8 @@ public final class RoleCatalog
                 new Permission(PEOPLE_READ, "View people"),
                 new Permission(ACADEMIC_READ, "View academic data"),
                 new Permission(SCHEDULING_READ, "View the timetable"),
-                new Permission(ASSESSMENT_READ, "View assessments and results")));
+                new Permission(ASSESSMENT_READ, "View assessments and results"),
+                new Permission(ASSESSMENT_WRITE, "Create assessments and exam sessions")));
     }
 
     /**
@@ -115,19 +117,18 @@ public final class RoleCatalog
             default -> throw new IllegalArgumentException("Unknown module: " + module);
         };
 
-        String upper = normalized.toUpperCase(java.util.Locale.ROOT);
         String suffix = "security".equals(normalized) ? "MANAGER" : (canWrite ? "EDITOR" : "READER");
         String capitalized = Character.toUpperCase(normalized.charAt(0)) + normalized.substring(1);
-        return new Role(upper + "_" + suffix, capitalized + " "
+        return new Role(normalized.toUpperCase(java.util.Locale.ROOT) + "_" + suffix, capitalized + " "
                 + ("security".equals(normalized) ? "Manager" : (canWrite ? "Editor" : "Reader")),
                 permissions);
     }
 
     /**
-        * Recherche un rôle à partir de son code.
+     * Recherche un rôle à partir de son code.
      *
-        * @param code code du rôle, sans distinction entre majuscules et minuscules
-        * @return le rôle correspondant, ou un résultat vide si le code est inconnu
+     * @param code code du rôle, sans distinction entre majuscules et minuscules
+     * @return le rôle correspondant, ou un résultat vide si le code est inconnu
      */
     public static Optional<Role> byCode(String code)
     {
@@ -136,12 +137,65 @@ public final class RoleCatalog
             return Optional.empty();
         }
 
-        return switch (code.trim().toUpperCase())
+        String normalized = code.trim().toUpperCase(java.util.Locale.ROOT);
+        return switch (normalized)
         {
             case ADMIN -> Optional.of(admin());
             case PROFESSOR -> Optional.of(professor());
             case STUDENT -> Optional.of(student());
-            default -> Optional.empty();
+            default -> resolveModuleRole(normalized);
         };
+    }
+
+    /**
+     * @return every standard or module-scoped role that an administrator may grant
+     */
+    public static List<Role> assignableRoles()
+    {
+        return List.of(
+                admin(), professor(), student(),
+                forModule("institution", false), forModule("institution", true),
+                forModule("people", false), forModule("people", true),
+                forModule("academic", false), forModule("academic", true),
+                forModule("scheduling", false), forModule("scheduling", true),
+                forModule("assessment", false), forModule("assessment", true),
+                forModule("security", true));
+    }
+
+    private static Optional<Role> resolveModuleRole(String code)
+    {
+        if (code.endsWith("_EDITOR") || code.endsWith("_READER")
+                || code.endsWith("_MANAGER"))
+        {
+            String module;
+            boolean canWrite;
+
+            if (code.endsWith("_MANAGER") && code.startsWith("SECURITY_"))
+            {
+                module = "security";
+                canWrite = true;
+            }
+            else if (code.endsWith("_EDITOR"))
+            {
+                module = code.substring(0, code.length() - "_EDITOR".length()).toLowerCase(java.util.Locale.ROOT);
+                canWrite = true;
+            }
+            else
+            {
+                module = code.substring(0, code.length() - "_READER".length()).toLowerCase(java.util.Locale.ROOT);
+                canWrite = false;
+            }
+
+            try
+            {
+                return Optional.of(forModule(module, canWrite));
+            }
+            catch (IllegalArgumentException exception)
+            {
+                return Optional.empty();
+            }
+        }
+
+        return Optional.empty();
     }
 }

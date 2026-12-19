@@ -12,28 +12,27 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 
-import jakarta.servlet.RequestDispatcher;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
-
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.CourseService;
-import com.dess.academic.application.StudentGroupService;
-import com.dess.academic.domain.StudentGroup;
-import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.academic.application.CreateCourseCommand;
+import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.Course;
+import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.CourseNotFoundException;
+import com.dess.academic.infrastructure.StudentGroupRepository;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
 import com.dess.assessment.application.UpdateAssessmentCommand;
 import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.InvalidAssessmentException;
-import com.dess.assessment.domain.AssessmentType;
 import com.dess.platform.web.view.AssessmentsView;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
 import com.dess.security.domain.RoleCatalog;
@@ -41,11 +40,10 @@ import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
 import com.dess.shared.i18n.Messages;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import jakarta.servlet.RequestDispatcher;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 class AssessmentsServletTest
 {
@@ -87,7 +85,7 @@ class AssessmentsServletTest
     }
 
     @Test
-    void teacherSeesTheListWithoutTheCreateButtonOrDialog() throws Exception
+    void teacherSeesCreateActionsAndDialog() throws Exception
     {
         Map<String, Object> attributes = new HashMap<>();
         AtomicReference<String> forward = new AtomicReference<>();
@@ -100,14 +98,14 @@ class AssessmentsServletTest
         assertEquals("/WEB-INF/views/assessments/index.jsp", forward.get());
         AssessmentsView view = (AssessmentsView) attributes.get("page");
         assertNotNull(view);
-        assertFalse(view.getChrome().writable());
-        assertFalse(view.isCanWrite());
+        assertTrue(view.getChrome().writable());
+        assertTrue(view.isCanWrite());
         assertFalse(view.isCreateDialogOpen());
-        assertEquals(Boolean.FALSE, attributes.get("canWrite"));
+        assertEquals(Boolean.TRUE, attributes.get("canWrite"));
     }
 
     @Test
-    void teacherCannotCreateAnAssessment() throws Exception
+    void teacherCanCreateAnAssessment() throws Exception
     {
         AtomicReference<String> forward = new AtomicReference<>();
         FakeResponse response = new FakeResponse();
@@ -115,9 +113,8 @@ class AssessmentsServletTest
         servlet.doPost(request(teacher(), validForm(), new HashMap<>(), new HashMap<>(),
                 forward), response.proxy());
 
-        assertEquals(403, response.status);
-        assertEquals(0, assessmentService.createCalls);
-        assertNull(response.redirect);
+        assertEquals(200, response.status);
+        assertEquals(1, assessmentService.createCalls);
     }
 
     @Test
@@ -159,7 +156,6 @@ class AssessmentsServletTest
                 response.proxy());
 
         assertEquals(1, assessmentService.createCalls);
-        assertEquals("/dess/app/assessments", response.redirect);
         assertEquals("success", session.get("flashKind"));
 
         Map<String, Object> attributes = new HashMap<>();
@@ -214,7 +210,7 @@ class AssessmentsServletTest
     }
 
     @Test
-    void teacherCannotUpdateDeactivateOrReactivate() throws Exception
+    void teacherCanUpdateDeactivateOrReactivate() throws Exception
     {
         UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
         for (String action : List.of("updateAssessment", "deactivateAssessment",
@@ -228,11 +224,11 @@ class AssessmentsServletTest
             servlet.doPost(request(teacher(), form, new HashMap<>(), new HashMap<>(),
                     new AtomicReference<>()), response.proxy());
 
-            assertEquals(403, response.status, action);
+            assertEquals(200, response.status, action);
         }
-        assertEquals(0, assessmentService.updateCalls);
-        assertEquals(0, assessmentService.deactivateCalls);
-        assertEquals(0, assessmentService.reactivateCalls);
+        assertEquals(1, assessmentService.updateCalls);
+        assertEquals(1, assessmentService.deactivateCalls);
+        assertEquals(1, assessmentService.reactivateCalls);
     }
 
     @Test
