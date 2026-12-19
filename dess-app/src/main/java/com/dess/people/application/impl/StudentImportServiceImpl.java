@@ -9,11 +9,14 @@ import com.dess.people.application.validation.StudentInputValidator;
 import com.dess.people.exception.StudentImportFailedException;
 import com.dess.people.exception.StudentValidationException;
 import com.dess.shared.i18n.Messages;
+import com.dess.shared.text.CsvRecord;
+import com.dess.shared.text.CsvText;
+import com.dess.shared.text.TableFile;
+import com.dess.shared.text.TableFileException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
 
-import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -24,7 +27,7 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Checks and imports a student CSV file through {@link PeopleService}.
+ * Checks and imports a student file (CSV, XLSX or XML) through {@link PeopleService}.
  *
  * <p>The whole import runs in one transaction. A save that still fails after the check
  * (another user created the same student meanwhile) rolls every student of the file back.</p>
@@ -45,6 +48,10 @@ public class StudentImportServiceImpl implements StudentImportService
     /** Header names accepted for each column, in lower case, without accents or spaces. */
     private static final Map<String, String> HEADER_ALIASES = headerAliases();
 
+    /** Task PPL-1: students come as CSV, XLSX or XML. */
+    private static final Set<TableFile.Format> FILE_FORMATS =
+            Set.of(TableFile.Format.CSV, TableFile.Format.XLSX, TableFile.Format.XML);
+
     private PeopleService peopleService;
 
     /** Required by CDI for the proxy. */
@@ -64,16 +71,19 @@ public class StudentImportServiceImpl implements StudentImportService
     @Override
     public StudentImportReport check(byte[] content)
     {
-        String text = StudentCsvReader.decode(content);
-        if (text.isBlank())
+        List<CsvRecord> records;
+        try
+        {
+            records = TableFile.read(content, FILE_FORMATS);
+        }
+        catch (TableFileException exception)
+        {
+            return fileProblem(exception.getMessage());
+        }
+        if (records.isEmpty())
         {
             return fileProblem(Messages.get("studentImport.problem.empty"));
         }
-
-        char separator = StudentCsvReader.separator(text);
-        List<StudentCsvReader.CsvRecord> records = StudentCsvReader.parse(text, separator).stream()
-                .filter(record -> !record.blank())
-                .toList();
 
         Map<String, Integer> positions = new HashMap<>();
         List<String> headerProblems = readHeader(records.get(0), positions);
@@ -82,7 +92,7 @@ public class StudentImportServiceImpl implements StudentImportService
             return new StudentImportReport(List.of(), headerProblems, false);
         }
 
-        List<StudentCsvReader.CsvRecord> rows = records.subList(1, records.size());
+        List<CsvRecord> rows = records.subList(1, records.size());
         if (rows.isEmpty())
         {
             return fileProblem(Messages.get("studentImport.problem.noStudent"));
@@ -122,7 +132,7 @@ public class StudentImportServiceImpl implements StudentImportService
         return report.withImported(true);
     }
 
-    private List<String> readHeader(StudentCsvReader.CsvRecord header, Map<String, Integer> positions)
+    private List<String> readHeader(CsvRecord header, Map<String, Integer> positions)
     {
         List<String> problems = new ArrayList<>();
         List<String> fields = header.fields();
@@ -133,7 +143,7 @@ public class StudentImportServiceImpl implements StudentImportService
             {
                 continue;
             }
-            String column = HEADER_ALIASES.get(headerKey(name));
+            String column = HEADER_ALIASES.get(CsvText.headerKey(name));
             if (column == null)
             {
                 problems.add(Messages.get("studentImport.problem.unknownColumn", name));
@@ -158,7 +168,7 @@ public class StudentImportServiceImpl implements StudentImportService
         return problems;
     }
 
-    private List<StudentImportLine> checkRows(List<StudentCsvReader.CsvRecord> rows,
+    private List<StudentImportLine> checkRows(List<CsvRecord> rows,
                                               Map<String, Integer> positions, int headerWidth)
     {
         Set<String> knownRegistrations = new HashSet<>();
@@ -169,7 +179,7 @@ public class StudentImportServiceImpl implements StudentImportService
         Map<String, Integer> fileRegistrations = new HashMap<>();
         List<StudentImportLine> lines = new ArrayList<>();
 
-        for (StudentCsvReader.CsvRecord row : rows)
+        for (CsvRecord row : rows)
         {
             String firstName = field(row, positions, FIRST_NAME);
             String lastName = field(row, positions, LAST_NAME);
@@ -242,7 +252,7 @@ public class StudentImportServiceImpl implements StudentImportService
         return List.copyOf(errors.values());
     }
 
-    private static String field(StudentCsvReader.CsvRecord row, Map<String, Integer> positions,
+    private static String field(CsvRecord row, Map<String, Integer> positions,
                                 String column)
     {
         int index = positions.get(column);
@@ -254,12 +264,6 @@ public class StudentImportServiceImpl implements StudentImportService
         return new StudentImportReport(List.of(), List.of(problem), false);
     }
 
-    private static String headerKey(String name)
-    {
-        String plain = Normalizer.normalize(name, Normalizer.Form.NFD)
-                .replaceAll("\\p{M}", "");
-        return plain.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
-    }
 
     private static Map<String, String> headerAliases()
     {

@@ -139,7 +139,7 @@ class StudentImportServletTest
 
         assertEquals(400, response.status);
         assertTrue(calls.isEmpty());
-        assertEquals("Choose a CSV file.", ((StudentImportView) attributes.get("page")).getError());
+        assertEquals("Choose a CSV, XLSX or XML file.", ((StudentImportView) attributes.get("page")).getError());
     }
 
     @Test

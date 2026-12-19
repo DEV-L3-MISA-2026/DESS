@@ -18,6 +18,8 @@ import com.dess.people.application.PeopleService;
 import com.dess.shared.i18n.Messages;
 import com.dess.shared.text.CsvRecord;
 import com.dess.shared.text.CsvText;
+import com.dess.shared.text.TableFile;
+import com.dess.shared.text.TableFileException;
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
@@ -36,6 +38,10 @@ import java.util.UUID;
 @ApplicationScoped
 public class ResultSheetImportServiceImpl implements ResultSheetImportService
 {
+    /** The professor's sheet may be saved as CSV or XLSX (task ASM-2, point 2). */
+    private static final Set<TableFile.Format> SHEET_FORMATS =
+            Set.of(TableFile.Format.CSV, TableFile.Format.XLSX);
+
     /** Keeps one sheet to a size the page can show line by line. */
     public static final int MAX_LINES = 2000;
 
@@ -77,7 +83,15 @@ public class ResultSheetImportServiceImpl implements ResultSheetImportService
         ExamSession session = session(examSessionId);
         Assessment assessment = assessments.get(session.assessmentId());
 
-        List<CsvRecord> records = CsvText.read(content);
+        List<CsvRecord> records;
+        try
+        {
+            records = TableFile.read(content, SHEET_FORMATS);
+        }
+        catch (TableFileException exception)
+        {
+            return ResultSheetReport.fileProblem(exception.getMessage());
+        }
         if (records.isEmpty())
         {
             return ResultSheetReport.fileProblem(Messages.get("resultSheet.problem.empty"));

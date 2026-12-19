@@ -14,6 +14,7 @@ import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.shared.i18n.Messages;
+import com.dess.shared.text.XlsxFixture;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -203,6 +204,49 @@ class ResultSheetImportServiceTest
                         bytes("matricule;note\nREG-1;12\nREG-2;13\n"), "prof@example.org"));
 
         assertEquals(ALAN, failure.getStudentPersonId());
+    }
+
+    @Test
+    void excelWorkbookSavesEveryNote()
+    {
+        byte[] workbook = XlsxFixture.workbook(List.of(
+                List.of("Matricule", "Nom", "Note"),
+                List.of("REG-1", "Lovelace", "12.5"),
+                List.of("REG-2", "Turing", "ABS"),
+                List.of("REG-3", "Hopper", "18")));
+
+        ResultSheetReport report = service.importSheet(SESSION_ID, workbook, "prof@example.org");
+
+        assertTrue(report.imported(), report.toString());
+        assertEquals(0, new BigDecimal("12.5").compareTo(stored.get(ADA).score()));
+        assertEquals(ResultStatus.ABSENT, stored.get(ALAN).status());
+        assertEquals(0, new BigDecimal("18").compareTo(stored.get(GRACE).score()));
+    }
+
+    @Test
+    void wrongRowOfAnExcelWorkbookSavesNothing()
+    {
+        byte[] workbook = XlsxFixture.workbook(List.of(
+                List.of("matricule", "note"),
+                List.of("REG-1", "12"),
+                List.of("REG-2", "25")));
+
+        ResultSheetReport report = service.importSheet(SESSION_ID, workbook, "prof@example.org");
+
+        assertFalse(report.imported());
+        assertTrue(stored.isEmpty(), "a result was saved from an invalid workbook");
+        assertEquals(3, report.lines().get(1).lineNumber());
+        assertEquals(List.of("The score must be at most 20."), report.lines().get(1).problems());
+    }
+
+    @Test
+    void xmlSheetIsRefusedBecauseTheSheetIsCsvOrXlsx()
+    {
+        ResultSheetReport report = service.check(SESSION_ID,
+                bytes("<notes><note><matricule>REG-1</matricule></note></notes>"));
+
+        assertEquals(List.of("This file looks like XML. Accepted formats: CSV, XLSX."),
+                report.fileProblems());
     }
 
     private static byte[] bytes(String text)
