@@ -196,7 +196,7 @@ public final class InstitutionView implements PageView
                                      canAdd ? page + "?add=" + encoded + "#panel" : null,
                                      Messages.get("institution.page.addUnitUnder", current.name()),
                                      addText, current.id().equals(selectedId),
-                                     lines(current)));
+                                     lines(config, current)));
         }
 
         OrganizationalUnit selected = selectedId == null ? null : config.findUnit(selectedId).orElse(null);
@@ -208,15 +208,28 @@ public final class InstitutionView implements PageView
     }
 
     /**
-     * Returns the lines shown in a unit node: its code, then each attribute value with its key.
+     * Returns the lines shown in a unit node: each attribute value with the attribute name.
+     *
+     * <p>INST-3 and R1: the unit code and the attribute keys are generated and stay on the
+     * server, so the node shows what the user typed and the names the user chose.</p>
      */
-    private static List<String> lines(OrganizationalUnit unit)
+    private static List<String> lines(InstitutionConfig config, OrganizationalUnit unit)
     {
         List<String> lines = new ArrayList<>();
-        lines.add(unit.code());
-        unit.values().values().forEach(value -> lines.add(value.key() + " : " + value.value()));
+        unit.values().values().forEach(value -> lines.add(attributeLabel(config, unit, value.key())
+                                                          + " : " + value.value()));
 
         return lines;
+    }
+
+    private static String attributeLabel(InstitutionConfig config, OrganizationalUnit unit, String key)
+    {
+        return config.findType(unit.typeCode()).stream()
+                     .flatMap(type -> type.attributes().stream())
+                     .filter(attribute -> attribute.key().equals(key))
+                     .map(attribute -> attribute.label())
+                     .findFirst()
+                     .orElse(key);
     }
 
     private static void collect(InstitutionConfig config, OrganizationalUnit unit, List<OrganizationalUnit> ordered,

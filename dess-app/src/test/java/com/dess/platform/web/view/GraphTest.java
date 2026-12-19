@@ -82,4 +82,32 @@ class GraphTest
         assertEquals(List.of("Dean · dean *", "E-mail · email"), withLines.getNodes().get(0).lines());
         assertTrue(withLines.getNodes().get(0).getPillY() > plain.getNodes().get(0).getPillY());
     }
+
+    /**
+     * INST-2: the list read on small screens follows the tree, parents first, with the
+     * depth of each row and the full, unclipped names.
+     */
+    @Test
+    void theOutlineListsTheTreeInReadingOrderWithDepth()
+    {
+        String longName = "A very long name for a faculty unit that the graph clips";
+        Graph graph = Graph.layout(List.of(
+                new Graph.Item("A", null, List.of(), longName, "Faculty", "#A", null, "Add", "+", false),
+                new Graph.Item("B", "A", List.of(), "Dept B", "", "#B", null, "Add", "+", true),
+                new Graph.Item("C", "B", List.of(), "Program C", "", "#C", null, "Add", "+", false),
+                new Graph.Item("D", "A", List.of(), "Dept D", "", "#D", null, "Add", "+", false)));
+
+        List<Graph.OutlineRow> rows = graph.getOutline();
+
+        assertEquals(List.of(longName, "Dept B", "Program C", "Dept D"),
+                     rows.stream().map(Graph.OutlineRow::label).toList());
+        assertEquals(List.of(0, 1, 2, 1), rows.stream().map(Graph.OutlineRow::depth).toList());
+        assertEquals(List.of(false, true, false, false), rows.stream().map(Graph.OutlineRow::selected).toList());
+    }
+
+    @Test
+    void anEmptyGraphHasAnEmptyOutline()
+    {
+        assertEquals(List.of(), Graph.layout(List.of()).getOutline());
+    }
 }

@@ -7,7 +7,7 @@
 <c:if test="${not empty page.institution}">
     <c:set var="institutionInitial"
            value="${fn:toUpperCase(fn:substring(page.institution.name, 0, 1))}"/>
-    <section class="dess-banner ${empty page.institution.code ? 'is-single' : ''}"
+    <section class="dess-banner is-single"
              aria-labelledby="institution-name">
         <div class="dess-banner-identity">
             <span class="dess-banner-mark" aria-hidden="true"><c:out value="${institutionInitial}"/></span>
@@ -19,12 +19,6 @@
                 </c:if>
             </div>
         </div>
-        <c:if test="${not empty page.institution.code}">
-            <div class="dess-banner-context">
-                <p><fmt:message key="overview.institutionCode"/>
-                    <strong><c:out value="${page.institution.code}"/></strong></p>
-            </div>
-        </c:if>
     </section>
 </c:if>
 

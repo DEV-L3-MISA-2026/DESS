@@ -17,35 +17,27 @@ public final class DashboardView implements PageView
     /**
      * Institution details available to the overview banner.
      *
-     * <p>Only stored values are exposed. The banner hides the gold region when the
-     * configuration has no code, so the page never shows placeholder identity.</p>
+     * <p>Only stored values are exposed. The institution code is generated and never
+     * shown (INST-3), so the banner carries the name and the description only.</p>
      */
     public static final class Identity
     {
         private final String name;
-        private final String code;
         private final String description;
 
         /**
          * @param name        institution display name
-         * @param code        institution business code, may be empty
          * @param description institution description, may be empty
          */
-        public Identity(String name, String code, String description)
+        public Identity(String name, String description)
         {
             this.name = name == null ? "" : name;
-            this.code = code == null ? "" : code;
             this.description = description == null ? "" : description;
         }
 
         public String getName()
         {
             return name;
-        }
-
-        public String getCode()
-        {
-            return code;
         }
 
         public String getDescription()
