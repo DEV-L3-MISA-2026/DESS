@@ -1809,11 +1809,6 @@
     border-radius: var(--dess-radius-sm);
 }
 
-.import-problems {
-    margin: 0;
-    padding-left: var(--dess-space-4);
-}
-
 /* Student group tree (GRP-3): each level is indented by one spacing step. */
 
 .group-tree-name {
