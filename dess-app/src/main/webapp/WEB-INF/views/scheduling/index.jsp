@@ -25,8 +25,8 @@
                 </c:if>
                 <c:if test="${canWrite}">
                     <a class="menu-card" href="${ctx}/app/scheduling?section=plan">
-                        <span class="menu-card-title">Plan a session</span>
-                        <span class="menu-card-note">Create a teaching session in a room</span>
+                        <span class="menu-card-title"><fmt:message key="scheduling.planSession"/></span>
+                        <span class="menu-card-note"><fmt:message key="scheduling.planSessionNote"/></span>
                     </a>
                 </c:if>
                 <a class="menu-card" href="${ctx}/app/scheduling?section=availability">
@@ -158,7 +158,7 @@
                                                     <input type="hidden" name="action"
                                                         value="reactivateRoom">
                                                     <input type="hidden" name="roomId" value="${room.id}">
-                                                    <button type="submit">Reactivate</button>
+                                                    <button type="submit" class="btn btn-sm"><fmt:message key="scheduling.reactivate"/></button>
                                                 </form>
                                             </c:if>
                                         </td>
@@ -194,9 +194,7 @@
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="createRoom">
                     <div class="field">
-                        <label for="roomCode">Code <span class="req" aria-hidden="true">*</span><span
-                                class="visually-hidden">
-                                (required)</span></label>
+                        <label for="roomCode"><fmt:message key="scheduling.code"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="roomCode" name="code" type="text" required
                             value="<c:out value='${page.roomForm.code}'/>" <c:if
                             test="${not empty page.roomErrors.roomCode}">aria-invalid="true"
@@ -209,9 +207,7 @@
                         </c:if>
                     </div>
                     <div class="field grow">
-                        <label for="roomName">Name <span class="req" aria-hidden="true">*</span><span
-                                class="visually-hidden">
-                                (required)</span></label>
+                        <label for="roomName"><fmt:message key="scheduling.name"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="roomName" name="name" type="text" required
                             value="<c:out value='${page.roomForm.name}'/>" <c:if
                             test="${not empty page.roomErrors.roomName}">aria-invalid="true"
@@ -223,8 +219,7 @@
                         </c:if>
                     </div>
                     <div class="field field-small">
-                        <label for="roomCapacity">Capacity <span class="req" aria-hidden="true">*</span><span
-                                class="visually-hidden"> (required)</span></label>
+                        <label for="roomCapacity"><fmt:message key="scheduling.capacity"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                         <input id="roomCapacity" name="capacity" type="number" min="1" step="1" required
                             value="<c:out value='${page.roomForm.capacity}'/>" <c:if
                             test="${not empty page.roomErrors.roomCapacity}">aria-invalid="true"
@@ -256,17 +251,14 @@
                     <c:choose>
                         <c:when test="${not empty page.availabilityRange}">
                             <c:if test="${not empty page.selectedRoomLabel}">
-                                Room
-                                <c:out value="${page.selectedRoomLabel}" /> —
+                                <fmt:message key="scheduling.room"/> <c:out value="${page.selectedRoomLabel}"/> &mdash;
                             </c:if>
-                            Rooms available for
-                            <c:out value="${page.availabilityRange}" /> (UTC).
+                            <fmt:message key="scheduling.availableFor"/> <c:out value="${page.availabilityRange}"/> (UTC).
                             <a href="${ctx}/app/scheduling?section=availability"><fmt:message key="scheduling.showAllRooms"/></a>
                         </c:when>
                         <c:otherwise>
                             <c:if test="${not empty page.selectedRoomLabel}">
-                                Room
-                                <c:out value="${page.selectedRoomLabel}" /> —
+                                <fmt:message key="scheduling.room"/> <c:out value="${page.selectedRoomLabel}"/> &mdash;
                             </c:if>
                             <fmt:message key="scheduling.weekOf"/>
                             <c:out value="${page.availabilityNavigation.weekLabel}" />.
@@ -300,7 +292,7 @@
 
         <nav class="room-picker" aria-label="<fmt:message key='scheduling.chooseRoom'/>">
             <a class="room-chip${empty page.selectedRoomId ? ' room-chip-active' : ''}"
-                href="${ctx}/app/scheduling?section=availability">All rooms</a>
+                href="${ctx}/app/scheduling?section=availability"><fmt:message key="scheduling.allRooms"/></a>
             <c:forEach var="room" items="${page.rooms}">
                 <c:if test="${room.active}">
                     <a class="room-chip${page.selectedRoomId == room.id ? ' room-chip-active' : ''}"
@@ -497,58 +489,92 @@
     <section class="panel" aria-labelledby="plan-title">
         <div class="panel-head">
             <div>
-                <h2 class="section-title" id="plan-title">Plan a session</h2>
-                <p class="panel-note">The session books the room and the class at once. Times are in UTC.</p>
+                <h2 class="section-title" id="plan-title"><fmt:message key="scheduling.planSession"/></h2>
+                <p class="panel-note"><fmt:message key="scheduling.planNote"/></p>
             </div>
         </div>
         <c:choose>
             <c:when test="${not canWrite}">
-                <p class="empty">Only the establishment manager can plan a session.</p>
+                <p class="empty"><fmt:message key="scheduling.planNotAllowed"/></p>
             </c:when>
             <c:when test="${empty page.offerings}">
-                <p class="empty">No course offering yet. An offering links a course to a class for a period.</p>
+                <p class="empty"><fmt:message key="scheduling.noOffering"/></p>
             </c:when>
             <c:otherwise>
                 <form method="post" action="${ctx}/app/scheduling" class="form-row">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="planSession">
-                    <div class="field grow">
-                        <label for="planOffering">Course and class</label>
-                        <select id="planOffering" name="offeringId" required>
-                            <c:forEach var="offering" items="${page.offerings}">
-                                <option value="${offering.id}">
-                                    <c:out value="${offering.label}" />
-                                </option>
-                            </c:forEach>
-                        </select>
-                    </div>
+                    <c:set var="searchId" value="planOffering"/>
+                    <c:set var="searchName" value="offeringId"/>
+                    <c:set var="searchScope" value="offerings"/>
+                    <c:set var="searchBase" value="${ctx}/api/search"/>
+                    <c:set var="searchLabel"><fmt:message key="scheduling.offering"/></c:set>
+                    <c:set var="searchRequired" value="true"/>
+                    <c:set var="searchPlaceholder"><fmt:message key="scheduling.searchOfferingPlaceholder"/></c:set>
+                    <c:set var="searchValue" value="${page.planForm.offeringId}"/>
+                    <c:set var="searchValueLabel" value="${page.planOfferingLabel}"/>
+                    <c:set var="searchError" value=""/>
+                    <c:set var="searchHint" value=""/>
+                    <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                    <c:set var="searchClass" value="grow"/>
+                    <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                    <c:remove var="searchId"/>
+                    <c:remove var="searchName"/>
+                    <c:remove var="searchScope"/>
+                    <c:remove var="searchBase"/>
+                    <c:remove var="searchLabel"/>
+                    <c:remove var="searchRequired"/>
+                    <c:remove var="searchPlaceholder"/>
+                    <c:remove var="searchValue"/>
+                    <c:remove var="searchValueLabel"/>
+                    <c:remove var="searchError"/>
+                    <c:remove var="searchHint"/>
+                    <c:remove var="searchClearLabel"/>
+                    <c:remove var="searchClass"/>
+                    <c:set var="searchId" value="planRoom"/>
+                    <c:set var="searchName" value="roomId"/>
+                    <c:set var="searchScope" value="rooms"/>
+                    <c:set var="searchBase" value="${ctx}/api/search"/>
+                    <c:set var="searchLabel"><fmt:message key="scheduling.room"/></c:set>
+                    <c:set var="searchRequired" value="true"/>
+                    <c:set var="searchPlaceholder"><fmt:message key="scheduling.searchRoomPlaceholder"/></c:set>
+                    <c:set var="searchValue" value="${page.planForm.roomId}"/>
+                    <c:set var="searchValueLabel" value="${page.planRoomLabel}"/>
+                    <c:set var="searchError" value=""/>
+                    <c:set var="searchHint" value=""/>
+                    <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                    <c:set var="searchClass" value="grow"/>
+                    <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                    <c:remove var="searchId"/>
+                    <c:remove var="searchName"/>
+                    <c:remove var="searchScope"/>
+                    <c:remove var="searchBase"/>
+                    <c:remove var="searchLabel"/>
+                    <c:remove var="searchRequired"/>
+                    <c:remove var="searchPlaceholder"/>
+                    <c:remove var="searchValue"/>
+                    <c:remove var="searchValueLabel"/>
+                    <c:remove var="searchError"/>
+                    <c:remove var="searchHint"/>
+                    <c:remove var="searchClearLabel"/>
+                    <c:remove var="searchClass"/>
                     <div class="field">
-                        <label for="planRoom">Room</label>
-                        <select id="planRoom" name="roomId" required>
-                            <c:forEach var="room" items="${page.rooms}">
-                                <c:if test="${room.active}">
-                                    <option value="${room.id}">
-                                        <c:out value="${room.code}" /> -
-                                        <c:out value="${room.name}" />
-                                    </option>
-                                </c:if>
-                            </c:forEach>
-                        </select>
-                    </div>
-                    <div class="field">
-                        <label for="planDate">Date</label>
-                        <input id="planDate" name="date" type="date" required>
+                        <label for="planDate"><fmt:message key="scheduling.date"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                        <input id="planDate" name="date" type="date" required
+                               value="<c:out value='${page.planForm.date}'/>">
                     </div>
                     <div class="field field-small">
-                        <label for="planStarts">Starts</label>
-                        <input id="planStarts" name="startsAt" type="time" required>
+                        <label for="planStarts"><fmt:message key="scheduling.planStarts"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                        <input id="planStarts" name="startsAt" type="time" required
+                               value="<c:out value='${page.planForm.startsAt}'/>">
                     </div>
                     <div class="field field-small">
-                        <label for="planEnds">Ends</label>
-                        <input id="planEnds" name="endsAt" type="time" required>
+                        <label for="planEnds"><fmt:message key="scheduling.planEnds"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                        <input id="planEnds" name="endsAt" type="time" required
+                               value="<c:out value='${page.planForm.endsAt}'/>">
                     </div>
                     <div class="form-actions compact">
-                        <button class="btn" type="submit">Plan session</button>
+                        <button class="btn" type="submit"><fmt:message key="scheduling.planAction"/></button>
                     </div>
                 </form>
             </c:otherwise>
@@ -561,8 +587,8 @@
         <section class="panel" aria-labelledby="timetable-title">
             <div class="panel-head">
                 <div>
-                    <h2 class="section-title" id="timetable-title">Timetable -
-                        <c:out value="${page.selectedGroup}" />
+                    <h2 class="section-title" id="timetable-title">
+                        <fmt:message key="scheduling.timetableTitle"/> &ndash; <c:out value="${page.selectedGroup}"/>
                     </h2>
                     <p class="panel-note"><fmt:message key="scheduling.currentWeek"/></p>
                 </div>
@@ -588,7 +614,7 @@
                                             <c:out value="${block.courseLabel}" />
                                         </p>
                                         <c:if test="${not empty block.roomLabel}">
-                                            <p class="timetable-room"><fmt:message key="scheduling.roomLabel"><fmt:param value="${block.roomLabel}"/></fmt:message></p>
+                                            <p class="timetable-room"><fmt:message key="scheduling.room"/> <c:out value="${block.roomLabel}"/></p>
                                         </c:if>
                                         <c:if test="${not block.active}">
                                             <p class="timetable-cancelled"><fmt:message key="scheduling.cancelled"/></p>
@@ -610,8 +636,7 @@
                     <h2 class="section-title" id="select-title">
                         <c:out value="${page.selectionTitle}" />
                     </h2>
-                    <p class="panel-note">Select a level to continue. The last level opens the timetable.
-                    </p>
+                    <p class="panel-note"><fmt:message key="scheduling.selectLevelNote"/></p>
                 </div>
             </div>
             <p><a href="${ctx}/app/scheduling?section=timetable"><fmt:message key="scheduling.backToClasses"/></a></p>
@@ -643,8 +668,7 @@
             </div>
             <c:choose>
                 <c:when test="${empty page.tree}">
-                    <p class="empty">No class yet. Classes appear here once the institution structure and its
-                        classes exist.</p>
+                    <p class="empty"><fmt:message key="scheduling.noClass"/></p>
                 </c:when>
                 <c:otherwise>
                     <div>${page.treeHtml}</div>

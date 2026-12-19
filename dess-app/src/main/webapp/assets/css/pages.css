@@ -1183,6 +1183,18 @@
 
 /* ---------- Scheduling ---------- */
 
+/* Class tree on the timetable page: the unit type follows the name in a
+   quieter tone, and a long name wraps instead of leaving the card. */
+.inst-tree {
+    overflow-wrap: anywhere;
+}
+
+.inst-tree .inst-type {
+    margin-left: var(--dess-space-2);
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+}
+
 .inline-form {
     display: flex;
     flex-wrap: wrap;

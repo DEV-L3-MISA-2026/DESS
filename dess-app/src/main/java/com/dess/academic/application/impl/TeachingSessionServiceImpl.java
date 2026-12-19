@@ -26,6 +26,7 @@ import com.dess.academic.domain.TeachingSession;
 import com.dess.academic.exception.CourseOfferingNotFoundException;
 import com.dess.academic.exception.TeachingSessionConflictException;
 import com.dess.academic.exception.TeachingSessionNotFoundException;
+import com.dess.scheduling.application.BookingConflict;
 import com.dess.scheduling.application.BookingConflictMessage;
 import com.dess.scheduling.application.BookingRequest;
 import com.dess.scheduling.application.BookingService;
@@ -106,13 +107,17 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
                 command.patternId());
 
         requireAvailable(BookingConflictMessage.roomLabel(room.code()),
+                BookingConflict.Kind.ROOM, room.id().toString(), room.code(),
                 ResourceRef.room(room.id()), session.startsAt(), session.endsAt());
         teachers.forEach(teacher -> requireAvailable(
                 BookingConflictMessage.teacherLabel(teacher.teacherPersonId()),
+                BookingConflict.Kind.TEACHER,
+                String.valueOf(teacher.teacherPersonId()), "",
                 ResourceRef.personId(teacher.teacherPersonId()),
                 session.startsAt(), session.endsAt()));
         groups.forEach(group -> requireAvailable(
                 BookingConflictMessage.studentGroupLabel(group.code()),
+                BookingConflict.Kind.STUDENT_GROUP, group.id().toString(), group.name(),
                 ResourceRef.studentGroup(group.id()), session.startsAt(), session.endsAt()));
 
         bookingService.create(new BookingRequest(BookingService.TEACHING_SESSION_OWNER,
@@ -178,13 +183,17 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
         // Ignore the session's current booking: it is released only after every
         // target resource is known to be free, so a conflict keeps it active.
         requireAvailable(BookingConflictMessage.roomLabel(room.code()),
+                BookingConflict.Kind.ROOM, room.id().toString(), room.code(),
                 ResourceRef.room(room.id()), moved.startsAt(), moved.endsAt(), session.id());
         teachers.forEach(teacher -> requireAvailable(
                 BookingConflictMessage.teacherLabel(teacher.teacherPersonId()),
+                BookingConflict.Kind.TEACHER,
+                String.valueOf(teacher.teacherPersonId()), "",
                 ResourceRef.personId(teacher.teacherPersonId()),
                 moved.startsAt(), moved.endsAt(), session.id()));
         groups.forEach(group -> requireAvailable(
                 BookingConflictMessage.studentGroupLabel(group.code()),
+                BookingConflict.Kind.STUDENT_GROUP, group.id().toString(), group.name(),
                 ResourceRef.studentGroup(group.id()), moved.startsAt(), moved.endsAt(),
                 session.id()));
 
@@ -283,17 +292,21 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
      * names the resource, so the caller learns which room, teacher or group
      * is busy with the same wording the exam sessions use.
      */
-    private void requireAvailable(String label, ResourceRef resource,
+    private void requireAvailable(String label, BookingConflict.Kind kind,
+                                  String resourceId, String name,
+                                  ResourceRef resource,
                                   OffsetDateTime startsAt, OffsetDateTime endsAt)
     {
-        requireAvailable(label, resource, startsAt, endsAt, null);
+        requireAvailable(label, kind, resourceId, name, resource, startsAt, endsAt, null);
     }
 
     /**
      * @param ignoredSessionId session whose own booking is being moved, or null
      *                         when no booking should be ignored
      */
-    private void requireAvailable(String label, ResourceRef resource,
+    private void requireAvailable(String label, BookingConflict.Kind kind,
+                                  String resourceId, String name,
+                                  ResourceRef resource,
                                   OffsetDateTime startsAt, OffsetDateTime endsAt,
                                   UUID ignoredSessionId)
     {
@@ -301,7 +314,9 @@ public class TeachingSessionServiceImpl implements TeachingSessionService
         if (conflict != null)
         {
             throw new TeachingSessionConflictException(BookingConflictMessage.describe(
-                    label, conflict.startsAt(), conflict.endsAt(), conflict.ownerType()));
+                    label, conflict.startsAt(), conflict.endsAt(), conflict.ownerType()),
+                    new BookingConflict(kind, resourceId, name,
+                            conflict.startsAt(), conflict.endsAt(), conflict.ownerType()));
         }
     }
 
