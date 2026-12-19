@@ -110,7 +110,7 @@
 
             <div class="field">
                 <label for="import-file"><fmt:message key="studentImport.fileLabel"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                <input id="import-file" name="file" type="file" accept=".csv,text/csv" required
+                <input id="import-file" name="file" type="file" accept=".csv,.xlsx,.xml,text/csv,text/xml,application/xml,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required
                        aria-describedby="import-file-hint import-format"
                        <c:if test="${not empty page.error}">aria-invalid="true"</c:if>>
                 <p class="hint" id="import-file-hint"><fmt:message key="studentImport.fileHint"/></p>
@@ -121,6 +121,15 @@
                 <p class="hint"><fmt:message key="studentImport.formatColumns"/></p>
                 <pre class="import-sample mono">nom;prenom;email;matricule
 Rakoto;Hery;hery.rakoto@example.org;2026-0001</pre>
+                <p class="hint"><fmt:message key="studentImport.formatXml"/></p>
+                <pre class="import-sample mono">&lt;etudiants&gt;
+  &lt;etudiant&gt;
+    &lt;nom&gt;Rakoto&lt;/nom&gt;
+    &lt;prenom&gt;Hery&lt;/prenom&gt;
+    &lt;email&gt;hery.rakoto@example.org&lt;/email&gt;
+    &lt;matricule&gt;2026-0001&lt;/matricule&gt;
+  &lt;/etudiant&gt;
+&lt;/etudiants&gt;</pre>
                 <p><a href="${ctx}/app/people/import?download=template"><fmt:message key="studentImport.template"/></a></p>
             </div>
 

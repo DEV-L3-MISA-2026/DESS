@@ -22,8 +22,8 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Student import page (task PPL-1): upload a CSV file, read the line-by-line report, and
- * create the students when the whole file is valid.
+ * Student import page (task PPL-1): upload a CSV, XLSX or XML file, read the line-by-line
+ * report, and create the students when the whole file is valid.
  *
  * <p>The page is for people writers only, so a reader never sees a form it cannot use.</p>
  */
