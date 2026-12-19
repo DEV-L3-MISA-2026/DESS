@@ -8,7 +8,6 @@
     <artifactId>dess-app</artifactId>
     <packaging>war</packaging>
     <properties>
-        <maven.test.skip>true</maven.test.skip>
         <testcontainers.version>2.0.5</testcontainers.version>
         <postgresql.version>42.7.15</postgresql.version>
         <flyway.version>11.10.5</flyway.version>
