@@ -38,7 +38,7 @@ class AssessmentsViewTest
         assertEquals("Open academic catalogue",
                 view.getAssessmentsEmpty().getActionLabel());
         assertEquals("/app/academic", view.getAssessmentsEmpty().getActionHref());
-        assertEquals("No course to assess.", view.getCourseEmpty().getTitle());
+        assertTrue(view.getAssessmentsEmpty().getMessage().contains("professor"));
     }
 
     @Test
@@ -74,24 +74,24 @@ class AssessmentsViewTest
 
         assertFalse(view.getChrome().writable());
         assertFalse(view.isCanWrite());
-        assertTrue(view.getChrome().description().contains("exam session"));
+        assertTrue(view.getChrome().description().contains("professors"));
     }
 
     private static AssessmentsView view(List<AssessmentRow> rows, boolean hasCourses,
                                         Map<String, String> form, boolean canWrite)
     {
-        return new AssessmentsView(rows, hasCourses, "", "", "",
+        return new AssessmentsView(rows, hasCourses, "", "",
                 List.of(), List.of(), "", "", "", form, Map.of(),
-                Map.of(), Map.of(), canWrite, false);
+                canWrite, false);
     }
 
     @Test
     void aFilteredEmptyListOffersToClearTheFilters()
     {
         AssessmentsView view = new AssessmentsView(List.of(), true,
-                "CS101 - Algorithms", "", "",
+                "CS101 - Algorithms", "",
                 List.of(), List.of(), "TEST", "c-1", "",
-                Map.of(), Map.of(), Map.of(), Map.of(), true, true);
+                Map.of(), Map.of(), true, true);
 
         assertTrue(view.isFiltersActive());
         assertEquals("No assessment matches these filters.",
@@ -107,19 +107,18 @@ class AssessmentsViewTest
     }
 
     @Test
-    void creationErrorsReopenTheDialog()
+    void correctionErrorsReopenTheEditDialog()
     {
         AssessmentsView view = new AssessmentsView(List.of(), true,
-                "", "CS101 - Algorithms", "",
+                "", "CS101 - Algorithms",
                 List.of(), List.of(), "", "", "",
                 Map.of("title", "Final exam", "courseId", "c-1"),
-                Map.of("maximumScore", "Enter a number such as 20 or 20.5."),
-                Map.of(), Map.of(),
+                Map.of("editMaximumScore", "Enter a number such as 20 or 20.5."),
                 true, false);
 
-        assertTrue(view.isCreateDialogOpen());
-        assertEquals("Final exam", view.getForm().get("title"));
-        assertEquals("CS101 - Algorithms", view.getSelectedCourseLabel());
+        assertTrue(view.isEditDialogOpen());
+        assertEquals("Final exam", view.getEditForm().get("title"));
+        assertEquals("CS101 - Algorithms", view.getSelectedEditCourseLabel());
     }
 
     private static AssessmentRow row(boolean active)
@@ -143,16 +142,14 @@ class AssessmentsViewTest
     void editErrorsReopenTheEditDialogWithSelectedCourse()
     {
         AssessmentsView view = new AssessmentsView(List.of(row(true)), true,
-                "", "", "CS101 - Algorithms",
+                "", "CS101 - Algorithms",
                 List.of(), List.of(), "TEST", "c-1", "",
-                Map.of(), Map.of(),
                 Map.of("assessmentId", "a-1", "courseId", "c-1", "type", "TEST",
                         "title", "Quiz"),
                 Map.of("editMaximumScore", "Enter a number such as 20 or 20.5."),
                 true, true);
 
         assertTrue(view.isEditDialogOpen());
-        assertFalse(view.isCreateDialogOpen());
         assertEquals("Quiz", view.getEditForm().get("title"));
         assertEquals("TEST", view.getFilterType());
         assertEquals("c-1", view.getFilterCourse());
@@ -176,7 +173,7 @@ class AssessmentsViewTest
 
     private static String selectedType(AssessmentsView view)
     {
-        for (Option option : view.getTypeOptions())
+        for (Option option : view.getEditTypeOptions())
         {
             if ("selected".equals(option.getSelectedAttribute()))
             {

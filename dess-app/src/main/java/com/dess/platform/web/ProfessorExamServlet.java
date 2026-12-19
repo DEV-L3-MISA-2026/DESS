@@ -1,6 +1,7 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.OffsetDateTime;
@@ -8,6 +9,7 @@ import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -25,11 +27,14 @@ import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.CreateAssessmentCommand;
+import com.dess.assessment.application.CreateRetakeCommand;
 import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.ExamSessionRequestService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.ResultService;
 import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ResultPublication;
 import com.dess.assessment.domain.SeatAssignment;
@@ -39,7 +44,9 @@ import com.dess.platform.web.view.Badge;
 import com.dess.platform.web.view.ProfessorCandidateRow;
 import com.dess.platform.web.view.ProfessorExamRow;
 import com.dess.platform.web.view.PersonChoice;
+import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ProfessorCoursesView;
+import com.dess.platform.web.view.ProfessorCreateExamView;
 import com.dess.platform.web.view.ProfessorExamsView;
 import com.dess.platform.web.view.ProfessorRequestView;
 import com.dess.platform.web.view.RoomAvailabilityPanel;
@@ -61,13 +68,15 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 /**
- * Professor exam space, read only.
+ * Professor exam space.
  *
- * <p>Scope is only what belongs to the exam sessions this professor
- * invigilates: the session list, one session detail with candidates, seats
- * and the shared room plan, the other invigilators, and the publication
- * state of the linked assessment. No course, group or teaching session, no
- * score entry and no publication action live here.</p>
+ * <p>Scope is the exam sessions this professor invigilates, the courses
+ * where this professor is an assigned teacher, assessment creation for
+ * those taught courses only, and session requests for those assessments.
+ * Assessment creation is refused here for a course the professor does not
+ * teach, even when the offering identifier is typed in the address bar or
+ * changed in the form. A co-teacher assigned to the same offering is
+ * allowed. No score entry and no publication action live here.</p>
  *
  * <p>The account is linked to the professor profile by email, like the
  * student space. A session the professor does not invigilate is refused
@@ -165,6 +174,8 @@ public class ProfessorExamServlet extends HttpServlet
                 case "courses" -> renderCourses(request, response, identity);
                 case "request-session" -> renderRequest(request, response, identity,
                         null, "", false);
+                case "create-exam" -> renderCreateExam(request, response, identity,
+                        Map.of(), Map.of());
                 default -> response.sendError(HttpServletResponse.SC_NOT_FOUND);
             }
         }
@@ -188,6 +199,7 @@ public class ProfessorExamServlet extends HttpServlet
             case "/session" -> "session";
             case "/courses" -> "courses";
             case "/request-session" -> "request-session";
+            case "/create-exam" -> "create-exam";
             default -> null;
         };
     }
@@ -393,7 +405,8 @@ public class ProfessorExamServlet extends HttpServlet
             return;
         }
         if (!user.hasRole(RoleCatalog.PROFESSOR)
-                || !"/request-session".equals(request.getPathInfo()))
+                || (!"/request-session".equals(request.getPathInfo())
+                && !"/create-exam".equals(request.getPathInfo())))
         {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
@@ -403,6 +416,11 @@ public class ProfessorExamServlet extends HttpServlet
         {
             response.sendError(HttpServletResponse.SC_FORBIDDEN,
                     Messages.get("professor.profileMissing.message"));
+            return;
+        }
+        if ("/create-exam".equals(request.getPathInfo()))
+        {
+            createExam(request, response, identity);
             return;
         }
         String action = Web.param(request, "action");
@@ -490,6 +508,391 @@ public class ProfessorExamServlet extends HttpServlet
         return ids;
     }
 
+
+    private record TaughtCourse(CourseOffering offering, Course course)
+    {
+    }
+
+    /**
+     * Returns the offering and course only when this professor is an
+     * assigned teacher of that exact offering. Co-teachers pass, every
+     * other professor is refused.
+     */
+    private TaughtCourse taughtCourse(ProfessorIdentity identity, UUID offeringId)
+    {
+        boolean teaches = teachingAssignmentService.findByTeacher(identity.personId())
+                .stream().anyMatch(item -> item.courseOfferingId().equals(offeringId));
+        if (!teaches)
+        {
+            return null;
+        }
+        CourseOffering offering = courseOfferingService.findById(offeringId).orElse(null);
+        if (offering == null)
+        {
+            return null;
+        }
+        Course course = courseService.list().stream()
+                .filter(item -> item.id().equals(offering.courseId()))
+                .findFirst().orElse(null);
+        return course == null ? null : new TaughtCourse(offering, course);
+    }
+
+    private Assessment retakeOriginal(TaughtCourse taught, String retakeOf)
+    {
+        if (retakeOf == null || retakeOf.isBlank())
+        {
+            return null;
+        }
+        Assessment original;
+        try
+        {
+            original = assessmentService.get(UUID.fromString(retakeOf));
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
+        }
+        if (original == null || original.isRetake()
+                || !original.courseId().equals(taught.course().id())
+                || (original.studentGroupId() != null
+                && !taught.offering().groupIds().contains(original.studentGroupId())))
+        {
+            return null;
+        }
+        return original;
+    }
+
+    private List<AssessmentHierarchyService.Path> taughtPaths(TaughtCourse taught,
+                                                              UUID groupId)
+    {
+        if (hierarchyService == null)
+        {
+            return List.of();
+        }
+        return hierarchyService.pathsForCourse(taught.course().id(), groupId).stream()
+                .filter(path -> taught.offering().id().equals(path.offeringId()))
+                .filter(path -> groupId == null || groupId.equals(path.groupId()))
+                .toList();
+    }
+
+    private void renderCreateExam(HttpServletRequest request,
+                                  HttpServletResponse response,
+                                  ProfessorIdentity identity,
+                                  Map<String, String> submitted,
+                                  Map<String, String> submittedErrors)
+            throws ServletException, IOException
+    {
+        UUID offeringId;
+        try
+        {
+            offeringId = UUID.fromString(Web.param(request, "offeringId"));
+        }
+        catch (RuntimeException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("error.createExamNotTaught"));
+            return;
+        }
+        TaughtCourse taught = taughtCourse(identity, offeringId);
+        if (taught == null)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.createExamNotTaught"));
+            return;
+        }
+        String retakeOf = Web.param(request, "retakeOf");
+        Assessment original = retakeOriginal(taught, retakeOf);
+        if (!retakeOf.isBlank() && original == null)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.requestWrongCourse"));
+            return;
+        }
+
+        Map<String, String> form = new LinkedHashMap<>(submitted);
+        Map<String, String> errors = new LinkedHashMap<>(submittedErrors);
+        if (form.isEmpty())
+        {
+            if (original != null)
+            {
+                form.put("title", Messages.get("assessments.retakeDefaultTitle",
+                        original.title()));
+                form.put("type", original.type().name());
+                form.put("maximumScore", original.maximumScore().toPlainString());
+                form.put("durationMinutes",
+                        Integer.toString(original.durationMinutes()));
+                form.put("studentGroupId", original.studentGroupId() == null
+                        ? "" : original.studentGroupId().toString());
+            }
+            else
+            {
+                form.put("title", "");
+                form.put("type", AssessmentType.EXAM.name());
+                form.put("maximumScore", "20");
+                form.put("durationMinutes", "60");
+                form.put("studentGroupId", taught.offering().groupIds().size() == 1
+                        ? taught.offering().groupIds().get(0).toString() : "");
+            }
+        }
+        form.putIfAbsent("title", "");
+        form.putIfAbsent("type", original == null
+                ? AssessmentType.EXAM.name() : original.type().name());
+        form.putIfAbsent("maximumScore", "");
+        form.putIfAbsent("durationMinutes", "");
+        form.putIfAbsent("studentGroupId", "");
+        form.put("typeLabel", typeLabel(form.get("type")));
+
+        UUID selectedGroup = parseUuid(form.get("studentGroupId"));
+        UUID hierarchyGroup = original != null
+                ? original.studentGroupId() : selectedGroup;
+        List<AssessmentHierarchyService.Path> paths =
+                taughtPaths(taught, hierarchyGroup);
+        if (paths.isEmpty() && hierarchyGroup != null)
+        {
+            // Keep the full taught path visible while the field error or the
+            // hierarchy error explains why this choice cannot be saved.
+            paths = taughtPaths(taught, null);
+        }
+        String hierarchy = paths.stream()
+                .map(AssessmentHierarchyService.Path::label)
+                .distinct().collect(Collectors.joining(" ; "));
+        if (hierarchy.isBlank())
+        {
+            errors.putIfAbsent("form",
+                    Messages.get("professor.createExam.hierarchyMissing"));
+        }
+
+        List<Option> groupOptions = taught.offering().groupIds().stream()
+                .map(groupId -> Option.of(groupId.toString(),
+                        groupLabel(taught, groupId),
+                        groupId.toString().equals(form.get("studentGroupId"))))
+                .toList();
+        List<Option> typeOptions = List.of(
+                Option.of(AssessmentType.EXAM.name(),
+                        Messages.get("assessment.type.exam"),
+                        AssessmentType.EXAM.name().equals(form.get("type"))),
+                Option.of(AssessmentType.TEST.name(),
+                        Messages.get("assessment.type.test"),
+                        AssessmentType.TEST.name().equals(form.get("type"))),
+                Option.of(AssessmentType.PRACTICAL.name(),
+                        Messages.get("assessment.type.practical"),
+                        AssessmentType.PRACTICAL.name().equals(form.get("type"))));
+
+        Views.render(request, response, new ProfessorCreateExamView(
+                offeringId.toString(), original == null ? "" : original.id().toString(),
+                original == null ? "" : original.title(),
+                SessionRequestPresentation.courseLabel(taught.course()),
+                hierarchy, groupOptions, typeOptions, form, errors));
+    }
+
+    private String groupLabel(TaughtCourse taught, UUID groupId)
+    {
+        String group = studentGroupService.findById(groupId)
+                .map(item -> item.code() + " - " + item.name())
+                .orElse(groupId.toString());
+        String path = taughtPaths(taught, groupId).stream()
+                .map(AssessmentHierarchyService.Path::label)
+                .distinct().collect(Collectors.joining(" ; "));
+        return path.isBlank() ? group : group + " : " + path;
+    }
+
+    private static String typeLabel(String type)
+    {
+        return switch (type == null ? "" : type)
+        {
+            case "TEST" -> Messages.get("assessment.type.test");
+            case "PRACTICAL" -> Messages.get("assessment.type.practical");
+            default -> Messages.get("assessment.type.exam");
+        };
+    }
+
+    private static UUID parseUuid(String value)
+    {
+        try
+        {
+            return value == null || value.isBlank() ? null : UUID.fromString(value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+    }
+
+    private void createExam(HttpServletRequest request,
+                            HttpServletResponse response,
+                            ProfessorIdentity identity)
+            throws ServletException, IOException
+    {
+        UUID offeringId = parseUuid(Web.param(request, "offeringId"));
+        TaughtCourse taught = offeringId == null
+                ? null : taughtCourse(identity, offeringId);
+        if (taught == null)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.createExamNotTaught"));
+            return;
+        }
+        String retakeOf = Web.param(request, "retakeOf");
+        Assessment original = retakeOriginal(taught, retakeOf);
+        if (!retakeOf.isBlank() && original == null)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.requestWrongCourse"));
+            return;
+        }
+
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("title", Web.param(request, "title"));
+        form.put("type", original == null
+                ? Web.param(request, "type") : original.type().name());
+        form.put("maximumScore", Web.param(request, "maximumScore"));
+        form.put("durationMinutes", Web.param(request, "durationMinutes"));
+        form.put("studentGroupId", original == null
+                ? Web.param(request, "studentGroupId")
+                : original.studentGroupId() == null
+                        ? "" : original.studentGroupId().toString());
+        Map<String, String> errors = new LinkedHashMap<>();
+
+        String title = form.get("title");
+        if (title.isBlank())
+        {
+            errors.put("title", Messages.get("assessments.enterTitle"));
+        }
+        else if (title.length() > 200)
+        {
+            errors.put("title", Messages.get("assessments.titleTooLong", 200));
+        }
+        AssessmentType type = null;
+        try
+        {
+            type = AssessmentType.valueOf(form.get("type"));
+        }
+        catch (RuntimeException exception)
+        {
+            errors.put("type", Messages.get("assessments.chooseTypeError"));
+        }
+        BigDecimal maximumScore = parseMaximumScore(form.get("maximumScore"), errors);
+        Integer duration = parseDuration(form.get("durationMinutes"), errors);
+
+        UUID groupId;
+        if (original != null)
+        {
+            groupId = original.studentGroupId();
+        }
+        else
+        {
+            groupId = parseUuid(form.get("studentGroupId"));
+            if (groupId == null)
+            {
+                errors.put("studentGroupId",
+                        Messages.get("professor.createExam.chooseGroup"));
+            }
+            else if (!taught.offering().groupIds().contains(groupId))
+            {
+                errors.put("studentGroupId",
+                        Messages.get("professor.createExam.groupNotTaught"));
+            }
+        }
+        if (errors.isEmpty() && taughtPaths(taught, groupId).isEmpty())
+        {
+            errors.put("form",
+                    Messages.get("professor.createExam.hierarchyMissing"));
+        }
+        if (!errors.isEmpty())
+        {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            renderCreateExam(request, response, identity, form, errors);
+            return;
+        }
+
+        try
+        {
+            Assessment created = original == null
+                    ? assessmentService.create(new CreateAssessmentCommand(
+                            taught.course().id(), groupId, title, type,
+                            maximumScore, duration))
+                    : assessmentService.createRetake(new CreateRetakeCommand(
+                            original.id(), title, type, maximumScore, duration));
+            Web.flash(request, "success", Messages.get(original == null
+                    ? "professor.createExam.created"
+                    : "assessments.retakeCreated", created.title()));
+            Web.redirect(request, response, "/app/professor/courses");
+        }
+        catch (RuntimeException exception)
+        {
+            errors.put("form", ErrorMessages.of(exception));
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            renderCreateExam(request, response, identity, form, errors);
+        }
+    }
+
+    private static BigDecimal parseMaximumScore(String value,
+                                                Map<String, String> errors)
+    {
+        if (value == null || value.isBlank())
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.enterMaximumScore"));
+            return null;
+        }
+        BigDecimal score;
+        try
+        {
+            score = new BigDecimal(value.trim().replace(',', '.'));
+        }
+        catch (NumberFormatException exception)
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.maximumScoreNumber"));
+            return null;
+        }
+        if (score.compareTo(BigDecimal.ZERO) <= 0)
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.maximumScorePositive"));
+            return null;
+        }
+        if (score.scale() > 2)
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.maximumScoreDecimals"));
+            return null;
+        }
+        if (score.compareTo(new BigDecimal("9999.99")) > 0)
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.maximumScoreTooHigh", "9999.99"));
+            return null;
+        }
+        return score;
+    }
+
+    private static Integer parseDuration(String value, Map<String, String> errors)
+    {
+        if (value == null || value.isBlank())
+        {
+            errors.put("durationMinutes", Messages.get("assessments.enterDuration"));
+            return null;
+        }
+        try
+        {
+            int minutes = Integer.parseInt(value.trim());
+            if (minutes <= 0)
+            {
+                errors.put("durationMinutes",
+                        Messages.get("assessments.durationPositive"));
+                return null;
+            }
+            return minutes;
+        }
+        catch (NumberFormatException exception)
+        {
+            errors.put("durationMinutes",
+                    Messages.get("assessments.durationNumber"));
+            return null;
+        }
+    }
+
     private void renderCourses(HttpServletRequest request, HttpServletResponse response,
                                ProfessorIdentity identity)
             throws ServletException, IOException
@@ -537,7 +940,7 @@ public class ProfessorExamServlet extends HttpServlet
                                     || offering.groupIds().contains(item.studentGroupId()))
                             .map(item -> new ProfessorCoursesView.AssessmentLink(
                                     item.id().toString(), item.title(),
-                                    item.durationMinutes()))
+                                    item.durationMinutes(), item.isRetake()))
                             .toList();
             courses.add(new ProfessorCoursesView.CourseRow(offering.id().toString(),
                     SessionRequestPresentation.courseLabel(course), hierarchy, groups,

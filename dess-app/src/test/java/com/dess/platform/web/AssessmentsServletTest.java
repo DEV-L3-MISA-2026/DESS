@@ -90,13 +90,13 @@ class AssessmentsServletTest
     }
 
     @Test
-    void teacherSeesCreateActionsAndDialog() throws Exception
+    void adminSeesCorrectionsWithoutCreation() throws Exception
     {
         Map<String, Object> attributes = new HashMap<>();
         AtomicReference<String> forward = new AtomicReference<>();
         FakeResponse response = new FakeResponse();
 
-        servlet.doGet(request(teacher(), Map.of(), attributes, new HashMap<>(), forward),
+        servlet.doGet(request(admin(), Map.of(), attributes, new HashMap<>(), forward),
                 response.proxy());
 
         assertEquals(200, response.status);
@@ -105,12 +105,12 @@ class AssessmentsServletTest
         assertNotNull(view);
         assertTrue(view.getChrome().writable());
         assertTrue(view.isCanWrite());
-        assertFalse(view.isCreateDialogOpen());
+        assertFalse(view.isEditDialogOpen());
         assertEquals(Boolean.TRUE, attributes.get("canWrite"));
     }
 
     @Test
-    void studentSeesTheListWithoutTheCreateButtonOrDialog() throws Exception
+    void studentSeesTheListWithoutCorrectionControls() throws Exception
     {
         Map<String, Object> attributes = new HashMap<>();
         AtomicReference<String> forward = new AtomicReference<>();
@@ -125,21 +125,33 @@ class AssessmentsServletTest
         assertNotNull(view);
         assertFalse(view.getChrome().writable());
         assertFalse(view.isCanWrite());
-        assertFalse(view.isCreateDialogOpen());
+        assertFalse(view.isEditDialogOpen());
         assertEquals(Boolean.FALSE, attributes.get("canWrite"));
     }
 
     @Test
-    void teacherCanCreateAnAssessment() throws Exception
+    void creationIsRefusedForAdminEditorProfessorAndAdminProfessor()
+            throws Exception
     {
-        AtomicReference<String> forward = new AtomicReference<>();
-        FakeResponse response = new FakeResponse();
+        SessionUser editor = SessionUser.from(new UserAccount(
+                "u-editor", "editor", "Editor", "hash", true,
+                Set.of(RoleCatalog.forModule("assessment", true))));
+        SessionUser adminProfessor = SessionUser.from(new UserAccount(
+                "u-admin-professor", "admin-professor", "Admin Professor",
+                "hash", true,
+                Set.of(RoleCatalog.admin(), RoleCatalog.professor())));
+        for (SessionUser user : List.of(admin(), editor, teacher(),
+                adminProfessor))
+        {
+            FakeResponse response = new FakeResponse();
+            servlet.doPost(request(user, validForm(), new HashMap<>(),
+                    new HashMap<>(), new AtomicReference<>()), response.proxy());
 
-        servlet.doPost(request(teacher(), validForm(), new HashMap<>(), new HashMap<>(),
-                forward), response.proxy());
-
-        assertEquals(200, response.status);
-        assertEquals(1, assessmentService.createCalls);
+            assertEquals(403, response.status);
+            assertTrue(response.error.contains("My courses"), response.error);
+            assertNull(response.redirect);
+        }
+        assertEquals(0, assessmentService.createCalls);
     }
 
     @Test
@@ -157,54 +169,32 @@ class AssessmentsServletTest
     }
 
     @Test
-    void invalidFormReturns400AndKeepsTheEnteredValues() throws Exception
+    void creationWithInvalidFieldsIsRefusedBeforeTheService() throws Exception
     {
         Map<String, String> form = validForm();
-        form.put("title", "Final exam");
         form.put("maximumScore", "not-a-number");
         form.put("durationMinutes", "0");
-
-        Map<String, Object> attributes = new HashMap<>();
-        AtomicReference<String> forward = new AtomicReference<>();
         FakeResponse response = new FakeResponse();
 
-        servlet.doPost(request(admin(), form, attributes, new HashMap<>(), forward),
-                response.proxy());
+        servlet.doPost(request(admin(), form, new HashMap<>(), new HashMap<>(),
+                new AtomicReference<>()), response.proxy());
 
-        assertEquals(400, response.status);
-        assertEquals("/WEB-INF/views/assessments/index.jsp", forward.get());
-        AssessmentsView view = (AssessmentsView) attributes.get("page");
-        assertNotNull(view);
-        assertEquals("Final exam", view.getForm().get("title"));
-        assertEquals("not-a-number", view.getForm().get("maximumScore"));
-        assertEquals("0", view.getForm().get("durationMinutes"));
-        assertTrue(view.isCreateDialogOpen());
-        assertTrue(view.getErrors().containsKey("maximumScore"));
-        assertTrue(view.getErrors().containsKey("durationMinutes"));
+        assertEquals(403, response.status);
         assertEquals(0, assessmentService.createCalls);
     }
 
     @Test
-    void validFormCreatesAndTheAssessmentStaysVisibleAfterReload() throws Exception
+    void seededAssessmentStaysVisibleInTheAdminList() throws Exception
     {
-        Map<String, Object> session = new HashMap<>();
+        seedAssessment("Final exam", AssessmentType.EXAM);
+        Map<String, Object> attributes = new HashMap<>();
         AtomicReference<String> forward = new AtomicReference<>();
         FakeResponse response = new FakeResponse();
 
-        servlet.doPost(request(admin(), validForm(), new HashMap<>(), session, forward),
-                response.proxy());
+        servlet.doGet(request(admin(), Map.of(), attributes, new HashMap<>(),
+                forward), response.proxy());
 
-        assertEquals(1, assessmentService.createCalls);
-        assertEquals("success", session.get("flashKind"));
-
-        Map<String, Object> attributes = new HashMap<>();
-        AtomicReference<String> reloadForward = new AtomicReference<>();
-        FakeResponse reload = new FakeResponse();
-
-        servlet.doGet(request(admin(), Map.of(), attributes, session, reloadForward),
-                reload.proxy());
-
-        assertEquals(200, reload.status);
+        assertEquals(200, response.status);
         AssessmentsView view = (AssessmentsView) attributes.get("page");
         assertNotNull(view);
         assertEquals(1, view.getAssessments().size());
@@ -338,7 +328,6 @@ class AssessmentsServletTest
         AssessmentsView view = (AssessmentsView) attributes.get("page");
         assertNotNull(view);
         assertTrue(view.isEditDialogOpen());
-        assertFalse(view.isCreateDialogOpen());
         assertEquals(id.toString(), view.getEditForm().get("assessmentId"));
         assertEquals("not-a-number", view.getEditForm().get("maximumScore"));
         assertTrue(view.getEditErrors().containsKey("editMaximumScore"));
@@ -403,38 +392,40 @@ class AssessmentsServletTest
     }
 
     @Test
-    void retakeIsCreatedAndListedUnderItsOriginal() throws Exception
+    void retakeCreationIsRefusedForAdminAndEditor() throws Exception
     {
         UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
         assessmentService.originalsWithSession.add(id);
-        Map<String, Object> session = new HashMap<>();
+        SessionUser editor = SessionUser.from(new UserAccount(
+                "u-retake-editor", "retake-editor", "Editor", "hash", true,
+                Set.of(RoleCatalog.forModule("assessment", true))));
 
-        FakeResponse response = new FakeResponse();
-        servlet.doPost(request(admin(), retakeForm(id, "Retake - Final exam", "20", "90"),
-                new HashMap<>(), session, new AtomicReference<>()), response.proxy());
+        for (SessionUser user : List.of(admin(), editor))
+        {
+            FakeResponse response = new FakeResponse();
+            servlet.doPost(request(user,
+                    retakeForm(id, "Retake - Final exam", "20", "90"),
+                    new HashMap<>(), new HashMap<>(), new AtomicReference<>()),
+                    response.proxy());
 
-        assertEquals("/dess/app/assessments", response.redirect);
-        assertEquals("success", session.get("flashKind"));
-        assertEquals(Messages.get("assessments.retakeCreated", "Retake - Final exam"),
-                session.get("flashMessage"));
-        var rows = getView(Map.of()).getAssessments();
-        var retake = rows.stream().filter(row -> row.isRetake()).findFirst().orElseThrow();
-        assertEquals("Final exam", retake.getRetakeOfTitle());
-        assertEquals(1, rows.stream().filter(row -> row.isRetake()).count());
+            assertEquals(403, response.status);
+            assertTrue(response.error.contains("My courses"), response.error);
+        }
+        assertEquals(1, getView(Map.of()).getAssessments().size());
     }
 
     @Test
-    void retakeWithoutNormalSessionIsExplained() throws Exception
+    void retakeCreationIsRefusedEvenWithoutNormalSession() throws Exception
     {
         UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
-        Map<String, Object> session = new HashMap<>();
+        FakeResponse response = new FakeResponse();
 
-        servlet.doPost(request(admin(), retakeForm(id, "Retake - Final exam", "20", "90"),
-                new HashMap<>(), session, new AtomicReference<>()), new FakeResponse().proxy());
+        servlet.doPost(request(admin(),
+                retakeForm(id, "Retake - Final exam", "20", "90"),
+                new HashMap<>(), new HashMap<>(), new AtomicReference<>()),
+                response.proxy());
 
-        assertEquals("error", session.get("flashKind"));
-        assertEquals(Messages.get("assessments.retakeNeedsSession", "Final exam"),
-                session.get("flashMessage"));
+        assertEquals(403, response.status);
         assertEquals(1, getView(Map.of()).getAssessments().size());
     }
 
@@ -443,12 +434,13 @@ class AssessmentsServletTest
     {
         UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
         assessmentService.originalsWithSession.add(id);
-        Map<String, Object> session = new HashMap<>();
+        FakeResponse response = new FakeResponse();
 
         servlet.doPost(request(admin(), retakeForm(id, " ", "0", "-5"),
-                new HashMap<>(), session, new AtomicReference<>()), new FakeResponse().proxy());
+                new HashMap<>(), new HashMap<>(), new AtomicReference<>()),
+                response.proxy());
 
-        assertEquals(Messages.get("assessments.retakeFieldsMissing"), session.get("flashMessage"));
+        assertEquals(403, response.status);
         assertEquals(1, getView(Map.of()).getAssessments().size());
     }
 
@@ -524,21 +516,18 @@ class AssessmentsServletTest
     }
 
     @Test
-    void createWithClassGroupShowsItInTheListAndFiltersByIt() throws Exception
+    void assessmentWithClassGroupShowsInTheListAndFiltersByIt() throws Exception
     {
-        Map<String, String> form = validForm();
-        form.put("studentGroupId", studentGroup.id().toString());
-        FakeResponse response = new FakeResponse();
-        servlet.doPost(request(admin(), form, new HashMap<>(), new HashMap<>(),
-                new AtomicReference<>()), response.proxy());
-        assertEquals("/dess/app/assessments", response.redirect);
+        assessmentService.create(new CreateAssessmentCommand(course.id(),
+                studentGroup.id(), "Final exam", AssessmentType.EXAM,
+                new BigDecimal("20.00"), 90));
 
         AssessmentsView view = getView(Map.of());
         assertEquals("Licence 3 A",
                 view.getAssessments().get(0).getStudentGroup());
         assertEquals(studentGroup.id().toString(),
                 view.getAssessments().get(0).getStudentGroupId());
-        assertEquals(1, view.getGroupOptions().size());
+        assertEquals(1, view.getEditGroupOptions().size());
         assertEquals(1, getView(Map.of("group", studentGroup.id().toString()))
                 .getAssessments().size());
         assertEquals(0, getView(Map.of("group", UUID.randomUUID().toString()))
@@ -557,25 +546,26 @@ class AssessmentsServletTest
         AssessmentsView view = getView(Map.of());
 
         String period = "2026-2027 " + PeriodRow.termLabel(PeriodType.SEMESTER, 1, null);
-        assertEquals("Licence 3 A \u00b7 " + period, view.getGroupOptions().get(0).getLabel());
+        assertEquals("Licence 3 A \u00b7 " + period, view.getEditGroupOptions().get(0).getLabel());
         assertEquals("Licence 3 A \u00b7 " + period, view.getGroupFilterOptions().get(0).getLabel());
     }
 
     @Test
-    void createWithoutClassGroupStillWorks() throws Exception
+    void assessmentWithoutClassGroupIsListed() throws Exception
     {
-        FakeResponse response = new FakeResponse();
-        servlet.doPost(request(admin(), validForm(), new HashMap<>(), new HashMap<>(),
-                new AtomicReference<>()), response.proxy());
-        assertEquals("/dess/app/assessments", response.redirect);
+        seedAssessment("Final exam", AssessmentType.EXAM);
+
         assertEquals("No group",
                 getView(Map.of()).getAssessments().get(0).getStudentGroup());
     }
 
     @Test
-    void unknownClassGroupReturns400WithTheFieldError() throws Exception
+    void editWithUnknownClassGroupReturns400WithTheFieldError() throws Exception
     {
+        UUID id = seedAssessment("Final exam", AssessmentType.EXAM);
         Map<String, String> form = validForm();
+        form.put("action", "updateAssessment");
+        form.put("assessmentId", id.toString());
         form.put("studentGroupId", UUID.randomUUID().toString());
         Map<String, Object> attributes = new HashMap<>();
         FakeResponse response = new FakeResponse();
@@ -584,11 +574,14 @@ class AssessmentsServletTest
         assertEquals(400, response.status);
         AssessmentsView view = (AssessmentsView) attributes.get("page");
         assertNotNull(view);
-        assertTrue(view.isCreateDialogOpen());
-        assertEquals(form.get("studentGroupId"), view.getForm().get("studentGroupId"));
-        assertTrue(view.getErrors().containsKey("studentGroupId"));
+        assertTrue(view.isEditDialogOpen());
+        assertEquals(form.get("studentGroupId"),
+                view.getEditForm().get("studentGroupId"));
+        assertTrue(view.getEditErrors().containsKey("editStudentGroupId"));
 
         Map<String, String> malformed = validForm();
+        malformed.put("action", "updateAssessment");
+        malformed.put("assessmentId", id.toString());
         malformed.put("studentGroupId", "not-a-uuid");
         Map<String, Object> malformedAttributes = new HashMap<>();
         FakeResponse malformedResponse = new FakeResponse();
@@ -598,7 +591,8 @@ class AssessmentsServletTest
         assertEquals(400, malformedResponse.status);
         AssessmentsView malformedView =
                 (AssessmentsView) malformedAttributes.get("page");
-        assertTrue(malformedView.getErrors().containsKey("studentGroupId"));
+        assertTrue(malformedView.getEditErrors()
+                .containsKey("editStudentGroupId"));
     }
 
     @Test

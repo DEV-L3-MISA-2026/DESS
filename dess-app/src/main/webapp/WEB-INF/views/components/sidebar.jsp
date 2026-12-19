@@ -258,18 +258,6 @@
                                 <span class="dess-nav-label"><fmt:message key="nav.examinations"/></span>
                             </a>
                         </li>
-                    <li>
-                        <a class="dess-nav-link" href="${ctx}/app/exam-sessions/requests" data-tooltip="<fmt:message key='nav.sessionRequests'/>"
-                           ${active == 'exam-sessions' ? 'aria-current="page"' : ''}>
-                            <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
-                                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
-                                 stroke-linejoin="round" aria-hidden="true">
-                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
-                                <path d="M14 2v6h6M9 15l2 2 4-4"/>
-                            </svg>
-                            <span class="dess-nav-label"><fmt:message key="nav.sessionRequests"/></span>
-                        </a>
-                    </li>
                         <li>
                             <a class="dess-nav-link" href="${ctx}/app/results" data-tooltip="<fmt:message key='nav.results'/>"
                                ${active == 'results' ? 'aria-current="page"' : ''}>
@@ -282,6 +270,20 @@
                                 <span class="dess-nav-label"><fmt:message key="nav.results"/></span>
                             </a>
                         </li>
+                        <c:if test="${sessionUser.hasRole('PROFESSOR')}">
+                            <li>
+                                <a class="dess-nav-link" href="${ctx}/app/professor/courses" data-tooltip="<fmt:message key='nav.professorCourses'/>"
+                                   ${active == 'professor-courses' ? 'aria-current="page"' : ''}>
+                                    <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                         stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M4 19.5V5a2 2 0 0 1 2-2h13v18H6.5a2.5 2.5 0 0 1 0-5H19"/>
+                                        <path d="M8 7h7M8 11h5"/>
+                                    </svg>
+                                    <span class="dess-nav-label"><fmt:message key="nav.professorCourses"/></span>
+                                </a>
+                            </li>
+                        </c:if>
                     </c:if>
                     <c:if test="${sessionUser.isPermitted('scheduling:read')}">
                         <li>

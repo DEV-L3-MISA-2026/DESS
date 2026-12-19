@@ -13,17 +13,21 @@ public final class ProfessorCoursesView implements PageView
         private final String id;
         private final String title;
         private final int durationMinutes;
+        private final boolean retake;
 
-        public AssessmentLink(String id, String title, int durationMinutes)
+        public AssessmentLink(String id, String title, int durationMinutes,
+                              boolean retake)
         {
             this.id = id;
             this.title = title;
             this.durationMinutes = durationMinutes;
+            this.retake = retake;
         }
 
         public String getId() { return id; }
         public String getTitle() { return title; }
         public int getDurationMinutes() { return durationMinutes; }
+        public boolean isRetake() { return retake; }
     }
 
     /** One taught course offering with its hierarchy path. */

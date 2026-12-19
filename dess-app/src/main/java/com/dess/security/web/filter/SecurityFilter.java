@@ -265,13 +265,15 @@ public class SecurityFilter implements Filter
         }
 
         // Professor writes are narrow: attendance for a session they
-        // invigilate, and a session request for a course they teach.
-        // Both servlets check the person again.
+        // invigilate, assessment creation for a course they teach, and a
+        // session request for a course they teach. The servlets check the
+        // person and the teaching assignment again.
         return path.equals(LOGOUT_PATH)
                 || path.equals("/api/auth/logout")
                 || path.equals("/api/auth/password")
                 || path.equals("/app/professor/attendance")
-                || path.equals("/app/professor/request-session");
+                || path.equals("/app/professor/request-session")
+                || path.equals("/app/professor/create-exam");
     }
 
     /**

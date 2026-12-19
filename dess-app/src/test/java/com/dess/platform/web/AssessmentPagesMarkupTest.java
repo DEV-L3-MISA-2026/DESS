@@ -97,6 +97,26 @@ class AssessmentPagesMarkupTest
         assertTrue(assessments.contains("getElementById('editCourseId-input')"));
     }
 
+    @Test
+    void adminAssessmentsHaveNoCreationOrRetakeDialog() throws IOException
+    {
+        String assessments = read("assessments/index.jsp");
+        String hub = read("exam-sessions/index.jsp");
+        String courses = read("professor/courses.jsp");
+
+        assertFalse(assessments.contains("createAssessment"), assessments);
+        assertFalse(assessments.contains("createRetake"), assessments);
+        assertFalse(assessments.contains("create-assessment-dialog"), assessments);
+        assertFalse(assessments.contains("retake-assessment-dialog"), assessments);
+        assertTrue(assessments.contains("assessments.professorCreationNote"));
+        assertTrue(assessments.contains("updateAssessment"));
+        assertTrue(hub.contains("sessionRequests.pendingTitle"));
+        assertTrue(hub.contains("page.pendingRequests"));
+        assertTrue(courses.contains("/app/professor/create-exam?offeringId="));
+        assertTrue(courses.contains("professor.createExam.action"));
+        assertTrue(courses.contains("professor.requests.title"));
+    }
+
     private static String read(String name) throws IOException
     {
         return Files.readString(VIEWS.resolve(name), StandardCharsets.UTF_8);

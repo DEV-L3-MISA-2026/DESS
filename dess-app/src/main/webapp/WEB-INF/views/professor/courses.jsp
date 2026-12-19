@@ -34,6 +34,11 @@
                             <td data-label="<fmt:message key='professor.courses.hierarchy'/>"><c:out value="${course.hierarchy}"/></td>
                             <td data-label="<fmt:message key='professor.courses.groups'/>"><c:out value="${course.groups}"/></td>
                             <td data-label="<fmt:message key='professor.courses.assessments'/>">
+                                <p>
+                                    <a class="btn btn-sm" href="${ctx}/app/professor/create-exam?offeringId=${course.offeringId}">
+                                        <fmt:message key="professor.createExam.action"/>
+                                    </a>
+                                </p>
                                 <c:choose>
                                     <c:when test="${empty course.assessments}">
                                         <fmt:message key="professor.courses.noAssessment"/>
@@ -47,6 +52,11 @@
                                                 <a class="btn btn-sm" href="${ctx}/app/professor/request-session?offeringId=${course.offeringId}&amp;assessmentId=${assessment.id}">
                                                     <fmt:message key="professor.request.action"/>
                                                 </a>
+                                                <c:if test="${not assessment.retake}">
+                                                    <a class="btn btn-ghost btn-sm" href="${ctx}/app/professor/create-exam?offeringId=${course.offeringId}&amp;retakeOf=${assessment.id}">
+                                                        <fmt:message key="assessments.createRetake"/>
+                                                    </a>
+                                                </c:if>
                                             </li>
                                         </c:forEach>
                                         </ul>

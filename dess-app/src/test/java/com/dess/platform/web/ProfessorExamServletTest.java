@@ -5,6 +5,7 @@ import java.lang.reflect.Proxy;
 import java.math.BigDecimal;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,12 +23,24 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.PeriodType;
+import com.dess.academic.domain.StudentGroup;
+import com.dess.academic.domain.TeachingAssignment;
 import com.dess.academic.infrastructure.StudentGroupRepository;
+import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.CreateAssessmentCommand;
+import com.dess.assessment.application.CreateRetakeCommand;
+import com.dess.assessment.application.ExamSessionRequestService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.ResultService;
 import com.dess.assessment.domain.Assessment;
@@ -37,6 +50,9 @@ import com.dess.assessment.domain.ResultPublication;
 import com.dess.assessment.domain.SeatAssignment;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
+import com.dess.institution.domain.OrganizationalUnit;
+import com.dess.platform.web.view.ProfessorCoursesView;
+import com.dess.platform.web.view.ProfessorCreateExamView;
 import com.dess.platform.web.view.ProfessorExamsView;
 import com.dess.platform.web.view.ProfessorMessageView;
 import com.dess.platform.web.view.ProfessorSessionView;
@@ -220,6 +236,303 @@ class ProfessorExamServletTest
         assertEquals(401, get(null, null, Map.of()).status);
     }
 
+
+    @Test
+    void professorCreatesExamForTaughtCourseAndSeesItInMyCourses()
+            throws Exception
+    {
+        CreateFixture fixture = installCreateServices();
+
+        PageResult form = get(professor(), "/create-exam",
+                Map.of("offeringId", fixture.offering.id().toString()));
+        assertEquals(200, form.status);
+        assertEquals("/WEB-INF/views/professor/create-exam.jsp", form.forward);
+        ProfessorCreateExamView createView =
+                (ProfessorCreateExamView) form.page;
+        assertEquals("WEB101 - Web Development", createView.getCourse());
+        assertTrue(createView.getHierarchy().contains("Faculty of Sciences"));
+        assertTrue(createView.getHierarchy().contains("Computer Science"));
+        assertEquals(1, createView.getGroupOptions().size());
+        assertEquals("selected",
+                createView.getGroupOptions().get(0).getSelectedAttribute());
+
+        PageResult created = post(professor(), "/create-exam", Map.of(
+                "offeringId", fixture.offering.id().toString(),
+                "studentGroupId", fixture.group.id().toString(),
+                "title", "Web final exam",
+                "type", "EXAM",
+                "maximumScore", "20",
+                "durationMinutes", "90"));
+        assertEquals(200, created.status);
+        assertEquals("/dess-app/app/professor/courses", created.redirect);
+        assertEquals(1, fixture.createCommands.size());
+        assertEquals(fixture.course.id(),
+                fixture.createCommands.get(0).courseId());
+        assertEquals(fixture.group.id(),
+                fixture.createCommands.get(0).studentGroupId());
+
+        PageResult courses = get(professor(), "/courses", Map.of());
+        ProfessorCoursesView coursesView = (ProfessorCoursesView) courses.page;
+        assertEquals(1, coursesView.getCourses().size());
+        assertTrue(coursesView.getCourses().get(0).getAssessments().stream()
+                .anyMatch(item -> item.getTitle().equals("Web final exam")));
+        assertTrue(coursesView.getRequests().isEmpty());
+    }
+
+    @Test
+    void professorCannotCreateExamForOtherCourseOrOtherGroup()
+            throws Exception
+    {
+        CreateFixture fixture = installCreateServices();
+
+        assertEquals(403, get(professor(), "/create-exam",
+                Map.of("offeringId", fixture.otherOffering.id().toString()))
+                .status);
+        PageResult otherCourse = post(professor(), "/create-exam", Map.of(
+                "offeringId", fixture.otherOffering.id().toString(),
+                "studentGroupId", fixture.otherGroup.id().toString(),
+                "title", "Other exam", "type", "EXAM",
+                "maximumScore", "20", "durationMinutes", "60"));
+        assertEquals(403, otherCourse.status);
+
+        PageResult otherGroup = post(professor(), "/create-exam", Map.of(
+                "offeringId", fixture.offering.id().toString(),
+                "studentGroupId", fixture.otherGroup.id().toString(),
+                "title", "Wrong group exam", "type", "EXAM",
+                "maximumScore", "20", "durationMinutes", "60"));
+        assertEquals(400, otherGroup.status);
+        ProfessorCreateExamView view = (ProfessorCreateExamView) otherGroup.page;
+        assertTrue(view.getErrors().containsKey("studentGroupId"));
+        assertTrue(fixture.createCommands.isEmpty());
+    }
+
+    @Test
+    void coTeacherCanCreateExamForSharedOffering() throws Exception
+    {
+        CreateFixture fixture = installCreateServices();
+        SessionUser coTeacher = user("other@example.com",
+                RoleCatalog.professor());
+
+        PageResult created = post(coTeacher, "/create-exam", Map.of(
+                "offeringId", fixture.offering.id().toString(),
+                "studentGroupId", fixture.group.id().toString(),
+                "title", "Shared course exam", "type", "TEST",
+                "maximumScore", "20", "durationMinutes", "45"));
+
+        assertEquals("/dess-app/app/professor/courses", created.redirect);
+        assertEquals(1, fixture.createCommands.size());
+    }
+
+    @Test
+    void adminProfessorCreatesOnlyForOwnTaughtCourse() throws Exception
+    {
+        CreateFixture fixture = installCreateServices();
+        SessionUser adminProfessor = SessionUser.from(new UserAccount(
+                "u-admin-professor", PROF_EMAIL, "Admin Professor", "hash",
+                true, Set.of(RoleCatalog.admin(), RoleCatalog.professor())));
+
+        assertEquals(403, post(adminProfessor, "/create-exam", Map.of(
+                "offeringId", fixture.otherOffering.id().toString(),
+                "studentGroupId", fixture.otherGroup.id().toString(),
+                "title", "Other exam", "type", "EXAM",
+                "maximumScore", "20", "durationMinutes", "60")).status);
+        PageResult created = post(adminProfessor, "/create-exam", Map.of(
+                "offeringId", fixture.offering.id().toString(),
+                "studentGroupId", fixture.group.id().toString(),
+                "title", "Own course exam", "type", "EXAM",
+                "maximumScore", "20", "durationMinutes", "60"));
+        assertEquals("/dess-app/app/professor/courses", created.redirect);
+        assertEquals(1, fixture.createCommands.size());
+    }
+
+    @Test
+    void professorCreatesRetakeForTaughtCourse() throws Exception
+    {
+        CreateFixture fixture = installCreateServices();
+
+        PageResult created = post(professor(), "/create-exam", Map.of(
+                "offeringId", fixture.offering.id().toString(),
+                "retakeOf", fixture.original.id().toString(),
+                "title", "Retake - Web exam",
+                "maximumScore", "20",
+                "durationMinutes", "90"));
+
+        assertEquals("/dess-app/app/professor/courses", created.redirect);
+        assertEquals(1, fixture.retakeCommands.size());
+        assertEquals(fixture.original.id(),
+                fixture.retakeCommands.get(0).originalId());
+        assertTrue(fixture.assessments.stream()
+                .anyMatch(item -> item.isRetake()
+                        && item.title().equals("Retake - Web exam")));
+    }
+
+    private static final class CreateFixture
+    {
+        private Course course;
+        private Course otherCourse;
+        private StudentGroup group;
+        private StudentGroup otherGroup;
+        private CourseOffering offering;
+        private CourseOffering otherOffering;
+        private Assessment original;
+        private final List<Assessment> assessments = new ArrayList<>();
+        private final List<CreateAssessmentCommand> createCommands =
+                new ArrayList<>();
+        private final List<CreateRetakeCommand> retakeCommands =
+                new ArrayList<>();
+    }
+
+    private CreateFixture installCreateServices() throws Exception
+    {
+        CreateFixture fixture = new CreateFixture();
+        fixture.course = Course.create("WEB101", "Web Development");
+        fixture.otherCourse = Course.create("LAW101", "Law");
+        fixture.group = new StudentGroup("L3-A", "Licence 3 A",
+                "programme-info", 1L);
+        fixture.otherGroup = new StudentGroup("L3-B", "Licence 3 B",
+                "programme-law", 1L);
+        fixture.offering = CourseOffering.create(fixture.course.id(), 1L,
+                List.of(fixture.group));
+        fixture.otherOffering = CourseOffering.create(
+                fixture.otherCourse.id(), 1L, List.of(fixture.otherGroup));
+        fixture.original = Assessment.create(fixture.course.id(),
+                fixture.group.id(), "Web exam", AssessmentType.EXAM,
+                new BigDecimal("20.00"), 90);
+        fixture.assessments.add(fixture.original);
+
+        List<TeachingAssignment> assignments = List.of(
+                TeachingAssignment.create(fixture.offering.id(), PROF_ID),
+                TeachingAssignment.create(fixture.offering.id(),
+                        OTHER_PROF_ID),
+                TeachingAssignment.create(fixture.otherOffering.id(),
+                        OTHER_PROF_ID));
+        setField(servlet, "teachingAssignmentService",
+                proxy(TeachingAssignmentService.class,
+                        (proxy, method, args) -> switch (method.getName())
+                        {
+                            case "findByTeacher" -> assignments.stream()
+                                    .filter(item -> item.teacherPersonId()
+                                            == (Long) args[0])
+                                    .toList();
+                            case "findByOffering" -> assignments.stream()
+                                    .filter(item -> item.courseOfferingId()
+                                            .equals(args[0]))
+                                    .toList();
+                            default -> null;
+                        }));
+        setField(servlet, "courseOfferingService",
+                proxy(CourseOfferingService.class,
+                        (proxy, method, args) -> "findById".equals(method.getName())
+                                ? List.of(fixture.offering,
+                                        fixture.otherOffering).stream()
+                                        .filter(item -> item.id().equals(args[0]))
+                                        .findFirst()
+                                : null));
+        setField(servlet, "courseService", proxy(CourseService.class,
+                (proxy, method, args) -> "list".equals(method.getName())
+                        ? List.of(fixture.course, fixture.otherCourse) : null));
+        setField(servlet, "studentGroupService", new StudentGroupService(
+                new StudentGroupRepository()
+                {
+                    @Override
+                    public Optional<StudentGroup> findById(UUID id)
+                    {
+                        return List.of(fixture.group, fixture.otherGroup)
+                                .stream()
+                                .filter(item -> item.id().equals(id))
+                                .findFirst();
+                    }
+                }));
+        setField(servlet, "hierarchyService",
+                proxy(AssessmentHierarchyService.class,
+                        (proxy, method, args) -> {
+                            if (!"pathsForCourse".equals(method.getName()))
+                            {
+                                return null;
+                            }
+                            UUID courseId = (UUID) args[0];
+                            UUID groupId = (UUID) args[1];
+                            if (fixture.course.id().equals(courseId)
+                                    && (groupId == null
+                                    || fixture.group.id().equals(groupId)))
+                            {
+                                return List.of(new AssessmentHierarchyService.Path(
+                                        fixture.offering.id(), fixture.group.id(),
+                                        fixture.group.code(), fixture.group.name(),
+                                        List.of(
+                                                unit("univ", "University"),
+                                                unit("sciences",
+                                                        "Faculty of Sciences"),
+                                                unit("info", "Computer Science"),
+                                                unit("programme-info",
+                                                        "Software Programme"))));
+                            }
+                            if (fixture.otherCourse.id().equals(courseId)
+                                    && (groupId == null
+                                    || fixture.otherGroup.id().equals(groupId)))
+                            {
+                                return List.of(new AssessmentHierarchyService.Path(
+                                        fixture.otherOffering.id(),
+                                        fixture.otherGroup.id(),
+                                        fixture.otherGroup.code(),
+                                        fixture.otherGroup.name(),
+                                        List.of(unit("law", "Faculty of Law"))));
+                            }
+                            return List.of();
+                        }));
+        setField(servlet, "periodService", proxy(PeriodService.class,
+                (proxy, method, args) -> "listAll".equals(method.getName())
+                        ? List.of(new AcademicPeriod(1L, "2026-2027", 1,
+                                PeriodType.SEMESTER))
+                        : null));
+        setField(servlet, "requestService",
+                proxy(ExamSessionRequestService.class,
+                        (proxy, method, args) -> "findByProfessor"
+                                .equals(method.getName()) ? List.of() : null));
+        setField(servlet, "assessmentService", proxy(AssessmentService.class,
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "list" -> List.copyOf(fixture.assessments);
+                    case "listByCourse" -> fixture.assessments.stream()
+                            .filter(item -> item.courseId().equals(args[0]))
+                            .toList();
+                    case "get" -> fixture.assessments.stream()
+                            .filter(item -> item.id().equals(args[0]))
+                            .findFirst().orElseThrow();
+                    case "create" -> {
+                        CreateAssessmentCommand command =
+                                (CreateAssessmentCommand) args[0];
+                        fixture.createCommands.add(command);
+                        Assessment created = Assessment.create(
+                                command.courseId(), command.studentGroupId(),
+                                command.title(), command.type(),
+                                command.maximumScore(),
+                                command.durationMinutes());
+                        fixture.assessments.add(created);
+                        yield created;
+                    }
+                    case "createRetake" -> {
+                        CreateRetakeCommand command =
+                                (CreateRetakeCommand) args[0];
+                        fixture.retakeCommands.add(command);
+                        Assessment created = Assessment.createRetake(
+                                fixture.original, command.title(),
+                                command.type(), command.maximumScore(),
+                                command.durationMinutes());
+                        fixture.assessments.add(created);
+                        yield created;
+                    }
+                    default -> null;
+                }));
+        return fixture;
+    }
+
+    private static OrganizationalUnit unit(String id, String name)
+    {
+        return new OrganizationalUnit(id, id, name, null, "UNIT", null,
+                Map.of());
+    }
+
     private void installServices(Room room, Course course) throws Exception
     {
         Map<Long, Person> people = Map.of(
@@ -310,6 +623,22 @@ class ProfessorExamServletTest
         return result;
     }
 
+    private PageResult post(SessionUser user, String pathInfo,
+                            Map<String, String> params) throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+        servlet.doPost(request(user, pathInfo, params, attributes, forward),
+                response.proxy());
+        PageResult result = new PageResult();
+        result.status = response.status;
+        result.forward = forward.get();
+        result.page = attributes.get("page");
+        result.redirect = response.redirect;
+        return result;
+    }
+
     private HttpServletRequest request(SessionUser user, String pathInfo,
                                        Map<String, String> params,
                                        Map<String, Object> attributes,
@@ -378,6 +707,7 @@ class ProfessorExamServletTest
     private static final class FakeResponse
     {
         private int status = 200;
+        private String redirect;
 
         private HttpServletResponse proxy()
         {
@@ -390,6 +720,10 @@ class ProfessorExamServletTest
                             status = (int) args[0];
                             yield null;
                         }
+                        case "sendRedirect" -> {
+                            redirect = (String) args[0];
+                            yield null;
+                        }
                         default -> null;
                     });
         }
@@ -400,5 +734,6 @@ class ProfessorExamServletTest
         private int status;
         private String forward;
         private Object page;
+        private String redirect;
     }
 }

@@ -8,13 +8,8 @@
         <div>
             <h2 class="section-title" id="assessments-title"><fmt:message key="assessments.listTitle"/></h2>
             <p class="panel-note"><c:out value="${page.countLabel}"/></p>
+            <p class="panel-note"><fmt:message key="assessments.professorCreationNote"/></p>
         </div>
-        <c:if test="${canWrite}">
-            <button class="btn" type="button" data-open-create-dialog
-                    aria-haspopup="dialog" aria-controls="create-assessment-dialog">
-                <fmt:message key="assessments.createAction"/>
-            </button>
-        </c:if>
     </div>
 
     <form method="get" action="${ctx}/app/assessments" class="row" role="search"
@@ -163,20 +158,6 @@
                                                 </button>
                                             </c:otherwise>
                                         </c:choose>
-                                        <c:if test="${not assessment.retake}">
-                                            <fmt:message key="assessments.retakeDefaultTitle" var="retakeTitle"><fmt:param value="${assessment.title}"/></fmt:message>
-                                            <button class="btn btn-ghost btn-sm" type="button"
-                                                    data-open-retake-dialog
-                                                    aria-haspopup="dialog"
-                                                    aria-controls="retake-assessment-dialog"
-                                                    data-assessment-id="<c:out value='${assessment.id}'/>"
-                                                    data-original="<c:out value='${assessment.title}'/>"
-                                                    data-title="<c:out value='${retakeTitle}'/>"
-                                                    data-maximum-score="<c:out value='${assessment.maximumScore}'/>"
-                                                    data-duration-minutes="<c:out value='${assessment.durationMinutes}'/>">
-                                                <fmt:message key="assessments.createRetake"/>
-                                            </button>
-                                        </c:if>
                                     </c:if>
                                 </div>
                             </td>
@@ -190,147 +171,6 @@
 </section>
 
 <c:if test="${canWrite}">
-    <dialog id="create-assessment-dialog" aria-labelledby="create-assessment-title"
-            <c:if test="${page.createDialogOpen}">data-open-on-load</c:if>>
-        <form method="post" action="${ctx}/app/assessments" class="dialog-form">
-            <input type="hidden" name="csrfToken" value="${csrfToken}">
-            <input type="hidden" name="action" value="createAssessment">
-            <input type="hidden" name="returnType" value="<c:out value='${page.filterType}'/>">
-            <input type="hidden" name="returnCourse" value="<c:out value='${page.filterCourse}'/>">
-            <input type="hidden" name="returnGroup" value="<c:out value='${page.filterGroup}'/>">
-            <div class="dialog-head">
-                <div>
-                    <h2 id="create-assessment-title"><fmt:message key="assessments.create"/></h2>
-                    <p><fmt:message key="assessments.dialogNote"/></p>
-                </div>
-                <button type="button" class="icon-btn" data-close-dialog
-                        aria-label="<fmt:message key='common.closeDialog'/>">&times;</button>
-            </div>
-            <div class="dialog-body">
-                <c:if test="${not empty page.errors.form}">
-                    <div class="flash error" role="alert"><c:out value="${page.errors.form}"/></div>
-                </c:if>
-                <c:set var="validationErrors" value="${page.errors}"/>
-                <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
-
-                <c:choose>
-                    <c:when test="${not page.hasCourses}">
-                        <c:set var="emptyState" value="${page.courseEmpty}"/>
-                        <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
-                    </c:when>
-                    <c:otherwise>
-                        <div class="grid">
-                            <div class="field">
-                                <c:set var="searchId" value="courseId"/>
-                                <c:set var="searchName" value="courseId"/>
-                                <c:set var="searchScope" value="assessment-courses"/>
-                                <c:set var="searchBase" value="${ctx}/api/search"/>
-                                <c:set var="searchLabel"><fmt:message key="assessments.course"/></c:set>
-                                <c:set var="searchRequired" value="true"/>
-                                <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
-                                <c:set var="searchValue" value="${page.form.courseId}"/>
-                                <c:set var="searchValueLabel" value="${page.selectedCourseLabel}"/>
-                                <c:set var="searchError" value="${page.errors.courseId}"/>
-                                <c:set var="searchHint"><fmt:message key="assessments.hierarchyHint"/></c:set>
-                                <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
-                                <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
-                                <c:remove var="searchId"/>
-                                <c:remove var="searchName"/>
-                                <c:remove var="searchScope"/>
-                                <c:remove var="searchBase"/>
-                                <c:remove var="searchLabel"/>
-                                <c:remove var="searchRequired"/>
-                                <c:remove var="searchPlaceholder"/>
-                                <c:remove var="searchValue"/>
-                                <c:remove var="searchValueLabel"/>
-                                <c:remove var="searchError"/>
-                                <c:remove var="searchHint"/>
-                                <c:remove var="searchClearLabel"/>
-                            </div>
-
-
-                            <div class="field">
-                                <label for="studentGroupId"><fmt:message key="assessments.classGroup"/></label>
-                                <select id="studentGroupId" name="studentGroupId"
-                                        <c:if test="${not empty page.errors.studentGroupId}">aria-invalid="true" aria-describedby="studentGroupId-error"</c:if>>
-                                    <option value=""><fmt:message key="assessments.noClassGroup"/></option>
-                                    <c:forEach var="group" items="${page.groupOptions}">
-                                        <option value="${group.value}" ${group.selectedAttribute}><c:out value="${group.label}"/></option>
-                                    </c:forEach>
-                                </select>
-                                <c:choose>
-                                    <c:when test="${page.hasGroups}">
-                                        <p class="hint"><fmt:message key="assessments.groupHint"/></p>
-                                    </c:when>
-                                    <c:otherwise>
-                                        <p class="hint"><fmt:message key="assessments.noGroupsHint"/></p>
-                                    </c:otherwise>
-                                </c:choose>
-                                <c:if test="${not empty page.errors.studentGroupId}">
-                                    <p class="field-error" id="studentGroupId-error"><c:out value="${page.errors.studentGroupId}"/></p>
-                                </c:if>
-                            </div>
-
-                            <div class="field">
-                                <label for="title"><fmt:message key="assessments.titleColumn"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                                <input id="title" name="title" type="text" required maxlength="200"
-                                       value="<c:out value='${page.form.title}'/>"
-                                       <c:if test="${not empty page.errors.title}">aria-invalid="true" aria-describedby="title-error"</c:if>>
-                                <c:if test="${not empty page.errors.title}">
-                                    <p class="field-error" id="title-error"><c:out value="${page.errors.title}"/></p>
-                                </c:if>
-                            </div>
-
-                            <div class="field">
-                                <label for="type"><fmt:message key="assessments.type"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                                <select id="type" name="type" required
-                                        <c:if test="${not empty page.errors.type}">aria-invalid="true" aria-describedby="type-error"</c:if>>
-                                    <option value=""><fmt:message key="assessments.chooseType"/></option>
-                                    <c:forEach var="option" items="${page.typeOptions}">
-                                        <option value="${option.value}" ${option.selectedAttribute}><c:out value="${option.label}"/></option>
-                                    </c:forEach>
-                                </select>
-                                <c:if test="${not empty page.errors.type}">
-                                    <p class="field-error" id="type-error"><c:out value="${page.errors.type}"/></p>
-                                </c:if>
-                            </div>
-
-                            <div class="field">
-                                <label for="maximumScore"><fmt:message key="assessments.maximumScore"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                                <input id="maximumScore" name="maximumScore" type="number" required
-                                       min="0.01" max="9999.99" step="0.01"
-                                       value="<c:out value='${page.form.maximumScore}'/>"
-                                       <c:if test="${not empty page.errors.maximumScore}">aria-invalid="true" aria-describedby="maximumScore-error"</c:if>>
-                                <p class="hint"><fmt:message key="assessments.maximumScoreHint"/></p>
-                                <c:if test="${not empty page.errors.maximumScore}">
-                                    <p class="field-error" id="maximumScore-error"><c:out value="${page.errors.maximumScore}"/></p>
-                                </c:if>
-                            </div>
-
-                            <div class="field">
-                                <label for="durationMinutes"><fmt:message key="assessments.durationMinutes"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                                <input id="durationMinutes" name="durationMinutes" type="number" required
-                                       min="1" step="1"
-                                       value="<c:out value='${page.form.durationMinutes}'/>"
-                                       <c:if test="${not empty page.errors.durationMinutes}">aria-invalid="true" aria-describedby="durationMinutes-error"</c:if>>
-                                <p class="hint"><fmt:message key="assessments.durationHint"/></p>
-                                <c:if test="${not empty page.errors.durationMinutes}">
-                                    <p class="field-error" id="durationMinutes-error"><c:out value="${page.errors.durationMinutes}"/></p>
-                                </c:if>
-                            </div>
-                        </div>
-                    </c:otherwise>
-                </c:choose>
-            </div>
-            <div class="dialog-foot">
-                <button type="button" class="btn btn-ghost" data-close-dialog><fmt:message key="common.cancel"/></button>
-                <c:if test="${page.hasCourses}">
-                    <button class="btn" type="submit"><fmt:message key="assessments.createAction"/></button>
-                </c:if>
-            </div>
-        </form>
-    </dialog>
-
     <dialog id="edit-assessment-dialog" aria-labelledby="edit-assessment-title"
             <c:if test="${page.editDialogOpen}">data-open-on-load</c:if>>
         <form method="post" action="${ctx}/app/assessments" class="dialog-form">
@@ -457,44 +297,6 @@
         </form>
     </dialog>
 
-    <dialog id="retake-assessment-dialog" aria-labelledby="retake-assessment-title">
-        <form method="post" action="${ctx}/app/assessments" class="dialog-form">
-            <input type="hidden" name="csrfToken" value="${csrfToken}">
-            <input type="hidden" name="action" value="createRetake">
-            <input type="hidden" name="assessmentId" id="retakeAssessmentId" value="">
-            <input type="hidden" name="returnType" value="<c:out value='${page.filterType}'/>">
-            <input type="hidden" name="returnCourse" value="<c:out value='${page.filterCourse}'/>">
-            <input type="hidden" name="returnGroup" value="<c:out value='${page.filterGroup}'/>">
-            <div class="dialog-head">
-                <div>
-                    <h2 id="retake-assessment-title"><fmt:message key="assessments.createRetake"/></h2>
-                    <p id="retake-original"></p>
-                </div>
-                <button type="button" class="icon-btn" data-close-dialog
-                        aria-label="<fmt:message key='common.closeDialog'/>">&times;</button>
-            </div>
-            <div class="dialog-body">
-                <p class="hint"><fmt:message key="assessments.retakeHint"/></p>
-                <div class="field">
-                    <label for="retakeTitle"><fmt:message key="assessments.titleColumn"/></label>
-                    <input id="retakeTitle" name="title" required maxlength="200">
-                </div>
-                <div class="field">
-                    <label for="retakeMaximumScore"><fmt:message key="assessments.maximumScore"/></label>
-                    <input id="retakeMaximumScore" name="maximumScore" inputmode="decimal" required>
-                </div>
-                <div class="field">
-                    <label for="retakeDurationMinutes"><fmt:message key="assessments.durationMinutes"/></label>
-                    <input id="retakeDurationMinutes" name="durationMinutes" type="number" min="1" required>
-                </div>
-            </div>
-            <div class="dialog-foot">
-                <button type="button" class="btn btn-ghost" data-close-dialog><fmt:message key="common.cancel"/></button>
-                <button class="btn" type="submit"><fmt:message key="assessments.createRetakeAction"/></button>
-            </div>
-        </form>
-    </dialog>
-
     <dialog id="confirm-assessment-dialog" aria-labelledby="confirm-assessment-title">
         <form method="post" action="${ctx}/app/assessments" class="dialog-form">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
@@ -569,22 +371,10 @@
             });
         }
 
-        var createDialog = document.getElementById('create-assessment-dialog');
         var editDialog = document.getElementById('edit-assessment-dialog');
         var confirmDialog = document.getElementById('confirm-assessment-dialog');
-        var retakeDialog = document.getElementById('retake-assessment-dialog');
-        wireDialog(retakeDialog);
-        wireDialog(createDialog);
         wireDialog(editDialog);
         wireDialog(confirmDialog);
-
-        Array.prototype.forEach.call(
-            document.querySelectorAll('[data-open-create-dialog]'),
-            function (button) {
-                button.addEventListener('click', function () {
-                    openDialog(createDialog, '#courseId-input');
-                });
-            });
 
         Array.prototype.forEach.call(
             document.querySelectorAll('[data-open-edit-dialog]'),
@@ -615,25 +405,6 @@
             });
 
         Array.prototype.forEach.call(
-            document.querySelectorAll('[data-open-retake-dialog]'),
-            function (button) {
-                button.addEventListener('click', function () {
-                    document.getElementById('retakeAssessmentId').value =
-                        button.getAttribute('data-assessment-id') || '';
-                    document.getElementById('retake-original').textContent =
-                        document.getElementById('msg-retake-of').textContent
-                            .replace('@@TITLE@@', button.getAttribute('data-original') || '');
-                    document.getElementById('retakeTitle').value =
-                        button.getAttribute('data-title') || '';
-                    document.getElementById('retakeMaximumScore').value =
-                        button.getAttribute('data-maximum-score') || '';
-                    document.getElementById('retakeDurationMinutes').value =
-                        button.getAttribute('data-duration-minutes') || '';
-                    openDialog(retakeDialog, '#retakeTitle');
-                });
-            });
-
-        Array.prototype.forEach.call(
             document.querySelectorAll('[data-open-confirm-dialog]'),
             function (button) {
                 button.addEventListener('click', function () {
@@ -659,9 +430,6 @@
                 });
             });
 
-        if (createDialog && createDialog.hasAttribute('data-open-on-load')) {
-            openDialog(createDialog, '#courseId-input');
-        }
         if (editDialog && editDialog.hasAttribute('data-open-on-load')) {
             openDialog(editDialog, '#editCourseId-input');
         }
