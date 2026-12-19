@@ -9,6 +9,7 @@ import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -148,6 +149,47 @@ class SecurityJpaRepositoryIntegrationTest
         entityManager.flush();
 
         assertTrue(repository.findByUsername("it-delete").isEmpty());
+    }
+
+    @Test
+    void anAccountKeepsItsUnitScopeAndCanLoseIt()
+    {
+        repository.save(new UserAccount("usr-it-scope", "it-scope", "Faculty Editor", "hash",
+                true, Set.of(RoleCatalog.forModule("people", true)), "fac-sci"));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals("fac-sci", repository.findByUsername("it-scope").orElseThrow().scopeUnitId());
+
+        repository.save(repository.findByUsername("it-scope").orElseThrow().withScope(null));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertNull(repository.findByUsername("it-scope").orElseThrow().scopeUnitId());
+    }
+
+    @Test
+    void anInvitationKeepsItsUnitScope()
+    {
+        JpaAccountInvitationRepository invitations = new JpaAccountInvitationRepository(entityManager);
+        java.time.OffsetDateTime now = java.time.OffsetDateTime.now();
+        invitations.save(new com.dess.security.domain.AccountInvitation("inv-scope",
+                "scope@example.org", "PEOPLE_EDITOR", "admin", "token-scope", now,
+                now.plusDays(7), null, null, "fac-sci"));
+        entityManager.flush();
+        entityManager.clear();
+
+        assertEquals("fac-sci", invitations.findByToken("token-scope").orElseThrow().scopeUnitId());
+    }
+
+    @Test
+    void theDatabaseRefusesABlankUnitScope()
+    {
+        assertThrows(jakarta.persistence.PersistenceException.class, () -> entityManager
+                .createNativeQuery("insert into security_account"
+                        + " (id, username, display_name, password_hash, scope_unit_id)"
+                        + " values ('usr-blank', 'blank', 'Blank', 'hash', '  ')")
+                .executeUpdate());
     }
 
     @Test

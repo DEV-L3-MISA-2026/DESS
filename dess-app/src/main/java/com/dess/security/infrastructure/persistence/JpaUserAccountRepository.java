@@ -89,6 +89,7 @@ public class JpaUserAccountRepository implements UserAccountRepository
             existing.setPasswordHash(account.passwordHash());
             existing.setActive(account.active());
             existing.setRoles(rolesToString(account.roles()));
+            existing.setScopeUnitId(account.scopeUnitId());
             entityManager.merge(existing);
         }
     }
@@ -130,7 +131,8 @@ public class JpaUserAccountRepository implements UserAccountRepository
                 entity.getDisplayName(),
                 entity.getPasswordHash(),
                 entity.isActive(),
-                roles
+                roles,
+                entity.getScopeUnitId()
         );
     }
 
@@ -148,7 +150,8 @@ public class JpaUserAccountRepository implements UserAccountRepository
                 account.displayName(),
                 account.passwordHash(),
                 account.active(),
-                rolesToString(account.roles())
+                rolesToString(account.roles()),
+                account.scopeUnitId()
         );
     }
 

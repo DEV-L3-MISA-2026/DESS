@@ -12,6 +12,7 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.dess.security.application.InvitationService;
+import com.dess.security.application.ScopedAccountManagementException;
 import com.dess.security.application.UserManagementService;
 import com.dess.security.domain.AccountInvitation;
 import com.dess.security.domain.AccountInvitationRepository;
@@ -101,6 +102,13 @@ public class InvitationServiceImpl implements InvitationService
     @Override
     public AccountInvitation invite(String email, String roleCode, String invitedBy)
     {
+        return invite(email, roleCode, invitedBy, null);
+    }
+
+    @Override
+    public AccountInvitation invite(String email, String roleCode, String invitedBy,
+                                    String scopeUnitId)
+    {
         String address = normalizeEmail(email);
         String role = requireRole(roleCode);
         String author = requireText(invitedBy, "The inviting administrator is required");
@@ -135,6 +143,13 @@ public class InvitationServiceImpl implements InvitationService
             invitations.revoke(open.get().id(), now);
         }
 
+        String scope = scopeUnitId == null || scopeUnitId.isBlank() ? null : scopeUnitId.trim();
+        if (scope != null && UserAccount.grantsAccountManagement(
+                RoleCatalog.byCode(role).map(Set::of).orElse(Set.of())))
+        {
+            throw new ScopedAccountManagementException();
+        }
+
         AccountInvitation invitation = new AccountInvitation(
                 UUID.randomUUID().toString(),
                 address,
@@ -144,7 +159,8 @@ public class InvitationServiceImpl implements InvitationService
                 now,
                 now.plusDays(VALIDITY_DAYS),
                 null,
-                null);
+                null,
+                scope);
 
         invitations.save(invitation);
         return invitation;
@@ -207,8 +223,11 @@ public class InvitationServiceImpl implements InvitationService
             throw new IllegalArgumentException("This invitation is no longer available");
         }
 
-        return users.create(invitation.email(), password, name,
+        UserAccount account = users.create(invitation.email(), password, name,
                 Set.of(invitation.roleCode()));
+        // PPL-4: the account starts with the scope of its invitation, never wider.
+        return invitation.scopeUnitId() == null ? account
+                : users.assignScope(account.id(), invitation.scopeUnitId());
     }
 
     /**
