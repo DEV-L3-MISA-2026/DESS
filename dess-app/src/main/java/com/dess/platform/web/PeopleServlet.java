@@ -38,11 +38,14 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -216,26 +219,36 @@ public class PeopleServlet extends HttpServlet
                     .toList();
             totalItems = result.totalItems();
 
+            List<StudentGroup> allGroups = studentGroupService.listAll();
+            Map<UUID, StudentGroup> groupsById = new HashMap<>();
+            allGroups.forEach(group -> groupsById.put(group.id(), group));
             for (StudentProfile student : result.items())
             {
-                // Group names, not their generated codes (rule R1).
-                String names = groupEnrollmentService.listByStudent(student.personId()).stream()
+                // The class of a student is the leaf group of the enrollment (DEC-3, PPL-2),
+                // shown by name with its parents, never by code (rule R1).
+                String classes = groupEnrollmentService.listByStudent(student.personId()).stream()
                         .map(GroupEnrollment::groupId)
-                        .map(studentGroupService::findById)
-                        .flatMap(Optional::stream)
-                        .map(StudentGroup::name)
+                        .map(groupsById::get)
+                        .filter(Objects::nonNull)
+                        .map(group -> groupPath(group, groupsById))
                         .sorted(String.CASE_INSENSITIVE_ORDER)
                         .collect(Collectors.joining(", "));
-                if (!names.isEmpty())
+                if (!classes.isEmpty())
                 {
-                    studentGroups.put(student.personId(), names);
+                    studentGroups.put(student.personId(), classes);
                 }
             }
             Map<Long, String> periodLabels = periodLabels();
-            groupOptions = studentGroupService.listAll().stream()
+            Set<UUID> parents = allGroups.stream()
+                    .map(StudentGroup::parentId)
+                    .filter(Objects::nonNull)
+                    .collect(Collectors.toSet());
+            // Only leaf groups are classes, so only they are offered for enrollment.
+            groupOptions = allGroups.stream()
                     .filter(StudentGroup::active)
+                    .filter(group -> !parents.contains(group.id()))
                     .map(group -> Option.of(group.id().toString(),
-                            groupLabel(group, periodLabels)))
+                            groupLabel(group, groupsById, periodLabels)))
                     .sorted(Comparator.comparing(Option::getLabel, String.CASE_INSENSITIVE_ORDER))
                     .toList();
         }
@@ -270,10 +283,28 @@ public class PeopleServlet extends HttpServlet
      * @return the group name, followed by its period so two groups with the same name in
      *         different periods stay apart
      */
-    private static String groupLabel(StudentGroup group, Map<Long, String> periodLabels)
+    private static String groupLabel(StudentGroup group, Map<UUID, StudentGroup> groupsById,
+                                     Map<Long, String> periodLabels)
     {
         String period = periodLabels.get(group.academicPeriodId());
-        return period == null ? group.name() : group.name() + " · " + period;
+        String path = groupPath(group, groupsById);
+        return period == null ? path : path + " · " + period;
+    }
+
+    /**
+     * @return the group name after its parents, such as "A › A2 › A21"
+     */
+    static String groupPath(StudentGroup group, Map<UUID, StudentGroup> groupsById)
+    {
+        List<String> names = new ArrayList<>();
+        Set<UUID> seen = new HashSet<>();
+        StudentGroup current = group;
+        while (current != null && seen.add(current.id()))
+        {
+            names.add(0, current.name());
+            current = current.parentId() == null ? null : groupsById.get(current.parentId());
+        }
+        return String.join(" › ", names);
     }
 
     private static int pageNumber(HttpServletRequest request)

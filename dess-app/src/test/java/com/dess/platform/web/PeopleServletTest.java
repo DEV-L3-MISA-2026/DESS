@@ -145,6 +145,27 @@ class PeopleServletTest
     }
 
     @Test
+    void classIsTheLeafGroupShownWithItsParentsAndOnlyLeavesAreOffered() throws Exception
+    {
+        StudentGroup a = groups.save(new StudentGroup("A", "A", "unit", PERIOD_ID));
+        StudentGroup a2 = groups.save(new StudentGroup("A2", "A2", "unit", PERIOD_ID, a.id()));
+        StudentGroup a21 = groups.save(new StudentGroup("A21", "A21", "unit", PERIOD_ID, a2.id()));
+        enrollments.add(new GroupEnrollment(UUID.randomUUID(), STUDENT_ID, a21.id(),
+                PERIOD_ID, Instant.now(), null));
+        Map<String, Object> attributes = new HashMap<>();
+
+        servlet.doGet(request(admin(), Map.of("includeInactive", "true"), attributes),
+                new FakeResponse().proxy());
+
+        PeopleView view = (PeopleView) attributes.get("page");
+        assertEquals("A › A2 › A21", view.getStudentGroups().get(STUDENT_ID));
+        assertEquals(List.of(a21.id().toString()),
+                view.getGroupOptions().stream().map(option -> option.getValue()).toList());
+        assertTrue(view.getGroupOptions().get(0).getLabel().startsWith("A › A2 › A21 · "),
+                view.getGroupOptions().get(0).getLabel());
+    }
+
+    @Test
     void studentListNamesGroupsInsteadOfShowingTheirCodes() throws Exception
     {
         StudentGroup group = groups.save(
