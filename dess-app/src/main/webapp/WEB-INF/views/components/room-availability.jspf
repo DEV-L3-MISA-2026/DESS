@@ -1,0 +1,128 @@
+<%-- Ranked room availability: process first, cards, day timeline, proposals.
+     Expects availabilityPanel, availabilityCheckAction,
+     availabilityProposeAction and availabilityProposalAction, and sits
+     inside the enclosing form whose roomId radios these cards are. --%>
+<div class="room-availability span-2">
+    <h3 class="section-subtitle"><fmt:message key="roomAvailability.title"/></h3>
+    <p class="hint"><fmt:message key="roomAvailability.process"/></p>
+    <c:if test="${not empty availabilityPanel.notice}">
+        <div class="flash info" role="status"><c:out value="${availabilityPanel.notice}"/></div>
+    </c:if>
+    <c:choose>
+        <c:when test="${not availabilityPanel.checked}">
+            <p class="flash info" role="status"><fmt:message key="roomAvailability.waitingDate"/></p>
+        </c:when>
+        <c:otherwise>
+            <p class="hint"><c:out value="${availabilityPanel.desiredLabel}"/>
+                <c:choose>
+                    <c:when test="${availabilityPanel.candidateKnown}">
+                        <fmt:message key="roomAvailability.candidatesKnown">
+                            <fmt:param value="${availabilityPanel.candidateCount}"/>
+                        </fmt:message>
+                    </c:when>
+                    <c:otherwise><fmt:message key="roomAvailability.candidatesUnknown"/></c:otherwise>
+                </c:choose>
+            </p>
+            <p class="hint"><c:out value="${availabilityPanel.windowLabel}"/></p>
+            <c:if test="${not availabilityPanel.anySelectable}">
+                <div class="flash warning" role="status"><fmt:message key="roomAvailability.noSuitable"/></div>
+            </c:if>
+            <fieldset class="room-choice-fieldset">
+                <legend class="visually-hidden"><fmt:message key="roomAvailability.title"/></legend>
+                <ul class="room-choice-list">
+                    <c:forEach var="room" items="${availabilityPanel.rooms}">
+                        <li>
+                            <label class="room-choice state-${room.stateClass} ${room.selected ? 'is-selected' : ''} ${room.selectable ? '' : 'is-blocked'}">
+                                <span class="room-choice-head">
+                                    <input type="radio" name="roomId" value="${room.roomId}"
+                                           ${room.selected ? 'checked' : ''}
+                                           ${room.selectable ? '' : 'disabled'}>
+                                    <span class="room-choice-code"><c:out value="${room.code}"/></span>
+                                    <span class="room-choice-name"><c:out value="${room.name}"/></span>
+                                    <span class="room-state-badge state-${room.stateClass}"><c:out value="${room.stateLabel}"/></span>
+                                    <c:if test="${room.selected}">
+                                        <span class="room-selected-badge"><fmt:message key="roomAvailability.selected"/></span>
+                                    </c:if>
+                                </span>
+                                <span class="room-choice-meta">
+                                    <fmt:message key="roomAvailability.capacity">
+                                        <fmt:param value="${room.capacity}"/>
+                                    </fmt:message>
+                                    <span aria-hidden="true">&middot;</span>
+                                    <c:out value="${room.layoutLabel}"/>
+                                </span>
+                                <span class="room-choice-reason"><c:out value="${room.reason}"/></span>
+                                <span class="room-timeline" aria-hidden="true">
+                                    <c:forEach var="block" items="${room.timeline}">
+                                        <span class="room-timeline-block kind-${block.kindClass}"
+                                              style="left:${block.left}%;width:${block.width}%"
+                                              title="${block.label}"></span>
+                                    </c:forEach>
+                                    <c:if test="${room.requestedInWindow}">
+                                        <span class="room-timeline-requested"
+                                              style="left:${room.requestedLeft}%;width:${room.requestedWidth}%"></span>
+                                    </c:if>
+                                </span>
+                                <span class="room-day-list">
+                                    <c:choose>
+                                        <c:when test="${empty room.dayList}">
+                                            <fmt:message key="roomAvailability.dayFree"/>
+                                        </c:when>
+                                        <c:otherwise>
+                                            <c:forEach var="line" items="${room.dayList}" varStatus="status">
+                                                <c:out value="${line}"/><c:if test="${not status.last}"> <span aria-hidden="true">&middot;</span> </c:if>
+                                            </c:forEach>
+                                        </c:otherwise>
+                                    </c:choose>
+                                </span>
+                            </label>
+                        </li>
+                    </c:forEach>
+                </ul>
+            </fieldset>
+            <p class="hint" data-room-choice-hint><fmt:message key="roomAvailability.chooseFirst"/></p>
+            <c:if test="${availabilityPanel.proposalsShown}">
+                <h4 class="section-subtitle"><fmt:message key="roomAvailability.proposalsTitle"/></h4>
+                <c:choose>
+                    <c:when test="${empty availabilityPanel.proposals}">
+                        <p class="hint"><fmt:message key="roomAvailability.noProposal"/></p>
+                    </c:when>
+                    <c:otherwise>
+                        <ul class="slot-proposal-list">
+                            <c:forEach var="proposal" items="${availabilityPanel.proposals}">
+                                <li class="slot-proposal ${proposal.blocked ? 'is-blocked' : ''}">
+                                    <span class="slot-proposal-main">
+                                        <strong><c:out value="${proposal.dateLabel}"/></strong>
+                                        <span><c:out value="${proposal.timeLabel}"/></span>
+                                        <span><c:out value="${proposal.roomLabel}"/></span>
+                                        <span><c:out value="${proposal.placesLabel}"/></span>
+                                        <span class="hint"><c:out value="${proposal.reason}"/></span>
+                                        <c:if test="${proposal.blocked}">
+                                            <span class="field-error"><c:out value="${proposal.blockedLabel}"/></span>
+                                        </c:if>
+                                    </span>
+                                    <button class="btn btn-ghost" type="submit"
+                                            name="action"
+                                            value="${availabilityProposalAction}:${proposal.value}"
+                                            ${proposal.blocked ? 'disabled' : ''}>
+                                        <fmt:message key="roomAvailability.proposalUse"/>
+                                    </button>
+                                </li>
+                            </c:forEach>
+                        </ul>
+                    </c:otherwise>
+                </c:choose>
+            </c:if>
+        </c:otherwise>
+    </c:choose>
+    <div class="form-actions">
+        <button class="btn btn-ghost" type="submit" name="action"
+                value="${availabilityCheckAction}" formnovalidate>
+            <fmt:message key="roomAvailability.check"/>
+        </button>
+        <button class="btn btn-ghost" type="submit" name="action"
+                value="${availabilityProposeAction}" formnovalidate>
+            <fmt:message key="roomAvailability.propose"/>
+        </button>
+    </div>
+</div>

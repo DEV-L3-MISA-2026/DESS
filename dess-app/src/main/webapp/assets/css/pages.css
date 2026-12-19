@@ -1845,3 +1845,41 @@ img, svg { max-width: 100%; }
 .student-exam-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--dess-space-3); }
 .student-exam-list li { display: grid; gap: 2px; padding: var(--dess-space-3); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); background: var(--dess-surface); overflow-wrap: anywhere; }
 .student-exam-list .badge { justify-self: start; }
+
+/* ---------- Room availability, ranked cards and day timeline ---------- */
+.room-availability { min-width: 0; }
+.room-availability .section-subtitle { margin: var(--dess-space-4) 0 var(--dess-space-2); }
+.room-choice-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.room-choice-list { list-style: none; margin: var(--dess-space-3) 0; padding: 0; display: grid; gap: var(--dess-space-3); }
+.room-choice { display: grid; gap: var(--dess-space-2); min-height: var(--dess-touch-target); padding: var(--dess-space-3); border: 1px solid var(--dess-border-strong); border-radius: var(--dess-radius-md); background: var(--dess-surface); cursor: pointer; overflow-wrap: anywhere; }
+.room-choice:hover { border-color: var(--dess-primary); }
+.room-choice:focus-within { box-shadow: var(--dess-focus-ring, 0 0 0 3px var(--dess-blue-soft)); outline: 2px solid var(--dess-primary); outline-offset: 2px; }
+.room-choice.is-selected { border: 2px solid var(--dess-primary); background: var(--dess-blue-soft); }
+.room-choice.is-blocked { cursor: not-allowed; background: var(--dess-background); color: var(--dess-text-muted); }
+.room-choice-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dess-space-2); }
+.room-choice-head input[type="radio"] { width: 22px; height: 22px; flex: 0 0 auto; accent-color: var(--dess-primary); }
+.room-choice-code { font-weight: var(--dess-font-weight-bold); color: var(--dess-primary); }
+.room-choice-name { font-weight: var(--dess-font-weight-semibold); }
+.room-state-badge, .room-selected-badge { display: inline-flex; align-items: center; min-height: 28px; padding: 2px 10px; border-radius: 999px; font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); border: 1px solid currentColor; }
+.room-state-badge.state-free { color: var(--dess-success); background: var(--dess-success-soft); }
+.room-state-badge.state-shared { color: var(--dess-warning-strong); background: var(--dess-warning-soft); }
+.room-state-badge.state-course, .room-state-badge.state-full, .room-state-badge.state-too-small { color: var(--dess-danger-strong); background: var(--dess-danger-soft); }
+.room-selected-badge { color: var(--dess-text-on-accent); background: var(--dess-accent); border-color: var(--dess-accent); }
+.room-choice-meta, .room-choice-reason, .room-day-list { display: block; }
+.room-choice-meta, .room-day-list { color: var(--dess-text-muted); font-size: var(--dess-font-size-label); }
+.room-choice-reason { font-size: var(--dess-font-size-table); }
+.room-timeline { position: relative; display: block; height: 26px; border: 1px solid var(--dess-border); border-radius: var(--dess-radius-sm); background: var(--dess-background); overflow: hidden; }
+.room-timeline-block { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; min-width: 3px; }
+.room-timeline-block.kind-exam { background: var(--dess-primary); }
+.room-timeline-block.kind-course { background: var(--dess-danger); }
+.room-timeline-requested { position: absolute; top: 0; bottom: 0; border: 3px solid var(--dess-accent); border-radius: 4px; box-sizing: border-box; background: rgb(226 153 28 / 18%); }
+.slot-proposal-list { list-style: none; margin: var(--dess-space-3) 0; padding: 0; display: grid; gap: var(--dess-space-3); }
+.slot-proposal { display: flex; flex-wrap: wrap; gap: var(--dess-space-3); align-items: center; justify-content: space-between; padding: var(--dess-space-3); border: 1px solid var(--dess-border-strong); border-left: 5px solid var(--dess-accent); border-radius: var(--dess-radius-md); background: var(--dess-surface); overflow-wrap: anywhere; }
+.slot-proposal.is-blocked { border-left-color: var(--dess-danger); background: var(--dess-background); }
+.slot-proposal-main { display: grid; gap: 2px; min-width: 0; }
+.slot-proposal .btn { min-height: var(--dess-touch-target); }
+@media (max-width: 720px) {
+    .room-timeline { display: none; }
+    .slot-proposal { align-items: stretch; }
+    .slot-proposal .btn { width: 100%; justify-content: center; }
+}

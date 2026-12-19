@@ -96,7 +96,6 @@
                   data-wizard-slot data-duration-minutes="${page.durationMinutes}"
                   data-end-before-start="<fmt:message key='examSessions.endAfterStart'/>">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
-                <input type="hidden" name="action" value="next2">
                 <div class="field">
                     <label id="wizardDateLabel" for="wizardDateText"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                     <div class="date-picker" data-date-picker hidden>
@@ -182,39 +181,20 @@
                         </select>
                     </div>
                 </div>
-                <div class="field">
-                    <c:set var="searchId" value="wizardRoomId"/>
-                    <c:set var="searchName" value="roomId"/>
-                    <c:set var="searchScope" value="rooms"/>
-                    <c:set var="searchBase" value="${ctx}/api/search"/>
-                    <c:set var="searchLabel"><fmt:message key="examSessions.wizardRoom"/></c:set>
-                    <c:set var="searchRequired" value="true"/>
-                    <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
-                    <c:set var="searchValue" value="${page.form.roomId}"/>
-                    <c:set var="searchValueLabel" value="${page.selectedRoomLabel}"/>
-                    <c:set var="searchError" value="${page.errors.roomId}"/>
-                    <c:set var="searchHint" value=""/>
-                    <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
-                    <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
-                    <c:remove var="searchId"/>
-                    <c:remove var="searchName"/>
-                    <c:remove var="searchScope"/>
-                    <c:remove var="searchBase"/>
-                    <c:remove var="searchLabel"/>
-                    <c:remove var="searchRequired"/>
-                    <c:remove var="searchPlaceholder"/>
-                    <c:remove var="searchValue"/>
-                    <c:remove var="searchValueLabel"/>
-                    <c:remove var="searchError"/>
-                    <c:remove var="searchHint"/>
-                    <c:remove var="searchClearLabel"/>
-                </div>
+                <c:set var="availabilityPanel" value="${page.roomAvailability}"/>
+                <c:set var="availabilityCheckAction" value="checkRooms"/>
+                <c:set var="availabilityProposeAction" value="proposeSlots"/>
+                <c:set var="availabilityProposalAction" value="applyProposal"/>
+                <%@ include file="/WEB-INF/views/components/room-availability.jspf" %>
+                <c:if test="${not empty page.errors.roomId}">
+                    <p class="field-error span-2"><c:out value="${page.errors.roomId}"/></p>
+                </c:if>
                 <c:if test="${page.durationMinutes gt 0}">
                     <p class="hint span-2"><fmt:message key="examSessions.durationLine"><fmt:param value="${page.durationMinutes}"/></fmt:message></p>
                 </c:if>
                 <div class="form-actions span-2">
                     <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=1"><fmt:message key="examSessions.wizardBack"/></a>
-                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueCandidates"/></button>
+                    <button class="btn" type="submit" name="action" value="next2" data-room-confirm><fmt:message key="examSessions.wizardContinueCandidates"/></button>
                 </div>
             </form>
         </c:when>
@@ -499,6 +479,9 @@
                         refreshText();
                         syncHidden();
                         close();
+                        var check = form.querySelector(
+                            'button[name="action"][value="checkRooms"]');
+                        if (check) check.click();
                     });
                 })(isoDay(viewY, viewM, day));
             }
@@ -652,6 +635,27 @@
         refreshText();
         syncHidden();
     })();
+})();
+</script>
+
+<script>
+(function () {
+    var confirm = document.querySelector("[data-room-confirm]");
+    if (!confirm) return;
+    var radios = Array.prototype.slice.call(
+        document.querySelectorAll('input[type="radio"][name="roomId"]'));
+    var hint = document.querySelector("[data-room-choice-hint]");
+    function refresh() {
+        var chosen = radios.some(function (radio) { return radio.checked && !radio.disabled; });
+        confirm.disabled = !chosen;
+        if (hint) hint.hidden = chosen;
+        radios.forEach(function (radio) {
+            var card = radio.closest(".room-choice");
+            if (card) card.classList.toggle("is-selected", radio.checked);
+        });
+    }
+    radios.forEach(function (radio) { radio.addEventListener("change", refresh); });
+    refresh();
 })();
 </script>
 

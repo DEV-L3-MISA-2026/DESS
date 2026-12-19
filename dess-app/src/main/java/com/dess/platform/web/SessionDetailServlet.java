@@ -31,6 +31,8 @@ import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.SessionDetailView;
 import com.dess.platform.web.view.Views;
+import com.dess.platform.web.view.RoomAvailabilityPanel;
+import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
@@ -43,6 +45,7 @@ public class SessionDetailServlet extends HttpServlet
     @Inject private ExamSessionService examSessionService;
     @Inject private AssessmentService assessmentService;
     @Inject private RoomService roomService;
+    @Inject private BookingService bookingService;
     @Inject private PeopleService peopleService;
     @Inject private EligibilityService eligibilityService;
     @Inject private CourseService courseService;
@@ -60,7 +63,7 @@ public class SessionDetailServlet extends HttpServlet
             return;
         }
         Web.exposeFlash(request);
-        showPage(request, response, Map.of());
+        showPage(request, response, Map.of(), null, false, "");
     }
 
     @Override
@@ -87,7 +90,8 @@ public class SessionDetailServlet extends HttpServlet
         }
         try
         {
-            switch (action == null ? "" : action)
+            String verb = action == null ? "" : action.split(":", 2)[0];
+            switch (verb)
             {
                 case "updateCandidates" -> {
                     ExamSession session = requireSession(sessionId);
@@ -120,6 +124,19 @@ public class SessionDetailServlet extends HttpServlet
                             Web.parseLocal(Web.param(request, "endsAt")));
                     Web.flash(request, "success", Messages.get("examSessions.rescheduled"));
                 }
+                case "checkReschedule", "proposeReschedule" -> {
+                    Map<String, String> form = rescheduleForm(request);
+                    Map<String, String> rangeErrors = rangeErrors(form);
+                    showPage(request, response, rangeErrors, form,
+                            "proposeReschedule".equals(verb), "");
+                    return;
+                }
+                case "applyRescheduleProposal" -> {
+                    Map<String, String> form = proposalForm(action, request);
+                    showPage(request, response, Map.of(), form, false,
+                            Messages.get("roomAvailability.applied"));
+                    return;
+                }
                 case "cancelSession" -> {
                     examSessionService.cancel(sessionId,
                             Web.currentUser(request).getUsername());
@@ -137,12 +154,14 @@ public class SessionDetailServlet extends HttpServlet
         catch (ExamSessionConflictException | IllegalArgumentException exception)
         {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-            showPage(request, response, Map.of("form", ErrorMessages.of(exception)));
+            showPage(request, response, Map.of("form", ErrorMessages.of(exception)),
+                    rescheduleForm(request), false, "");
         }
     }
 
     private void showPage(HttpServletRequest request, HttpServletResponse response,
-                          Map<String, String> errors)
+                          Map<String, String> errors, Map<String, String> form,
+                          boolean forceProposals, String notice)
             throws ServletException, IOException
     {
         UUID sessionId;
@@ -191,19 +210,95 @@ public class SessionDetailServlet extends HttpServlet
                         room.code() + " - " + room.name() + " (" + room.capacity() + ")",
                         room.id().equals(session.roomId())))
                 .toList();
+        String startsInput = form != null && !form.getOrDefault("startsAt", "").isBlank()
+                ? form.get("startsAt") : Web.localInput(session.startsAt());
+        String endsInput = form != null && !form.getOrDefault("endsAt", "").isBlank()
+                ? form.get("endsAt") : Web.localInput(session.endsAt());
+        String selectedRoom = form != null && !form.getOrDefault("roomId", "").isBlank()
+                ? form.get("roomId") : session.roomId().toString();
+        RoomAvailabilityPanel panel = roomAvailabilityPanel(session, startsInput,
+                endsInput, selectedRoom, forceProposals, notice);
         SessionDetailView view = new SessionDetailView(sessionId.toString(),
                 session.assessmentId().toString(),
                 assessment == null ? Messages.get("assessments.unknown") : assessment.title(),
                 courseLabel(assessment), roomLabel, Web.moment(session.startsAt()),
-                Web.moment(session.endsAt()), Web.localInput(session.startsAt()),
-                Web.localInput(session.endsAt()), session.roomId().toString(),
+                Web.moment(session.endsAt()), startsInput,
+                endsInput, selectedRoom,
                 session.isCancelled(),
                 session.isCancelled() ? Messages.get("examSessions.cancelledBy",
                         session.cancelledBy(), Web.moment(session.cancelledAt())) : "",
                 candidates, invigilators, rooms,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
-                errors);
+                errors, panel);
         Views.render(request, response, view);
+    }
+
+    private RoomAvailabilityPanel roomAvailabilityPanel(ExamSession session,
+                                                        String startsInput,
+                                                        String endsInput,
+                                                        String selectedRoom,
+                                                        boolean forceProposals,
+                                                        String notice)
+    {
+        int candidateCount = session.candidatePersonIds().size();
+        try
+        {
+            java.time.OffsetDateTime startsAt = Web.parseLocal(startsInput);
+            java.time.OffsetDateTime endsAt = Web.parseLocal(endsInput);
+            if (!startsAt.isBefore(endsAt))
+            {
+                return RoomAvailabilityPanel.waiting(true, candidateCount);
+            }
+            return RoomAvailabilityPresentation.panel(bookingService,
+                    roomService.findAll(), startsAt, endsAt, candidateCount,
+                    session.id(), selectedRoom, session.invigilatorPersonIds(),
+                    this::personName, forceProposals).withNotice(notice);
+        }
+        catch (RuntimeException exception)
+        {
+            return RoomAvailabilityPanel.waiting(true, candidateCount);
+        }
+    }
+
+    private Map<String, String> rescheduleForm(HttpServletRequest request)
+    {
+        Map<String, String> form = new java.util.LinkedHashMap<>();
+        form.put("roomId", Web.param(request, "roomId"));
+        form.put("startsAt", Web.param(request, "startsAt"));
+        form.put("endsAt", Web.param(request, "endsAt"));
+        return form;
+    }
+
+    private Map<String, String> rangeErrors(Map<String, String> form)
+    {
+        try
+        {
+            java.time.OffsetDateTime startsAt = Web.parseLocal(form.get("startsAt"));
+            java.time.OffsetDateTime endsAt = Web.parseLocal(form.get("endsAt"));
+            if (!startsAt.isBefore(endsAt))
+            {
+                return Map.of("form", Messages.get("examSessions.endAfterStart"));
+            }
+            return Map.of();
+        }
+        catch (RuntimeException exception)
+        {
+            return Map.of("form", Messages.get("examSessions.startRequired"));
+        }
+    }
+
+    /** A proposal click fills room, date and times, it saves nothing. */
+    private Map<String, String> proposalForm(String action, HttpServletRequest request)
+    {
+        Map<String, String> form = rescheduleForm(request);
+        String[] parts = action.substring(action.indexOf(':') + 1).split("\\|", -1);
+        if (parts.length == 3)
+        {
+            form.put("roomId", parts[0]);
+            form.put("startsAt", parts[1]);
+            form.put("endsAt", parts[2]);
+        }
+        return form;
     }
 
     private ExamSession requireSession(UUID sessionId)

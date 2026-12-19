@@ -29,6 +29,7 @@ import com.dess.people.application.PeopleService;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.Option;
+import com.dess.platform.web.view.RoomAvailabilityPanel;
 import com.dess.platform.web.view.ScheduleWizardView;
 import com.dess.platform.web.view.Views;
 import com.dess.academic.application.GroupEnrollmentService;
@@ -129,7 +130,8 @@ public class ScheduleWizardServlet extends HttpServlet
                 "startsAt", "endsAt");
         Map<String, String> errors = Web.errors();
 
-        switch (action == null ? "" : action)
+        String verb = action == null ? "" : action.split(":", 2)[0];
+        switch (verb)
         {
             case "next1" ->
             {
@@ -193,6 +195,25 @@ public class ScheduleWizardServlet extends HttpServlet
                     render(request, response, 4, form, errors);
                 }
             }
+            case "checkRooms", "proposeSlots" ->
+            {
+                if (!draft.hasAssessment())
+                {
+                    render(request, response, 1, Web.form(), Map.of());
+                }
+                else
+                {
+                    validateRange(form, errors);
+                    render(request, response, 2, form, errors,
+                            "proposeSlots".equals(verb), "");
+                }
+            }
+            case "applyProposal" ->
+            {
+                Map<String, String> filled = proposalForm(action, form);
+                render(request, response, 2, filled, Map.of(), false,
+                        Messages.get("roomAvailability.applied"));
+            }
             case "back" -> render(request, response,
                     Math.max(1, step(request, draft) - 1), Web.form(), Map.of());
             case "create" -> create(request, response, draft);
@@ -252,7 +273,24 @@ public class ScheduleWizardServlet extends HttpServlet
                         Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
     {
+        render(request, response, step, form, errors, false, "");
+    }
+
+    private void render(HttpServletRequest request, HttpServletResponse response, int step,
+                        Map<String, String> form, Map<String, String> errors,
+                        boolean forceProposals, String notice)
+            throws ServletException, IOException
+    {
         ScheduleDraft draft = draft(request);
+        Map<String, String> effectiveForm = new LinkedHashMap<>(form);
+        if (step == 2 && draft.hasSlot()
+                && blank(effectiveForm.get("startsAt")))
+        {
+            effectiveForm.put("roomId", draft.getRoomId());
+            effectiveForm.put("startsAt", draft.getStartsAt());
+            effectiveForm.put("endsAt", draft.getEndsAt());
+        }
+        form = effectiveForm;
         Room room = draft.getRoomId() == null ? null
                 : roomService.findById(UUID.fromString(draft.getRoomId())).orElse(null);
         int used = room == null || !draft.hasSlot() || bookingService == null ? 0
@@ -264,9 +302,81 @@ public class ScheduleWizardServlet extends HttpServlet
                 recap(request, draft, step), review(request, draft, step),
                 selectedAssessmentLabel(draft), selectedRoomLabel(draft),
                 room == null ? 0 : room.capacity(), used,
-                durationMinutes(draft), durationWarning(draft));
+                durationMinutes(draft), durationWarning(draft),
+                roomAvailabilityPanel(draft, step, form, forceProposals, notice));
 
         Views.render(request, response, view);
+    }
+
+    private RoomAvailabilityPanel roomAvailabilityPanel(ScheduleDraft draft, int step,
+                                                        Map<String, String> form,
+                                                        boolean forceProposals,
+                                                        String notice)
+    {
+        Integer candidateCount = draft.getCandidateIds().isEmpty()
+                ? null : draft.getCandidateIds().size();
+        if (step != 2)
+        {
+            return RoomAvailabilityPanel.waiting(candidateCount != null,
+                    candidateCount == null ? 0 : candidateCount);
+        }
+        try
+        {
+            OffsetDateTime startsAt = Web.parseLocal(form.getOrDefault("startsAt", ""));
+            OffsetDateTime endsAt = Web.parseLocal(form.getOrDefault("endsAt", ""));
+            if (!startsAt.isBefore(endsAt))
+            {
+                return RoomAvailabilityPanel.waiting(candidateCount != null,
+                        candidateCount == null ? 0 : candidateCount);
+            }
+            String selectedRoom = blank(form.get("roomId"))
+                    ? draft.getRoomId() : form.get("roomId");
+            return RoomAvailabilityPresentation.panel(bookingService,
+                    roomService.findAll(), startsAt, endsAt, candidateCount, null,
+                    selectedRoom, draft.getInvigilatorIds(), this::personName,
+                    forceProposals).withNotice(notice);
+        }
+        catch (RuntimeException exception)
+        {
+            return RoomAvailabilityPanel.waiting(candidateCount != null,
+                    candidateCount == null ? 0 : candidateCount);
+        }
+    }
+
+    private void validateRange(Map<String, String> form, Map<String, String> errors)
+    {
+        try
+        {
+            OffsetDateTime startsAt = Web.parseLocal(form.getOrDefault("startsAt", ""));
+            OffsetDateTime endsAt = Web.parseLocal(form.getOrDefault("endsAt", ""));
+            if (!startsAt.isBefore(endsAt))
+            {
+                errors.put("endsAt", Messages.get("examSessions.endAfterStart"));
+            }
+        }
+        catch (RuntimeException exception)
+        {
+            errors.put("startsAt", Messages.get("examSessions.startRequired"));
+        }
+    }
+
+    /** A proposal click fills room, date and times, it saves nothing. */
+    private Map<String, String> proposalForm(String action, Map<String, String> form)
+    {
+        Map<String, String> filled = new LinkedHashMap<>(form);
+        String[] parts = action.substring(action.indexOf(':') + 1).split("\\|", -1);
+        if (parts.length == 3 && roomIds().contains(parts[0]))
+        {
+            filled.put("roomId", parts[0]);
+            filled.put("startsAt", parts[1]);
+            filled.put("endsAt", parts[2]);
+        }
+        return filled;
+    }
+
+    private static boolean blank(String value)
+    {
+        return value == null || value.isBlank();
     }
 
     private List<Option> options(HttpServletRequest request, ScheduleDraft draft, int step)
@@ -466,7 +576,8 @@ public class ScheduleWizardServlet extends HttpServlet
             UUID roomId = UUID.fromString(draft.getRoomId());
             OffsetDateTime startsAt = Web.parseLocal(draft.getStartsAt());
             OffsetDateTime endsAt = Web.parseLocal(draft.getEndsAt());
-            boolean free = bookingService.isExamRoomAvailable(roomId, startsAt, endsAt, 0, null);
+            boolean free = bookingService.isExamRoomAvailable(roomId, startsAt, endsAt,
+                    draft.getCandidateIds().size(), null);
             if (!free)
             {
                 errors.put("form", describeRoomConflict(roomId, startsAt, endsAt));

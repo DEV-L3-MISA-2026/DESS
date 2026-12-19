@@ -25,6 +25,7 @@ public final class ScheduleWizardView implements PageView
     private final int roomUsedCapacity;
     private final int durationMinutes;
     private final String durationWarning;
+    private final RoomAvailabilityPanel roomAvailability;
 
     /**
      * @param step current step, 1 to 5
@@ -52,6 +53,20 @@ public final class ScheduleWizardView implements PageView
                               String selectedAssessmentLabel, String selectedRoomLabel,
                               int roomCapacity, int roomUsedCapacity,
                               int durationMinutes, String durationWarning)
+    {
+        this(step, stepTitle, options, form, errors, recap, review,
+                selectedAssessmentLabel, selectedRoomLabel, roomCapacity,
+                roomUsedCapacity, durationMinutes, durationWarning,
+                RoomAvailabilityPanel.waiting(false, 0));
+    }
+
+    public ScheduleWizardView(int step, String stepTitle, List<Option> options,
+                              Map<String, String> form, Map<String, String> errors,
+                              List<String> recap, List<String> review,
+                              String selectedAssessmentLabel, String selectedRoomLabel,
+                              int roomCapacity, int roomUsedCapacity,
+                              int durationMinutes, String durationWarning,
+                              RoomAvailabilityPanel roomAvailability)
     {
         if (step < 1 || step > 5)
         {
@@ -85,6 +100,8 @@ public final class ScheduleWizardView implements PageView
         this.roomUsedCapacity = roomUsedCapacity;
         this.durationMinutes = durationMinutes;
         this.durationWarning = durationWarning == null ? "" : durationWarning;
+        this.roomAvailability = roomAvailability == null
+                ? RoomAvailabilityPanel.waiting(false, 0) : roomAvailability;
     }
 
     @Override
@@ -149,4 +166,5 @@ public final class ScheduleWizardView implements PageView
     public int getRoomFreeCapacity() { return Math.max(0, roomCapacity - roomUsedCapacity); }
     public int getDurationMinutes() { return durationMinutes; }
     public String getDurationWarning() { return durationWarning; }
+    public RoomAvailabilityPanel getRoomAvailability() { return roomAvailability; }
 }

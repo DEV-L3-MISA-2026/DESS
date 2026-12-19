@@ -25,6 +25,7 @@ public final class SessionDetailView implements PageView
     private final List<Option> invigilatorOptions;
     private final List<Option> roomOptions;
     private final Map<String, String> errors;
+    private final RoomAvailabilityPanel roomAvailability;
 
     public SessionDetailView(String sessionId, String assessmentId, String assessmentTitle,
                              String courseLabel, String roomLabel, String startsAtLabel,
@@ -33,6 +34,21 @@ public final class SessionDetailView implements PageView
                              List<Option> candidateOptions, List<Option> invigilatorOptions,
                              List<Option> roomOptions, boolean canWrite,
                              Map<String, String> errors)
+    {
+        this(sessionId, assessmentId, assessmentTitle, courseLabel, roomLabel,
+                startsAtLabel, endsAtLabel, startsAtInput, endsAtInput, roomId,
+                cancelled, cancelledLabel, candidateOptions, invigilatorOptions,
+                roomOptions, canWrite, errors, null);
+    }
+
+    public SessionDetailView(String sessionId, String assessmentId, String assessmentTitle,
+                             String courseLabel, String roomLabel, String startsAtLabel,
+                             String endsAtLabel, String startsAtInput, String endsAtInput,
+                             String roomId, boolean cancelled, String cancelledLabel,
+                             List<Option> candidateOptions, List<Option> invigilatorOptions,
+                             List<Option> roomOptions, boolean canWrite,
+                             Map<String, String> errors,
+                             RoomAvailabilityPanel roomAvailability)
     {
         this.chrome = PageChrome.builder(Messages.get("examSessions.sessionDetail"),
                         Messages.get("examSessions.context"), "examinations",
@@ -58,6 +74,9 @@ public final class SessionDetailView implements PageView
         this.invigilatorOptions = List.copyOf(invigilatorOptions);
         this.roomOptions = List.copyOf(roomOptions);
         this.errors = Map.copyOf(errors);
+        this.roomAvailability = roomAvailability == null
+                ? RoomAvailabilityPanel.waiting(true, getCandidateCount())
+                : roomAvailability;
     }
 
     @Override public PageChrome getChrome() { return chrome; }
@@ -77,6 +96,7 @@ public final class SessionDetailView implements PageView
     public List<Option> getInvigilatorOptions() { return invigilatorOptions; }
     public List<Option> getRoomOptions() { return roomOptions; }
     public Map<String, String> getErrors() { return errors; }
+    public RoomAvailabilityPanel getRoomAvailability() { return roomAvailability; }
     public int getCandidateCount()
     {
         return (int) candidateOptions.stream().filter(Option::isSelected).count();

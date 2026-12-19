@@ -103,16 +103,7 @@
     <h2 class="section-title" id="session-reschedule-title"><fmt:message key="examSessions.rescheduleTitle"/></h2>
     <form method="post" action="${ctx}/app/exam-sessions/detail" class="grid">
         <input type="hidden" name="csrfToken" value="${csrfToken}">
-        <input type="hidden" name="action" value="reschedule">
         <input type="hidden" name="sessionId" value="${page.sessionId}">
-        <div class="field">
-            <label for="rescheduleRoom"><fmt:message key="examSessions.newRoom"/></label>
-            <select id="rescheduleRoom" name="roomId" required>
-                <c:forEach var="room" items="${page.roomOptions}">
-                    <option value="${room.value}" ${room.selectedAttribute}><c:out value="${room.label}"/></option>
-                </c:forEach>
-            </select>
-        </div>
         <div class="field">
             <label for="rescheduleStart"><fmt:message key="examSessions.newStart"/></label>
             <input id="rescheduleStart" name="startsAt" type="datetime-local" required value="${page.startsAtInput}">
@@ -121,8 +112,14 @@
             <label for="rescheduleEnd"><fmt:message key="examSessions.newEnd"/></label>
             <input id="rescheduleEnd" name="endsAt" type="datetime-local" required value="${page.endsAtInput}">
         </div>
+        <c:set var="availabilityPanel" value="${page.roomAvailability}"/>
+        <c:set var="availabilityCheckAction" value="checkReschedule"/>
+        <c:set var="availabilityProposeAction" value="proposeReschedule"/>
+        <c:set var="availabilityProposalAction" value="applyRescheduleProposal"/>
+        <%@ include file="/WEB-INF/views/components/room-availability.jspf" %>
         <div class="form-actions">
-            <button class="btn" type="submit" data-disable-on-submit><fmt:message key="examSessions.reschedule"/></button>
+            <button class="btn" type="submit" name="action" value="reschedule"
+                    data-room-confirm data-disable-on-submit><fmt:message key="examSessions.reschedule"/></button>
         </div>
     </form>
     <form method="post" action="${ctx}/app/exam-sessions/detail"
@@ -137,6 +134,23 @@
 
 <script>
 (function () {
+    var confirm = document.querySelector('[data-room-confirm]');
+    if (confirm) {
+        var radios = Array.prototype.slice.call(
+            document.querySelectorAll('input[type="radio"][name="roomId"]'));
+        var hint = document.querySelector('[data-room-choice-hint]');
+        var refreshRoom = function () {
+            var chosen = radios.some(function (radio) { return radio.checked && !radio.disabled; });
+            confirm.disabled = !chosen;
+            if (hint) hint.hidden = chosen;
+            radios.forEach(function (radio) {
+                var card = radio.closest('.room-choice');
+                if (card) card.classList.toggle('is-selected', radio.checked);
+            });
+        };
+        radios.forEach(function (radio) { radio.addEventListener('change', refreshRoom); });
+        refreshRoom();
+    }
     document.querySelectorAll('[data-disable-on-submit]').forEach(function (button) {
         if (button.form) button.form.addEventListener('submit', function () { button.disabled = true; });
     });
