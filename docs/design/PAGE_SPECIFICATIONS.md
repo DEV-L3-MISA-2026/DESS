@@ -258,28 +258,32 @@ understandable.
   and candidate count, with links back to the exam, the session list, the
   seating plan and the results.
 - Candidates and invigilators are editable here with search, counters and
-  select-all controls. Saving rechecks combined room capacity and names any
-  invigilator conflict with the person and the overlapping local time range.
+  select-all controls. Invigilators are ranked for this room and time:
+  free, already in this room on another exam, then blocked with place and
+  local time named. Saving rechecks combined room capacity and the
+  invigilator rule.
 - Rescheduling is a form (local start, local end, then ranked rooms), not
   drag and drop only. Cancellation asks for confirmation naming the exam.
   A cancelled session is read-only.
-- The scheduling wizard order is exam, candidates, invigilators, room and
-  time, review. Candidates come before the room so the exact student count
-  is known, invigilators are named before the time exists and their
-  availability is checked only at the room and time step, which is step 4.
-  Going back keeps candidates, invigilators, room and times already chosen.
-  The draft remembers every criterion exactly as typed, date, start, end,
-  duration and room included, across back navigation, step links, room
-  re-ranking, applied proposals and page reload in the same session. A
-  booking-style summary stays visible at the top of every step, collapsible
-  on phones: exam, exact candidate count, invigilators, date, start, end,
-  session duration, official exam duration, room or not chosen yet, and
-  seats left when the room is shared. Changing a criterion re-ranks rooms
-  without clearing the others; a kept room that no longer fits is named
-  with its reason and the typed times stay. There is no temporary hold:
-  the room is confirmed only at creation, the review step says so, and a
-  final conflict returns to step 4 with every criterion kept, freshly
-  ranked rooms and alternative slots.
+- The scheduling wizard order is exam, candidates, room and time,
+  invigilators, review. Candidates come before the room so the exact
+  student count is known. Invigilators come after room and time, in the
+  next-to-last step, because one professor may cover several overlapping
+  exams in the same room. Going back keeps candidates, invigilators, room
+  and times already chosen. The draft remembers every criterion exactly
+  as typed, date, start, end, duration and room included, across back
+  navigation, step links, room re-ranking, applied proposals and page
+  reload in the same session. No summary block repeats on each step: step
+  titles and progress, the exact candidate count at the room step, one
+  short room and time line at the invigilator step, and the full recap
+  only at review. Changing a criterion re-ranks rooms without clearing
+  the others; a kept room that no longer fits is named with its reason
+  and the typed times stay. Kept invigilators are ranked again after a
+  slot change and blocked ones are named, never dropped silently. There
+  is no temporary hold: the room is confirmed only at creation, the
+  review step says so, a final room conflict returns to step 3 with every
+  criterion kept and alternative slots, and a final invigilator conflict
+  returns to step 4.
 - Room choice is a visible process, never a bare select, in rescheduling
   and in the wizard room step: pick the date and times first, then rooms
   are ranked as cards (free rooms that fit first, tightest first, then
@@ -296,15 +300,21 @@ understandable.
   requested day, each with date, times, room, seats and a short ranking
   reason. One click fills date, times and room in the form and saves
   nothing. Rescheduling excludes the session itself and flags a current
-  invigilator who is busy at a proposed slot; creation always ranks on the
-  exact candidate count chosen at step 2, zero included, and proposals
-  flag a chosen invigilator who is busy, by name.
+  invigilator who is busy at a proposed slot, unless that exam is in the
+  proposed room itself; creation always ranks on the exact candidate
+  count chosen at step 2, zero included. Creation proposals rank on room
+  and capacity and say invigilators are chosen and checked next; kept
+  invigilators from a back navigation are ranked again at step 4.
 
 ### Shared room and seating plan
 - Several exam sessions at different levels may share one room at overlapping
   times while their combined candidate count fits the room capacity. A
-  teaching session in the room stays a conflict, and an invigilator still
-  cannot cover two overlapping sessions.
+  teaching session in the room stays a conflict. One invigilator may
+  cover several overlapping exam sessions in the same room, because they
+  supervise the whole room; another room or a teaching session at the
+  same time stays blocked with place and time named. Cancelling one
+  shared session does not free the invigilator while another session in
+  the room still keeps them.
 - The seating plan is common to the sessions sharing the room: board, door,
   aisles, rows, desk-and-chair icons, seat numbers, occupant name and real
   level or group label, legend, counters and remaining seats.

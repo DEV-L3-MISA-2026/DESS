@@ -148,8 +148,8 @@ accessible.
 A combobox that loads its options from the server as the user types (`GET /api/search/<scope>?q=...&limit=...`), implemented once in `WEB-INF/views/components/search-select.jspf` with page-scoped vanilla JavaScript. The page never preloads the catalogue: an empty query returns no row, results are capped, and choosing a row writes a hidden input that the form posts, so server-side validation is unchanged. States: typing hint, searching, no match, failure, and clear. Keyboard: arrows move, Enter chooses, Escape closes. Always pair the icon-free listbox with a visible label; never use the typed text as the only value.
 
 ### Date picker
-Date first, times second. At step 4 of the exam scheduling wizard, after
-exam, candidates and invigilators, the wizard picks one Madagascar
+Date first, times second. At step 3 of the exam scheduling wizard, after
+exam and candidates, the wizard picks one Madagascar
 local day (`Indian/Antananarivo`) in a month grid (past days and weekends
 disabled, today ringed, chosen day accented with dark text and bold), then the
 start and end times from labelled hour and minute selects. The page states
@@ -169,6 +169,17 @@ Madagascar local time too.
 Use explicit labels and unambiguous date/time formats. Exam and scheduling
 pages state Madagascar local time (`Indian/Antananarivo`) beside the fields;
 storage stays in UTC.
+
+### Ranked invigilator choice
+After room and time, invigilators are ranked cards, never a bare list:
+free teachers first by lightest day load, then teachers already
+invigilating another exam in the same room, then blocked teachers with
+the other room or course and the local time named. Each card shows the
+state in words, the reason, and the day load in sessions and total time.
+Blocked teachers cannot be newly chosen. A kept choice that became
+blocked after a slot change stays visible and checked so it can be
+removed explicitly, never dropped silently. Search and a chosen counter
+stay available, and touch targets stay at least 44 px.
 
 ### Exam seating plan
 Show the room as it is: board at the front, door, aisles, rows, and one
