@@ -19,6 +19,7 @@
        searchError       - field error or ""
        searchHint        - optional hint text or ""
        searchClearLabel  - localized "Clear selection"
+       searchClass       - optional extra class on the field, e.g. "grow" in a form row
      Nothing is rendered when JavaScript is off except a note; the posted
      value keeps the same name and format as the native select it replaces,
      so server-side validation is unchanged. --%>
@@ -28,7 +29,7 @@
 <fmt:message key="searchSelect.failed" var="searchFailed"/>
 <fmt:message key="searchSelect.noJs" var="searchNoJs"/>
 
-<div class="field search-select" data-search-select="${searchScope}"
+<div class="field search-select<c:if test="${not empty searchClass}"> <c:out value='${searchClass}'/></c:if>" data-search-select="${searchScope}"
      data-search-base="<c:out value='${searchBase}'/>"
      data-search-minlength="1" data-search-limit="20">
     <label for="${searchId}-input"><c:out value="${searchLabel}"/><c:if test="${searchRequired == 'true'}"> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></c:if></label>
@@ -280,5 +281,9 @@
     } else {
         wireAll();
     }
+
+    // A soft form swaps the main content with innerHTML, which does not run this
+    // script again: wire the new fields when forms.js announces the swap.
+    document.addEventListener("dess:content", wireAll);
 })();
 </script>

@@ -33,12 +33,12 @@ public final class GroupsView implements PageView
                       Map<String, String> enrollForm, Map<String, String> enrollErrors,
                       Map<String, String> leaveForm, Map<String, String> leaveErrors)
     {
-        this.chrome = PageChrome.builder("Student groups", "Academic", "academic",
+        this.chrome = PageChrome.builder(Messages.get("academic.groupsPage"),
+                        Messages.get("nav.academic"), "academic",
                         "/WEB-INF/views/academic/groups/index.jsp")
-                .description("Cohorts taught and examined together within an "
-                        + "academic period.")
-                .breadcrumb("Overview", "/app")
-                .section("Groups", "/app/academic/groups")
+                .description(Messages.get("academic.groupsDescription"))
+                .breadcrumb(Messages.get("nav.overview"), "/app")
+                .section(Messages.get("academic.groupsLabel"), "/app/academic/groups")
                 .writable(canWrite)
                 .build();
         this.groups = List.copyOf(groups);
@@ -53,8 +53,8 @@ public final class GroupsView implements PageView
         this.leaveErrors = Map.copyOf(leaveErrors);
         this.groupCountLabel = Messages.count(groups.size(),
                 "academic.groupCount.one", "academic.groupCount.many");
-        this.groupsEmpty = EmptyState.of("No group yet.",
-                "Create the first group for an academic period.");
+        this.groupsEmpty = EmptyState.of(Messages.get("empty.groups.title"),
+                Messages.get("empty.groups.message"));
     }
 
     @Override
