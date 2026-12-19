@@ -34,7 +34,7 @@ class ScheduleDraftTest
         Map<String, String> errors = new HashMap<>();
 
         assertFalse(draft.setAssessment("pasted-id", Set.of("a-1"), errors));
-        assertEquals("Choose an assessment from the list.", errors.get("assessmentId"));
+        assertEquals("Choose an exam from the list.", errors.get("assessmentId"));
         assertFalse(draft.hasAssessment());
     }
 

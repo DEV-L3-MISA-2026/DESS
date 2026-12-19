@@ -128,9 +128,11 @@
                     </div>
                     <noscript>
                         <p class="hint"><fmt:message key="examSessions.noJsDate"/></p>
-                        <input name="startsAt" type="datetime-local" required
+                        <label for="wizardStartsAtNoJs"><fmt:message key="examSessions.wizardStarts"/></label>
+                        <input id="wizardStartsAtNoJs" name="startsAt" type="datetime-local" required
                                value="<c:out value='${page.form.startsAt}'/>">
-                        <input name="endsAt" type="datetime-local" required
+                        <label for="wizardEndsAtNoJs"><fmt:message key="examSessions.wizardEnds"/></label>
+                        <input id="wizardEndsAtNoJs" name="endsAt" type="datetime-local" required
                                value="<c:out value='${page.form.endsAt}'/>">
                     </noscript>
                     <input type="hidden" id="wizardStartsAt" name="startsAt"

@@ -51,6 +51,35 @@ class RoomLayoutTest
     }
 
     @Test
+    void roomCapacityFollowsConfiguredLayoutAndCanReturnToDefault()
+    {
+        Room room = new Room(java.util.UUID.randomUUID(), "A101", "Salle A", 30, true);
+        Room configured = room.withLayout(RoomLayout.configured(
+                List.of(6, 8, 6), Set.of(3), Set.of(1, 20)));
+
+        assertTrue(configured.hasConfiguredLayout());
+        assertEquals(18, configured.capacity());
+        assertEquals(18, configured.effectiveLayout().usableSeats());
+        assertFalse(configured.withoutLayout().hasConfiguredLayout());
+        assertEquals(18, configured.withoutLayout().effectiveLayout().usableSeats());
+    }
+
+    @Test
+    void rectangularLayoutAndParsingErrors()
+    {
+        RoomLayout layout = RoomLayout.rectangular(3, 5, Set.of(2), Set.of(15));
+
+        assertEquals(3, layout.rows());
+        assertEquals(5, layout.columns());
+        assertEquals(14, layout.usableSeats());
+        assertThrows(IllegalArgumentException.class, () -> RoomLayout.parseRowLengths("6,x"));
+        assertThrows(IllegalArgumentException.class,
+                () -> RoomLayout.rectangular(0, 5, Set.of(), Set.of()));
+        assertFalse(layout.areNeighbours(1, 1));
+        assertFalse(layout.areNeighbours(1, 99));
+    }
+
+    @Test
     void rejectsImpossibleLayout()
     {
         assertThrows(IllegalArgumentException.class,
