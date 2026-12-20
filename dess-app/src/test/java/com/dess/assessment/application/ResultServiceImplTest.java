@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.time.Instant;
-import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -19,15 +18,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import com.dess.academic.application.AddCoursePrerequisiteCommand;
-import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CoursePrerequisiteService;
 import com.dess.academic.application.CoursePrerequisiteView;
-import com.dess.academic.application.CreateCourseOfferingCommand;
-import com.dess.academic.application.EnrollStudentCommand;
-import com.dess.academic.application.ProgramEnrollmentService;
-import com.dess.academic.domain.CourseOffering;
-import com.dess.academic.domain.EnrollmentStatus;
-import com.dess.academic.domain.ProgramEnrollment;
+import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.domain.GroupEnrollment;
 import com.dess.assessment.application.impl.EligibilityServiceImpl;
 import com.dess.assessment.application.impl.ResultServiceImpl;
 import com.dess.assessment.application.spi.AssessmentRepository;
@@ -61,6 +55,7 @@ class ResultServiceImplTest
     private static final long STUDENT = 1L;
     private static final long UNKNOWN_STUDENT = 2L;
     private static final long SECOND_STUDENT = 3L;
+    private static final UUID GROUP_ID = UUID.fromString("00000000-0000-0000-0000-000000000010");
 
     private ResultServiceImpl service;
     private Assessment assessment;
@@ -69,13 +64,12 @@ class ResultServiceImplTest
     void setUp()
     {
         InMemoryAssessmentRepository assessments = new InMemoryAssessmentRepository();
-        assessment = Assessment.create(UUID.randomUUID(), "Final exam",
+        assessment = Assessment.create(UUID.randomUUID(), GROUP_ID, "Final exam",
                 AssessmentType.EXAM, new BigDecimal("20"), 90);
         assessments.save(assessment);
         InMemoryResultRepository results = new InMemoryResultRepository();
         EligibilityService eligibilityService = new EligibilityServiceImpl(assessments,
-                new StubPeopleService(), new StubEnrollmentService(),
-                new StubCourseOfferingService(),
+                new StubPeopleService(), new StubGroupEnrollmentService(),
                 new StubCoursePrerequisiteService());
         service = new ResultServiceImpl(results, assessments, eligibilityService,
                 new InMemoryResultCorrectionRepository(),
@@ -537,45 +531,47 @@ class ResultServiceImplTest
         }
     }
 
-    private static class StubCourseOfferingService implements CourseOfferingService
+    private static class StubGroupEnrollmentService implements GroupEnrollmentService
     {
         @Override
-        public CourseOffering create(CreateCourseOfferingCommand command)
+        public GroupEnrollment enroll(long studentId, UUID groupId, long periodId)
         {
             throw new UnsupportedOperationException("not used by this test");
         }
 
         @Override
-        public CourseOffering createWithTeacher(CreateCourseOfferingCommand command,
-                                                long teacherPersonId)
+        public void leave(UUID enrollmentId)
         {
             throw new UnsupportedOperationException("not used by this test");
         }
 
         @Override
-        public Optional<CourseOffering> findById(UUID id)
+        public GroupEnrollment get(UUID enrollmentId)
         {
-            return Optional.empty();
+            throw new UnsupportedOperationException("not used by this test");
         }
 
         @Override
-        public List<CourseOffering> findByPeriod(long academicPeriodId)
+        public List<GroupEnrollment> listByGroupAndPeriod(UUID groupId, long periodId)
         {
             return List.of();
         }
 
         @Override
-        public List<CourseOffering> findByCourse(UUID courseId)
+        public List<GroupEnrollment> listAllByGroupAndPeriod(UUID groupId, long periodId)
         {
-            return List.of(new CourseOffering(UUID.randomUUID(), courseId, 10L,
-                    List.of(UUID.fromString("00000000-0000-0000-0000-000000000010")),
-                    Instant.now()));
+            return List.of();
         }
 
         @Override
-        public boolean isEnrolled(UUID courseId, UUID studentGroupId, long studentPersonId)
+        public List<GroupEnrollment> listByStudent(long studentId)
         {
-            return studentPersonId == STUDENT || studentPersonId == SECOND_STUDENT;
+            if (studentId == STUDENT || studentId == SECOND_STUDENT)
+            {
+                return List.of(new GroupEnrollment(UUID.randomUUID(), studentId, GROUP_ID, 10L,
+                        Instant.now(), null));
+            }
+            return List.of();
         }
     }
 
@@ -645,41 +641,4 @@ class ResultServiceImplTest
         }
     }
 
-    private static class StubEnrollmentService implements ProgramEnrollmentService
-    {
-        @Override
-        public ProgramEnrollment enroll(EnrollStudentCommand command)
-        {
-            throw new UnsupportedOperationException("not used by this test");
-        }
-
-        @Override
-        public ProgramEnrollment complete(long enrollmentId, LocalDate endDate)
-        {
-            throw new UnsupportedOperationException("not used by this test");
-        }
-
-        @Override
-        public ProgramEnrollment withdraw(long enrollmentId, LocalDate endDate)
-        {
-            throw new UnsupportedOperationException("not used by this test");
-        }
-
-        @Override
-        public List<ProgramEnrollment> listByStudent(long studentId)
-        {
-            if (studentId == STUDENT || studentId == SECOND_STUDENT)
-            {
-                return List.of(new ProgramEnrollment(1L, studentId, 10L,
-                        LocalDate.of(2026, 9, 1), null, EnrollmentStatus.ACTIVE));
-            }
-            return List.of();
-        }
-
-        @Override
-        public List<ProgramEnrollment> listByProgramVersion(long programVersionId)
-        {
-            throw new UnsupportedOperationException("not used by this test");
-        }
-    }
 }
