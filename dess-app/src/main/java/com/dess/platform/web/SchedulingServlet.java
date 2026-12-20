@@ -6,6 +6,7 @@ import com.dess.academic.application.CreateTeachingSessionCommand;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.academic.exception.DuplicateTeachingAssignmentException;
+import com.dess.academic.exception.OfferingAlreadyHasTeacherException;
 import com.dess.academic.application.RescheduleTeachingSessionCommand;
 import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.domain.Course;
@@ -254,6 +255,14 @@ public class SchedulingServlet extends HttpServlet {
                 long teacherId = parseTeacherId(Web.param(request, "teacherId"));
                 if (teacherId > 0 && !peopleService.teacherExists(teacherId)) {
                     throw new IllegalArgumentException("unknown teacher: " + teacherId);
+                }
+                if (teacherId > 0) {
+                    for (var assignment : teachingAssignmentService.findByOffering(offeringId)) {
+                        if (assignment.teacherPersonId() != teacherId) {
+                            throw new OfferingAlreadyHasTeacherException(offeringId,
+                                    assignment.teacherPersonId(), teacherId);
+                        }
+                    }
                 }
                 teachingSessionService.create(new CreateTeachingSessionCommand(
                         offeringId, roomId, startsAt, endsAt,

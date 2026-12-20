@@ -177,7 +177,7 @@
                 <c:set var="validationErrors" value="${page.assignmentErrors}"/>
                 <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
                 <c:choose>
-                    <c:when test="${empty page.offerings or empty page.teacherOptions}">
+                    <c:when test="${empty page.offeringOptions or empty page.teacherOptions}">
                         <p class="hint"><fmt:message key="academic.assignTeacherNeedsData"/></p>
                     </c:when>
                     <c:otherwise>

@@ -297,9 +297,12 @@ public class StudentGroupsServlet extends HttpServlet
 
                 offerings.add(new GroupOfferingRow(offering.id(), course.code(),
                         course.title(), teachers, sessionCount));
-                offeringOptions.add(Option.of(offering.id().toString(),
-                        course.code() + " — " + course.title(),
-                        offering.id().toString().equals(assignmentForm.get("offeringId"))));
+                if (teachers.isEmpty())
+                {
+                    offeringOptions.add(Option.of(offering.id().toString(),
+                            course.code() + " — " + course.title(),
+                            offering.id().toString().equals(assignmentForm.get("offeringId"))));
+                }
             }
         }
 

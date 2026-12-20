@@ -17,6 +17,7 @@ import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingAssignment;
 import com.dess.academic.exception.CourseOfferingNotFoundException;
 import com.dess.academic.exception.DuplicateTeachingAssignmentException;
+import com.dess.academic.exception.OfferingAlreadyHasTeacherException;
 import com.dess.academic.exception.TeachingAssignmentNotFoundException;
 
 class TeachingAssignmentServiceImplTest
@@ -63,6 +64,20 @@ class TeachingAssignmentServiceImplTest
 
         assertTrue(error.getMessage().contains("teacher 7"));
         assertTrue(error.getMessage().contains(offering.id().toString()));
+    }
+
+    @Test
+    void rejectsASecondTeacherForAnOfferingThatAlreadyHasOne()
+    {
+        service.assign(offering.id(), 7L);
+
+        OfferingAlreadyHasTeacherException error = assertThrows(
+                OfferingAlreadyHasTeacherException.class,
+                () -> service.assign(offering.id(), 8L));
+
+        assertTrue(error.getMessage().contains("already has teacher 7"));
+        assertTrue(error.getMessage().contains("teacher 8"));
+        assertEquals(1, service.findByOffering(offering.id()).size());
     }
 
     @Test

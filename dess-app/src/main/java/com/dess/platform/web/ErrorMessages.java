@@ -11,6 +11,8 @@ import com.dess.academic.exception.DuplicateStudentGroupException;
 import com.dess.academic.exception.GroupNotLeafException;
 import com.dess.academic.exception.GroupUnitNotLastEntityException;
 import com.dess.academic.exception.InvalidParentGroupException;
+import com.dess.academic.exception.OfferingAlreadyHasTeacherException;
+import com.dess.academic.exception.DuplicateCourseOfferingException;
 import com.dess.academic.exception.DuplicateTeachingAssignmentException;
 import com.dess.academic.exception.EnrollmentConflictException;
 import com.dess.academic.exception.InvalidEnrollmentException;
@@ -76,6 +78,10 @@ public final class ErrorMessages
             Map.entry(DuplicateStudentGroupException.class, "error.duplicateGroup"),
             Map.entry(GroupUnitNotLastEntityException.class, "error.groupUnitNotLastEntity"),
             Map.entry(InvalidParentGroupException.class, "error.parentGroup"),
+            Map.entry(OfferingAlreadyHasTeacherException.class,
+                    "error.offeringAlreadyHasTeacher"),
+            Map.entry(DuplicateCourseOfferingException.class,
+                    "error.duplicateCourseOffering"),
             Map.entry(DuplicateTeachingAssignmentException.class,
                     "error.duplicateTeachingAssignment"),
             Map.entry(TeachingAssignmentNotFoundException.class,
