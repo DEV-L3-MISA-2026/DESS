@@ -181,8 +181,8 @@
                                         <fieldset>
                                             <legend><fmt:message key="security.permissionMode"/></legend>
                                             <div class="security-permission-modes">
-                                                <label><input type="radio" name="permissionMode" value="normal" checked> <span><fmt:message key="security.permissionNormal"/></span></label>
-                                                <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
+                                                <label><input type="radio" name="permissionMode" value="normal" ${account.supplementaryRoles == '' ? 'checked' : ''}> <span><fmt:message key="security.permissionNormal"/></span></label>
+                                                <label><input type="radio" name="permissionMode" value="custom" ${account.supplementaryRoles != '' ? 'checked' : ''}> <span><fmt:message key="security.permissionCustom"/></span></label>
                                             </div>
                                             <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
                                             <c:set var="permissionPrefix" value="manage-${account.id}"/>
