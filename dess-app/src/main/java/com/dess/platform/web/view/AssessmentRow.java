@@ -82,7 +82,7 @@ public final class AssessmentRow
                 "durationMinutes is required");
         this.duration = Objects.requireNonNull(duration, "duration is required");
         this.active = active;
-        this.status = Badge.active(active);
+        this.status = Badge.assessment(active);
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt is required");
         this.eligibilityHref = Objects.requireNonNull(eligibilityHref,
                 "eligibilityHref is required");
@@ -132,7 +132,7 @@ public final class AssessmentRow
                 "durationMinutes is required");
         this.duration = Objects.requireNonNull(duration, "duration is required");
         this.active = active;
-        this.status = Badge.active(active);
+        this.status = Badge.assessment(active);
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt is required");
         this.eligibilityHref = Objects.requireNonNull(eligibilityHref,
                 "eligibilityHref is required");

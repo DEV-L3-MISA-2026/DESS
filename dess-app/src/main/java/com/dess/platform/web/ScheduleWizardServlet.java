@@ -602,11 +602,11 @@ public class ScheduleWizardServlet extends HttpServlet
                     candidateCount, null, selectedRoom,
                     draft.getInvigilatorIds(), this::personName, forceProposals,
                     RoomHierarchyFilter.unitLabels(scope.rooms(),
-                            unitHierarchyService))
+                            unitHierarchyService), scope.linkedRoomIds())
                     .withScope(RoomHierarchyFilter.scopeNotice(scope),
-                            "/app/exam-sessions/schedule?step=3&roomsScope=all",
+                            "/app/exam-sessions/schedule?step=3&roomsScope=linked",
                             "/app/exam-sessions/schedule?step=3",
-                            scope.widened(), !scope.anyLinked());
+                            scope.onlyHierarchy(), !scope.anyLinked());
             String fullNotice = notice == null ? "" : notice;
             if (panel.isProposalsShown())
             {
@@ -889,7 +889,7 @@ public class ScheduleWizardServlet extends HttpServlet
         return RoomHierarchyFilter.visible(roomService.findAll(), paths,
                 unitHierarchyService,
                 user == null ? null : user.getScopeUnitId(),
-                RoomHierarchyFilter.widenRequested(request), true,
+                RoomHierarchyFilter.onlyHierarchyRequested(request),
                 draft.getRoomId());
     }
 

@@ -1116,7 +1116,7 @@ public class ProfessorExamServlet extends HttpServlet
                                     peopleService, id),
                             forceProposals,
                             RoomHierarchyFilter.unitLabels(scope.rooms(),
-                                    unitHierarchyService))
+                                    unitHierarchyService), scope.linkedRoomIds())
                             .withScope(RoomHierarchyFilter.scopeNotice(scope),
                                     "", "", false, !scope.anyLinked())
                     : RoomAvailabilityPanel.waiting(true, selectedCandidates.size());
@@ -1144,7 +1144,7 @@ public class ProfessorExamServlet extends HttpServlet
                 assessment == null || hierarchyService == null ? List.of()
                         : hierarchyService.pathsForAssessment(assessment);
         return RoomHierarchyFilter.visible(roomService.findAll(), paths,
-                unitHierarchyService, null, false, false, null);
+                unitHierarchyService, null, false, null);
     }
 
     private static String defaultStartInput()

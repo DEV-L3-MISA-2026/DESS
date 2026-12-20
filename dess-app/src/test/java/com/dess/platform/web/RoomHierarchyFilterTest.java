@@ -87,7 +87,7 @@ class RoomHierarchyFilterTest
     }
 
     @Test
-    void onlyBranchRoomsAreFetched()
+    void everyRoomIsFetchedBranchFirst()
     {
         Room faculty = room("AMPHI-SCIENCES", "sciences");
         Room mention = room("INFO-1", "info");
@@ -100,38 +100,41 @@ class RoomHierarchyFilterTest
         var scope = RoomHierarchyFilter.visible(
                 List.of(faculty, mention, leaf, belowLeaf, otherFaculty,
                         unattached, removedUnit),
-                List.of(examPath()), hierarchy(), null, false, true, null);
+                List.of(examPath()), hierarchy(), null, false, null);
 
-        assertEquals(List.of("AMPHI-SCIENCES", "INFO-1", "DEV-1", "TP-A"),
+        assertEquals(List.of("AMPHI-SCIENCES", "INFO-1", "DEV-1", "TP-A",
+                        "DEGS-1", "LIBRE-1", "VIEILLE-1"),
                 scope.rooms().stream().map(Room::code).toList());
         assertTrue(scope.anyLinked());
-        assertFalse(scope.widened());
+        assertFalse(scope.onlyHierarchy());
     }
 
     @Test
-    void wideningNeedsExplicitRequestAndAuthorization()
+    void onlyHierarchyFilterIsOptional()
     {
+        Room linked = room("INFO-1", "info");
         Room other = room("DEGS-1", "degs");
-        var refused = RoomHierarchyFilter.visible(List.of(other),
-                List.of(examPath()), hierarchy(), null, true, false, null);
-        assertTrue(refused.rooms().isEmpty());
-        assertFalse(refused.anyLinked());
+        var all = RoomHierarchyFilter.visible(List.of(other, linked),
+                List.of(examPath()), hierarchy(), null, false, null);
+        assertEquals(List.of("INFO-1", "DEGS-1"),
+                all.rooms().stream().map(Room::code).toList());
 
-        var widened = RoomHierarchyFilter.visible(List.of(other),
-                List.of(examPath()), hierarchy(), null, true, true, null);
-        assertEquals(1, widened.rooms().size());
-        assertTrue(widened.widened());
+        var only = RoomHierarchyFilter.visible(List.of(other, linked),
+                List.of(examPath()), hierarchy(), null, true, null);
+        assertEquals(List.of("INFO-1"),
+                only.rooms().stream().map(Room::code).toList());
+        assertTrue(only.onlyHierarchy());
     }
 
     @Test
-    void scopedAccountStaysInItsBranchEvenWidened()
+    void scopedAccountStaysInItsBranch()
     {
         Room sciences = room("SCI-1", "sciences");
         Room degs = room("DEGS-1", "degs");
         Room unattached = room("LIBRE-1", null);
         var scope = RoomHierarchyFilter.visible(
                 List.of(sciences, degs, unattached), List.of(examPath()),
-                hierarchy(), "sciences", true, true, null);
+                hierarchy(), "sciences", false, null);
         assertEquals(List.of("SCI-1"),
                 scope.rooms().stream().map(Room::code).toList());
     }
@@ -141,7 +144,7 @@ class RoomHierarchyFilterTest
     {
         Room other = room("DEGS-1", "degs");
         var scope = RoomHierarchyFilter.visible(List.of(other),
-                List.of(examPath()), hierarchy(), null, false, false,
+                List.of(examPath()), hierarchy(), null, false,
                 other.id().toString());
         assertEquals(1, scope.rooms().size());
         assertTrue(RoomHierarchyFilter.contains(scope, other.id().toString()));
@@ -156,8 +159,8 @@ class RoomHierarchyFilterTest
         Room lyceeRoom = room("LYC-1", "lycee");
         Room collegeRoom = room("COL-1", "college");
         var scope = RoomHierarchyFilter.visible(List.of(lyceeRoom, collegeRoom),
-                List.of(lyceePath), hierarchy(), null, false, false, null);
-        assertEquals(List.of("LYC-1"),
+                List.of(lyceePath), hierarchy(), null, false, null);
+        assertEquals(List.of("LYC-1", "COL-1"),
                 scope.rooms().stream().map(Room::code).toList());
     }
 }

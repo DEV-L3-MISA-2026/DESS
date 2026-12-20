@@ -203,7 +203,7 @@ class AssessmentsServletTest
         assertEquals("Exam", view.getAssessments().get(0).getType());
         assertEquals("20.00", view.getAssessments().get(0).getMaximumScore());
         assertEquals("90 min", view.getAssessments().get(0).getDuration());
-        assertEquals("Active", view.getAssessments().get(0).getStatus().getLabel());
+        assertEquals("Available", view.getAssessments().get(0).getStatus().getLabel());
     }
 
     @Test
@@ -375,7 +375,7 @@ class AssessmentsServletTest
 
         assertEquals(1, assessmentService.deactivateCalls);
         assertEquals("/dess/app/assessments?type=EXAM", deactivated.redirect);
-        assertEquals("Inactive",
+        assertEquals("Archived",
                 getView(Map.of()).getAssessments().get(0).getStatus().getLabel());
         assertFalse(getView(Map.of()).getAssessments().get(0).isActive());
 

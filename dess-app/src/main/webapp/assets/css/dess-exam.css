@@ -171,3 +171,30 @@
 .dess-exam .dess-placement-chip{min-height:44px;cursor:grab}
 .dess-exam .dess-pagination{display:flex;gap:1rem;align-items:center;margin-top:1rem}
 @media (max-width:640px){.dess-exam .dess-room-tiles{grid-template-columns:repeat(2,1fr)}.dess-exam .dess-placement-controls{flex-direction:column;align-items:stretch}}
+
+/* Assessments filters: one regular grid, equal columns and controls. */
+.dess-exam .assessments-filters { grid-template-columns: repeat(4, minmax(0, 1fr)); align-items: start; }
+.dess-exam .assessments-filters .field-search { grid-column: auto; }
+.dess-exam .assessments-filters .field { display: grid; grid-template-rows: 1.25rem var(--dess-touch-target); gap: var(--dess-space-1); align-content: start; }
+.dess-exam .assessments-filters .field > label { display: flex; align-items: end; min-height: 1.25rem; line-height: 1.25rem; }
+.dess-exam .assessments-filters .search-select-combo { display: flex; min-width: 0; height: var(--dess-touch-target); }
+.dess-exam .assessments-filters .search-select-combo > input { flex: 1 1 auto; }
+.dess-exam .dess-content .assessments-filters input,
+.dess-exam .dess-content .assessments-filters select { height: var(--dess-touch-target); min-height: var(--dess-touch-target); box-sizing: border-box; }
+.dess-exam .assessments-filters .hint { display: none; }
+.dess-exam .assessments-filters .form-actions { align-self: end; min-height: var(--dess-touch-target); }
+.dess-exam .assessments-filters .form-actions .btn { flex: 1 1 0; height: var(--dess-touch-target); min-height: var(--dess-touch-target); justify-content: center; box-sizing: border-box; }
+@media (max-width: 1100px) {
+    .dess-exam .assessments-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+    .dess-exam .assessments-filters { grid-template-columns: minmax(0, 1fr); }
+    .dess-exam .assessments-filters .field-search,
+    .dess-exam .assessments-filters .form-actions { grid-column: auto; }
+}
+
+.dess-exam .room-choice-code { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dess-exam .room-choice-name { min-height: 2.6em; }
+.dess-exam .room-choice-places, .dess-exam .room-state-badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.dess-exam .room-choice-head { padding-right: 4.75rem; min-height: var(--dess-touch-target); align-content: center; }
+.dess-exam .room-choice-code { -webkit-line-clamp: 2; font-size: .95rem; line-height: 1.25; }

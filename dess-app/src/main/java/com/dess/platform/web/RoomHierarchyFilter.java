@@ -22,20 +22,17 @@ import jakarta.servlet.http.HttpServletRequest;
  * <p>A room belongs to one institution unit: a faculty, a mention, a
  * parcours, a school level, any branch of the generic tree (university,
  * lycee and college share this code). An exam belongs to the branch of
- * its course and group. By default the picker fetches only the rooms of
- * that branch: rooms attached to an ancestor of the exam leaf (a faculty
- * room shared by its mentions), to the leaf itself, or below the leaf.
- * Rooms of another faculty and unattached rooms are never fetched in
- * silence. Widening to every room is explicit and only for accounts the
- * caller authorizes; a scoped account stays inside its own branch even
- * when widening. The room already chosen for an existing session stays
- * visible so a reschedule never loses it.</p>
+ * its course and group. Every room can be chosen by default; rooms of
+ * that branch come first, then every other room. The optional
+ * only-my-hierarchy filter keeps branch rooms only. A scoped account
+ * stays inside its own branch. The room already chosen for an existing
+ * session stays visible so a reschedule never loses it.</p>
  */
 final class RoomHierarchyFilter
 {
     /** Rooms to show, plus how the scope was decided. */
-    record Scope(List<Room> rooms, boolean widened, boolean anyLinked,
-                 String branchLabel)
+    record Scope(List<Room> rooms, boolean onlyHierarchy, boolean anyLinked,
+                 String branchLabel, Set<UUID> linkedRoomIds)
     {
     }
 
@@ -43,16 +40,16 @@ final class RoomHierarchyFilter
     {
     }
 
-    /** Explicit widening request, never a default. */
-    static boolean widenRequested(HttpServletRequest request)
+    /** Optional only-my-hierarchy filter, never a default. */
+    static boolean onlyHierarchyRequested(HttpServletRequest request)
     {
-        return "all".equals(Web.param(request, "roomsScope"));
+        return "linked".equals(Web.param(request, "roomsScope"));
     }
 
     /** One line naming the fetched scope, empty when nothing is linked. */
     static String scopeNotice(Scope scope)
     {
-        if (scope.widened())
+        if (scope.onlyHierarchy())
         {
             return Messages.get("roomAvailability.widenedScope");
         }
@@ -71,7 +68,7 @@ final class RoomHierarchyFilter
     static Scope visible(List<Room> allRooms,
                          List<AssessmentHierarchyService.Path> paths,
                          HierarchyService hierarchy, String scopeUnitId,
-                         boolean widenRequested, boolean widenAllowed,
+                         boolean onlyHierarchyRequested,
                          String selectedRoomId)
     {
         List<Room> all = allRooms == null ? List.of() : allRooms;
@@ -93,28 +90,26 @@ final class RoomHierarchyFilter
                 }
             }
         }
-        boolean widened = widenRequested && widenAllowed;
+        boolean onlyHierarchy = onlyHierarchyRequested;
         String scope = scopeUnitId == null || scopeUnitId.isBlank()
                 ? null : scopeUnitId.trim();
         List<Room> linked = all.stream()
                 .filter(room -> inExamBranch(room, branchUnits, leafUnits,
                         hierarchy))
                 .toList();
-        List<Room> shown;
-        if (widened)
+        List<Room> inScope = all.stream()
+                .filter(room -> scope == null
+                        || inScopeBranch(room, scope, hierarchy))
+                .toList();
+        Set<UUID> linkedIds = linked.stream().map(Room::id)
+                .collect(Collectors.toCollection(LinkedHashSet::new));
+        List<Room> shown = new ArrayList<>();
+        inScope.stream().filter(room -> linkedIds.contains(room.id()))
+                .forEach(shown::add);
+        if (!onlyHierarchy)
         {
-            shown = scope == null ? new ArrayList<>(all)
-                    : all.stream()
-                            .filter(room -> inScopeBranch(room, scope,
-                                    hierarchy))
-                            .collect(Collectors.toCollection(ArrayList::new));
-        }
-        else
-        {
-            shown = linked.stream()
-                    .filter(room -> scope == null
-                            || inScopeBranch(room, scope, hierarchy))
-                    .collect(Collectors.toCollection(ArrayList::new));
+            inScope.stream().filter(room -> !linkedIds.contains(room.id()))
+                    .forEach(shown::add);
         }
         if (selectedRoomId != null && !selectedRoomId.isBlank()
                 && shown.stream().noneMatch(
@@ -124,8 +119,8 @@ final class RoomHierarchyFilter
                     .filter(room -> room.id().toString().equals(selectedRoomId))
                     .findFirst().ifPresent(shown::add);
         }
-        return new Scope(List.copyOf(shown), widened, !linked.isEmpty(),
-                branchLabel);
+        return new Scope(List.copyOf(shown), onlyHierarchy, !linked.isEmpty(),
+                branchLabel, Set.copyOf(linkedIds));
     }
 
     /** True when the room unit is on, above or below the exam branch. */

@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -59,7 +60,7 @@ final class RoomAvailabilityPresentation
     {
         return panel(bookingService, rooms, startsAt, endsAt, candidateCount,
                 excludingSessionId, selectedRoomId, invigilatorIds, personName,
-                forceProposals, Map.of());
+                forceProposals, Map.of(), Set.of());
     }
 
     static RoomAvailabilityPanel panel(BookingService bookingService, List<Room> rooms,
@@ -68,7 +69,8 @@ final class RoomAvailabilityPresentation
                                        String selectedRoomId, List<Long> invigilatorIds,
                                        Function<Long, String> personName,
                                        boolean forceProposals,
-                                       Map<UUID, String> unitLabels)
+                                       Map<UUID, String> unitLabels,
+                                       Set<UUID> linkedRoomIds)
     {
         LocalDate day = startsAt.atZoneSameInstant(Web.INSTITUTION_ZONE).toLocalDate();
         OffsetDateTime windowFrom = day.atStartOfDay(Web.INSTITUTION_ZONE)
@@ -141,8 +143,11 @@ final class RoomAvailabilityPresentation
                 windowEnd = LocalTime.of(23, 59);
             }
         }
+        List<RoomOption> ranked = new ArrayList<>(options);
+        ranked.sort(java.util.Comparator.comparing(
+                option -> !linkedRoomIds.contains(option.room().id())));
         List<RoomAvailabilityPanel.RoomChoice> choices = new ArrayList<>();
-        for (RoomOption option : options)
+        for (RoomOption option : ranked)
         {
             choices.add(choice(option, startsAt, endsAt, candidateCount,
                     selectedRoomId, day, windowStart, windowEnd,

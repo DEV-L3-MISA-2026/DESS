@@ -3,7 +3,7 @@
      Expects availabilityPanel, availabilityCheckAction,
      availabilityProposeAction and availabilityProposalAction, and sits
      inside the enclosing form whose roomId radios these tiles are.
-     Only the rooms fetched for the exam hierarchy are rendered; the
+     Every room is rendered, exam hierarchy first; the
      search, status and capacity filters work on those tiles, six per
      page, and never drop a still valid selection. The day timeline and
      the full detail show for the chosen room, or for the room whose
@@ -16,20 +16,20 @@
     <c:if test="${not empty availabilityPanel.scopeNotice}">
         <p class="hint room-scope-notice"><c:out value="${availabilityPanel.scopeNotice}"/></p>
     </c:if>
-    <c:if test="${not empty availabilityPanel.widenHref and not availabilityPanel.widened}">
+    <c:if test="${not empty availabilityPanel.onlyHierarchyHref and not availabilityPanel.onlyHierarchy}">
         <p class="room-scope-actions">
-            <a class="btn btn-ghost btn-sm" href="${ctx}${availabilityPanel.widenHref}">
+            <a class="btn btn-ghost btn-sm" href="${ctx}${availabilityPanel.onlyHierarchyHref}">
                 <fmt:message key="roomAvailability.widen"/></a>
         </p>
     </c:if>
-    <c:if test="${availabilityPanel.widened and not empty availabilityPanel.narrowHref}">
+    <c:if test="${availabilityPanel.onlyHierarchy and not empty availabilityPanel.allRoomsHref}">
         <p class="room-scope-actions">
-            <a class="btn btn-ghost btn-sm" href="${ctx}${availabilityPanel.narrowHref}">
+            <a class="btn btn-ghost btn-sm" href="${ctx}${availabilityPanel.allRoomsHref}">
                 <fmt:message key="roomAvailability.narrow"/></a>
         </p>
     </c:if>
-    <c:if test="${availabilityPanel.widened}">
-        <input type="hidden" name="roomsScope" value="all">
+    <c:if test="${availabilityPanel.onlyHierarchy}">
+        <input type="hidden" name="roomsScope" value="linked">
     </c:if>
     <c:if test="${not empty availabilityPanel.notice}">
         <div class="flash info" role="status"><c:out value="${availabilityPanel.notice}"/></div>
@@ -62,7 +62,7 @@
                     </c:otherwise>
                 </c:choose>
             </p>
-            <c:if test="${availabilityPanel.noLinkedRooms and empty availabilityPanel.rooms}">
+            <c:if test="${availabilityPanel.noLinkedRooms and not availabilityPanel.onlyHierarchy}">
                 <div class="flash warning" role="status"><fmt:message key="roomAvailability.noLinked"/></div>
             </c:if>
             <c:if test="${not empty availabilityPanel.rooms and not availabilityPanel.anySelectable}">

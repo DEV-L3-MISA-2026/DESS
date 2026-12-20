@@ -14,7 +14,7 @@
     </div>
 
 
-    <form method="get" action="${ctx}/app/assessments" class="compact-filters" role="search"
+    <form method="get" action="${ctx}/app/assessments" class="compact-filters assessments-filters" role="search"
           aria-label="<fmt:message key='assessments.filterLabel'/>">
         <div class="field">
             <label for="filterType"><fmt:message key="assessments.type"/></label>
@@ -158,8 +158,8 @@
                        aria-label="<fmt:message key='assessments.openExam'/> : <c:out value='${assessment.title}'/>">
                         <span class="exam-tile-top">
                             <span class="exam-card-code"><c:out value="${assessment.courseCode}"/></span>
-                            <c:set var="badge" value="${assessment.status}"/>
-                            <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                            <span class="badge ${assessment.status.tone}"
+                                  title="<fmt:message key='${assessment.active ? "assessments.availableHelp" : "assessments.archivedHelp"}'/>"><c:out value="${assessment.status.label}"/></span>
                         </span>
                         <span class="exam-card-title"><c:out value="${assessment.title}"/></span>
                         <span class="exam-tile-course" title="<c:out value='${assessment.course}'/>"><c:out value="${assessment.course}"/></span>

@@ -369,8 +369,7 @@ public class SessionDetailServlet extends HttpServlet
             if (starts.isBefore(ends))
             {
                 RoomHierarchyFilter.Scope roomScope = roomScope(request,
-                        selected.assessmentId(), selected.roomId().toString(),
-                        true);
+                        selected.assessmentId(), selected.roomId().toString());
                 panel = RoomAvailabilityPresentation.panel(bookingService,
                         roomScope.rooms(), starts, ends,
                         selected.candidatePersonIds().size(), null, roomId,
@@ -379,13 +378,13 @@ public class SessionDetailServlet extends HttpServlet
                                 peopleService, id),
                         forceProposals,
                         RoomHierarchyFilter.unitLabels(roomScope.rooms(),
-                                unitHierarchyService))
+                                unitHierarchyService), roomScope.linkedRoomIds())
                         .withScope(RoomHierarchyFilter.scopeNotice(roomScope),
                                 "/app/exam-sessions/detail?requestId="
-                                        + selected.id() + "&roomsScope=all",
+                                        + selected.id() + "&roomsScope=linked",
                                 "/app/exam-sessions/detail?requestId="
                                         + selected.id(),
-                                roomScope.widened(), !roomScope.anyLinked());
+                                roomScope.onlyHierarchy(), !roomScope.anyLinked());
             }
         }
         catch (RuntimeException ignored)
@@ -454,7 +453,7 @@ public class SessionDetailServlet extends HttpServlet
                 Set.copyOf(session.invigilatorPersonIds()),
                 session.roomId(), session.startsAt(), session.endsAt(), session.id());
         List<Option> rooms = roomScope(request, session.assessmentId(),
-                session.roomId().toString(), true).rooms().stream()
+                session.roomId().toString()).rooms().stream()
                 .filter(room -> room.active())
                 .map(room -> Option.of(room.id().toString(),
                         room.code() + " - " + room.name() + " (" + room.capacity() + ")",
@@ -554,18 +553,18 @@ public class SessionDetailServlet extends HttpServlet
                 return RoomAvailabilityPanel.waiting(true, candidateCount);
             }
             RoomHierarchyFilter.Scope scope = roomScope(request,
-                    session.assessmentId(), session.roomId().toString(), true);
+                    session.assessmentId(), session.roomId().toString());
             return RoomAvailabilityPresentation.panel(bookingService,
                     scope.rooms(), startsAt, endsAt, candidateCount,
                     session.id(), selectedRoom, session.invigilatorPersonIds(),
                     this::personName, forceProposals,
                     RoomHierarchyFilter.unitLabels(scope.rooms(),
-                            unitHierarchyService))
+                            unitHierarchyService), scope.linkedRoomIds())
                     .withScope(RoomHierarchyFilter.scopeNotice(scope),
                             "/app/exam-sessions/detail?sessionId=" + session.id()
-                                    + "&roomsScope=all",
+                                    + "&roomsScope=linked",
                             "/app/exam-sessions/detail?sessionId=" + session.id(),
-                            scope.widened(), !scope.anyLinked())
+                            scope.onlyHierarchy(), !scope.anyLinked())
                     .withNotice(notice);
         }
         catch (RuntimeException exception)
@@ -581,8 +580,7 @@ public class SessionDetailServlet extends HttpServlet
      */
     private RoomHierarchyFilter.Scope roomScope(HttpServletRequest request,
                                                 UUID assessmentId,
-                                                String existingRoomId,
-                                                boolean widenAllowed)
+                                                String existingRoomId)
     {
         Assessment assessment = assessmentService.list().stream()
                 .filter(item -> item.id().equals(assessmentId))
@@ -594,7 +592,7 @@ public class SessionDetailServlet extends HttpServlet
         return RoomHierarchyFilter.visible(roomService.findAll(), paths,
                 unitHierarchyService,
                 user == null ? null : user.getScopeUnitId(),
-                RoomHierarchyFilter.widenRequested(request), widenAllowed,
+                RoomHierarchyFilter.onlyHierarchyRequested(request),
                 existingRoomId);
     }
 
@@ -602,7 +600,7 @@ public class SessionDetailServlet extends HttpServlet
                                     ExamSession session, UUID roomId)
     {
         RoomHierarchyFilter.Scope scope = roomScope(request,
-                session.assessmentId(), session.roomId().toString(), true);
+                session.assessmentId(), session.roomId().toString());
         if (!RoomHierarchyFilter.contains(scope, roomId.toString()))
         {
             throw new IllegalArgumentException(
@@ -614,7 +612,7 @@ public class SessionDetailServlet extends HttpServlet
                                     ExamSessionRequest pending, UUID roomId)
     {
         RoomHierarchyFilter.Scope scope = roomScope(request,
-                pending.assessmentId(), pending.roomId().toString(), true);
+                pending.assessmentId(), pending.roomId().toString());
         if (!RoomHierarchyFilter.contains(scope, roomId.toString()))
         {
             throw new IllegalArgumentException(

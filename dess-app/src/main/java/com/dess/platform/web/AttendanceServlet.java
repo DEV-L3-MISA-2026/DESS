@@ -337,7 +337,7 @@ public class AttendanceServlet extends HttpServlet
                 .map(this::historyLine)
                 .toList();
         String sharedLabel = shared.size() > 1
-                ? Messages.get("seating.sharedRoom", shared.size()) : "";
+                ? Messages.get("seating.sharedRoomCount", shared.size()) : "";
         String closedLabel = state.isClosed()
                 ? Messages.get("attendance.closed", Web.moment(state.closedAt()),
                         state.closedBy())

@@ -20,9 +20,9 @@ public final class RoomAvailabilityPanel
     private final boolean proposalsShown;
     private final String notice;
     private final String scopeNotice;
-    private final String widenHref;
-    private final String narrowHref;
-    private final boolean widened;
+    private final String onlyHierarchyHref;
+    private final String allRoomsHref;
+    private final boolean onlyHierarchy;
     private final boolean noLinkedRooms;
 
     public RoomAvailabilityPanel(boolean checked, boolean candidateKnown,
@@ -40,9 +40,9 @@ public final class RoomAvailabilityPanel
         this.proposalsShown = proposalsShown;
         this.notice = "";
         this.scopeNotice = "";
-        this.widenHref = "";
-        this.narrowHref = "";
-        this.widened = false;
+        this.onlyHierarchyHref = "";
+        this.allRoomsHref = "";
+        this.onlyHierarchy = false;
         this.noLinkedRooms = false;
     }
 
@@ -51,8 +51,8 @@ public final class RoomAvailabilityPanel
                                   String windowLabel, List<RoomChoice> rooms,
                                   List<SlotProposal> proposals,
                                   boolean proposalsShown, String notice,
-                                  String scopeNotice, String widenHref,
-                                  String narrowHref, boolean widened,
+                                  String scopeNotice, String onlyHierarchyHref,
+                                  String allRoomsHref, boolean onlyHierarchy,
                                   boolean noLinkedRooms)
     {
         this.checked = checked;
@@ -65,9 +65,9 @@ public final class RoomAvailabilityPanel
         this.proposalsShown = proposalsShown;
         this.notice = notice == null ? "" : notice;
         this.scopeNotice = scopeNotice == null ? "" : scopeNotice;
-        this.widenHref = widenHref == null ? "" : widenHref;
-        this.narrowHref = narrowHref == null ? "" : narrowHref;
-        this.widened = widened;
+        this.onlyHierarchyHref = onlyHierarchyHref == null ? "" : onlyHierarchyHref;
+        this.allRoomsHref = allRoomsHref == null ? "" : allRoomsHref;
+        this.onlyHierarchy = onlyHierarchy;
         this.noLinkedRooms = noLinkedRooms;
     }
 
@@ -75,21 +75,21 @@ public final class RoomAvailabilityPanel
     {
         return new RoomAvailabilityPanel(checked, candidateKnown, candidateCount,
                 desiredLabel, windowLabel, rooms, proposals, proposalsShown, notice,
-                scopeNotice, widenHref, narrowHref, widened, noLinkedRooms);
+                scopeNotice, onlyHierarchyHref, allRoomsHref, onlyHierarchy, noLinkedRooms);
     }
 
     /**
-     * Hierarchy scope of the fetched rooms. The widen link is empty when
-     * the account may not widen; the narrow link returns to the rooms of
-     * the exam hierarchy after an explicit widening.
+     * Hierarchy scope of the fetched rooms. Every room is shown by
+     * default, exam hierarchy first; the only-hierarchy link filters to
+     * that branch and the all-rooms link removes the filter.
      */
-    public RoomAvailabilityPanel withScope(String scopeNotice, String widenHref,
-                                           String narrowHref, boolean widened,
+    public RoomAvailabilityPanel withScope(String scopeNotice, String onlyHierarchyHref,
+                                           String allRoomsHref, boolean onlyHierarchy,
                                            boolean noLinkedRooms)
     {
         return new RoomAvailabilityPanel(checked, candidateKnown, candidateCount,
                 desiredLabel, windowLabel, rooms, proposals, proposalsShown, notice,
-                scopeNotice, widenHref, narrowHref, widened, noLinkedRooms);
+                scopeNotice, onlyHierarchyHref, allRoomsHref, onlyHierarchy, noLinkedRooms);
     }
 
     /** Panel before any date is chosen: the process asks for the date first. */
@@ -110,9 +110,9 @@ public final class RoomAvailabilityPanel
     public boolean isProposalsShown() { return proposalsShown; }
     public String getNotice() { return notice; }
     public String getScopeNotice() { return scopeNotice; }
-    public String getWidenHref() { return widenHref; }
-    public String getNarrowHref() { return narrowHref; }
-    public boolean isWidened() { return widened; }
+    public String getOnlyHierarchyHref() { return onlyHierarchyHref; }
+    public String getAllRoomsHref() { return allRoomsHref; }
+    public boolean isOnlyHierarchy() { return onlyHierarchy; }
     public boolean isNoLinkedRooms() { return noLinkedRooms; }
 
     /** The chosen room, for the detail block under the tiles. */
