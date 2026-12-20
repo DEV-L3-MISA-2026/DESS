@@ -19,6 +19,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
 
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.AttendanceService;
 import com.dess.assessment.application.EligibilityService;
@@ -35,6 +37,7 @@ import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.ResultBatchFailedException;
 import com.dess.assessment.presentation.EligibilityPresentation;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ResultEntryRow;
@@ -94,6 +97,12 @@ public class ResultEntryServlet extends HttpServlet
     @Inject
     private AttendanceService attendanceService;
 
+    @Inject
+    private CourseOfferingService courseOfferingService;
+
+    @Inject
+    private TeachingAssignmentService teachingAssignmentService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -109,6 +118,12 @@ public class ResultEntryServlet extends HttpServlet
         EntryContext context = loadContext(request, response);
         if (context == null)
         {
+            return;
+        }
+        if (!isResponsibleProfessor(request, context))
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("results.entry.responsibleOnly"));
             return;
         }
 
@@ -130,6 +145,12 @@ public class ResultEntryServlet extends HttpServlet
         EntryContext context = loadContext(request, response);
         if (context == null)
         {
+            return;
+        }
+        if (!isResponsibleProfessor(request, context))
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("results.entry.responsibleOnly"));
             return;
         }
 
@@ -236,6 +257,39 @@ public class ResultEntryServlet extends HttpServlet
         {
             return input.readAllBytes();
         }
+    }
+
+    /**
+     * Only the professor assigned to the course offering of this assessment
+     * may enter, import or correct its grades. An administrator alone, and
+     * any other professor, are refused on the server.
+     */
+    private boolean isResponsibleProfessor(HttpServletRequest request, EntryContext context)
+    {
+        var user = Web.currentUser(request);
+        if (user == null || !user.hasRole(RoleCatalog.PROFESSOR))
+        {
+            return false;
+        }
+        Person person;
+        try
+        {
+            person = peopleService.findByEmail(user.getUsername()).orElse(null);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return false;
+        }
+        if (person == null || !peopleService.teacherExists(person.id()))
+        {
+            return false;
+        }
+        return courseOfferingService.findByCourse(context.assessment().courseId()).stream()
+                .filter(offering -> context.assessment().studentGroupId() == null
+                        || offering.groupIds().contains(context.assessment().studentGroupId()))
+                .anyMatch(offering -> teachingAssignmentService.findByOffering(offering.id())
+                        .stream()
+                        .anyMatch(assignment -> assignment.teacherPersonId() == person.id()));
     }
 
     private EntryContext loadContext(HttpServletRequest request, HttpServletResponse response)
