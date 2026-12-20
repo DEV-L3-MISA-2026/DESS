@@ -129,6 +129,8 @@ class InvitationServiceImplTest
                 "boss@example.org", RoleCatalog.ADMIN, ADMIN, "unit-sciences"));
         assertThrows(ScopedAccountManagementException.class, () -> service.invite(
                 "sec@example.org", "SECURITY_MANAGER", ADMIN, "unit-sciences"));
+        assertThrows(ScopedAccountManagementException.class, () -> service.invite(
+                "combo@example.org", "STUDENT,SECURITY_MANAGER", ADMIN, "unit-sciences"));
         assertNull(service.invite("plain@example.org", RoleCatalog.ADMIN, ADMIN, " ")
                 .scopeUnitId(), "a blank unit means the whole institution");
     }

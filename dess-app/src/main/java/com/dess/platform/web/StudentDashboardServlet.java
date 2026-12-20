@@ -14,6 +14,8 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import com.dess.academic.application.CourseOfferingService;
@@ -92,6 +94,8 @@ import jakarta.servlet.http.HttpServletResponse;
 @WebServlet(urlPatterns = {"/app/student", "/app/student/*"})
 public class StudentDashboardServlet extends HttpServlet
 {
+    private static final Logger LOGGER =
+            Logger.getLogger(StudentDashboardServlet.class.getName());
     private static final int DASHBOARD_LIMIT = 5;
 
     @Inject
@@ -189,6 +193,7 @@ public class StudentDashboardServlet extends HttpServlet
         }
         catch (RuntimeException exception)
         {
+            LOGGER.log(Level.SEVERE, "Failed to render student space", exception);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             Views.render(request, response, new StudentMessageView(
                     Messages.get("student.error.title"),

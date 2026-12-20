@@ -99,6 +99,19 @@ class SecurityViewTest
         assertEquals(newInvite, view.getNewInvite());
     }
 
+    @Test
+    void groupInviteScopesAreExposedWhenSet()
+    {
+        List<Option> scopes = List.of(
+                Option.of("", "Whole institution", true),
+                Option.of("fac-sci", "Faculty of Sciences", false));
+        SecurityView view = new SecurityView(List.of(), List.of(), Map.of(), Map.of(),
+                Map.of(), Map.of(), null).withGroupInviteScopes(scopes);
+
+        assertEquals(2, view.getGroupInviteScopes().size());
+        assertEquals("fac-sci", view.getGroupInviteScopes().get(1).getValue());
+    }
+
     private static InvitationRow invitation(String email)
     {
         return new InvitationRow("inv-" + email, email, "Student", "admin",

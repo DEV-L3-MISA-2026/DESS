@@ -377,6 +377,9 @@
                 </c:if>
             </c:otherwise>
         </c:choose>
+        <c:if test="${studentOnly or professorOnly}">
+            <%@ include file="/WEB-INF/views/components/permission-navigation.jspf" %>
+        </c:if>
     </nav>
 
     <div class="dess-sidebar-footer">

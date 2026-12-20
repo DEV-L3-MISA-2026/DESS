@@ -23,6 +23,8 @@ import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.security.application.InvitationService;
@@ -48,6 +50,7 @@ class SecurityGroupInviteTest
     private SecurityServlet servlet;
     private final List<String> invitedRoles = new ArrayList<>();
     private final List<String> invitedEmails = new ArrayList<>();
+    private final List<String> invitedScopes = new ArrayList<>();
     private int mailCount;
     private String[] permissionValues;
 
@@ -60,6 +63,7 @@ class SecurityGroupInviteTest
         setField(servlet, "groupEnrollmentService", enrollmentService());
         setField(servlet, "peopleService", peopleService());
         setField(servlet, "invitationService", invitationService());
+        setField(servlet, "hierarchyService", hierarchyService());
         setField(servlet, "sendMailService",
                 (SendMailService) message -> {
                     mailCount++;
@@ -110,6 +114,62 @@ class SecurityGroupInviteTest
     void invalidRoleIsRefusedBeforeAnyInvite() throws Exception
     {
         FakeResponse response = post("SUPERUSER");
+
+        assertEquals(400, response.status);
+        assertTrue(invitedEmails.isEmpty());
+        assertEquals(0, mailCount);
+    }
+
+    @Test
+    void scopeUnitAndCustomPermissionsApplyTogetherToTheWholeBatch() throws Exception
+    {
+        permissionValues = new String[]{"ACADEMIC_EDITOR"};
+        Map<String, String> params = new HashMap<>();
+        params.put("action", "propagande");
+        params.put("groupId", GROUP_ID.toString());
+        params.put("role", "STUDENT");
+        params.put("scopeUnitId", "fac-sci");
+        params.put("permissionMode", "custom");
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(params), response.proxy());
+
+        assertEquals("/dess/app/security", response.redirect);
+        assertEquals(List.of("STUDENT,ACADEMIC_EDITOR", "STUDENT,ACADEMIC_EDITOR"), invitedRoles);
+        assertEquals(List.of("fac-sci", "fac-sci"), invitedScopes);
+        assertEquals(2, mailCount);
+    }
+
+    @Test
+    void unknownScopeUnitIsRefusedBeforeAnyInvite() throws Exception
+    {
+        Map<String, String> params = new HashMap<>();
+        params.put("action", "propagande");
+        params.put("groupId", GROUP_ID.toString());
+        params.put("role", "STUDENT");
+        params.put("scopeUnitId", "missing-unit");
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(params), response.proxy());
+
+        assertEquals(400, response.status);
+        assertTrue(invitedEmails.isEmpty());
+        assertEquals(0, mailCount);
+    }
+
+    @Test
+    void scopedGroupInviteWithSecurityManagerPermissionIsRefused() throws Exception
+    {
+        permissionValues = new String[]{"SECURITY_MANAGER"};
+        Map<String, String> params = new HashMap<>();
+        params.put("action", "propagande");
+        params.put("groupId", GROUP_ID.toString());
+        params.put("role", "STUDENT");
+        params.put("scopeUnitId", "fac-sci");
+        params.put("permissionMode", "custom");
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(params), response.proxy());
 
         assertEquals(400, response.status);
         assertTrue(invitedEmails.isEmpty());
@@ -184,11 +244,28 @@ class SecurityGroupInviteTest
                     case "invite" -> {
                         invitedEmails.add((String) args[0]);
                         invitedRoles.add((String) args[1]);
+                        invitedScopes.add(args.length > 3 ? (String) args[3] : "");
                         yield new AccountInvitation(UUID.randomUUID().toString(),
                                 (String) args[0], (String) args[1], (String) args[2],
                                 "token", OffsetDateTime.now(),
-                                OffsetDateTime.now().plusDays(7), null, null, null);
+                                OffsetDateTime.now().plusDays(7), null, null,
+                                args.length > 3 ? (String) args[3] : null);
                     }
+                    default -> throw new UnsupportedOperationException(method.getName());
+                });
+    }
+
+    private static HierarchyService hierarchyService()
+    {
+        OrganizationalUnit faculty = new OrganizationalUnit("fac-sci", "SCI",
+                "Faculty of Sciences", null, "faculty", null, Map.of());
+        return (HierarchyService) Proxy.newProxyInstance(
+                HierarchyService.class.getClassLoader(),
+                new Class<?>[]{HierarchyService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "getById" -> "fac-sci".equals(args[0])
+                            ? Optional.of(faculty) : Optional.empty();
                     default -> throw new UnsupportedOperationException(method.getName());
                 });
     }
