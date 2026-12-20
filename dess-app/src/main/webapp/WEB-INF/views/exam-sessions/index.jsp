@@ -46,6 +46,24 @@
                 <span class="menu-card-title"><fmt:message key="examSessions.listTitle"/></span>
                 <span class="menu-card-note"><fmt:message key="examSessions.toolSessionsNote"/></span>
             </a>
+            <c:if test="${page.showRequests}">
+                <a class="menu-card menu-card-pending" href="#pending-requests">
+                    <c:if test="${page.pendingCount > 0}">
+                        <span class="menu-card-badge" aria-hidden="true"><c:out value="${page.pendingCount}"/></span>
+                    </c:if>
+                    <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                         stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 4h16v16H4z"/>
+                        <path d="M8 9h8M8 13h5"/>
+                        <circle cx="17" cy="17" r="3"/>
+                        <path d="M17 15.5V17l1 1"/>
+                    </svg>
+                    <span class="menu-card-title"><fmt:message key="sessionRequests.pendingTitle"/></span>
+                    <span class="menu-card-note"><fmt:message key="sessionRequests.cardPendingNote"/></span>
+                    <span class="visually-hidden"><c:out value="${page.pendingCountLabel}"/></span>
+                </a>
+            </c:if>
             <a class="menu-card" href="${ctx}/app/results">
                 <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
@@ -61,7 +79,7 @@
 </section>
 
 <c:if test="${page.showRequests}">
-<section class="panel" aria-labelledby="pending-requests-title">
+<section class="panel" id="pending-requests" aria-labelledby="pending-requests-title">
     <div class="panel-head">
         <div>
             <h2 class="section-title" id="pending-requests-title"><fmt:message key="sessionRequests.pendingTitle"/></h2>
