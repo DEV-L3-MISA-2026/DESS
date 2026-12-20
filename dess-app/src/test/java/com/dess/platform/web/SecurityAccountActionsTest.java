@@ -60,12 +60,11 @@ class SecurityAccountActionsTest
     }
 
     @Test
-    void administratorGivesAModuleRole() throws Exception
+    void administratorChangesAnAccountToOneSupportedRole() throws Exception
     {
-        Map<String, Object> session = post(admin(), "assignRoles", "p-1",
-                "PROFESSOR", "ACADEMIC_EDITOR");
+        Map<String, Object> session = post(admin(), "assignRoles", "p-1", "STUDENT");
 
-        assertEquals(Set.of("PROFESSOR", "ACADEMIC_EDITOR"), codes("p-1"));
+        assertEquals(Set.of("STUDENT"), codes("p-1"));
         assertEquals("success", session.get("flashKind"));
         assertEquals(Messages.get("security.rolesChanged", "prof"), session.get("flashMessage"));
     }

@@ -11,7 +11,6 @@ import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -131,6 +130,28 @@ public class SecurityServlet extends HttpServlet
                             HttpServletResponse response)
             throws ServletException, IOException
     {
+        String role = Web.param(request, "role").trim();
+        String scope = Web.param(request, "scopeUnitId").trim();
+        if (RoleCatalog.byCode(role).isEmpty())
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                Messages.get("security.chooseRoleError"));
+            return;
+        }
+        if (!scope.isEmpty() && unitName(scope) == null)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                Messages.get("security.scopeUnknown"));
+            return;
+        }
+        if (!scope.isEmpty() && UserAccount.grantsAccountManagement(
+            RoleCatalog.byCode(role).map(Set::of).orElse(Set.of())))
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                Messages.get("security.scopeNotForManagers"));
+            return;
+        }
+
         String groupIdValue = Web.param(request, "groupId");
 
         if (groupIdValue.isBlank())
@@ -185,20 +206,12 @@ public class SecurityServlet extends HttpServlet
             {
                 AccountInvitation invitation = invitationService.invite(
                         person.email(),
-                        selectedRoleCode(request, RoleCatalog.STUDENT),
-                        Web.currentUser(request).getUsername());
+                    role,
+                    Web.currentUser(request).getUsername(),
+                    scope);
 
                 invitationCount++;
-                String link = joinUrl(request, invitation.token());
-                EmailMessage message = new EmailMessage(
-                        invitation.email(),
-                        "Votre invitation à DESS",
-                        "<p>Bonjour,</p>"
-                                + "<p>Vous êtes invité à créer votre compte DESS.</p>"
-                                + "<p><a href=\"" + link
-                                + "\">Créer mon compte</a></p>");
-
-                if (sendMailService.sendEmail(message))
+                if (sendInvitationEmail(request, invitation))
                 {
                     mailCount++;
                 }
@@ -275,16 +288,9 @@ public class SecurityServlet extends HttpServlet
         try
         {
             AccountInvitation invitation = invitationService.invite(
-                    form.get("email"), selectedRoleCode(request, form.get("role")),
+                    form.get("email"), selectedRoleCode(form.get("role")),
                     Web.currentUser(request).getUsername(), scope);
-            String link = joinUrl(request, invitation.token());
-
-            EmailMessage message = new EmailMessage(
-                    invitation.email(),
-                    Messages.get("security.inviteMailSubject"),
-                    Messages.get("security.inviteMailBody", link));
-
-            if (sendMailService.sendEmail(message))
+                if (sendInvitationEmail(request, invitation))
             {
                 Web.flash(request, "success",
                         Messages.get("security.mailSent", invitation.email()));
@@ -305,6 +311,15 @@ public class SecurityServlet extends HttpServlet
             errors.put("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors, Web.form(), Map.of());
         }
+    }
+
+    private boolean sendInvitationEmail(HttpServletRequest request, AccountInvitation invitation)
+    {
+        String link = joinUrl(request, invitation.token());
+        EmailMessage message = new EmailMessage(invitation.email(),
+                Messages.get("security.inviteMailSubject"),
+                Messages.get("security.inviteMailBody", link));
+        return sendMailService.sendEmail(message);
     }
 
     private void revoke(HttpServletRequest request, HttpServletResponse response)
@@ -346,7 +361,7 @@ public class SecurityServlet extends HttpServlet
         try
         {
             userManagementService.create(form.get("username"), password,
-                    form.get("displayName"), selectedRoleCodes(request, role));
+                    form.get("displayName"), selectedRoleCodes(role));
             Web.flash(request, "success",
                     Messages.get("security.accountCreated", form.get("username")));
             Web.redirect(request, response, LIST_PATH);
@@ -428,7 +443,8 @@ public class SecurityServlet extends HttpServlet
 
         SecurityView view = new SecurityView(accounts, invitations, inviteForm, inviteErrors,
                 accountForm, accountErrors, newInvite, studentGroupService.listAll())
-                .withInviteScopes(unitOptions(inviteForm.getOrDefault("scopeUnitId", "")));
+            .withInviteScopes(unitOptions(inviteForm.getOrDefault("scopeUnitId", "")))
+            .withGroupInviteScopes(unitOptions(""));
 
         response.setHeader("Cache-Control", "no-store");
         Views.render(request, response, view);
@@ -444,8 +460,9 @@ public class SecurityServlet extends HttpServlet
             throws IOException
     {
         String id = Web.param(request, "accountId");
-        String[] checked = request.getParameterValues("role");
-        Set<String> codes = checked == null ? Set.of() : Set.of(checked);
+        String role = Web.param(request, "role").trim();
+        Set<String> codes = RoleCatalog.byCode(role).isPresent()
+            ? Set.of(RoleCatalog.byCode(role).orElseThrow().code()) : Set.of();
         UserAccount account = userManagementService.findById(id).orElse(null);
 
         if (account == null)
@@ -683,35 +700,16 @@ public class SecurityServlet extends HttpServlet
                 + "/join?token=" + token;
     }
 
-    private static Set<String> selectedRoleCodes(HttpServletRequest request, String baseRole)
+    private static Set<String> selectedRoleCodes(String baseRole)
     {
-        Set<String> roleCodes = new LinkedHashSet<>();
-        if (baseRole != null && !baseRole.isBlank())
-        {
-            roleCodes.add(baseRole.trim().toUpperCase(java.util.Locale.ROOT));
-        }
-
-        if ("custom".equals(Web.param(request, "permissionMode")))
-        {
-            String[] permissions = request.getParameterValues("permission");
-            if (permissions != null)
-            {
-                for (String permission : permissions)
-                {
-                    if (permission != null && !permission.isBlank())
-                    {
-                        RoleCatalog.byCode(permission).ifPresent(role -> roleCodes.add(role.code()));
-                    }
-                }
-            }
-        }
-
-        return roleCodes;
+        return RoleCatalog.byCode(baseRole)
+                .map(role -> Set.of(role.code()))
+                .orElseGet(Set::of);
     }
 
-    private static String selectedRoleCode(HttpServletRequest request, String baseRole)
+    private static String selectedRoleCode(String baseRole)
     {
-        return String.join(",", selectedRoleCodes(request, baseRole));
+        return String.join(",", selectedRoleCodes(baseRole));
     }
 
     private void setAccountActive(HttpServletRequest request,

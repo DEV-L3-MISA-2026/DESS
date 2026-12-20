@@ -90,10 +90,6 @@ public class InvitationServiceImpl implements InvitationService
             throw new IllegalArgumentException("Invitation not found");
         }
 
-        AccountInvitation invitation = invitations.findById(invitationId)
-                                        .orElseThrow(
-                                            () -> new IllegalArgumentException("Invitation not found")
-                                        );
         return invitations.delete(invitationId);
     }
     @Override
@@ -274,9 +270,9 @@ public class InvitationServiceImpl implements InvitationService
                         .orElseThrow(() -> new IllegalArgumentException("Choose a valid role")))
                 .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
 
-        if (canonical.isEmpty())
+        if (canonical.size() != 1)
         {
-            throw new IllegalArgumentException("Choose a valid role");
+            throw new IllegalArgumentException("Choose exactly one valid role");
         }
         return String.join(",", canonical);
     }

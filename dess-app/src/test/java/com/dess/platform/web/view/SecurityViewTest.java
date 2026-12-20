@@ -59,15 +59,17 @@ class SecurityViewTest
     }
 
     @Test
-    void moduleRolesAreAvailableForAccountCreationAndInvitations()
+        void onlyTheThreeSupportedRolesAreAvailableForAccountCreationAndInvitations()
     {
         SecurityView view = new SecurityView(List.of(), List.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), null);
 
-        assertTrue(view.getInviteRoles().stream()
-                .anyMatch(option -> "ACADEMIC_EDITOR".equals(option.getValue())));
-        assertTrue(view.getAccountRoles().stream()
-                .anyMatch(option -> "ASSESSMENT_READER".equals(option.getValue())));
+        assertEquals(List.of("", RoleCatalog.ADMIN, RoleCatalog.PROFESSOR, RoleCatalog.STUDENT),
+            view.getInviteRoles().stream().map(Option::getValue).toList());
+        assertEquals(List.of("", RoleCatalog.ADMIN, RoleCatalog.PROFESSOR, RoleCatalog.STUDENT),
+            view.getAccountRoles().stream().map(Option::getValue).toList());
+        assertTrue(RoleCatalog.byCode("INSTITUTION_READER").isEmpty());
+        assertTrue(RoleCatalog.byCode("SECURITY_MANAGER").isEmpty());
     }
 
     @Test

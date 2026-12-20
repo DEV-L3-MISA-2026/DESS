@@ -30,6 +30,7 @@ public final class SecurityView implements PageView
     private final EmptyState accountsEmpty;
     private final EmptyState invitationsEmpty;
     private List<Option> inviteScopes = List.of();
+    private List<Option> groupInviteScopes = List.of();
 
     /**
      * Creates the page.
@@ -120,6 +121,17 @@ public final class SecurityView implements PageView
     public List<Option> getInviteScopes()
     {
         return inviteScopes;
+    }
+
+    public SecurityView withGroupInviteScopes(List<Option> units)
+    {
+        this.groupInviteScopes = List.copyOf(units);
+        return this;
+    }
+
+    public List<Option> getGroupInviteScopes()
+    {
+        return groupInviteScopes;
     }
 
     private static List<Option> roleOptions(String selectedCode)

@@ -218,9 +218,9 @@ public class UserManagementServiceImpl implements UserManagementService
 
     private static Set<Role> resolveRoles(Set<String> roleCodes)
     {
-        if (roleCodes == null || roleCodes.isEmpty())
+        if (roleCodes == null || roleCodes.size() != 1)
         {
-            throw new IllegalArgumentException("Select at least one role");
+            throw new IllegalArgumentException("Select exactly one role");
         }
 
         return roleCodes.stream()

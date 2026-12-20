@@ -183,16 +183,16 @@ class UserManagementServiceImplTest
     }
 
     @Test
-    void aModuleEditorCanBeLimitedToAUnitAndKeepsItThroughOtherChanges()
+        void aProfessorCanBeLimitedToAUnitAndKeepsItThroughOtherChanges()
     {
-        UserAccount editor = service.create("faculty-editor", "editor-pass", "Faculty Editor",
-                Set.of("PEOPLE_EDITOR"));
+                UserAccount editor = service.create("faculty-editor", "editor-pass", "Faculty Editor",
+                                Set.of(RoleCatalog.PROFESSOR));
 
         UserAccount scoped = service.assignScope(editor.id(), " unit-sciences ");
         service.updateProfile(editor.id(), "Faculty Editor (Sciences)");
         service.changePassword(editor.id(), "another-pass");
         service.setActive(editor.id(), false);
-        service.assignRoles(editor.id(), Set.of("PEOPLE_EDITOR", "ACADEMIC_EDITOR"));
+        service.assignRoles(editor.id(), Set.of(RoleCatalog.STUDENT));
 
         assertEquals("unit-sciences", scoped.scopeUnitId());
         assertEquals("unit-sciences", service.findById(editor.id()).orElseThrow().scopeUnitId(),
@@ -205,21 +205,17 @@ class UserManagementServiceImplTest
     {
         UserAccount admin = service.create("admin-scope", "admin-pass", "Administrator",
                 Set.of(RoleCatalog.ADMIN));
-        UserAccount manager = service.create("security-scope", "manager-pass", "Manager",
-                Set.of("SECURITY_MANAGER"));
         UserAccount editor = service.create("editor-scope", "editor-pass", "Editor",
-                Set.of("PEOPLE_EDITOR"));
+                Set.of(RoleCatalog.PROFESSOR));
         service.assignScope(editor.id(), "unit-sciences");
 
         assertThrows(ScopedAccountManagementException.class,
                 () -> service.assignScope(admin.id(), "unit-sciences"));
         assertThrows(ScopedAccountManagementException.class,
-                () -> service.assignScope(manager.id(), "unit-sciences"));
-        assertThrows(ScopedAccountManagementException.class,
-                () -> service.assignRoles(editor.id(), Set.of("PEOPLE_EDITOR", RoleCatalog.ADMIN)),
+                () -> service.assignRoles(editor.id(), Set.of(RoleCatalog.ADMIN)),
                 "a limited account cannot become an administrator");
         assertNull(service.findById(admin.id()).orElseThrow().scopeUnitId());
-        assertEquals(Set.of("PEOPLE_EDITOR"), service.findById(editor.id()).orElseThrow()
+        assertEquals(Set.of(RoleCatalog.PROFESSOR), service.findById(editor.id()).orElseThrow()
                 .roles().stream().map(Role::code).collect(java.util.stream.Collectors.toSet()));
     }
 }

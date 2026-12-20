@@ -28,6 +28,24 @@
                 </c:forEach>
             </select>
         </div>
+        <div class="field">
+            <label for="group-invite-role"><fmt:message key="security.role"/></label>
+            <select id="group-invite-role" name="role" required>
+                <c:forEach var="role" items="${page.inviteRoles}">
+                    <option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
+                </c:forEach>
+            </select>
+        </div>
+        <c:if test="${fn:length(page.groupInviteScopes) > 1}">
+            <div class="field">
+                <label for="group-invite-scope"><fmt:message key="security.scope"/></label>
+                <select id="group-invite-scope" name="scopeUnitId">
+                    <c:forEach var="unit" items="${page.groupInviteScopes}">
+                        <option value="<c:out value='${unit.value}'/>" ${unit.selectedAttribute}><c:out value="${unit.label}"/></option>
+                    </c:forEach>
+                </select>
+            </div>
+        </c:if>
         <div class="form-actions span-2">
             <button type="submit" class="btn"><fmt:message key="security.sendGroupInvites"/></button>
         </div>
@@ -141,19 +159,14 @@
                                         <input type="hidden" name="csrfToken" value="${csrfToken}">
                                         <input type="hidden" name="action" value="assignRoles">
                                         <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
-                                        <fieldset>
-                                            <legend><fmt:message key="security.roles"/></legend>
-                                            <ul class="checkbox-list">
+                                        <div class="field">
+                                            <label for="role-<c:out value='${account.id}'/>"><fmt:message key="security.role"/></label>
+                                            <select id="role-<c:out value='${account.id}'/>" name="role" required>
                                                 <c:forEach var="choice" items="${account.roleChoices}">
-                                                    <li>
-                                                        <label class="checkbox">
-                                                            <input type="checkbox" name="role" value="<c:out value='${choice.value}'/>" ${choice.selected ? 'checked' : ''}>
-                                                            <c:out value="${choice.label}"/>
-                                                        </label>
-                                                    </li>
+                                                    <option value="<c:out value='${choice.value}'/>" ${choice.selected ? 'selected' : ''}><c:out value="${choice.label}"/></option>
                                                 </c:forEach>
-                                            </ul>
-                                        </fieldset>
+                                            </select>
+                                        </div>
                                         <c:if test="${account.self}">
                                             <p class="hint"><fmt:message key="security.selfHint"/></p>
                                         </c:if>

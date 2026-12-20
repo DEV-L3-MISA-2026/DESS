@@ -98,15 +98,10 @@ class InvitationServiceImplTest
     }
 
     @Test
-    void aModuleRoleTravelsFromTheInvitationToTheAccount()
+        void aPermissionOnlyRoleCannotBeInvited()
     {
-        AccountInvitation invitation = service.invite("bob@example.org", "academic_editor", ADMIN);
-
-        assertEquals("ACADEMIC_EDITOR", invitation.roleCode());
-        UserAccount account = service.accept(invitation.token(), "Bob", "secret123");
-        assertTrue(account.roles().stream().anyMatch(role -> "ACADEMIC_EDITOR".equals(role.code())));
-        assertTrue(account.roles().stream().flatMap(role -> role.permissions().stream())
-                .anyMatch(permission -> RoleCatalog.ACADEMIC_WRITE.equals(permission.code())));
+                assertThrows(IllegalArgumentException.class,
+                                () -> service.invite("bob@example.org", "ACADEMIC_EDITOR", ADMIN));
     }
 
     @Test
@@ -127,7 +122,7 @@ class InvitationServiceImplTest
     {
         assertThrows(ScopedAccountManagementException.class, () -> service.invite(
                 "boss@example.org", RoleCatalog.ADMIN, ADMIN, "unit-sciences"));
-        assertThrows(ScopedAccountManagementException.class, () -> service.invite(
+        assertThrows(IllegalArgumentException.class, () -> service.invite(
                 "sec@example.org", "SECURITY_MANAGER", ADMIN, "unit-sciences"));
         assertNull(service.invite("plain@example.org", RoleCatalog.ADMIN, ADMIN, " ")
                 .scopeUnitId(), "a blank unit means the whole institution");
@@ -297,27 +292,17 @@ class InvitationServiceImplTest
     }
 
     @Test
-    void inviteStoresNormalRoleAndCustomModuleRole()
+        void inviteRejectsMultipleRoles()
     {
-        AccountInvitation invitation = service.invite(
-                "prof@example.org",
-                "PROFESSOR,ACADEMIC_EDITOR",
-                ADMIN);
-
-        assertEquals("PROFESSOR,ACADEMIC_EDITOR", invitation.roleCode());
+                assertThrows(IllegalArgumentException.class, () -> service.invite(
+                                "prof@example.org", "PROFESSOR,ACADEMIC_EDITOR", ADMIN));
     }
 
     @Test
-    void inviteStoresAndAcceptsAReadOnlyModuleRole()
+    void inviteRejectsAReadOnlyPermissionRole()
     {
-        AccountInvitation invitation = service.invite(
-                "reader@example.org", "academic_reader", ADMIN);
-
-        UserAccount account = service.accept(invitation.token(), "Academic reader", "secret1");
-
-        assertEquals("ACADEMIC_READER", invitation.roleCode());
-        assertTrue(account.roles().stream()
-                .anyMatch(role -> "ACADEMIC_READER".equals(role.code())));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.invite("reader@example.org", "academic_reader", ADMIN));
     }
 
     /** Minimal in-memory invitation store with the same conditional transitions. */
