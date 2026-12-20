@@ -6,6 +6,7 @@ import com.dess.PostgresTestImage;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.DuplicateStudentGroupException;
+import com.dess.academic.exception.DuplicateStudentGroupNameException;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityManagerFactory;
 import jakarta.persistence.Persistence;
@@ -147,6 +148,39 @@ class StudentGroupRepositoryTest
 
         assertThrows(IllegalArgumentException.class,
                 () -> validatingService.create("TA", "Terminale A", "UNIT-MISSING", periodId));
+    }
+
+    @Test
+    void rejectsDuplicateNameInSamePeriodIgnoringCaseAndSpaces()
+    {
+        long periodId = createPeriod();
+        service.create("A1", "Première A", "UNIT-SCI", periodId);
+
+        assertThrows(DuplicateStudentGroupNameException.class,
+                () -> service.create("A2", "  première a  ", "UNIT-SCI", periodId));
+    }
+
+    @Test
+    void acceptsSameNameInAnotherPeriod()
+    {
+        long periodOne = createPeriod();
+        PeriodEntity periodTwo = new PeriodEntity("2026-2027", 2);
+        entityManager.persist(periodTwo);
+        entityManager.flush();
+
+        service.create("A1", "Première A", "UNIT-SCI", periodOne);
+        assertDoesNotThrow(() -> service.create("A2", "Première A", "UNIT-SCI", periodTwo.getId()));
+    }
+
+    @Test
+    void databaseRejectsDuplicateNameAndPeriod()
+    {
+        long periodId = createPeriod();
+        repository.save(new StudentGroup("A1", "Première A", "UNIT-SCI", periodId));
+        entityManager.flush();
+
+        repository.save(new StudentGroup("A2", " première a ", "UNIT-SCI", periodId));
+        assertThrows(PersistenceException.class, () -> entityManager.flush());
     }
 
     @Test

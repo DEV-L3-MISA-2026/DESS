@@ -15,6 +15,7 @@ import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingAssignment;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.DuplicateStudentGroupException;
+import com.dess.academic.exception.DuplicateStudentGroupNameException;
 import com.dess.academic.exception.GroupUnitNotLastEntityException;
 import com.dess.academic.exception.InvalidParentGroupException;
 import com.dess.academic.exception.InvalidEnrollmentException;
@@ -383,6 +384,11 @@ public class StudentGroupsServlet extends HttpServlet
                     generatedCode, form.get("name"), form.get("owningUnitId"), periodId, parentId);
             Web.flash(request, "success", Messages.get("academic.groupCreated", group.name()));
             Web.redirect(request, response, PATH + "#groups");
+        }
+        catch (DuplicateStudentGroupNameException exception)
+        {
+            errors.put("groupName", Messages.get("academic.duplicateGroupName"));
+            renderGroupError(request, response, form, errors);
         }
         catch (DuplicateStudentGroupException exception)
         {

@@ -9,6 +9,7 @@ import jakarta.persistence.TypedQuery;
 import jakarta.transaction.Transactional;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -52,6 +53,24 @@ public class StudentGroupRepository implements StudentGroupLookup
                         "select count(g) from StudentGroupEntity g where g.code = :code and g.academicPeriodId = :periodId",
                         Long.class)
                 .setParameter("code", code)
+                .setParameter("periodId", periodId)
+                .getSingleResult() > 0;
+    }
+
+    /**
+     * @brief Checks whether a group already has this name in the period.
+     *
+     * <p>The comparison ignores surrounding spaces and letter case.</p>
+     * @param name group name
+     * @param periodId academic period id
+     * @return true when another group of the period has the same name
+     */
+    public boolean existsByNameAndPeriod(String name, long periodId)
+    {
+        return entityManager.createQuery(
+                        "select count(g) from StudentGroupEntity g where lower(trim(g.name)) = :name and g.academicPeriodId = :periodId",
+                        Long.class)
+                .setParameter("name", name.trim().toLowerCase(Locale.ROOT))
                 .setParameter("periodId", periodId)
                 .getSingleResult() > 0;
     }

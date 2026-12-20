@@ -461,5 +461,13 @@ class PeopleServletTest
         {
             return List.copyOf(values.values());
         }
+
+        @Override
+        public boolean existsByNameAndPeriod(String name, long periodId)
+        {
+            return values.values().stream()
+                    .anyMatch(group -> group.name().trim().equalsIgnoreCase(name.trim())
+                            && group.academicPeriodId() == periodId);
+        }
     }
 }
