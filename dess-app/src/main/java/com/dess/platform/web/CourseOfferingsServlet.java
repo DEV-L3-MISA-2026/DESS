@@ -2,15 +2,22 @@ package com.dess.platform.web;
 
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.TeachingSessionService;
+import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.scheduling.application.RoomService;
 import com.dess.platform.web.view.CourseOfferingDetailView;
+import com.dess.platform.web.view.CourseOfferingRow;
+import com.dess.platform.web.view.CourseOfferingsView;
+import com.dess.platform.web.view.Option;
+import com.dess.platform.web.view.PeriodRow;
 import com.dess.platform.web.view.TeachingSessionRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.shared.i18n.Messages;
 import jakarta.inject.Inject;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.annotation.WebServlet;
@@ -19,16 +26,18 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
 /**
- * Course offering detail: one course, its groups and its teaching sessions.
+ * Course offerings list and detail view.
  *
- * <p>The offering list lives with the group program page. This servlet only keeps the
- * detail view that the group program links to. Teachers may read only.</p>
+ * <p>Lists offerings across all periods or for one selected period, and links each
+ * offering to its teaching sessions detail view and to the group program page.</p>
  */
 @WebServlet("/app/academic/offerings")
 public class CourseOfferingsServlet extends HttpServlet
@@ -38,6 +47,9 @@ public class CourseOfferingsServlet extends HttpServlet
 
     @Inject
     private CourseService courseService;
+
+    @Inject
+    private PeriodService periodService;
 
     @Inject
     private TeachingSessionService sessionService;
@@ -67,8 +79,78 @@ public class CourseOfferingsServlet extends HttpServlet
         }
         else
         {
-            Web.redirect(request, response, "/app/academic/groups?action=offers");
+            renderList(request, response);
         }
+    }
+
+    private void renderList(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        String rawPeriodId = Web.param(request, "periodId");
+        long selectedPeriodId = 0;
+        if (!rawPeriodId.isBlank())
+        {
+            try
+            {
+                selectedPeriodId = Long.parseLong(rawPeriodId.trim());
+            }
+            catch (NumberFormatException exception)
+            {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid period id.");
+                return;
+            }
+            if (selectedPeriodId <= 0)
+            {
+                response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid period id.");
+                return;
+            }
+        }
+
+        List<AcademicPeriod> periods = periodService.listAll();
+        Map<Long, String> periodLabels = new LinkedHashMap<>();
+        List<Option> periodOptions = new ArrayList<>();
+        periodOptions.add(Option.of("", Messages.get("academic.allPeriods"),
+                selectedPeriodId <= 0));
+
+        for (AcademicPeriod period : periods)
+        {
+            String label = period.academicYear() + " · "
+                    + PeriodRow.termLabel(period.type(), period.term(), period.label());
+            periodLabels.put(period.id(), label);
+            periodOptions.add(Option.of(String.valueOf(period.id()), label,
+                    period.id() == selectedPeriodId));
+        }
+
+        List<CourseOffering> matchedOfferings = new ArrayList<>();
+        if (selectedPeriodId > 0)
+        {
+            matchedOfferings.addAll(offeringService.findByPeriod(selectedPeriodId));
+        }
+        else
+        {
+            for (AcademicPeriod period : periods)
+            {
+                matchedOfferings.addAll(offeringService.findByPeriod(period.id()));
+            }
+        }
+
+        Map<UUID, Course> courseCache = new HashMap<>();
+        List<CourseOfferingRow> rows = new ArrayList<>();
+        for (CourseOffering offering : matchedOfferings)
+        {
+            Course course = courseCache.computeIfAbsent(offering.courseId(), courseService::get);
+            int sessionCount = sessionService.findByOffering(offering.id()).size();
+            rows.add(new CourseOfferingRow(
+                    offering.id(), course.code(), course.title(),
+                    offering.academicPeriodId(), offering.groupIds().size(), sessionCount));
+        }
+
+        boolean canWrite = Web.canWrite(request, authorizationService,
+                RoleCatalog.ACADEMIC_WRITE);
+
+        CourseOfferingsView view = new CourseOfferingsView(
+                rows, periodLabels, periodOptions, selectedPeriodId, canWrite);
+        Views.render(request, response, view);
     }
 
     private void renderDetail(HttpServletRequest request, HttpServletResponse response)

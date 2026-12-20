@@ -4,8 +4,8 @@ import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
 import com.dess.academic.application.CreateTeachingSessionCommand;
 import com.dess.academic.application.PeriodService;
-import com.dess.academic.application.CourseOfferingService;
-import com.dess.academic.application.CourseService;
+import com.dess.academic.application.TeachingAssignmentService;
+import com.dess.academic.exception.DuplicateTeachingAssignmentException;
 import com.dess.academic.application.RescheduleTeachingSessionCommand;
 import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.domain.Course;
@@ -27,6 +27,7 @@ import com.dess.platform.web.view.RoomCalendarBlock;
 import com.dess.platform.web.view.RoomCalendarDay;
 import com.dess.platform.web.view.RoomRow;
 import com.dess.platform.web.view.SchedulingView;
+import com.dess.platform.web.view.TeacherRow;
 import com.dess.platform.web.view.TimetableBlock;
 import com.dess.platform.web.view.TimetableDay;
 import com.dess.platform.web.view.TreeHtml;
@@ -83,7 +84,7 @@ import java.util.stream.Collectors;
 @WebServlet("/app/scheduling")
 public class SchedulingServlet extends HttpServlet {
     private static final String LIST_PATH = "/app/scheduling";
-    private static final Set<String> SECTIONS = Set.of("menu", "rooms", "add", "availability", "timetable", "plan");
+    private static final Set<String> SECTIONS = Set.of("menu", "rooms", "add", "availability", "timetable", "teachers", "roomTimetable", "plan");
 
     @Inject
     private RoomService roomService;
@@ -124,6 +125,8 @@ public class SchedulingServlet extends HttpServlet {
 
     @Inject
     private PeopleService peopleService;
+    @Inject
+    private TeachingAssignmentService teachingAssignmentService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -142,7 +145,9 @@ public class SchedulingServlet extends HttpServlet {
         String unit = Web.param(request, "unit");
         String select = Web.param(request, "select");
         String room = Web.param(request, "room");
-        render(request, response, Web.form(), Map.of(), section, group, unit, select, room);
+        String teacher = Web.param(request, "teacher");
+        render(request, response, Web.form(), Map.of(), section, group, unit, select, room,
+                teacher);
 
     }
 
@@ -272,10 +277,21 @@ public class SchedulingServlet extends HttpServlet {
                 java.time.LocalTime endTime = java.time.LocalTime.parse(Web.param(request, "endsAt"));
                 OffsetDateTime startsAt = Web.parseLocal(day.atTime(startTime).toString());
                 OffsetDateTime endsAt = Web.parseLocal(day.atTime(endTime).toString());
+                long teacherId = parseTeacherId(Web.param(request, "teacherId"));
+                if (teacherId > 0 && !peopleService.teacherExists(teacherId)) {
+                    throw new IllegalArgumentException("unknown teacher: " + teacherId);
+                }
                 teachingSessionService.create(new CreateTeachingSessionCommand(
                         offeringId, roomId, startsAt, endsAt,
                         Web.currentUser(request).getUsername()));
                 Web.flash(request, "success", Messages.get("scheduling.sessionPlanned"));
+                if (teacherId > 0) {
+                    try {
+                        teachingAssignmentService.assign(offeringId, teacherId);
+                    } catch (DuplicateTeachingAssignmentException alreadyAssigned) {
+                        // The teacher already teaches this offering: nothing to do.
+                    }
+                }
                 Web.redirect(request, response, LIST_PATH + "?section=availability");
             } catch (RuntimeException exception) {
                 Web.flash(request, "error", Messages.get("scheduling.cannotPlan",
@@ -393,7 +409,8 @@ public class SchedulingServlet extends HttpServlet {
 
     private void render(HttpServletRequest request, HttpServletResponse response,
             Map<String, String> roomForm, Map<String, String> roomErrors,
-            String section, String groupId, String unitId, String selectId, String roomId)
+            String section, String groupId, String unitId, String selectId, String roomId,
+            String teacherId)
             throws ServletException, IOException {
         var allRooms = roomService.findAll();
 
@@ -495,17 +512,24 @@ public class SchedulingServlet extends HttpServlet {
         }
 
         String selectedGroup = "";
+        String selectedTeacher = "";
+        long selectedTeacherId = 0;
+        String selectedTimetableRoom = "";
+        UUID selectedTimetableRoomUuid = null;
+        List<TeacherRow> teachers = List.of();
         List<TimetableDay> timetableDays = new ArrayList<>();
-        if ("timetable".equals(section)) {
+        if ("timetable".equals(section) || "teachers".equals(section)
+                || "roomTimetable".equals(section)) {
+            teachers = teacherRows();
             Set<UUID> selectedGroupIds = new HashSet<>();
             try {
-                if (groupId != null && !groupId.isBlank()) {
+                if ("timetable".equals(section) && groupId != null && !groupId.isBlank()) {
                     UUID groupUuid = UUID.fromString(groupId);
                     selectedGroupIds.add(groupUuid);
                     selectedGroup = studentGroupRepository.findById(groupUuid)
                             .map(StudentGroup::name)
                             .orElse(Messages.get("scheduling.unknownClass"));
-                } else if (unitId != null && !unitId.isBlank()) {
+                } else if ("timetable".equals(section) && unitId != null && !unitId.isBlank()) {
                     collectGroupIds(unitId, groupsByUnit, selectedGroupIds);
                     selectedGroup = hierarchyService.getById(unitId)
                             .map(OrganizationalUnit::name)
@@ -517,7 +541,42 @@ public class SchedulingServlet extends HttpServlet {
                 selectedGroupIds.clear();
             }
 
-            if (!selectedGroup.isBlank()) {
+            selectedTeacherId = "teachers".equals(section) ? parseTeacherId(teacherId) : 0;
+            if (selectedTeacherId > 0) {
+                long wantedTeacherId = selectedTeacherId;
+                selectedTeacher = teachers.stream()
+                        .filter(teacher -> teacher.getId() == wantedTeacherId)
+                        .map(TeacherRow::getName)
+                        .findFirst()
+                        .orElse("");
+                if (selectedTeacher.isBlank()) {
+                    selectedTeacherId = 0;
+                } else {
+                    selectedGroup = "";
+                }
+            }
+
+            if ("roomTimetable".equals(section) && roomId != null && !roomId.isBlank()) {
+                try {
+                    UUID wantedRoomId = UUID.fromString(roomId);
+                    var selectedRoom = allRooms.stream()
+                            .filter(room -> room.id().equals(wantedRoomId))
+                            .findFirst();
+                    if (selectedRoom.isPresent()) {
+                        selectedTimetableRoomUuid = wantedRoomId;
+                        selectedTimetableRoom = selectedRoom.get().code()
+                                + " - " + selectedRoom.get().name();
+                        selectedGroup = "";
+                        selectedTeacher = "";
+                    }
+                } catch (IllegalArgumentException exception) {
+                    selectedTimetableRoomUuid = null;
+                    selectedTimetableRoom = "";
+                }
+            }
+
+            if (!selectedGroup.isBlank() || !selectedTeacher.isBlank()
+                    || !selectedTimetableRoom.isBlank()) {
                 LocalDate monday = Web.today().with(DayOfWeek.MONDAY);
                 DateTimeFormatter dayFormat = DateTimeFormatter.ofPattern("EEEE d MMMM", Messages.current());
 
@@ -533,11 +592,29 @@ public class SchedulingServlet extends HttpServlet {
                 Map<UUID, Room> roomsById = allRooms.stream()
                     .collect(Collectors.toMap(Room::id, room -> room));
 
+                Map<UUID, Set<Long>> teacherIdsByOffering = new HashMap<>();
+                if (!selectedTeacher.isBlank()) {
+                    for (UUID offeringId : offerings.keySet()) {
+                        teacherIdsByOffering.put(offeringId,
+                                teachingAssignmentService.findByOffering(offeringId).stream()
+                                        .map(assignment -> assignment.teacherPersonId())
+                                        .collect(Collectors.toSet()));
+                    }
+                }
+
                 for (int i = 0; i < 6; i++) {
                     LocalDate day = monday.plusDays(i);
                     List<TeachingSession> sessions = teachingSessionService.findByDay(day);
-                    byDay.put(day, TimetablePresentation.sessionsForGroups(
-                            sessions, selectedGroupIds, offerings, courses, roomsById));
+                    List<TimetableBlock> blocks = !selectedTeacher.isBlank()
+                            ? TimetablePresentation.sessionsForTeacher(sessions,
+                                    selectedTeacherId, teacherIdsByOffering,
+                                    offerings, courses, roomsById)
+                            : !selectedTimetableRoom.isBlank()
+                                    ? TimetablePresentation.sessionsForRoom(sessions,
+                                            selectedTimetableRoomUuid, offerings, courses, roomsById)
+                                    : TimetablePresentation.sessionsForGroups(
+                                            sessions, selectedGroupIds, offerings, courses, roomsById);
+                    byDay.put(day, blocks);
                 }
 
                 for (int i = 0; i < 6; i++) {
@@ -714,6 +791,7 @@ public class SchedulingServlet extends HttpServlet {
         List<OfferingRow> offerings = new ArrayList<>();
         if ("plan".equals(section)) {
             Map<Long, String> periodLabels = CatalogLabels.periodLabels(periodService.listAll());
+            teachers = teacherRows();
             for (var period : periodService.listAll()) {
                 for (var offering : courseOfferingService.findByPeriod(period.id())) {
                     offerings.add(new OfferingRow(offering.id().toString(),
@@ -727,7 +805,7 @@ public class SchedulingServlet extends HttpServlet {
                 roomForm, roomErrors, section, tree, selectedGroup, timetableDays,
                 treeHtml, selectionTitle, selection, roomCalendar, availabilityRange,
                 noRoomAvailable, selectedRoomId, selectedRoomLabel, offerings,
-                availabilityNavigation);
+                availabilityNavigation, teachers, selectedTeacher, selectedTimetableRoom);
 
         if ("plan".equals(section)) {
             Map<String, String> planForm = new HashMap<>();
@@ -768,6 +846,26 @@ public class SchedulingServlet extends HttpServlet {
             studentGroupRepository.findById(gid).ifPresent(group -> groupNames.add(group.name()));
         }
         return CatalogLabels.offering(course, groupNames, periodLabels.get(offering.academicPeriodId()));
+}
+    private List<TeacherRow> teacherRows() {
+        return peopleService.listTeachers().stream()
+                .flatMap(profile -> peopleService.findById(profile.personId()).stream()
+                        .map(person -> new TeacherRow(person.id(), person.firstName(),
+                                person.lastName(), person.email(),
+                                profile.academicRank(), person.active())))
+                .toList();
+    }
+
+    static long parseTeacherId(String value) {
+        if (value == null || value.isBlank()) {
+            return 0;
+        }
+        try {
+            long id = Long.parseLong(value.trim());
+            return id > 0 ? id : 0;
+        } catch (NumberFormatException exception) {
+            return 0;
+        }
     }
 
     private String courseLabel(Booking booking, Map<UUID, String> cache) {
@@ -847,7 +945,7 @@ public class SchedulingServlet extends HttpServlet {
             Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException {
         response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
-        render(request, response, form, errors, "add", "", "", "", "");
+        render(request, response, form, errors, "add", "", "", "", "", "");
     }
 
     /**
