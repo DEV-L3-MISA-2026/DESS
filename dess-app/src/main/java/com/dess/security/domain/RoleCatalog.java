@@ -155,21 +155,16 @@ public final class RoleCatalog
     }
 
     /**
-     * Codes that an administrator may give to an account or an invitation: the three main
-     * roles, then a reader and an editor role for each module, then the security manager.
+     * Codes proposed as a main role in the security UI: only the three main roles.
+     * Module reader/editor roles are no longer offered as roles; they stay storable
+     * and resolvable through {@link #byCode(String)} for accounts that already carry
+     * them, and the UI exposes them as supplementary per-module permissions instead.
      *
-     * @return every assignable role code, in display order
+     * @return every assignable main role code, in display order
      */
     public static List<String> assignableCodes()
     {
-        List<String> codes = new ArrayList<>(List.of(STUDENT, PROFESSOR, ADMIN));
-        for (String module : MODULES)
-        {
-            codes.add(forModule(module, false).code());
-            codes.add(forModule(module, true).code());
-        }
-        codes.add(forModule("security", true).code());
-        return List.copyOf(codes);
+        return List.of(STUDENT, PROFESSOR, ADMIN);
     }
 
     /**

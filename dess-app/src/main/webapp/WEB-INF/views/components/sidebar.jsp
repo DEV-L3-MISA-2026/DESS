@@ -358,7 +358,7 @@
                     </c:if>
                 </ul>
 
-                <c:if test="${sessionUser.admin}">
+                <c:if test="${sessionUser.admin or sessionUser.isPermitted('security:manage')}">
                     <p class="dess-nav-heading"><fmt:message key="shell.administration"/></p>
                     <ul class="dess-nav-list">
                         <li>
