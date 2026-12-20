@@ -22,6 +22,7 @@ import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.CourseNotFoundException;
+import com.dess.academic.exception.DuplicateCourseOfferingException;
 
 class CourseOfferingServiceImplTest
 {
@@ -81,6 +82,32 @@ class CourseOfferingServiceImplTest
         assertEquals(offering.id(),
                 assignments.findByOfferingAndTeacher(offering.id(), 7L).orElseThrow()
                         .courseOfferingId());
+    }
+
+    @Test
+    void rejectsTheSameCourseTwiceForTheSameGroupInTheSamePeriod()
+    {
+        service.create(new CreateCourseOfferingCommand(course.id(), period.id(),
+                List.of(firstGroup.id())));
+
+        DuplicateCourseOfferingException error = assertThrows(
+                DuplicateCourseOfferingException.class,
+                () -> service.create(new CreateCourseOfferingCommand(course.id(),
+                        period.id(), List.of(firstGroup.id()))));
+
+        assertTrue(error.getMessage().contains("already has an offering"));
+        assertEquals(1, service.findByPeriod(period.id()).size());
+    }
+
+    @Test
+    void acceptsTheSameCourseForAnotherGroup()
+    {
+        service.create(new CreateCourseOfferingCommand(course.id(), period.id(),
+                List.of(firstGroup.id())));
+        service.create(new CreateCourseOfferingCommand(course.id(), period.id(),
+                List.of(secondGroup.id())));
+
+        assertEquals(2, service.findByPeriod(period.id()).size());
     }
 
     @Test

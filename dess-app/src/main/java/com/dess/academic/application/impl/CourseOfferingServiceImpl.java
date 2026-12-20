@@ -19,13 +19,15 @@ import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.GroupEnrollment;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.CourseNotFoundException;
+import com.dess.academic.exception.DuplicateCourseOfferingException;
 import com.dess.academic.infrastructure.CourseRepository;
 
 /**
  * @brief Application service for course offerings.
  *
  * <p>The course and the period must exist, and every group must exist and belong
- * to the offering's period. The domain record repeats the group rules, so a
+ * to the offering's period. The same course cannot be offered twice to the
+ * same group in the same period. The domain record repeats the group rules, so a
  * caller that skips the service still cannot build an inconsistent offering.</p>
  */
 @ApplicationScoped
@@ -89,6 +91,22 @@ public class CourseOfferingServiceImpl implements CourseOfferingService
         List<StudentGroup> groups = command.groupIds().stream()
                 .map(this::requireGroup)
                 .toList();
+
+        for (CourseOffering existing : repository.findByPeriod(command.academicPeriodId()))
+        {
+            if (!existing.courseId().equals(command.courseId()))
+            {
+                continue;
+            }
+            for (UUID groupId : command.groupIds())
+            {
+                if (existing.groupIds().contains(groupId))
+                {
+                    throw new DuplicateCourseOfferingException(command.courseId(),
+                            command.academicPeriodId(), groupId);
+                }
+            }
+        }
 
         return repository.save(CourseOffering.create(command.courseId(),
                 command.academicPeriodId(), groups));
