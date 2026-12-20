@@ -169,18 +169,25 @@
                                         <input type="hidden" name="csrfToken" value="${csrfToken}">
                                         <input type="hidden" name="action" value="assignRoles">
                                         <input type="hidden" name="accountId" value="<c:out value='${account.id}'/>">
+                                        <div class="field">
+                                            <label for="main-role-<c:out value='${account.id}'/>"><fmt:message key="security.role"/></label>
+                                            <select id="main-role-<c:out value='${account.id}'/>" name="role">
+                                                <option value="" ${account.mainRole == '' ? 'selected' : ''}><fmt:message key="security.chooseRole"/></option>
+                                                <option value="STUDENT" ${account.mainRole == 'STUDENT' ? 'selected' : ''}><fmt:message key="role.student"/></option>
+                                                <option value="PROFESSOR" ${account.mainRole == 'PROFESSOR' ? 'selected' : ''}><fmt:message key="role.professor"/></option>
+                                                <option value="ADMIN" ${account.mainRole == 'ADMIN' ? 'selected' : ''}><fmt:message key="role.admin"/></option>
+                                            </select>
+                                        </div>
                                         <fieldset>
-                                            <legend><fmt:message key="security.roles"/></legend>
-                                            <ul class="checkbox-list">
-                                                <c:forEach var="choice" items="${account.roleChoices}">
-                                                    <li>
-                                                        <label class="checkbox">
-                                                            <input type="checkbox" name="role" value="<c:out value='${choice.value}'/>" ${choice.selected ? 'checked' : ''}>
-                                                            <c:out value="${choice.label}"/>
-                                                        </label>
-                                                    </li>
-                                                </c:forEach>
-                                            </ul>
+                                            <legend><fmt:message key="security.permissionMode"/></legend>
+                                            <div class="security-permission-modes">
+                                                <label><input type="radio" name="permissionMode" value="normal" ${account.supplementaryRoles == '' ? 'checked' : ''}> <span><fmt:message key="security.permissionNormal"/></span></label>
+                                                <label><input type="radio" name="permissionMode" value="custom" ${account.supplementaryRoles != '' ? 'checked' : ''}> <span><fmt:message key="security.permissionCustom"/></span></label>
+                                            </div>
+                                            <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
+                                            <c:set var="permissionPrefix" value="manage-${account.id}"/>
+                                            <c:set var="checkedPermissions" value="${account.supplementaryRoles}"/>
+                                            <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
                                         </fieldset>
                                         <c:if test="${account.self}">
                                             <p class="hint"><fmt:message key="security.selfHint"/></p>
@@ -342,6 +349,16 @@
                        <c:if test="${not empty page.accountErrors['account-password']}">aria-invalid="true" aria-describedby="account-password-error"</c:if>>
                 <c:if test="${not empty page.accountErrors['account-password']}"><p class="field-error" id="account-password-error"><c:out value="${page.accountErrors['account-password']}"/></p></c:if>
             </div>
+            <fieldset class="span-2">
+                <legend><fmt:message key="security.permissionMode"/></legend>
+                <div class="security-permission-modes">
+                    <label><input type="radio" name="permissionMode" value="normal" checked> <span><fmt:message key="security.permissionNormal"/></span></label>
+                    <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
+                </div>
+                <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
+                <c:set var="permissionPrefix" value="account-create"/>
+                <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
+            </fieldset>
             <div class="form-actions span-2">
                 <button type="submit" class="btn"><fmt:message key="security.createAccount"/></button>
             </div>

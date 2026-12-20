@@ -59,15 +59,19 @@ class SecurityViewTest
     }
 
     @Test
-    void moduleRolesAreAvailableForAccountCreationAndInvitations()
+    void onlyMainRolesAreOfferedForAccountCreationAndInvitations()
     {
         SecurityView view = new SecurityView(List.of(), List.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), null);
 
         assertTrue(view.getInviteRoles().stream()
-                .anyMatch(option -> "ACADEMIC_EDITOR".equals(option.getValue())));
+                .anyMatch(option -> "STUDENT".equals(option.getValue())));
+        assertTrue(view.getInviteRoles().stream()
+                .noneMatch(option -> "ACADEMIC_EDITOR".equals(option.getValue())));
         assertTrue(view.getAccountRoles().stream()
-                .anyMatch(option -> "ASSESSMENT_READER".equals(option.getValue())));
+                .anyMatch(option -> "PROFESSOR".equals(option.getValue())));
+        assertTrue(view.getAccountRoles().stream()
+                .noneMatch(option -> "ASSESSMENT_READER".equals(option.getValue())));
     }
 
     @Test

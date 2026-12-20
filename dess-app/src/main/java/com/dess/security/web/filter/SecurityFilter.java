@@ -101,8 +101,8 @@ public class SecurityFilter implements Filter
             String method = request.getMethod();
             String resolved = servletPath(request);
 
-            if (!estCheminRestreint(user, path, method)
-                    || (resolved != null && !estCheminRestreint(user, resolved, method)))
+            if (!allowedForRestricted(user, path, method)
+                    || (resolved != null && !allowedForRestricted(user, resolved, method)))
             {
                 denyForbidden(request, response);
                 return;
@@ -211,6 +211,39 @@ public class SecurityFilter implements Filter
     private static boolean isProfessorOnly(SessionUser user)
     {
         return user.hasRole(RoleCatalog.PROFESSOR) && !user.isAdmin();
+    }
+
+    /**
+     * A restricted account stays in its space, unless a supplementary permission
+     * (granted beyond its main role) opens that exact administrative route:
+     * e.g. a STUDENT or PROFESSOR account given {@code security:manage} through
+     * a module role may open {@code /app/security}, and nothing else changes.
+     */
+    private boolean allowedForRestricted(SessionUser user, String path, String method)
+    {
+        return estCheminRestreint(user, path, method)
+                || opensBySupplementaryPermission(user, path, method);
+    }
+
+    private boolean opensBySupplementaryPermission(SessionUser user, String path, String method)
+    {
+        String required = requiredPermission(path, method);
+        return required != null && user.isPermitted(required)
+                && !mainRolePermissions(user).contains(required);
+    }
+
+    private static java.util.Set<String> mainRolePermissions(SessionUser user)
+    {
+        java.util.Set<String> codes = new java.util.HashSet<>();
+        if (user.hasRole(RoleCatalog.STUDENT))
+        {
+            RoleCatalog.student().permissions().forEach(p -> codes.add(p.code()));
+        }
+        if (user.hasRole(RoleCatalog.PROFESSOR))
+        {
+            RoleCatalog.professor().permissions().forEach(p -> codes.add(p.code()));
+        }
+        return codes;
     }
 
     private static boolean isRestricted(SessionUser user)

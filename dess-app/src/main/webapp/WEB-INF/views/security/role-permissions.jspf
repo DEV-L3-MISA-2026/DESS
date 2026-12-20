@@ -1,46 +1,64 @@
+<%--
+  Supplementary per-module permission checkboxes (issue #313 follow-up).
+  Labels name the permission granted; values stay module role codes, which is
+  how the choice is stored on the account/invitation (unchanged).
+  Optional variable: checkedPermissions (comma-separated role codes to pre-check,
+  used by the account manage form).
+--%>
 <div class="security-permissions" role="group" aria-label="<fmt:message key='security.permissionCustom'/>">
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-institution-reader" name="permission" value="INSTITUTION_READER">
-        <span><fmt:message key="role.institutionReader"/></span>
+        <input type="checkbox" id="${permissionPrefix}-institution-reader" name="permission" value="INSTITUTION_READER"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'INSTITUTION_READER') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionInstitutionRead"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-institution-editor" name="permission" value="INSTITUTION_EDITOR">
-        <span><fmt:message key="role.institutionEditor"/></span>
+        <input type="checkbox" id="${permissionPrefix}-institution-editor" name="permission" value="INSTITUTION_EDITOR"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'INSTITUTION_EDITOR') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionInstitutionWrite"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-people-reader" name="permission" value="PEOPLE_READER">
-        <span><fmt:message key="role.peopleReader"/></span>
+        <input type="checkbox" id="${permissionPrefix}-people-reader" name="permission" value="PEOPLE_READER"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'PEOPLE_READER') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionPeopleRead"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-people-editor" name="permission" value="PEOPLE_EDITOR">
-        <span><fmt:message key="role.peopleEditor"/></span>
+        <input type="checkbox" id="${permissionPrefix}-people-editor" name="permission" value="PEOPLE_EDITOR"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'PEOPLE_EDITOR') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionPeopleWrite"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-academic-reader" name="permission" value="ACADEMIC_READER">
-        <span><fmt:message key="role.academicReader"/></span>
+        <input type="checkbox" id="${permissionPrefix}-academic-reader" name="permission" value="ACADEMIC_READER"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'ACADEMIC_READER') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionAcademicRead"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-academic-editor" name="permission" value="ACADEMIC_EDITOR">
-        <span><fmt:message key="role.academicEditor"/></span>
+        <input type="checkbox" id="${permissionPrefix}-academic-editor" name="permission" value="ACADEMIC_EDITOR"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'ACADEMIC_EDITOR') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionAcademicWrite"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-scheduling-reader" name="permission" value="SCHEDULING_READER">
-        <span><fmt:message key="role.schedulingReader"/></span>
+        <input type="checkbox" id="${permissionPrefix}-scheduling-reader" name="permission" value="SCHEDULING_READER"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'SCHEDULING_READER') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionSchedulingRead"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-scheduling-editor" name="permission" value="SCHEDULING_EDITOR">
-        <span><fmt:message key="role.schedulingEditor"/></span>
+        <input type="checkbox" id="${permissionPrefix}-scheduling-editor" name="permission" value="SCHEDULING_EDITOR"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'SCHEDULING_EDITOR') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionSchedulingWrite"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-assessment-reader" name="permission" value="ASSESSMENT_READER">
-        <span><fmt:message key="role.assessmentReader"/></span>
+        <input type="checkbox" id="${permissionPrefix}-assessment-reader" name="permission" value="ASSESSMENT_READER"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'ASSESSMENT_READER') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionAssessmentRead"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-assessment-editor" name="permission" value="ASSESSMENT_EDITOR">
-        <span><fmt:message key="role.assessmentEditor"/></span>
+        <input type="checkbox" id="${permissionPrefix}-assessment-editor" name="permission" value="ASSESSMENT_EDITOR"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'ASSESSMENT_EDITOR') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionAssessmentWrite"/></span>
     </label>
     <label class="security-permission-option">
-        <input type="checkbox" id="${permissionPrefix}-security-manager" name="permission" value="SECURITY_MANAGER">
-        <span><fmt:message key="role.securityManager"/></span>
+        <input type="checkbox" id="${permissionPrefix}-security-manager" name="permission" value="SECURITY_MANAGER"
+               ${checkedPermissions != null and fn:contains(checkedPermissions, 'SECURITY_MANAGER') ? 'checked' : ''}>
+        <span><fmt:message key="security.permissionSecurityManage"/></span>
     </label>
 </div>

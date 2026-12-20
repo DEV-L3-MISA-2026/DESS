@@ -43,8 +43,10 @@ class ShellAuditFixesTest
     {
         String page = read(VIEWS.resolve("security/index.jsp"));
 
-        // The view already starts each role list with the empty choice.
-        assertFalse(page.contains("security.chooseRole"), "the page must not add a second one");
+        // The view already starts each role list with the empty choice; the account
+        // manage form is the only hand-written select that may add its own.
+        assertEquals(1, page.split("security.chooseRole").length - 1,
+                "only the manage form select may offer the empty choice");
         SecurityView view = new SecurityView(List.of(), List.of(), Map.of(), Map.of(), Map.of(),
                 Map.of(), null);
         assertEquals(1, view.getAccountRoles().stream().filter(o -> o.getValue().isEmpty()).count());
