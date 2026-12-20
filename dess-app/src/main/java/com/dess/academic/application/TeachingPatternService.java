@@ -76,4 +76,10 @@ public interface TeachingPatternService
      * @throws IllegalArgumentException when the date or the account is invalid
      */
     void cancelOccurrence(UUID patternId, LocalDate date, String cancelledBy);
+
+    /**
+     * @brief Removes the weekly pattern itself, every week.
+     * @param patternId pattern to remove
+     */
+    void delete(UUID patternId);
 }

@@ -748,6 +748,16 @@
                                         <p class="weekly-course-detail"><c:out value="${block.detailLabel}" /></p>
                                     </c:if>
                                     <p class="weekly-course-room"><fmt:message key="scheduling.room"/> <c:out value="${block.roomLabel}"/></p>
+                                    <c:if test="${canWrite and not empty block.patternId}">
+                                        <form method="post" action="${pageContext.request.contextPath}/app/scheduling" class="weekly-course-delete"
+                                              onsubmit="return confirm('<fmt:message key="scheduling.weeklyDeleteConfirm"/>')">
+                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                            <input type="hidden" name="action" value="deleteWeekly">
+                                            <input type="hidden" name="patternId" value="${block.patternId}">
+                                            <input type="hidden" name="back" value="${page.section}">
+                                            <button type="submit" aria-label="<fmt:message key="scheduling.weeklyDelete"/>" title="<fmt:message key="scheduling.weeklyDelete"/>">&times;</button>
+                                        </form>
+                                    </c:if>
                                 </article>
                             </c:forEach>
                         </div>
@@ -823,6 +833,16 @@
                                         <p class="weekly-course-detail"><c:out value="${block.detailLabel}" /></p>
                                     </c:if>
                                     <p class="weekly-course-room"><fmt:message key="scheduling.room"/> <c:out value="${block.roomLabel}"/></p>
+                                    <c:if test="${canWrite and not empty block.patternId}">
+                                        <form method="post" action="${pageContext.request.contextPath}/app/scheduling" class="weekly-course-delete"
+                                              onsubmit="return confirm('<fmt:message key="scheduling.weeklyDeleteConfirm"/>')">
+                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                            <input type="hidden" name="action" value="deleteWeekly">
+                                            <input type="hidden" name="patternId" value="${block.patternId}">
+                                            <input type="hidden" name="back" value="${page.section}">
+                                            <button type="submit" aria-label="<fmt:message key="scheduling.weeklyDelete"/>" title="<fmt:message key="scheduling.weeklyDelete"/>">&times;</button>
+                                        </form>
+                                    </c:if>
                                 </article>
                             </c:forEach>
                         </div>

@@ -169,7 +169,8 @@ final class TimetablePresentation
                 : detailByOffering.getOrDefault(offering.id(), "");
         return new TimetableBlock(
                 pattern.startTime().format(TIME) + " - " + pattern.endTime().format(TIME),
-                courseLabel, roomLabel, detail, top, height, color);
+                courseLabel, roomLabel, detail, top, height, color,
+                pattern.id().toString());
     }
 
     private static TimetableBlock toBlock(TeachingSession session,

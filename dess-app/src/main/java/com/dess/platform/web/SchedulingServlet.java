@@ -2,6 +2,7 @@ package com.dess.platform.web;
 
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.CreateTeachingPatternCommand;
 import com.dess.academic.application.CreateTeachingSessionCommand;
 import com.dess.academic.application.PeriodService;
@@ -135,6 +136,9 @@ public class SchedulingServlet extends HttpServlet {
     @Inject
     private TeachingAssignmentService teachingAssignmentService;
 
+    @Inject
+    private GroupEnrollmentService groupEnrollmentService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -164,6 +168,19 @@ public class SchedulingServlet extends HttpServlet {
         request.setCharacterEncoding("UTF-8");
 
         String action = Web.param(request, "action");
+
+        if ("deleteWeekly".equals(action)) {
+            try {
+                teachingPatternService.delete(UUID.fromString(Web.param(request, "patternId")));
+                Web.flash(request, "success", Messages.get("scheduling.weeklyDeleted"));
+            } catch (RuntimeException exception) {
+                Web.flash(request, "error", ErrorMessages.of(exception));
+            }
+            String back = Web.param(request, "back");
+            Web.redirect(request, response, LIST_PATH + "?section="
+                    + ("plan".equals(back) ? "plan" : "timetable"));
+            return;
+        }
 
         if ("checkAvailability".equals(action)) {
             if (!Web.requirePermission(request, response, authorizationService,
@@ -288,6 +305,7 @@ public class SchedulingServlet extends HttpServlet {
                 java.time.LocalTime startTime = java.time.LocalTime.parse(Web.param(request, "startsAt"));
                 java.time.LocalTime endTime = java.time.LocalTime.parse(Web.param(request, "endsAt"));
                 checkReasonableHours(startTime, endTime);
+                checkRoomCapacity(offeringId, roomId);
                 OffsetDateTime startsAt = Web.parseLocal(day.atTime(startTime).toString());
                 OffsetDateTime endsAt = Web.parseLocal(day.atTime(endTime).toString());
                 long teacherId = parseTeacherId(Web.param(request, "teacherId"));
@@ -328,7 +346,7 @@ public class SchedulingServlet extends HttpServlet {
                 Web.redirect(request, response, LIST_PATH + "?section=availability");
             } catch (RuntimeException exception) {
                 String reason = refusalReason(exception);
-                Web.flash(request, "error", reason.startsWith("Impossible")
+                Web.flash(request, "error", reason.startsWith("Impossible") || reason.startsWith("Salle trop petite") || reason.startsWith("Room too small")
                         ? reason
                         : Messages.get("scheduling.cannotPlan", reason));
                 // Send the entered values back so the form shows them again.
@@ -458,6 +476,29 @@ public class SchedulingServlet extends HttpServlet {
         }
     }
 
+    /** The room must hold every student of the class. */
+    private void checkRoomCapacity(UUID offeringId, UUID roomId) {
+        if (groupEnrollmentService == null || courseOfferingService == null
+                || roomService == null) {
+            return;
+        }
+        var offering = courseOfferingService.findById(offeringId).orElse(null);
+        var room = roomService.findById(roomId).orElse(null);
+        if (offering == null || room == null) {
+            return;
+        }
+        long students = offering.groupIds().stream()
+                .flatMap(groupId -> groupEnrollmentService
+                        .listByGroupAndPeriod(groupId, offering.academicPeriodId()).stream())
+                .mapToLong(enrollment -> enrollment.studentId())
+                .distinct()
+                .count();
+        if (students > room.capacity()) {
+            throw new IllegalArgumentException(Messages.get("scheduling.roomTooSmall",
+                    room.code(), room.capacity(), students));
+        }
+    }
+
     private void planWeekly(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
         try {
@@ -467,6 +508,7 @@ public class SchedulingServlet extends HttpServlet {
             java.time.LocalTime startTime = java.time.LocalTime.parse(Web.param(request, "startsAt"));
             java.time.LocalTime endTime = java.time.LocalTime.parse(Web.param(request, "endsAt"));
             checkReasonableHours(startTime, endTime);
+            checkRoomCapacity(offeringId, roomId);
             var assignments = teachingAssignmentService.findByOffering(offeringId);
             if (assignments.isEmpty()) {
                 Web.flash(request, "error", Messages.get("scheduling.weeklyNoTeacher"));
@@ -488,7 +530,7 @@ public class SchedulingServlet extends HttpServlet {
             Web.redirect(request, response, LIST_PATH + "?section=plan");
         } catch (RuntimeException exception) {
             String reason = refusalReason(exception);
-            Web.flash(request, "error", reason.startsWith("Impossible")
+            Web.flash(request, "error", reason.startsWith("Impossible") || reason.startsWith("Salle trop petite") || reason.startsWith("Room too small")
                     ? reason
                     : Messages.get("scheduling.cannotPlan", reason));
             redirectBackToPlan(request, response);
