@@ -82,6 +82,25 @@ public class ExamSessionRequestsServlet extends HttpServlet
                         .filter(item -> item.status()
                                 == ExamSessionRequestStatus.PENDING)
                         .filter(item -> requestService.inScope(item, scope))
+                        .filter(item -> {
+                            var assessment = assessmentService.get(item.assessmentId());
+                            if (!Web.param(request, "course").isBlank()
+                                    && !assessment.courseId().toString()
+                                            .equals(Web.param(request, "course")))
+                            {
+                                return false;
+                            }
+                            var course = courseService.list().stream()
+                                    .filter(c -> c.id().equals(assessment.courseId()))
+                                    .findFirst().orElse(null);
+                            return ExamListFilters.matches(assessment, course,
+                                    courseService.teachingUnitsById(),
+                                    hierarchyService.pathsForAssessment(assessment),
+                                    Web.param(request, "level"),
+                                    Web.param(request, "semester"),
+                                    Web.param(request, "teachingUnit"),
+                                    Web.param(request, "unit"));
+                        })
                         .map(item -> SessionRequestPresentation.row(item,
                                 peopleService, assessmentService, courseService,
                                 hierarchyService, roomService))

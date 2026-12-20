@@ -222,11 +222,15 @@ public class SessionDetailServlet extends HttpServlet
                             .orElseThrow(() -> new IllegalArgumentException(
                                     Messages.get("error.requestOutsideScope")));
                     requireRoomInScope(request, pending, roomId);
+                    var placement = PlacementForm.parse(request,
+                            pending.candidatePersonIds(), java.util.Set.of());
                     requestService.approve(requestId, roomId,
                             Web.parseLocal(Web.param(request, "startsAt")),
                             Web.parseLocal(Web.param(request, "endsAt")),
                             personIds(request, "invigilatorIds"),
-                            user.getUsername(), user.getScopeUnitId());
+                            user.getUsername(), user.getScopeUnitId(),
+                            placement.mode(), placement.seats(),
+                            placement.blockedSeats());
                     Web.flash(request, "success",
                             Messages.get("sessionRequests.approved"));
                     Web.redirect(request, response,
@@ -390,7 +394,17 @@ public class SessionDetailServlet extends HttpServlet
         }
         Views.render(request, response, new RequestedSessionDetailView(row,
                 selected.assessmentId().toString(), startsAt, endsAt,
-                invigilators, panel, error, canWrite));
+                invigilators, panel, error, canWrite)
+                .withPlacement(selected.candidatePersonIds().stream()
+                        .map(id -> new PersonChoice(id,
+                                SessionRequestPresentation.personName(
+                                        peopleService, id), "", true))
+                        .toList(),
+                        selected.placementMode().name(),
+                        selected.blockedSeats().stream()
+                                .map(String::valueOf)
+                                .collect(java.util.stream.Collectors.joining(", ")),
+                        selected.proposedSeats()));
     }
 
     private void showPage(HttpServletRequest request, HttpServletResponse response,

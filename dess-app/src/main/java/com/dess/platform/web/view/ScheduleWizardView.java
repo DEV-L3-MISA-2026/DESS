@@ -27,6 +27,7 @@ public final class ScheduleWizardView implements PageView
     private final int durationMinutes;
     private final String durationWarning;
     private final RoomAvailabilityPanel roomAvailability;
+    private List<PersonChoice> placementCandidates = List.of();
 
     /**
      * @param step current step, 1 to 5
@@ -130,6 +131,19 @@ public final class ScheduleWizardView implements PageView
     public List<String> getReview()
     {
         return review;
+    }
+
+    public List<PersonChoice> getPlacementCandidates()
+    {
+        return placementCandidates;
+    }
+
+    public ScheduleWizardView withPlacementCandidates(
+            List<PersonChoice> candidates)
+    {
+        this.placementCandidates = candidates == null ? List.of()
+                : List.copyOf(candidates);
+        return this;
     }
 
     public String getSelectedAssessmentLabel()

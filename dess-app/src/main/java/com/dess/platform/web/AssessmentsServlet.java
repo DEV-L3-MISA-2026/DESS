@@ -504,8 +504,14 @@ public class AssessmentsServlet extends HttpServlet
         AssessmentType typeFilter = parseFilterType(filterType);
         UUID courseFilter = parseFilterCourse(filterCourse);
         UUID groupFilter = parseFilterCourse(filterGroup);
+        String filterLevel = Web.param(request, "level");
+        String filterSemester = Web.param(request, "semester");
+        String filterTeachingUnit = Web.param(request, "teachingUnit");
+        String filterUnit = Web.param(request, "unit");
         boolean filtersActive = !filterType.isBlank() || !filterCourse.isBlank()
-                || !filterGroup.isBlank();
+                || !filterGroup.isBlank() || !filterLevel.isBlank()
+                || !filterSemester.isBlank() || !filterTeachingUnit.isBlank()
+                || !filterUnit.isBlank();
         boolean unknownFilter = (filtersActive && !filterType.isBlank() && typeFilter == null)
                 || (filtersActive && !filterCourse.isBlank() && courseFilter == null)
                 || (filtersActive && !filterGroup.isBlank()
@@ -525,6 +531,12 @@ public class AssessmentsServlet extends HttpServlet
                         || assessment.courseId().equals(courseFilter))
                 .filter(assessment -> groupFilter == null
                         || groupFilter.equals(assessment.studentGroupId()))
+                .filter(assessment -> ExamListFilters.matches(assessment,
+                        courseById.get(assessment.courseId()), teachingUnits,
+                        hierarchyService == null ? List.of()
+                                : hierarchyService.pathsForAssessment(assessment),
+                        filterLevel, filterSemester, filterTeachingUnit,
+                        filterUnit))
                 .map(assessment -> new AssessmentRow(
                         assessment.id().toString(),
                         assessment.title(),
@@ -596,7 +608,16 @@ public class AssessmentsServlet extends HttpServlet
                 filtersActive)
                 .withPagination(pageNumber, pageCount, filtered.size())
                 .withFilterGroupLabel(groupFilter == null ? ""
-                        : groupLabels.getOrDefault(groupFilter, ""));
+                        : groupLabels.getOrDefault(groupFilter, ""))
+                .withExtraFilters(filterLevel, filterSemester,
+                        filterTeachingUnit,
+                        teachingUnits.values().stream()
+                                .filter(unit -> unit.id().toString()
+                                        .equals(filterTeachingUnit))
+                                .map(unit -> unit.label()).findFirst().orElse(""),
+                        filterUnit, filterUnit,
+                        ExamListFilters.periodLabel(periodService == null
+                                ? List.of() : periodService.listAll()));
 
         Views.render(request, response, view);
     }

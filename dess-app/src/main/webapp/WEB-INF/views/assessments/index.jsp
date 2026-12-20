@@ -75,6 +75,54 @@
             <c:remove var="searchHint"/><c:remove var="searchClearLabel"/>
             <c:remove var="searchClass"/>
         </div>
+        <div class="field">
+            <label for="filterLevel"><fmt:message key="filters.level"/></label>
+            <select id="filterLevel" name="level">
+                <option value=""></option>
+                <c:forEach var="level" items="${['L1','L2','L3','M1','M2','A1','A2','A3','A4','A5']}">
+                    <option value="${level}" ${page.filterLevel == level ? 'selected' : ''}>${level}</option>
+                </c:forEach>
+            </select>
+        </div>
+        <div class="field">
+            <label for="filterSemester"><c:out value="${page.periodLabel}"/></label>
+            <select id="filterSemester" name="semester">
+                <option value=""></option>
+                <c:forEach var="semester" begin="1" end="12">
+                    <option value="${semester}" ${page.filterSemester == semester ? 'selected' : ''}>${semester}</option>
+                </c:forEach>
+            </select>
+        </div>
+        <div class="field field-search">
+            <c:set var="searchId" value="filterTeachingUnit"/>
+            <c:set var="searchName" value="teachingUnit"/>
+            <c:set var="searchScope" value="teaching-units"/>
+            <c:set var="searchBase" value="${ctx}/api/search"/>
+            <c:set var="searchLabel"><fmt:message key="filters.teachingUnit"/></c:set>
+            <c:set var="searchRequired" value=""/>
+            <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+            <c:set var="searchValue" value="${page.filterTeachingUnit}"/>
+            <c:set var="searchValueLabel" value="${page.filterTeachingUnitLabel}"/>
+            <c:set var="searchError" value=""/>
+            <c:set var="searchHint" value=""/>
+            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+        </div>
+        <div class="field field-search">
+            <c:set var="searchId" value="filterUnit"/>
+            <c:set var="searchName" value="unit"/>
+            <c:set var="searchScope" value="units"/>
+            <c:set var="searchBase" value="${ctx}/api/search"/>
+            <c:set var="searchLabel"><fmt:message key="filters.hierarchy"/></c:set>
+            <c:set var="searchRequired" value=""/>
+            <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+            <c:set var="searchValue" value="${page.filterUnit}"/>
+            <c:set var="searchValueLabel" value="${page.filterUnitLabel}"/>
+            <c:set var="searchError" value=""/>
+            <c:set var="searchHint" value=""/>
+            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+        </div>
         <div class="form-actions">
             <button class="btn" type="submit"><fmt:message key="assessments.filter"/></button>
             <c:if test="${page.filtersActive}">

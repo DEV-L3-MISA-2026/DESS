@@ -449,6 +449,8 @@ public class ProfessorExamServlet extends HttpServlet
                         throw new IllegalArgumentException(Messages.get(
                                 "roomAvailability.outsideHierarchy"));
                     }
+                    var placement = PlacementForm.parse(request,
+                            personIds(request, "candidateIds"), java.util.Set.of());
                     requestService.create(identity.personId(),
                             UUID.fromString(Web.param(request, "offeringId")),
                             UUID.fromString(Web.param(request, "assessmentId")),
@@ -456,7 +458,9 @@ public class ProfessorExamServlet extends HttpServlet
                             Web.parseLocal(Web.param(request, "startsAt")),
                             Web.parseLocal(Web.param(request, "endsAt")),
                             personIds(request, "candidateIds"),
-                            personIds(request, "invigilatorIds"));
+                            personIds(request, "invigilatorIds"),
+                            placement.mode(), placement.seats(),
+                            placement.blockedSeats());
                     Web.flash(request, "success",
                             Messages.get("professor.request.sent"));
                     Web.redirect(request, response, "/app/professor/courses");

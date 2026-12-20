@@ -78,6 +78,15 @@ public class ExamSessionRequestEntity
     @Column(name = "created_session_id")
     private UUID createdSessionId;
 
+    @Column(name = "placement_mode", length = 20)
+    private String placementMode;
+
+    @Column(name = "proposed_seats", length = 4000)
+    private String proposedSeats;
+
+    @Column(name = "blocked_seats", length = 1000)
+    private String blockedSeats;
+
     protected ExamSessionRequestEntity()
     {
     }
@@ -143,4 +152,10 @@ public class ExamSessionRequestEntity
     public String getDecidedBy() { return decidedBy; }
     public String getDecisionReason() { return decisionReason; }
     public UUID getCreatedSessionId() { return createdSessionId; }
+    public String getPlacementMode() { return placementMode; }
+    public void setPlacementMode(String placementMode) { this.placementMode = placementMode; }
+    public String getProposedSeats() { return proposedSeats; }
+    public void setProposedSeats(String proposedSeats) { this.proposedSeats = proposedSeats; }
+    public String getBlockedSeats() { return blockedSeats; }
+    public void setBlockedSeats(String blockedSeats) { this.blockedSeats = blockedSeats; }
 }

@@ -303,9 +303,11 @@
                     <input type="hidden" name="action" value="cancel">
                     <button class="btn btn-ghost" type="submit"><fmt:message key="examSessions.wizardDiscard"/></button>
                 </form>
-                <form method="post" action="${ctx}/app/exam-sessions/schedule" class="inline">
+                <form method="post" action="${ctx}/app/exam-sessions/schedule">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="create">
+                    <c:set var="placementCandidates" value="${page.placementCandidates}"/>
+                    <%@ include file="/WEB-INF/views/components/placement.jspf" %>
                     <button class="btn" type="submit" data-disable-on-submit><fmt:message key="examSessions.wizardSchedule"/></button>
                 </form>
             </div>

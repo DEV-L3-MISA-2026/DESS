@@ -26,6 +26,8 @@
     </div>
 
 
+    <c:set var="examFiltersAction" value="${ctx}/app/results"/>
+    <%@ include file="/WEB-INF/views/components/exam-filters.jspf" %>
     <c:choose>
         <c:when test="${empty page.sessions}">
             <c:set var="emptyState" value="${page.sessionsEmpty}"/>

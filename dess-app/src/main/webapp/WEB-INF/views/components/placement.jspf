@@ -1,0 +1,75 @@
+<%-- Placement before sending: free or assigned, automatic preview,
+     manual seats for eligible candidates, blocked seats.
+     Optional vars: placementCandidates (id, name), placementModeValue,
+     placementBlockedValue, placementSeats (map personId to seat). --%>
+<fieldset class="span-2 dess-exam-placement" data-placement>
+    <legend><fmt:message key="placement.title"/></legend>
+    <p class="hint"><fmt:message key="placement.hint"/></p>
+    <label class="checkbox">
+        <input type="radio" name="placementMode" value="FREE"
+               ${placementModeValue == 'FREE' ? 'checked' : ''} data-placement-mode>
+        <fmt:message key="placement.free"/>
+    </label>
+    <label class="checkbox">
+        <input type="radio" name="placementMode" value="ASSIGNED"
+               ${placementModeValue == 'FREE' ? '' : 'checked'} data-placement-mode>
+        <fmt:message key="placement.assigned"/>
+    </label>
+    <div data-placement-assigned>
+        <label class="checkbox">
+            <input type="checkbox" name="placementAuto" checked data-placement-auto>
+            <fmt:message key="placement.auto"/>
+        </label>
+        <div class="field">
+            <label for="blockedSeats"><fmt:message key="placement.blocked"/></label>
+            <input id="blockedSeats" name="blockedSeats" inputmode="numeric"
+                   placeholder="3, 7, 12" value="${placementBlockedValue}" data-placement-blocked>
+        </div>
+        <c:if test="${not empty placementCandidates}">
+            <p class="hint"><fmt:message key="placement.manualHint"/></p>
+            <ul class="checkbox-list" data-placement-candidates>
+                <c:forEach var="candidate" items="${placementCandidates}">
+                    <li>
+                        <label>
+                            <c:out value="${candidate.name}"/>
+                            <input type="number" min="1" name="seat-${candidate.id}"
+                                   value="${placementSeats[candidate.id]}"
+                                   data-placement-seat="${candidate.id}"
+                                   aria-label="<fmt:message key='placement.seatFor'/> <c:out value='${candidate.name}'/>">
+                        </label>
+                    </li>
+                </c:forEach>
+            </ul>
+        </c:if>
+        <p role="status" data-placement-preview></p>
+    </div>
+    <script>
+    (function () {
+        var root = document.currentScript.closest('[data-placement]');
+        if (!root) { return; }
+        function refresh() {
+            var free = root.querySelector('[name="placementMode"]:checked');
+            var assigned = root.querySelector('[data-placement-assigned]');
+            var preview = root.querySelector('[data-placement-preview]');
+            var isFree = free && free.value === 'FREE';
+            assigned.hidden = isFree;
+            if (isFree) { preview.textContent = ''; return; }
+            var blocked = (root.querySelector('[data-placement-blocked]').value || '')
+                .split(/[,; ]+/).filter(Boolean).map(Number);
+            var manual = Array.from(root.querySelectorAll('[data-placement-seat]'))
+                .filter(function (input) { return input.value; })
+                .map(function (input) { return Number(input.value); });
+            var auto = root.querySelector('[data-placement-auto]').checked;
+            var count = root.querySelectorAll('[data-placement-seat]').length;
+            preview.textContent = auto
+                ? count + ' candidat(s), remplissage automatique, places bloquees : '
+                    + (blocked.join(', ') || 'aucune')
+                    + (manual.length ? ', places manuelles gardees : ' + manual.join(', ') : '')
+                : manual.length + ' place(s) manuelle(s)';
+        }
+        root.addEventListener('input', refresh);
+        root.addEventListener('change', refresh);
+        refresh();
+    })();
+    </script>
+</fieldset>

@@ -68,6 +68,9 @@ public class SessionListServlet extends HttpServlet
     @Inject
     private AssessmentHierarchyService hierarchyService;
 
+    @Inject
+    private com.dess.academic.application.PeriodService periodService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -194,6 +197,11 @@ public class SessionListServlet extends HttpServlet
                 .contains(requestedPeriod) ? requestedPeriod : "all";
         String roomId = Web.param(request, "roomId");
         String assessmentId = Web.param(request, "assessmentId");
+        String filterLevel = Web.param(request, "level");
+        String filterSemester = Web.param(request, "semester");
+        String filterTeachingUnit = Web.param(request, "teachingUnit");
+        String filterUnit = Web.param(request, "unit");
+        String filterCourse = Web.param(request, "course");
         OffsetDateTime now = OffsetDateTime.now();
         LocalDate today = Web.today();
         String needle = query.toLowerCase(Locale.ROOT);
@@ -209,6 +217,32 @@ public class SessionListServlet extends HttpServlet
                         || session.roomId().toString().equals(roomId))
                 .filter(session -> assessmentId.isBlank()
                         || session.assessmentId().toString().equals(assessmentId))
+                .filter(session -> {
+                    Assessment assessment = assessmentById.get(session.assessmentId());
+                    if (assessment == null)
+                    {
+                        return filterLevel.isBlank() && filterSemester.isBlank()
+                                && filterTeachingUnit.isBlank()
+                                && filterUnit.isBlank() && filterCourse.isBlank();
+                    }
+                    if (!filterCourse.isBlank() && !assessment.courseId()
+                            .toString().equals(filterCourse))
+                    {
+                        return false;
+                    }
+                    var course = courseService == null ? null
+                            : courseService.list().stream()
+                                    .filter(item -> item.id()
+                                            .equals(assessment.courseId()))
+                                    .findFirst().orElse(null);
+                    return ExamListFilters.matches(assessment, course,
+                            courseService == null ? Map.of()
+                                    : courseService.teachingUnitsById(),
+                            hierarchyService == null ? List.of()
+                                    : hierarchyService.pathsForAssessment(assessment),
+                            filterLevel, filterSemester, filterTeachingUnit,
+                            filterUnit);
+                })
                 .filter(session -> switch (period)
                 {
                     case "upcoming" -> !session.endsAt().isBefore(now);
@@ -278,7 +312,23 @@ public class SessionListServlet extends HttpServlet
                 cancelErrors, examSessionService.findAll().size(), status, period, roomId,
                 assessmentId, List.of(), List.of(), pageNumber, pageCount,
                 filtered.size())
-                .withFilterLabels(roomFilterLabel, assessmentFilterLabel);
+                .withFilterLabels(roomFilterLabel, assessmentFilterLabel)
+                .withExtraFilters(filterLevel, filterSemester,
+                        filterTeachingUnit,
+                        courseService == null ? ""
+                                : courseService.listTeachingUnits().stream()
+                                        .filter(unit -> unit.id().toString()
+                                                .equals(filterTeachingUnit))
+                                        .map(unit -> unit.label())
+                                        .findFirst().orElse(""),
+                        filterUnit, filterUnit,
+                        ExamListFilters.periodLabel(periodService == null
+                                ? List.of() : periodService.listAll()),
+                        filterCourse,
+                        courseLabels.entrySet().stream()
+                                .filter(entry -> entry.getKey().toString()
+                                        .equals(filterCourse))
+                                .map(Map.Entry::getValue).findFirst().orElse(""));
         Views.render(request, response, view);
     }
 

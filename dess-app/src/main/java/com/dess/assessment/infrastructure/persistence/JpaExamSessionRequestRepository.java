@@ -1,11 +1,15 @@
 package com.dess.assessment.infrastructure.persistence;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 import java.util.Optional;
 import java.util.UUID;
 
 import com.dess.assessment.application.spi.ExamSessionRequestRepository;
 import com.dess.assessment.domain.ExamSessionRequest;
+import com.dess.assessment.domain.PlacementMode;
 import com.dess.assessment.infrastructure.persistence.entity.ExamSessionRequestEntity;
 import jakarta.persistence.EntityManager;
 
@@ -32,6 +36,7 @@ public class JpaExamSessionRequestRepository implements ExamSessionRequestReposi
                     request.invigilatorPersonIds(), request.status(), request.createdAt(),
                     request.decidedAt(), request.decidedBy(), request.decisionReason(),
                     request.createdSessionId());
+            applyPlacement(entity, request);
             entityManager.persist(entity);
         }
         else
@@ -40,6 +45,7 @@ public class JpaExamSessionRequestRepository implements ExamSessionRequestReposi
                     request.candidatePersonIds(), request.invigilatorPersonIds(),
                     request.status(), request.decidedAt(), request.decidedBy(),
                     request.decisionReason(), request.createdSessionId());
+            applyPlacement(entity, request);
         }
         return toDomain(entity);
     }
@@ -83,6 +89,49 @@ public class JpaExamSessionRequestRepository implements ExamSessionRequestReposi
                 List.copyOf(entity.getCandidatePersonIds()),
                 List.copyOf(entity.getInvigilatorPersonIds()), entity.getStatus(),
                 entity.getCreatedAt(), entity.getDecidedAt(), entity.getDecidedBy(),
-                entity.getDecisionReason(), entity.getCreatedSessionId());
+                entity.getDecisionReason(), entity.getCreatedSessionId(),
+                entity.getPlacementMode() == null ? PlacementMode.ASSIGNED
+                        : PlacementMode.valueOf(entity.getPlacementMode()),
+                decodeSeats(entity.getProposedSeats()),
+                decodeBlocked(entity.getBlockedSeats()));
+    }
+
+    private static void applyPlacement(ExamSessionRequestEntity entity,
+                                       ExamSessionRequest request)
+    {
+        entity.setPlacementMode(request.placementMode().name());
+        entity.setProposedSeats(request.proposedSeats().entrySet().stream()
+                .map(entry -> entry.getKey() + ":" + entry.getValue())
+                .collect(Collectors.joining(",")));
+        entity.setBlockedSeats(request.blockedSeats().stream()
+                .map(String::valueOf).collect(Collectors.joining(",")));
+    }
+
+    private static Map<Long, Integer> decodeSeats(String value)
+    {
+        Map<Long, Integer> seats = new LinkedHashMap<>();
+        if (value == null || value.isBlank())
+        {
+            return seats;
+        }
+        for (String pair : value.split(","))
+        {
+            String[] parts = pair.split(":");
+            if (parts.length == 2)
+            {
+                seats.put(Long.parseLong(parts[0]), Integer.parseInt(parts[1]));
+            }
+        }
+        return seats;
+    }
+
+    private static List<Integer> decodeBlocked(String value)
+    {
+        if (value == null || value.isBlank())
+        {
+            return List.of();
+        }
+        return java.util.Arrays.stream(value.split(","))
+                .map(Integer::parseInt).toList();
     }
 }

@@ -61,6 +61,8 @@
         <c:set var="availabilityProposeAction" value="proposeRequest"/>
         <c:set var="availabilityProposalAction" value="applyRequestProposal"/>
         <%@ include file="/WEB-INF/views/components/room-availability.jspf" %>
+        <c:set var="placementCandidates" value="${page.candidates}"/>
+        <%@ include file="/WEB-INF/views/components/placement.jspf" %>
         <div class="form-actions">
             <button class="btn btn-primary" type="submit" name="action" value="submitRequest" data-disable-on-submit>
                 <fmt:message key="professor.request.submit"/>

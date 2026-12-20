@@ -22,6 +22,9 @@ import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionRequest;
 import com.dess.assessment.domain.ExamSessionRequestStatus;
+import com.dess.assessment.domain.PlacementMode;
+import com.dess.assessment.application.AttendanceService;
+import java.util.Map;
 import com.dess.assessment.presentation.EligibilityPresentation;
 import com.dess.people.application.PeopleService;
 import com.dess.scheduling.application.RoomService;
@@ -48,6 +51,9 @@ public class ExamSessionRequestServiceImpl implements ExamSessionRequestService
     private final RoomService rooms;
     private final ExamSessionService sessions;
     private final UnitScopeService scope;
+
+    @Inject
+    private AttendanceService attendance;
 
     @Inject
     public ExamSessionRequestServiceImpl(ExamSessionRequestRepository requests,
@@ -85,6 +91,25 @@ public class ExamSessionRequestServiceImpl implements ExamSessionRequestService
                 courseOfferingId, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilatorPersonIds, ExamSessionRequestStatus.PENDING,
                 OffsetDateTime.now(ZoneOffset.UTC), null, null, null, null));
+    }
+
+    @Override
+    public ExamSessionRequest create(long professorPersonId, UUID courseOfferingId,
+                                     UUID assessmentId, UUID roomId,
+                                     OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                     List<Long> candidatePersonIds,
+                                     List<Long> invigilatorPersonIds,
+                                     PlacementMode placementMode,
+                                     Map<Long, Integer> proposedSeats,
+                                     List<Integer> blockedSeats)
+    {
+        validate(professorPersonId, courseOfferingId, assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds);
+        return requests.save(new ExamSessionRequest(UUID.randomUUID(), professorPersonId,
+                courseOfferingId, assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds, ExamSessionRequestStatus.PENDING,
+                OffsetDateTime.now(ZoneOffset.UTC), null, null, null, null,
+                placementMode, proposedSeats, blockedSeats));
     }
 
     @Override
@@ -131,9 +156,44 @@ public class ExamSessionRequestServiceImpl implements ExamSessionRequestService
         ExamSession session = sessions.createWithCandidates(request.assessmentId(), roomId,
                 startsAt, endsAt, request.candidatePersonIds(), invigilatorPersonIds,
                 decidedBy, request.id());
+        applyPlacement(session.id(), request, decidedBy);
         return requests.save(request.approved(session.id(), decidedBy,
                 OffsetDateTime.now(ZoneOffset.UTC), roomId, startsAt, endsAt,
                 invigilatorPersonIds));
+    }
+
+    @Override
+    public ExamSessionRequest approve(UUID requestId, UUID roomId,
+                                      OffsetDateTime startsAt,
+                                      OffsetDateTime endsAt,
+                                      List<Long> invigilatorPersonIds,
+                                      String decidedBy, String scopeUnitId,
+                                      PlacementMode placementMode,
+                                      Map<Long, Integer> proposedSeats,
+                                      List<Integer> blockedSeats)
+    {
+        ExamSessionRequest request = requirePending(requestId);
+        requireScope(request, scopeUnitId);
+        ExamSessionRequest adjusted = placementMode == null ? request
+                : request.withPlacement(placementMode, proposedSeats, blockedSeats);
+        requests.save(adjusted);
+        return approve(requestId, roomId, startsAt, endsAt, invigilatorPersonIds,
+                decidedBy, scopeUnitId);
+    }
+
+    private void applyPlacement(UUID sessionId, ExamSessionRequest request,
+                                String decidedBy)
+    {
+        if (attendance != null)
+        {
+            attendance.setPlacementMode(sessionId, request.placementMode(),
+                    decidedBy);
+        }
+        if (request.placementMode() == PlacementMode.ASSIGNED)
+        {
+            request.proposedSeats().forEach((personId, seat) ->
+                    sessions.assignSeat(sessionId, personId, seat));
+        }
     }
 
     @Override

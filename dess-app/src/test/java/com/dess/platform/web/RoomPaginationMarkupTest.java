@@ -120,15 +120,15 @@ class RoomPaginationMarkupTest
     @Test
     void touchTargetsAndHiddenStatesAreStyled() throws IOException
     {
-        String css = read(Path.of("src/main/webapp/assets/css/pages.css"));
+        String css = read(Path.of("src/main/webapp/assets/css/dess-exam.css"));
 
-        assertTrue(css.contains(".room-pagination[hidden] { display: none; }"),
+        assertTrue(css.contains(".dess-exam .room-pagination[hidden] { display: none; }"),
                 "the flex nav still honours the hidden attribute");
-        assertTrue(css.contains(".room-pagination-btn, .room-pagination-page "
+        assertTrue(css.contains(".dess-exam .room-pagination-btn, .dess-exam .room-pagination-page "
                         + "{ min-height: var(--dess-touch-target); "
                         + "min-width: var(--dess-touch-target);"),
                 "44px touch targets for every pagination control");
-        assertTrue(css.contains(".room-choice-list > li[hidden]"),
+        assertTrue(css.contains(".dess-exam .room-choice-list > li[hidden]"),
                 "rooms off the current page are not displayed");
     }
 

@@ -335,6 +335,15 @@ public class SearchResource
     }
 
     @GET
+    @Path("/teaching-units")
+    @Operation(summary = "Suggest teaching units, UE")
+    public Response teachingUnits(@QueryParam("q") @DefaultValue("") String query,
+                                  @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchTeachingUnits(query, limit, currentUser()));
+    }
+
+    @GET
     @Path("/students")
     @Operation(
         summary = "Suggest students",
@@ -719,6 +728,32 @@ public class SearchResource
                 .toList();
 
         return ok(matches);
+    }
+
+    SearchOutcome searchTeachingUnits(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.ASSESSMENT_READ, RoleCatalog.ACADEMIC_READ);
+        if (rejected != null)
+        {
+            return rejected;
+        }
+        String text = needle(query);
+        if (text == null || courseService == null)
+        {
+            return ok();
+        }
+        int capped = cap(limit);
+        return ok(courseService.listTeachingUnits().stream()
+                .filter(unit -> unit.active())
+                .filter(unit -> contains(unit.code(), text)
+                        || contains(unit.title(), text))
+                .sorted(Comparator.comparing(
+                        com.dess.academic.domain.TeachingUnit::code))
+                .limit(capped)
+                .map(unit -> new Suggestion(unit.id().toString(),
+                        unit.label()))
+                .toList());
     }
 
     SearchOutcome searchStudents(String query, int limit, SessionUser user)

@@ -76,6 +76,9 @@ public class ScheduleWizardServlet extends HttpServlet
     @Inject
     private ExamSessionService examSessionService;
 
+    @jakarta.inject.Inject
+    private com.dess.assessment.application.AttendanceService attendanceService;
+
     @Inject
     private BookingService bookingService;
 
@@ -363,7 +366,9 @@ public class ScheduleWizardServlet extends HttpServlet
 
         try
         {
-            examSessionService.createWithCandidates(
+            var placement = PlacementForm.parse(request,
+                    draft.getCandidateIds(), java.util.Set.of());
+            var created = examSessionService.createWithCandidates(
                     UUID.fromString(draft.getAssessmentId()),
                     UUID.fromString(draft.getRoomId()),
                     Web.parseLocal(draft.getStartsAt()),
@@ -372,6 +377,19 @@ public class ScheduleWizardServlet extends HttpServlet
                     draft.getInvigilatorIds(),
                     Web.currentUser(request).getUsername(),
                     draft.getClientRequestId());
+            if (attendanceService != null)
+            {
+                attendanceService.setPlacementMode(created.id(),
+                        placement.mode(),
+                        Web.currentUser(request).getUsername());
+            }
+            if (placement.mode()
+                    == com.dess.assessment.domain.PlacementMode.ASSIGNED)
+            {
+                placement.seats().forEach((personId, seat) ->
+                        examSessionService.assignSeat(created.id(), personId,
+                                seat));
+            }
 
             String scheduled = Messages.get("scheduleWizard.created",
                     assessmentLabel(draft), slot(draft.getStartsAt()));
@@ -510,6 +528,13 @@ public class ScheduleWizardServlet extends HttpServlet
                 roomAvailabilityPanel(request, draft, step, form, forceProposals, notice),
                 invigilatorChoices(draft, step),
                 contextLine(draft, step, room));
+        if (step == 5)
+        {
+            view.withPlacementCandidates(draft.getCandidateIds().stream()
+                    .map(id -> new com.dess.platform.web.view.PersonChoice(id,
+                            personName(id), "", true))
+                    .toList());
+        }
 
         Views.render(request, response, view);
     }

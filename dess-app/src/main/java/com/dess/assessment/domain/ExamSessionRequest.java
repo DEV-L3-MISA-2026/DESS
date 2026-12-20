@@ -3,7 +3,9 @@ package com.dess.assessment.domain;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -22,7 +24,10 @@ public record ExamSessionRequest(UUID id, long professorPersonId, UUID courseOff
                                  ExamSessionRequestStatus status,
                                  OffsetDateTime createdAt, OffsetDateTime decidedAt,
                                  String decidedBy, String decisionReason,
-                                 UUID createdSessionId)
+                                 UUID createdSessionId,
+                                 PlacementMode placementMode,
+                                 Map<Long, Integer> proposedSeats,
+                                 List<Integer> blockedSeats)
 {
     public ExamSessionRequest
     {
@@ -81,7 +86,69 @@ public record ExamSessionRequest(UUID id, long professorPersonId, UUID courseOff
         decidedBy = clean(decidedBy);
         decisionReason = clean(decisionReason);
         candidatePersonIds = List.copyOf(candidatePersonIds);
+        java.util.Set<Long> candidateSet = new HashSet<>(candidatePersonIds);
         invigilatorPersonIds = List.copyOf(invigilatorPersonIds);
+        placementMode = placementMode == null ? PlacementMode.ASSIGNED
+                : placementMode;
+        proposedSeats = proposedSeats == null ? Map.of()
+                : Map.copyOf(new LinkedHashMap<>(proposedSeats));
+        blockedSeats = blockedSeats == null ? List.of()
+                : List.copyOf(blockedSeats);
+        Map<Long, Integer> seatsCopy = proposedSeats;
+        if (placementMode == PlacementMode.FREE && !proposedSeats.isEmpty())
+        {
+            throw new IllegalArgumentException(
+                    "free placement carries no proposed seats");
+        }
+        if (proposedSeats.keySet().stream()
+                .anyMatch(person -> !candidateSet.contains(person)))
+        {
+            throw new IllegalArgumentException(
+                    "proposed seat for a person who is not a candidate");
+        }
+        if (new HashSet<>(proposedSeats.values()).size()
+                != proposedSeats.size()
+                || proposedSeats.values().stream()
+                        .anyMatch(seat -> seat == null || seat <= 0))
+        {
+            throw new IllegalArgumentException(
+                    "proposed seats must be positive and unique");
+        }
+        if (blockedSeats.stream().anyMatch(seat -> seat == null || seat <= 0)
+                || blockedSeats.stream()
+                        .anyMatch(seat -> seatsCopy.containsValue(seat)))
+        {
+            throw new IllegalArgumentException(
+                    "blocked seats must be positive and unassigned");
+        }
+    }
+
+    public ExamSessionRequest(UUID id, long professorPersonId,
+                              UUID courseOfferingId, UUID assessmentId,
+                              UUID roomId, OffsetDateTime startsAt,
+                              OffsetDateTime endsAt,
+                              List<Long> candidatePersonIds,
+                              List<Long> invigilatorPersonIds,
+                              ExamSessionRequestStatus status,
+                              OffsetDateTime createdAt, OffsetDateTime decidedAt,
+                              String decidedBy, String decisionReason,
+                              UUID createdSessionId)
+    {
+        this(id, professorPersonId, courseOfferingId, assessmentId, roomId,
+                startsAt, endsAt, candidatePersonIds, invigilatorPersonIds,
+                status, createdAt, decidedAt, decidedBy, decisionReason,
+                createdSessionId, PlacementMode.ASSIGNED, Map.of(), List.of());
+    }
+
+    /** Same request with an adjusted placement, admin approval adjustment. */
+    public ExamSessionRequest withPlacement(PlacementMode mode,
+                                            Map<Long, Integer> seats,
+                                            List<Integer> blocked)
+    {
+        return new ExamSessionRequest(id, professorPersonId, courseOfferingId,
+                assessmentId, roomId, startsAt, endsAt, candidatePersonIds,
+                invigilatorPersonIds, status, createdAt, decidedAt, decidedBy,
+                decisionReason, createdSessionId, mode, seats, blocked);
     }
 
     private static String clean(String value)
@@ -106,13 +173,14 @@ public record ExamSessionRequest(UUID id, long professorPersonId, UUID courseOff
         return new ExamSessionRequest(id, professorPersonId, courseOfferingId, assessmentId,
                 approvedRoomId, approvedStartsAt, approvedEndsAt, candidatePersonIds,
                 approvedInvigilators, ExamSessionRequestStatus.APPROVED, createdAt, at, by,
-                null, sessionId);
+                null, sessionId, placementMode, proposedSeats, blockedSeats);
     }
 
     public ExamSessionRequest rejected(String by, OffsetDateTime at, String reason)
     {
         return new ExamSessionRequest(id, professorPersonId, courseOfferingId, assessmentId,
                 roomId, startsAt, endsAt, candidatePersonIds, invigilatorPersonIds,
-                ExamSessionRequestStatus.REJECTED, createdAt, at, by, reason, null);
+                ExamSessionRequestStatus.REJECTED, createdAt, at, by, reason, null,
+                placementMode, proposedSeats, blockedSeats);
     }
 }
