@@ -13,15 +13,17 @@ import com.dess.academic.application.spi.TeachingAssignmentRepository;
 import com.dess.academic.domain.TeachingAssignment;
 import com.dess.academic.exception.CourseOfferingNotFoundException;
 import com.dess.academic.exception.DuplicateTeachingAssignmentException;
+import com.dess.academic.exception.OfferingAlreadyHasTeacherException;
 import com.dess.academic.exception.TeachingAssignmentNotFoundException;
 import com.dess.people.application.PeopleService;
 
 /**
- * @brief Application service for the teachers of a course offering.
+ * @brief Application service for the teacher of a course offering.
  *
- * <p>A teacher must be a known Person with a teacher profile. Assigning the same
- * teacher twice is rejected before the write; the database unique constraint
- * repeats the rule for concurrent callers.</p>
+ * <p>A teacher must be a known Person with a teacher profile. One offering
+ * has one teacher, who teaches all its sessions; assigning the same teacher
+ * twice, or a second teacher to an offering that already has one, is
+ * rejected before the write. A teacher may teach several offerings.</p>
  */
 @ApplicationScoped
 @Transactional
@@ -47,9 +49,15 @@ public class TeachingAssignmentServiceImpl implements TeachingAssignmentService
         requireOffering(courseOfferingId);
         requireProfessor(teacherPersonId);
 
-        if (repository.findByOfferingAndTeacher(courseOfferingId, teacherPersonId).isPresent())
+        List<TeachingAssignment> current = repository.findByOffering(courseOfferingId);
+        for (TeachingAssignment assignment : current)
         {
-            throw new DuplicateTeachingAssignmentException(courseOfferingId, teacherPersonId);
+            if (assignment.teacherPersonId() == teacherPersonId)
+            {
+                throw new DuplicateTeachingAssignmentException(courseOfferingId, teacherPersonId);
+            }
+            throw new OfferingAlreadyHasTeacherException(courseOfferingId,
+                    assignment.teacherPersonId(), teacherPersonId);
         }
 
         return repository.save(TeachingAssignment.create(courseOfferingId, teacherPersonId));

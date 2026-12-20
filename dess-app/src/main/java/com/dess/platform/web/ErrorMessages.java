@@ -11,6 +11,8 @@ import com.dess.academic.exception.DuplicateStudentGroupException;
 import com.dess.academic.exception.GroupNotLeafException;
 import com.dess.academic.exception.GroupUnitNotLastEntityException;
 import com.dess.academic.exception.InvalidParentGroupException;
+import com.dess.academic.exception.OfferingAlreadyHasTeacherException;
+import com.dess.academic.exception.DuplicateCourseOfferingException;
 import com.dess.academic.exception.DuplicateTeachingAssignmentException;
 import com.dess.academic.exception.EnrollmentConflictException;
 import com.dess.academic.exception.InvalidEnrollmentException;
@@ -28,6 +30,7 @@ import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.assessment.exception.InvalidResultException;
 import com.dess.assessment.exception.ResultNotFoundException;
 import com.dess.assessment.exception.RetakeOfRetakeException;
+import com.dess.assessment.exception.DuplicateRetakeException;
 import com.dess.assessment.exception.RetakeWithoutNormalSessionException;
 import com.dess.institution.exception.InstitutionException;
 import com.dess.institution.exception.NotInitializedException;
@@ -64,6 +67,7 @@ public final class ErrorMessages
             Map.entry(PersonNotFoundException.class, "error.personNotFound"),
             Map.entry(PeopleException.class, "error.people"),
             Map.entry(AssessmentNotFoundException.class, "error.assessmentNotFound"),
+            Map.entry(DuplicateRetakeException.class, "error.duplicateRetake"),
             Map.entry(RetakeWithoutNormalSessionException.class, "error.retakeWithoutSession"),
             Map.entry(RetakeOfRetakeException.class, "error.retakeOfRetake"),
             Map.entry(InvalidAssessmentException.class, "error.invalidAssessment"),
@@ -78,6 +82,10 @@ public final class ErrorMessages
             Map.entry(DuplicateStudentGroupException.class, "error.duplicateGroup"),
             Map.entry(GroupUnitNotLastEntityException.class, "error.groupUnitNotLastEntity"),
             Map.entry(InvalidParentGroupException.class, "error.parentGroup"),
+            Map.entry(OfferingAlreadyHasTeacherException.class,
+                    "error.offeringAlreadyHasTeacher"),
+            Map.entry(DuplicateCourseOfferingException.class,
+                    "error.duplicateCourseOffering"),
             Map.entry(DuplicateTeachingAssignmentException.class,
                     "error.duplicateTeachingAssignment"),
             Map.entry(TeachingAssignmentNotFoundException.class,

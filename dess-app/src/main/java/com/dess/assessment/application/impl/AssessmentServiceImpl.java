@@ -22,6 +22,7 @@ import com.dess.assessment.application.spi.ResultRepository;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.Result;
 import com.dess.assessment.exception.AssessmentNotFoundException;
+import com.dess.assessment.exception.DuplicateRetakeException;
 import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.assessment.exception.RetakeOfRetakeException;
 import com.dess.assessment.exception.RetakeWithoutNormalSessionException;
@@ -121,6 +122,11 @@ public class AssessmentServiceImpl implements AssessmentService
             throw new RetakeWithoutNormalSessionException(
                     "assessment " + original.id() + " has no normal exam session");
         }
+        if (hasActiveRetake(original.id()))
+        {
+            throw new DuplicateRetakeException(
+                    "assessment " + original.id() + " already has an active retake");
+        }
         return repository.save(Assessment.createRetake(original, command.title(),
                 command.type(), command.maximumScore(), command.durationMinutes()));
     }
@@ -134,6 +140,17 @@ public class AssessmentServiceImpl implements AssessmentService
         return examSessions != null && examSessions.findAll().stream()
                 .anyMatch(session -> session.assessmentId().equals(assessmentId)
                         && !session.isCancelled());
+    }
+
+    /**
+     * @return true when an active retake already exists for the original. A deactivated
+     *         retake does not block creating a replacement (TB-23).
+     */
+    private boolean hasActiveRetake(UUID originalId)
+    {
+        return repository.findAll().stream()
+                .anyMatch(assessment -> assessment.active()
+                        && originalId.equals(assessment.retakeOf()));
     }
 
     @Override

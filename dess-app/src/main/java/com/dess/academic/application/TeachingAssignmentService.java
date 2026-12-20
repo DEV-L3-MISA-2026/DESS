@@ -6,15 +6,16 @@ import java.util.UUID;
 import com.dess.academic.domain.TeachingAssignment;
 
 /**
- * @brief Teachers of a course offering.
+ * @brief Teacher of a course offering.
  *
- * <p>A teacher is a Person with a teacher profile. The same teacher is assigned
- * at most once to an offering.</p>
+ * <p>A teacher is a Person with a teacher profile. One offering has one
+ * teacher, who teaches all its sessions. A teacher may teach several
+ * offerings.</p>
  */
 public interface TeachingAssignmentService
 {
     /**
-     * @brief Assigns a teacher to an offering and stores the link.
+     * @brief Assigns the teacher of an offering and stores the link.
      * @param courseOfferingId offering id
      * @param teacherPersonId numeric Person id of a professor
      * @return the stored assignment
@@ -22,6 +23,8 @@ public interface TeachingAssignmentService
      *         does not exist
      * @throws com.dess.academic.exception.DuplicateTeachingAssignmentException when the
      *         teacher is already assigned
+     * @throws com.dess.academic.exception.OfferingAlreadyHasTeacherException when the
+     *         offering already has another teacher
      * @throws IllegalArgumentException when the person is unknown or has no teacher profile
      */
     TeachingAssignment assign(UUID courseOfferingId, long teacherPersonId);

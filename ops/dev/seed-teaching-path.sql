@@ -29,8 +29,8 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Period, group and course.
-INSERT INTO period (id, academic_year, term)
-VALUES (9000001, '2026-2027', 1)
+INSERT INTO period (id, academic_year, term, period_type, period_count)
+VALUES (9000001, '2026-2027', 1, 'TRIMESTER', 3)
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO student_group
