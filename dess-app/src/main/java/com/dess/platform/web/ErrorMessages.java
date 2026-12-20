@@ -8,6 +8,7 @@ import com.dess.academic.exception.CourseOfferingNotFoundException;
 import com.dess.academic.exception.DuplicateEnrollmentException;
 import com.dess.academic.exception.DuplicateProgramVersionModuleException;
 import com.dess.academic.exception.DuplicateStudentGroupException;
+import com.dess.academic.exception.DuplicateStudentGroupNameException;
 import com.dess.academic.exception.GroupNotLeafException;
 import com.dess.academic.exception.GroupUnitNotLastEntityException;
 import com.dess.academic.exception.InvalidParentGroupException;
@@ -79,6 +80,7 @@ public final class ErrorMessages
             Map.entry(TeachingSessionConflictException.class, "error.teachingSessionConflict"),
             Map.entry(TeachingSessionNotFoundException.class, "error.teachingSessionNotFound"),
             Map.entry(CourseOfferingNotFoundException.class, "error.offeringNotFound"),
+            Map.entry(DuplicateStudentGroupNameException.class, "error.duplicateGroupName"),
             Map.entry(DuplicateStudentGroupException.class, "error.duplicateGroup"),
             Map.entry(GroupUnitNotLastEntityException.class, "error.groupUnitNotLastEntity"),
             Map.entry(InvalidParentGroupException.class, "error.parentGroup"),

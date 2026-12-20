@@ -254,7 +254,7 @@ class JpaGroupEnrollmentRepositoryTest
                         """)
                 .setParameter(1, id)
                 .setParameter(2, "G-" + id.toString().substring(0, 8))
-                .setParameter(3, "Test group")
+                .setParameter(3, "Test group " + id.toString().substring(0, 8))
                 .setParameter(4, "test-unit")
                 .setParameter(5, periodId)
                 .executeUpdate();

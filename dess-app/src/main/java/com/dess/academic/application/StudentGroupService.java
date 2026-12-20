@@ -4,6 +4,7 @@ import com.dess.academic.application.spi.GroupEnrollmentRepository;
 import com.dess.academic.application.spi.PeriodRepository;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.DuplicateStudentGroupException;
+import com.dess.academic.exception.DuplicateStudentGroupNameException;
 import com.dess.academic.exception.GroupUnitNotLastEntityException;
 import com.dess.academic.exception.InvalidParentGroupException;
 import com.dess.academic.infrastructure.StudentGroupRepository;
@@ -126,6 +127,10 @@ public class StudentGroupService
         if (repository.existsByCodeAndPeriod(normalizedCode, periodId))
         {
             throw new DuplicateStudentGroupException(normalizedCode, periodId);
+        }
+        if (repository.existsByNameAndPeriod(normalizedName, periodId))
+        {
+            throw new DuplicateStudentGroupNameException(normalizedName, periodId);
         }
         return repository.save(new StudentGroup(normalizedCode, normalizedName,
                 owningUnitId, periodId, parentId));

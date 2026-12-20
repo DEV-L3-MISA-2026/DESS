@@ -263,6 +263,54 @@ class StudentGroupsServletTest
     }
 
     @Test
+    void createGroupWithDuplicateNameReturns400AndKeepsTheTypedName() throws Exception
+    {
+        groupRepository.save(new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        Map<String, Object> attributes = new HashMap<>();
+        AtomicReference<String> forward = new AtomicReference<>();
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(admin(), Map.of(
+                "action", "createGroup",
+                "name", "  licence 3 info ",
+                "owningUnitId", UNIT_ID,
+                "periodId", String.valueOf(PERIOD_ID)),
+                attributes, new HashMap<>(), forward), response.proxy());
+
+        assertEquals(400, response.status);
+        assertEquals("/WEB-INF/views/academic/groups/index.jsp", forward.get());
+        GroupsView view = (GroupsView) attributes.get("page");
+        assertEquals("A group with this name already exists for this period.",
+                view.getGroupErrors().get("groupName"));
+        assertEquals("licence 3 info", view.getGroupForm().get("name"), "the typed name is kept");
+        assertEquals(1, groupRepository.findByPeriod(PERIOD_ID).size());
+    }
+
+    @Test
+    void duplicateGroupNameMessageIsFrenchWhenTheInterfaceIsFrench() throws Exception
+    {
+        groupRepository.save(new StudentGroup("L3-INFO", "Licence 3 Info", UNIT_ID, PERIOD_ID));
+        Map<String, Object> attributes = new HashMap<>();
+        Messages.use(Locale.FRENCH);
+        try
+        {
+            servlet.doPost(request(admin(), Map.of(
+                    "action", "createGroup",
+                    "name", "Licence 3 Info",
+                    "owningUnitId", UNIT_ID,
+                    "periodId", String.valueOf(PERIOD_ID)),
+                    attributes, new HashMap<>(), new AtomicReference<>()), new FakeResponse().proxy());
+        }
+        finally
+        {
+            Messages.clear();
+        }
+
+        assertEquals("Un groupe portant ce nom existe déjà pour cette période.",
+                ((GroupsView) attributes.get("page")).getGroupErrors().get("groupName"));
+    }
+
+    @Test
     void createGroupWithAName200CharactersLongIsSaved() throws Exception
     {
         FakeResponse response = new FakeResponse();
@@ -705,6 +753,14 @@ class StudentGroupsServletTest
         {
             return values.values().stream()
                     .anyMatch(group -> group.code().equals(code)
+                            && group.academicPeriodId() == periodId);
+        }
+
+        @Override
+        public boolean existsByNameAndPeriod(String name, long periodId)
+        {
+            return values.values().stream()
+                    .anyMatch(group -> group.name().trim().equalsIgnoreCase(name.trim())
                             && group.academicPeriodId() == periodId);
         }
 

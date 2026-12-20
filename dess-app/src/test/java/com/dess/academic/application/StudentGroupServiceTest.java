@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.exception.DuplicateStudentGroupException;
+import com.dess.academic.exception.DuplicateStudentGroupNameException;
 import com.dess.academic.infrastructure.StudentGroupRepository;
 
 import java.util.LinkedHashMap;
@@ -81,6 +82,38 @@ class StudentGroupServiceTest
     }
 
     @Test
+    void rejectsDuplicateNameInSamePeriod()
+    {
+        service.create("TA", "Terminale A", "UNIT-SCI", PERIOD);
+
+        assertThrows(DuplicateStudentGroupNameException.class,
+                () -> service.create("TA-2", "Terminale A", "UNIT-SCI", PERIOD));
+        assertEquals(1, repository.findByPeriod(PERIOD).size());
+    }
+
+    @Test
+    void rejectsDuplicateNameIgnoringCaseAndSurroundingSpaces()
+    {
+        service.create("TA", "Terminale A", "UNIT-SCI", PERIOD);
+
+        assertThrows(DuplicateStudentGroupNameException.class,
+                () -> service.create("TA-2", "  terminale a  ", "UNIT-SCI", PERIOD));
+        assertEquals(1, repository.findByPeriod(PERIOD).size());
+    }
+
+    @Test
+    void acceptsSameNameInAnotherPeriod()
+    {
+        service.create("TA", "Terminale A", "UNIT-SCI", PERIOD);
+
+        StudentGroup other = service.create("TA-2", "Terminale A", "UNIT-SCI", PERIOD + 1);
+
+        assertEquals(PERIOD + 1, other.academicPeriodId());
+        assertEquals(1, repository.findByPeriod(PERIOD).size());
+        assertEquals(1, repository.findByPeriod(PERIOD + 1).size());
+    }
+
+    @Test
     void rejectsBlankCodeAndName()
     {
         assertThrows(IllegalArgumentException.class,
@@ -112,6 +145,14 @@ class StudentGroupServiceTest
         {
             return values.values().stream()
                     .anyMatch(group -> group.code().equals(code)
+                            && group.academicPeriodId() == periodId);
+        }
+
+        @Override
+        public boolean existsByNameAndPeriod(String name, long periodId)
+        {
+            return values.values().stream()
+                    .anyMatch(group -> group.name().trim().equalsIgnoreCase(name.trim())
                             && group.academicPeriodId() == periodId);
         }
 
