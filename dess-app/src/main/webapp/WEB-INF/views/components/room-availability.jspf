@@ -1,10 +1,35 @@
-<%-- Ranked room availability: process first, cards, day timeline, proposals.
+<%-- Ranked room tiles: square tiles, search, one detail block.
      Expects availabilityPanel, availabilityCheckAction,
      availabilityProposeAction and availabilityProposalAction, and sits
-     inside the enclosing form whose roomId radios these cards are. --%>
-<div class="room-availability span-2" data-room-availability>
+     inside the enclosing form whose roomId radios these tiles are.
+     Only the rooms fetched for the exam hierarchy are rendered; the
+     search, status and capacity filters work on those tiles, six per
+     page, and never drop a still valid selection. The day timeline and
+     the full detail show for the chosen room, or for the room whose
+     info button was pressed, never repeated on every tile. --%>
+<div class="room-availability span-2" data-room-availability
+     data-results-template="<fmt:message key='roomAvailability.resultsCount'/>"
+     data-selected-hidden-template="<fmt:message key='roomAvailability.selectedHidden'/>">
     <h3 class="section-subtitle"><fmt:message key="roomAvailability.title"/></h3>
     <p class="hint"><fmt:message key="roomAvailability.process"/></p>
+    <c:if test="${not empty availabilityPanel.scopeNotice}">
+        <p class="hint room-scope-notice"><c:out value="${availabilityPanel.scopeNotice}"/></p>
+    </c:if>
+    <c:if test="${not empty availabilityPanel.widenHref and not availabilityPanel.widened}">
+        <p class="room-scope-actions">
+            <a class="btn btn-ghost btn-sm" href="${ctx}${availabilityPanel.widenHref}">
+                <fmt:message key="roomAvailability.widen"/></a>
+        </p>
+    </c:if>
+    <c:if test="${availabilityPanel.widened and not empty availabilityPanel.narrowHref}">
+        <p class="room-scope-actions">
+            <a class="btn btn-ghost btn-sm" href="${ctx}${availabilityPanel.narrowHref}">
+                <fmt:message key="roomAvailability.narrow"/></a>
+        </p>
+    </c:if>
+    <c:if test="${availabilityPanel.widened}">
+        <input type="hidden" name="roomsScope" value="all">
+    </c:if>
     <c:if test="${not empty availabilityPanel.notice}">
         <div class="flash info" role="status"><c:out value="${availabilityPanel.notice}"/></div>
     </c:if>
@@ -36,67 +61,127 @@
                     </c:otherwise>
                 </c:choose>
             </p>
-            <c:if test="${not availabilityPanel.anySelectable}">
+            <c:if test="${availabilityPanel.noLinkedRooms and empty availabilityPanel.rooms}">
+                <div class="flash warning" role="status"><fmt:message key="roomAvailability.noLinked"/></div>
+            </c:if>
+            <c:if test="${not empty availabilityPanel.rooms and not availabilityPanel.anySelectable}">
                 <div class="flash warning" role="status"><fmt:message key="roomAvailability.noSuitable"/></div>
+            </c:if>
+            <c:if test="${not empty availabilityPanel.rooms}">
+                <div class="room-tools" data-room-tools hidden>
+                    <div class="field room-tools-search">
+                        <label for="roomSearch"><fmt:message key="roomAvailability.searchLabel"/></label>
+                        <input id="roomSearch" type="search" data-room-search
+                               placeholder="<fmt:message key='roomAvailability.searchPlaceholder'/>"
+                               autocomplete="off">
+                    </div>
+                    <div class="field">
+                        <label for="roomStatusFilter"><fmt:message key="roomAvailability.statusFilter"/></label>
+                        <select id="roomStatusFilter" data-room-status-filter>
+                            <option value="all"><fmt:message key="roomAvailability.statusAll"/></option>
+                            <option value="available"><fmt:message key="roomAvailability.statusAvailable"/></option>
+                            <option value="blocked"><fmt:message key="roomAvailability.statusBlocked"/></option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="roomCapacityFilter"><fmt:message key="roomAvailability.capacityFilter"/></label>
+                        <select id="roomCapacityFilter" data-room-capacity-filter>
+                            <option value="0"><fmt:message key="roomAvailability.capacityAll"/></option>
+                            <option value="20"><fmt:message key="roomAvailability.capacityAtLeast"><fmt:param value="20"/></fmt:message></option>
+                            <option value="40"><fmt:message key="roomAvailability.capacityAtLeast"><fmt:param value="40"/></fmt:message></option>
+                            <option value="60"><fmt:message key="roomAvailability.capacityAtLeast"><fmt:param value="60"/></fmt:message></option>
+                        </select>
+                    </div>
+                </div>
+                <p class="hint room-results-count" data-room-results role="status" aria-live="polite"></p>
+                <p class="hint" data-room-empty hidden><fmt:message key="roomAvailability.noSearchResult"/></p>
             </c:if>
             <fieldset class="room-choice-fieldset">
                 <legend class="visually-hidden"><fmt:message key="roomAvailability.title"/></legend>
                 <ul class="room-choice-list" data-room-list data-page-size="6">
                     <c:forEach var="room" items="${availabilityPanel.rooms}">
-                        <li>
-                            <label class="room-choice state-${room.stateClass} ${room.selected ? 'is-selected' : ''} ${room.selectable ? '' : 'is-blocked'}">
+                        <li class="room-tile-wrap"
+                            data-room-search-text="<c:out value='${room.code} ${room.name} ${room.unitLabel}'/>"
+                            data-room-state="${room.stateClass}"
+                            data-room-places="${room.stateClass eq 'shared' ? room.remainingPlaces : room.capacity}"
+                            data-detail-code="<c:out value='${room.code}'/>"
+                            data-detail-name="<c:out value='${room.name}'/>"
+                            data-detail-state="<c:out value='${room.stateLabel}'/>"
+                            data-detail-places="<c:out value='${room.placesLabel}'/>"
+                            data-detail-layout="<c:out value='${room.layoutLabel}'/>"
+                            data-detail-unit="<c:out value='${room.unitLabel}'/>"
+                            data-detail-reason="<c:out value='${room.reason}'/>"
+                            data-detail-day="<c:forEach var='line' items='${room.dayList}' varStatus='st'><c:out value='${line}'/><c:if test='${not st.last}'> · </c:if></c:forEach>"
+                            data-detail-timeline="<c:forEach var='block' items='${room.timeline}' varStatus='st'>${block.left},${block.width},${block.kindClass}<c:if test='${not st.last}'>|</c:if></c:forEach>"
+                            data-detail-requested="${room.requestedInWindow ? room.requestedLeft : ''},${room.requestedInWindow ? room.requestedWidth : ''}">
+                            <label class="room-choice state-${room.stateClass} ${room.selected ? 'is-selected' : ''} ${room.selectable ? '' : 'is-blocked'}"
+                                   title="<c:out value='${room.code} - ${room.name}'/>">
                                 <span class="room-choice-head">
                                     <input type="radio" name="roomId" value="${room.roomId}"
                                            ${room.selected ? 'checked' : ''}
                                            ${room.selectable ? '' : 'disabled'}>
                                     <span class="room-choice-code"><c:out value="${room.code}"/></span>
-                                    <span class="room-choice-name"><c:out value="${room.name}"/></span>
-                                    <span class="room-state-badge state-${room.stateClass}"><c:out value="${room.stateLabel}"/></span>
-                                    <c:if test="${room.selected}">
-                                        <span class="room-selected-badge"><fmt:message key="roomAvailability.selected"/></span>
-                                    </c:if>
                                 </span>
-                                <span class="room-choice-meta">
-                                    <fmt:message key="roomAvailability.capacity">
-                                        <fmt:param value="${room.capacity}"/>
-                                    </fmt:message>
-                                    <span aria-hidden="true">&middot;</span>
-                                    <c:out value="${room.layoutLabel}"/>
-                                </span>
-                                <span class="room-choice-reason"><c:out value="${room.reason}"/></span>
-                                <span class="room-timeline" aria-hidden="true">
-                                    <c:forEach var="block" items="${room.timeline}">
-                                        <span class="room-timeline-block kind-${block.kindClass}"
-                                              style="left:${block.left}%;width:${block.width}%"
-                                              title="${block.label}"></span>
-                                    </c:forEach>
-                                    <c:if test="${room.requestedInWindow}">
-                                        <span class="room-timeline-requested"
-                                              style="left:${room.requestedLeft}%;width:${room.requestedWidth}%"></span>
-                                    </c:if>
-                                </span>
-                                <span class="room-day-list">
-                                    <c:choose>
-                                        <c:when test="${empty room.dayList}">
-                                            <fmt:message key="roomAvailability.dayFree"/>
-                                        </c:when>
-                                        <c:otherwise>
-                                            <c:forEach var="line" items="${room.dayList}" varStatus="status">
-                                                <c:out value="${line}"/><c:if test="${not status.last}"> <span aria-hidden="true">&middot;</span> </c:if>
-                                            </c:forEach>
-                                        </c:otherwise>
-                                    </c:choose>
-                                </span>
+                                <span class="room-choice-name"><c:out value="${room.name}"/></span>
+                                <span class="room-choice-places"><c:out value="${room.placesLabel}"/></span>
+                                <span class="room-state-badge state-${room.stateClass}"><c:out value="${room.stateLabel}"/></span>
+                                <span class="room-selected-badge" data-room-selected-badge
+                                      ${room.selected ? '' : 'hidden'}><fmt:message key="roomAvailability.selected"/></span>
                             </label>
+                            <button class="btn btn-ghost btn-sm room-info-btn" type="button"
+                                    data-room-info
+                                    aria-label="<fmt:message key='roomAvailability.info'/> : <c:out value='${room.code}'/>">
+                                <fmt:message key="roomAvailability.info"/>
+                            </button>
                         </li>
                     </c:forEach>
                 </ul>
             </fieldset>
+            <c:set var="selectedRoom" value="${availabilityPanel.selectedRoom}"/>
+            <div class="room-detail" data-room-detail ${empty selectedRoom ? 'hidden' : ''}>
+                <h4 class="section-subtitle"><fmt:message key="roomAvailability.detailTitle"/></h4>
+                <p class="room-detail-head">
+                    <strong data-room-detail-code><c:out value="${selectedRoom.code}"/></strong>
+                    <span data-room-detail-name><c:out value="${selectedRoom.name}"/></span>
+                    <span class="room-state-badge" data-room-detail-state><c:out value="${selectedRoom.stateLabel}"/></span>
+                </p>
+                <p class="hint">
+                    <span data-room-detail-places><c:out value="${selectedRoom.placesLabel}"/></span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span data-room-detail-layout><c:out value="${selectedRoom.layoutLabel}"/></span>
+                    <span aria-hidden="true">&middot;</span>
+                    <span data-room-detail-unit><c:choose><c:when test="${not empty selectedRoom.unitLabel}"><fmt:message key="roomAvailability.unitAttached"><fmt:param value="${selectedRoom.unitLabel}"/></fmt:message></c:when><c:otherwise><fmt:message key="roomAvailability.unitUnattached"/></c:otherwise></c:choose></span>
+                </p>
+                <p class="room-choice-reason" data-room-detail-reason><c:out value="${selectedRoom.reason}"/></p>
+                <span class="room-timeline" aria-hidden="true" data-room-detail-timeline>
+                    <c:forEach var="block" items="${selectedRoom.timeline}">
+                        <span class="room-timeline-block kind-${block.kindClass}"
+                              style="left:${block.left}%;width:${block.width}%"></span>
+                    </c:forEach>
+                    <c:if test="${selectedRoom.requestedInWindow}">
+                        <span class="room-timeline-requested"
+                              style="left:${selectedRoom.requestedLeft}%;width:${selectedRoom.requestedWidth}%"></span>
+                    </c:if>
+                </span>
+                <p class="room-day-list" data-room-detail-day>
+                    <c:choose>
+                        <c:when test="${empty selectedRoom.dayList}">
+                            <fmt:message key="roomAvailability.dayFree"/>
+                        </c:when>
+                        <c:otherwise>
+                            <c:forEach var="line" items="${selectedRoom.dayList}" varStatus="status">
+                                <c:out value="${line}"/><c:if test="${not status.last}"> <span aria-hidden="true">&middot;</span> </c:if>
+                            </c:forEach>
+                        </c:otherwise>
+                    </c:choose>
+                </p>
+            </div>
             <%-- Pagination, six rooms per page, shown by room-pagination.js
-                 only when there is more than one page. Without JavaScript
-                 every room stays visible and this nav stays hidden. The
-                 buttons never submit: the chosen radio stays in the form
-                 even when its page is not the one on screen. --%>
+                 only when there is more than one page of results. Without
+                 JavaScript every fetched room stays visible and this nav
+                 stays hidden. The buttons never submit: the chosen radio
+                 stays in the form even when its page, or the search, does
+                 not show it. --%>
             <nav class="room-pagination" data-room-pagination hidden
                  aria-label="<fmt:message key='roomAvailability.paginationLabel'/>"
                  data-page-template="<fmt:message key='roomAvailability.pageOf'/>"

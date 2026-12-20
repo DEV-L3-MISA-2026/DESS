@@ -57,6 +57,19 @@ final class RoomAvailabilityPresentation
                                        Function<Long, String> personName,
                                        boolean forceProposals)
     {
+        return panel(bookingService, rooms, startsAt, endsAt, candidateCount,
+                excludingSessionId, selectedRoomId, invigilatorIds, personName,
+                forceProposals, Map.of());
+    }
+
+    static RoomAvailabilityPanel panel(BookingService bookingService, List<Room> rooms,
+                                       OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                       Integer candidateCount, UUID excludingSessionId,
+                                       String selectedRoomId, List<Long> invigilatorIds,
+                                       Function<Long, String> personName,
+                                       boolean forceProposals,
+                                       Map<UUID, String> unitLabels)
+    {
         LocalDate day = startsAt.atZoneSameInstant(Web.INSTITUTION_ZONE).toLocalDate();
         OffsetDateTime windowFrom = day.atStartOfDay(Web.INSTITUTION_ZONE)
                 .toOffsetDateTime().withOffsetSameInstant(ZoneOffset.UTC);
@@ -132,10 +145,12 @@ final class RoomAvailabilityPresentation
         for (RoomOption option : options)
         {
             choices.add(choice(option, startsAt, endsAt, candidateCount,
-                    selectedRoomId, day, windowStart, windowEnd));
+                    selectedRoomId, day, windowStart, windowEnd,
+                    unitLabels.getOrDefault(option.room().id(), "")));
         }
         boolean anySelectable = options.stream().anyMatch(RoomOption::selectable);
-        boolean showProposals = forceProposals || !anySelectable;
+        boolean showProposals = !rooms.isEmpty()
+                && (forceProposals || !anySelectable);
         List<RoomAvailabilityPanel.SlotProposal> proposals = List.of();
         if (showProposals)
         {
@@ -163,7 +178,7 @@ final class RoomAvailabilityPresentation
     private static RoomAvailabilityPanel.RoomChoice choice(
             RoomOption option, OffsetDateTime startsAt, OffsetDateTime endsAt,
             Integer candidateCount, String selectedRoomId, LocalDate day,
-            LocalTime windowStart, LocalTime windowEnd)
+            LocalTime windowStart, LocalTime windowEnd, String unitLabel)
     {
         Room room = option.room();
         String layoutLabel = room.hasConfiguredLayout()
@@ -199,6 +214,10 @@ final class RoomAvailabilityPresentation
             }
         }
         double[] requested = span(startsAt, endsAt, day, windowStart, windowEnd);
+        String placesLabel = option.state() == State.SHARED
+                ? Messages.get("roomAvailability.placesRemaining",
+                        option.remainingPlaces())
+                : Messages.get("roomAvailability.capacity", room.capacity());
         return new RoomAvailabilityPanel.RoomChoice(room.id().toString(), room.code(),
                 room.name(), room.capacity(), layoutLabel, stateLabel,
                 option.state().name().toLowerCase(Locale.ROOT).replace('_', '-'),
@@ -207,7 +226,7 @@ final class RoomAvailabilityPresentation
                 timeline, dayList,
                 requested == null ? "0" : percent(requested[0]),
                 requested == null ? "0" : percent(requested[1]),
-                requested != null);
+                requested != null, unitLabel, placesLabel);
     }
 
     private static String reason(RoomOption option, Integer candidateCount)

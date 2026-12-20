@@ -83,6 +83,7 @@
                                 <th scope="col"><fmt:message key="scheduling.code"/></th>
                                 <th scope="col"><fmt:message key="scheduling.name"/></th>
                                 <th scope="col"><fmt:message key="scheduling.capacity"/></th>
+                                <th scope="col"><fmt:message key="scheduling.roomUnit"/></th>
                                 <th scope="col"><fmt:message key="scheduling.nextBookings"/></th>
                                 <th scope="col"><fmt:message key="scheduling.status"/></th>
                                 <c:if test="${canWrite}">
@@ -105,6 +106,12 @@
                                             <c:choose><c:when test="${room.layoutConfigured}"><fmt:message key="scheduling.layoutConfigured"/></c:when>
                                             <c:otherwise><fmt:message key="scheduling.layoutDefault"/></c:otherwise></c:choose>
                                         </span>
+                                    </td>
+                                    <td data-label="<fmt:message key='scheduling.roomUnit'/>">
+                                        <c:choose>
+                                            <c:when test="${not empty room.unitLabel}"><c:out value="${room.unitLabel}"/></c:when>
+                                            <c:otherwise><span class="muted"><fmt:message key="scheduling.roomUnitNone"/></span></c:otherwise>
+                                        </c:choose>
                                     </td>
                                     <td data-label="<fmt:message key='scheduling.nextBookings'/>">
                                         <c:choose>
@@ -151,6 +158,27 @@
                                                     <input type="number" name="capacity"
                                                         value="${room.capacity}" min="1"
                                                         aria-label="<fmt:message key='scheduling.roomCapacityLabel'/>">
+                                                    <c:set var="searchId" value="roomUnit-${room.id}"/>
+                            <c:set var="searchName" value="owningUnitId"/>
+                            <c:set var="searchScope" value="units"/>
+                            <c:set var="searchBase" value="${ctx}/api/search"/>
+                            <c:set var="searchLabel"><fmt:message key="scheduling.roomUnit"/></c:set>
+                            <c:set var="searchRequired" value=""/>
+                            <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+                            <c:set var="searchValue" value="${room.owningUnitId}"/>
+                            <c:set var="searchValueLabel" value="${room.unitLabel}"/>
+                            <c:set var="searchError" value=""/>
+                            <c:set var="searchHint"><fmt:message key="scheduling.roomUnitHint"/></c:set>
+                            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                            <c:set var="searchClass" value=""/>
+                            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                            <c:remove var="searchId"/><c:remove var="searchName"/>
+                            <c:remove var="searchScope"/><c:remove var="searchBase"/>
+                            <c:remove var="searchLabel"/><c:remove var="searchRequired"/>
+                            <c:remove var="searchPlaceholder"/><c:remove var="searchValue"/>
+                            <c:remove var="searchValueLabel"/><c:remove var="searchError"/>
+                            <c:remove var="searchHint"/><c:remove var="searchClearLabel"/>
+                            <c:remove var="searchClass"/>
                                                     <button type="submit" class="btn btn-sm"><fmt:message key="scheduling.update"/></button>
                                                 </form>
                                                 <details class="room-layout-details">
@@ -280,6 +308,29 @@
                                 <c:out value="${page.roomErrors.roomCapacity}" />
                             </p>
                         </c:if>
+                    </div>
+                    <div class="field grow">
+                        <c:set var="searchId" value="newRoomUnit"/>
+                            <c:set var="searchName" value="owningUnitId"/>
+                            <c:set var="searchScope" value="units"/>
+                            <c:set var="searchBase" value="${ctx}/api/search"/>
+                            <c:set var="searchLabel"><fmt:message key="scheduling.roomUnit"/></c:set>
+                            <c:set var="searchRequired" value=""/>
+                            <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+                            <c:set var="searchValue" value="${page.roomForm.owningUnitId}"/>
+                            <c:set var="searchValueLabel" value=""/>
+                            <c:set var="searchError" value=""/>
+                            <c:set var="searchHint"><fmt:message key="scheduling.roomUnitHint"/></c:set>
+                            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                            <c:set var="searchClass" value=""/>
+                            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                            <c:remove var="searchId"/><c:remove var="searchName"/>
+                            <c:remove var="searchScope"/><c:remove var="searchBase"/>
+                            <c:remove var="searchLabel"/><c:remove var="searchRequired"/>
+                            <c:remove var="searchPlaceholder"/><c:remove var="searchValue"/>
+                            <c:remove var="searchValueLabel"/><c:remove var="searchError"/>
+                            <c:remove var="searchHint"/><c:remove var="searchClearLabel"/>
+                            <c:remove var="searchClass"/>
                     </div>
                     <details class="room-layout-details span-2">
                         <summary><fmt:message key="scheduling.layoutTitle"/></summary>

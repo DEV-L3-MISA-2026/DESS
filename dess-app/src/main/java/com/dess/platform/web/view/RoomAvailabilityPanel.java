@@ -19,6 +19,11 @@ public final class RoomAvailabilityPanel
     private final List<SlotProposal> proposals;
     private final boolean proposalsShown;
     private final String notice;
+    private final String scopeNotice;
+    private final String widenHref;
+    private final String narrowHref;
+    private final boolean widened;
+    private final boolean noLinkedRooms;
 
     public RoomAvailabilityPanel(boolean checked, boolean candidateKnown,
                                  int candidateCount, String desiredLabel,
@@ -34,13 +39,21 @@ public final class RoomAvailabilityPanel
         this.proposals = List.copyOf(proposals);
         this.proposalsShown = proposalsShown;
         this.notice = "";
+        this.scopeNotice = "";
+        this.widenHref = "";
+        this.narrowHref = "";
+        this.widened = false;
+        this.noLinkedRooms = false;
     }
 
     private RoomAvailabilityPanel(boolean checked, boolean candidateKnown,
                                   int candidateCount, String desiredLabel,
                                   String windowLabel, List<RoomChoice> rooms,
                                   List<SlotProposal> proposals,
-                                  boolean proposalsShown, String notice)
+                                  boolean proposalsShown, String notice,
+                                  String scopeNotice, String widenHref,
+                                  String narrowHref, boolean widened,
+                                  boolean noLinkedRooms)
     {
         this.checked = checked;
         this.candidateKnown = candidateKnown;
@@ -51,12 +64,32 @@ public final class RoomAvailabilityPanel
         this.proposals = proposals;
         this.proposalsShown = proposalsShown;
         this.notice = notice == null ? "" : notice;
+        this.scopeNotice = scopeNotice == null ? "" : scopeNotice;
+        this.widenHref = widenHref == null ? "" : widenHref;
+        this.narrowHref = narrowHref == null ? "" : narrowHref;
+        this.widened = widened;
+        this.noLinkedRooms = noLinkedRooms;
     }
 
     public RoomAvailabilityPanel withNotice(String notice)
     {
         return new RoomAvailabilityPanel(checked, candidateKnown, candidateCount,
-                desiredLabel, windowLabel, rooms, proposals, proposalsShown, notice);
+                desiredLabel, windowLabel, rooms, proposals, proposalsShown, notice,
+                scopeNotice, widenHref, narrowHref, widened, noLinkedRooms);
+    }
+
+    /**
+     * Hierarchy scope of the fetched rooms. The widen link is empty when
+     * the account may not widen; the narrow link returns to the rooms of
+     * the exam hierarchy after an explicit widening.
+     */
+    public RoomAvailabilityPanel withScope(String scopeNotice, String widenHref,
+                                           String narrowHref, boolean widened,
+                                           boolean noLinkedRooms)
+    {
+        return new RoomAvailabilityPanel(checked, candidateKnown, candidateCount,
+                desiredLabel, windowLabel, rooms, proposals, proposalsShown, notice,
+                scopeNotice, widenHref, narrowHref, widened, noLinkedRooms);
     }
 
     /** Panel before any date is chosen: the process asks for the date first. */
@@ -76,6 +109,18 @@ public final class RoomAvailabilityPanel
     public List<SlotProposal> getProposals() { return proposals; }
     public boolean isProposalsShown() { return proposalsShown; }
     public String getNotice() { return notice; }
+    public String getScopeNotice() { return scopeNotice; }
+    public String getWidenHref() { return widenHref; }
+    public String getNarrowHref() { return narrowHref; }
+    public boolean isWidened() { return widened; }
+    public boolean isNoLinkedRooms() { return noLinkedRooms; }
+
+    /** The chosen room, for the detail block under the tiles. */
+    public RoomChoice getSelectedRoom()
+    {
+        return rooms.stream().filter(RoomChoice::isSelected).findFirst()
+                .orElse(null);
+    }
 
     public boolean isAnySelectable()
     {
@@ -101,13 +146,16 @@ public final class RoomAvailabilityPanel
         private final String requestedLeft;
         private final String requestedWidth;
         private final boolean requestedInWindow;
+        private final String unitLabel;
+        private final String placesLabel;
 
         public RoomChoice(String roomId, String code, String name, int capacity,
                           String layoutLabel, String stateLabel, String stateClass,
                           String reason, int remainingPlaces, boolean selectable,
                           boolean selected, List<TimelineBlock> timeline,
                           List<String> dayList, String requestedLeft,
-                          String requestedWidth, boolean requestedInWindow)
+                          String requestedWidth, boolean requestedInWindow,
+                          String unitLabel, String placesLabel)
         {
             this.roomId = roomId;
             this.code = code;
@@ -125,6 +173,8 @@ public final class RoomAvailabilityPanel
             this.requestedLeft = requestedLeft;
             this.requestedWidth = requestedWidth;
             this.requestedInWindow = requestedInWindow;
+            this.unitLabel = unitLabel == null ? "" : unitLabel;
+            this.placesLabel = placesLabel == null ? "" : placesLabel;
         }
 
         public String getRoomId() { return roomId; }
@@ -143,6 +193,8 @@ public final class RoomAvailabilityPanel
         public String getRequestedLeft() { return requestedLeft; }
         public String getRequestedWidth() { return requestedWidth; }
         public boolean isRequestedInWindow() { return requestedInWindow; }
+        public String getUnitLabel() { return unitLabel; }
+        public String getPlacesLabel() { return placesLabel; }
     }
 
     /** One named block of the day timeline bar, positioned in percent. */

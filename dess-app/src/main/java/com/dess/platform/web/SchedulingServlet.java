@@ -180,7 +180,8 @@ public class SchedulingServlet extends HttpServlet {
                 int newCapacity = Integer.parseInt(Web.param(request, "capacity"));
                 Room room = roomService.update(
                         UUID.fromString(Web.param(request, "roomId")),
-                        Web.param(request, "name"), newCapacity);
+                        Web.param(request, "name"), newCapacity,
+                        validUnitId(Web.param(request, "owningUnitId")));
                 Web.flash(request, "success",
                         Messages.get("scheduling.roomUpdated", room.code()));
             } catch (IllegalArgumentException exception) {
@@ -386,7 +387,7 @@ public class SchedulingServlet extends HttpServlet {
             return;
         }
 
-        Map<String, String> form = Web.form(request, "code", "name", "capacity", "rowLengths", "aisleAfterColumns", "blockedSeats");
+        Map<String, String> form = Web.form(request, "code", "name", "capacity", "rowLengths", "aisleAfterColumns", "blockedSeats", "owningUnitId");
         Map<String, String> errors = Web.errors();
 
         if (form.get("code").isBlank()) {
@@ -424,14 +425,54 @@ public class SchedulingServlet extends HttpServlet {
         }
 
         try {
+            String owningUnitId = validUnitId(form.get("owningUnitId"));
             Room room = layout == null
-                    ? roomService.create(form.get("code"), form.get("name"), capacity)
-                    : roomService.create(form.get("code"), form.get("name"), layout);
+                    ? roomService.create(form.get("code"), form.get("name"), capacity,
+                            owningUnitId)
+                    : roomService.create(form.get("code"), form.get("name"), layout,
+                            owningUnitId);
             Web.flash(request, "success", Messages.get("scheduling.roomCreated", room.code()));
             Web.redirect(request, response, LIST_PATH + "?section=rooms");
         } catch (IllegalArgumentException exception) {
             errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
+        }
+    }
+
+    /** Owning unit of a room, null when unattached, checked in the tree. */
+    private String validUnitId(String unitId) {
+        if (unitId == null || unitId.isBlank()) {
+            return null;
+        }
+        String trimmed = unitId.trim();
+        boolean known = false;
+        try {
+            known = hierarchyService != null
+                    && hierarchyService.getById(trimmed).isPresent();
+        } catch (RuntimeException exception) {
+            known = false;
+        }
+        if (!known) {
+            throw new IllegalArgumentException(
+                    Messages.get("scheduling.roomUnitUnknown"));
+        }
+        return trimmed;
+    }
+
+    private String unitLabel(String unitId) {
+        if (unitId == null || hierarchyService == null) {
+            return "";
+        }
+        try {
+            return hierarchyService.getById(unitId)
+                    .map(unit -> unit.parentId() == null ? unit.name()
+                            : hierarchyService.getById(unit.parentId())
+                                    .map(parent -> parent.name() + " / "
+                                            + unit.name())
+                                    .orElse(unit.name()))
+                    .orElse("");
+        } catch (RuntimeException exception) {
+            return "";
         }
     }
 
@@ -631,7 +672,8 @@ public class SchedulingServlet extends HttpServlet {
                         room.hasConfiguredLayout(),
                         room.hasConfiguredLayout() ? room.layout().rowLengthsText() : "",
                         room.hasConfiguredLayout() ? room.layout().aisleAfterColumnsText() : "",
-                        room.hasConfiguredLayout() ? room.layout().blockedSeatsText() : ""))
+                        room.hasConfiguredLayout() ? room.layout().blockedSeatsText() : "")
+                        .withUnit(room.owningUnitId(), unitLabel(room.owningUnitId())))
                 .toList();
 
         List<TreeNode> tree = new ArrayList<>();

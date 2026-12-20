@@ -13,7 +13,6 @@
         </div>
     </div>
 
-    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
 
     <form method="get" action="${ctx}/app/assessments" class="compact-filters" role="search"
           aria-label="<fmt:message key='assessments.filterLabel'/>">
@@ -53,14 +52,28 @@
             <c:remove var="searchHint"/>
             <c:remove var="searchClearLabel"/>
         </div>
-        <div class="field">
-            <label for="filterGroup"><fmt:message key="assessments.classGroup"/></label>
-            <select id="filterGroup" name="group">
-                <option value=""><fmt:message key="assessments.allClassGroups"/></option>
-                <c:forEach var="group" items="${page.groupFilterOptions}">
-                    <option value="${group.value}" ${group.selectedAttribute}><c:out value="${group.label}"/></option>
-                </c:forEach>
-            </select>
+        <div class="field field-search">
+            <c:set var="searchId" value="filterGroup"/>
+            <c:set var="searchName" value="group"/>
+            <c:set var="searchScope" value="groups"/>
+            <c:set var="searchBase" value="${ctx}/api/search"/>
+            <c:set var="searchLabel"><fmt:message key="assessments.classGroup"/></c:set>
+            <c:set var="searchRequired" value=""/>
+            <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+            <c:set var="searchValue" value="${page.filterGroup}"/>
+            <c:set var="searchValueLabel" value="${page.filterGroupLabel}"/>
+            <c:set var="searchError" value=""/>
+            <c:set var="searchHint" value=""/>
+            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+            <c:set var="searchClass" value=""/>
+            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+            <c:remove var="searchId"/><c:remove var="searchName"/>
+            <c:remove var="searchScope"/><c:remove var="searchBase"/>
+            <c:remove var="searchLabel"/><c:remove var="searchRequired"/>
+            <c:remove var="searchPlaceholder"/><c:remove var="searchValue"/>
+            <c:remove var="searchValueLabel"/><c:remove var="searchError"/>
+            <c:remove var="searchHint"/><c:remove var="searchClearLabel"/>
+            <c:remove var="searchClass"/>
         </div>
         <div class="form-actions">
             <button class="btn" type="submit"><fmt:message key="assessments.filter"/></button>
@@ -91,30 +104,32 @@
                     </c:if>
                     <ul class="exam-card-list">
                 </c:if>
-                <li class="exam-card">
-                    <div class="exam-card-head">
-                        <h4 class="exam-card-title">
-                            <a href="${ctx}/app/exam-sessions/exam?assessmentId=${assessment.id}"
-                               title="<c:out value='${assessment.title}'/>"
-                               aria-label="<fmt:message key='examContext.openExam'/> : <c:out value='${assessment.title}'/>">
-                                <c:out value="${assessment.title}"/>
-                            </a>
-                        </h4>
-                        <c:set var="badge" value="${assessment.status}"/>
-                        <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
-                    </div>
-                    <div class="exam-card-meta">
-                        <c:if test="${not empty assessment.courseCode}">
+                <li class="exam-card exam-tile type-${assessment.typeValue} ${assessment.active ? 'is-active' : 'is-inactive'}">
+                    <a class="exam-tile-link" href="${ctx}/app/exam-sessions/exam?assessmentId=${assessment.id}"
+                       title="<c:out value='${assessment.title}'/>"
+                       aria-label="<fmt:message key='assessments.openExam'/> : <c:out value='${assessment.title}'/>">
+                        <span class="exam-tile-top">
                             <span class="exam-card-code"><c:out value="${assessment.courseCode}"/></span>
+                            <c:set var="badge" value="${assessment.status}"/>
+                            <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                        </span>
+                        <span class="exam-card-title"><c:out value="${assessment.title}"/></span>
+                        <span class="exam-tile-course" title="<c:out value='${assessment.course}'/>"><c:out value="${assessment.course}"/></span>
+                        <c:if test="${not empty assessment.teachingUnit}">
+                            <span class="exam-tile-ue"><fmt:message key="assessments.teachingUnit"/> <c:out value="${assessment.teachingUnit}"/></span>
                         </c:if>
-                        <span title="<c:out value='${assessment.course}'/>"><c:out value="${assessment.course}"/></span>
-                        <span><c:out value="${assessment.type}"/></span>
-                        <span><fmt:message key="assessments.duration"/> : <c:out value="${assessment.duration}"/></span>
-                        <span><fmt:message key="assessments.maximumScore"/> : <c:out value="${assessment.maximumScore}"/></span>
+                        <span class="exam-tile-meta">
+                            <span class="exam-type-badge type-${assessment.typeValue}">
+                                <span class="exam-type-icon" aria-hidden="true"></span>
+                                <c:out value="${assessment.type}"/>
+                            </span>
+                            <span><c:out value="${assessment.duration}"/></span>
+                            <span><fmt:message key="assessments.maximumScore"/> : <c:out value="${assessment.maximumScore}"/></span>
+                        </span>
                         <c:if test="${assessment.retake}">
-                            <span><fmt:message key="assessments.retakeOf"><fmt:param><c:out value="${assessment.retakeOfTitle}"/></fmt:param></fmt:message></span>
+                            <span class="exam-tile-retake"><fmt:message key="assessments.retakeOf"><fmt:param><c:out value="${assessment.retakeOfTitle}"/></fmt:param></fmt:message></span>
                         </c:if>
-                    </div>
+                    </a>
                 </li>
             </c:forEach>
             </ul>

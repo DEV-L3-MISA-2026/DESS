@@ -26,6 +26,7 @@ import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.assessment.application.AssessmentHierarchyService;
+import com.dess.institution.application.HierarchyService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.CreateAssessmentCommand;
 import com.dess.assessment.application.CreateRetakeCommand;
@@ -119,6 +120,9 @@ public class ProfessorExamServlet extends HttpServlet
 
     @Inject
     private AssessmentHierarchyService hierarchyService;
+
+    @Inject
+    private HierarchyService unitHierarchyService;
 
     @Inject
     private EligibilityService eligibilityService;
@@ -434,6 +438,17 @@ public class ProfessorExamServlet extends HttpServlet
                                 requestForm(request, action), "",
                                 "proposeRequest".equals(verb));
                 case "submitRequest" -> {
+                    UUID submittedAssessmentId = UUID.fromString(
+                            Web.param(request, "assessmentId"));
+                    Assessment submittedAssessment = assessmentService
+                            .get(submittedAssessmentId);
+                    if (!RoomHierarchyFilter.contains(
+                            roomScope(submittedAssessment),
+                            Web.param(request, "roomId")))
+                    {
+                        throw new IllegalArgumentException(Messages.get(
+                                "roomAvailability.outsideHierarchy"));
+                    }
                     requestService.create(identity.personId(),
                             UUID.fromString(Web.param(request, "offeringId")),
                             UUID.fromString(Web.param(request, "assessmentId")),
@@ -681,8 +696,20 @@ public class ProfessorExamServlet extends HttpServlet
         Views.render(request, response, new ProfessorCreateExamView(
                 offeringId.toString(), original == null ? "" : original.id().toString(),
                 original == null ? "" : original.title(),
-                SessionRequestPresentation.courseLabel(taught.course()),
+                ecueLabel(taught.course()),
                 hierarchy, groupOptions, typeOptions, form, errors));
+    }
+
+    /** ECUE label with its UE parent, exam creation is on the ECUE only. */
+    private String ecueLabel(Course course)
+    {
+        String label = SessionRequestPresentation.courseLabel(course);
+        if (course.teachingUnitId() == null)
+        {
+            return label;
+        }
+        var unit = courseService.teachingUnitsById().get(course.teachingUnitId());
+        return unit == null ? label : label + " (" + unit.label() + ")";
     }
 
     private String groupLabel(TaughtCourse taught, UUID groupId)
@@ -898,6 +925,7 @@ public class ProfessorExamServlet extends HttpServlet
             throws ServletException, IOException
     {
         List<ProfessorCoursesView.CourseRow> courses = new ArrayList<>();
+        var teachingUnits = courseService.teachingUnitsById();
         for (var assignment : teachingAssignmentService.findByTeacher(identity.personId()))
         {
             CourseOffering offering = courseOfferingService
@@ -913,16 +941,19 @@ public class ProfessorExamServlet extends HttpServlet
             {
                 continue;
             }
-            List<String> hierarchyParts = offering.groupIds().stream()
+            var path = offering.groupIds().stream()
                     .flatMap(groupId -> hierarchyService
                             .pathsForCourse(course.id(), groupId).stream())
-                    .findFirst()
-                    .map(path -> path.units().stream()
-                            .map(unit -> unit.name()).toList())
-                    .orElse(List.of());
+                    .findFirst().orElse(null);
+            List<String> hierarchyParts = mentionLevelParcours(path);
+            String faculty = path == null ? "" : path.units().stream()
+                    .filter(unit -> "FACULTE".equals(unit.typeCode()))
+                    .map(unit -> unit.name()).findFirst()
+                    .orElse(path.units().size() > 1
+                            ? path.units().get(1).name() : "");
             List<String> groupLabels = offering.groupIds().stream()
                     .map(groupId -> studentGroupService.findById(groupId)
-                            .map(group -> group.code())
+                            .map(group -> group.name())
                             .orElse(groupId.toString()))
                     .distinct().sorted().toList();
             String period = periodService.listAll().stream()
@@ -944,9 +975,16 @@ public class ProfessorExamServlet extends HttpServlet
                                     item.id().toString(), item.title(),
                                     item.durationMinutes(), item.isRetake()))
                             .toList();
+            String teachingUnit = course.teachingUnitId() == null
+                    || !teachingUnits.containsKey(course.teachingUnitId()) ? ""
+                    : teachingUnits.get(course.teachingUnitId()).label()
+                            + (course.coefficient() == null ? ""
+                                    : ", coefficient "
+                                            + course.coefficient().stripTrailingZeros()
+                                                    .toPlainString());
             courses.add(new ProfessorCoursesView.CourseRow(offering.id().toString(),
-                    course.code(), course.title(), hierarchyParts, groupLabels,
-                    period, teacherNames, assessments));
+                    course.code(), course.title(), hierarchyParts, faculty,
+                    teachingUnit, groupLabels, period, teacherNames, assessments));
         }
         var requests = requestService.findByProfessor(identity.personId()).stream()
                 .map(item -> SessionRequestPresentation.row(item, peopleService,
@@ -954,6 +992,30 @@ public class ProfessorExamServlet extends HttpServlet
                 .toList();
         Views.render(request, response,
                 new ProfessorCoursesView(identity.name(), courses, requests));
+    }
+
+    /** Mention, Niveau, Parcours, extracted by unit type, generic fallback last units. */
+    static List<String> mentionLevelParcours(
+            com.dess.assessment.application.AssessmentHierarchyService.Path path)
+    {
+        if (path == null || path.units().isEmpty())
+        {
+            return List.of();
+        }
+        List<String> parts = new java.util.ArrayList<>();
+        for (String type : List.of("MENTION", "NIVEAU", "PARCOURS"))
+        {
+            path.units().stream()
+                    .filter(unit -> type.equals(unit.typeCode()))
+                    .map(unit -> unit.name()).findFirst()
+                    .ifPresent(parts::add);
+        }
+        if (!parts.isEmpty())
+        {
+            return List.copyOf(parts);
+        }
+        List<String> names = path.units().stream().map(unit -> unit.name()).toList();
+        return names.subList(Math.max(0, names.size() - 3), names.size());
     }
 
     private void renderRequest(HttpServletRequest request, HttpServletResponse response,
@@ -1040,14 +1102,19 @@ public class ProfessorExamServlet extends HttpServlet
         {
             OffsetDateTime starts = Web.parseLocal(startsAt);
             OffsetDateTime ends = Web.parseLocal(endsAt);
+            RoomHierarchyFilter.Scope scope = roomScope(assessment);
             panel = starts.isBefore(ends)
                     ? RoomAvailabilityPresentation.panel(bookingService,
-                            roomService.findAll(), starts, ends,
+                            scope.rooms(), starts, ends,
                             selectedCandidates.size(), null, roomId,
                             selectedInvigilators,
                             id -> SessionRequestPresentation.personName(
                                     peopleService, id),
-                            forceProposals)
+                            forceProposals,
+                            RoomHierarchyFilter.unitLabels(scope.rooms(),
+                                    unitHierarchyService))
+                            .withScope(RoomHierarchyFilter.scopeNotice(scope),
+                                    "", "", false, !scope.anyLinked())
                     : RoomAvailabilityPanel.waiting(true, selectedCandidates.size());
         }
         catch (RuntimeException exception)
@@ -1059,6 +1126,21 @@ public class ProfessorExamServlet extends HttpServlet
                 course == null ? "" : SessionRequestPresentation.courseLabel(course),
                 hierarchy, assessment.durationMinutes(), startsAt, endsAt, candidates,
                 invigilators, panel, error));
+    }
+
+    /**
+     * Rooms fetched for a professor request: the hierarchy branch of
+     * the exam only. A professor never widens to every room; when no
+     * room is attached, the panel says so and an administrator attaches
+     * one or approves with an explicit widening.
+     */
+    private RoomHierarchyFilter.Scope roomScope(Assessment assessment)
+    {
+        List<AssessmentHierarchyService.Path> paths =
+                assessment == null || hierarchyService == null ? List.of()
+                        : hierarchyService.pathsForAssessment(assessment);
+        return RoomHierarchyFilter.visible(roomService.findAll(), paths,
+                unitHierarchyService, null, false, false, null);
     }
 
     private static String defaultStartInput()

@@ -87,6 +87,7 @@
 
         function syncClear() {
             clear.hidden = !value.value;
+            root.classList.toggle("has-selection", !!value.value);
         }
 
         function close() {

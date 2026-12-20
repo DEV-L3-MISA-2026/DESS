@@ -22,7 +22,6 @@ import com.dess.assessment.application.ExamSessionRequestService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSessionRequestStatus;
-import com.dess.institution.application.HierarchyService;
 import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ExamDetailView;
@@ -54,7 +53,6 @@ public class ExamDetailServlet extends HttpServlet
     @Inject private AuthorizationService authorizationService;
     @Inject private ExamSessionRequestService requestService;
     @Inject private AssessmentHierarchyService hierarchyService;
-    @Inject private HierarchyService unitHierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -106,7 +104,7 @@ public class ExamDetailServlet extends HttpServlet
                 .toList();
         String groupLabel = assessment.studentGroupId() == null || studentGroupService == null
                 ? "" : studentGroupService.findById(assessment.studentGroupId())
-                        .map(group -> group.code() + " - " + group.name()).orElse("");
+                        .map(group -> group.name()).orElse("");
         boolean canWrite = Web.canWrite(request, authorizationService,
                 RoleCatalog.ASSESSMENT_WRITE);
         SessionUser user = Web.currentUser(request);
@@ -122,14 +120,6 @@ public class ExamDetailServlet extends HttpServlet
                         .map(item -> SessionRequestPresentation.row(item,
                                 peopleService, assessmentService, courseService,
                                 hierarchyService, roomService))
-                        .toList();
-        ExamContext.resolve(request, unitHierarchyService);
-        List<Option> groupOptions = studentGroupService == null ? List.of()
-                : studentGroupService.listAll().stream()
-                        .map(group -> Option.of(group.id().toString(),
-                                group.code() + " - " + group.name(),
-                                group.id().equals(
-                                        assessment.studentGroupId())))
                         .toList();
         List<Option> typeOptions = java.util.Arrays.stream(
                         com.dess.assessment.domain.AssessmentType.values())
@@ -148,7 +138,7 @@ public class ExamDetailServlet extends HttpServlet
                                 : assessment.studentGroupId().toString(),
                         assessment.type().name(),
                         Integer.toString(assessment.durationMinutes()),
-                        groupOptions, typeOptions);
+                        List.of(), typeOptions);
         Views.render(request, response, view);
     }
 

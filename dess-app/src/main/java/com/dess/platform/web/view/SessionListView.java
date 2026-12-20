@@ -28,6 +28,8 @@ public final class SessionListView implements PageView
     private final int pageNumber;
     private final int pageCount;
     private final int filteredTotal;
+    private String roomLabel = "";
+    private String assessmentLabel = "";
 
     /**
      * @param sessions visible session rows
@@ -134,6 +136,17 @@ public final class SessionListView implements PageView
     public int getPageNumber() { return pageNumber; }
     public int getPageCount() { return pageCount; }
     public int getFilteredTotal() { return filteredTotal; }
+    public String getRoomLabel() { return roomLabel; }
+    public String getAssessmentLabel() { return assessmentLabel; }
+
+    /** Selected filter labels for the search chips, ids stay posted. */
+    public SessionListView withFilterLabels(String roomLabel,
+                                            String assessmentLabel)
+    {
+        this.roomLabel = roomLabel == null ? "" : roomLabel;
+        this.assessmentLabel = assessmentLabel == null ? "" : assessmentLabel;
+        return this;
+    }
     public boolean isHasPreviousPage() { return pageNumber > 1; }
     public boolean isHasNextPage() { return pageNumber < pageCount; }
 }

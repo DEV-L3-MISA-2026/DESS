@@ -28,7 +28,6 @@
 <section class="panel" aria-labelledby="wizard-title">
     <h2 class="section-title" id="wizard-title"><c:out value="${page.stepTitle}"/></h2>
     <p class="panel-note"><c:out value="${page.countLabel}"/> - <fmt:message key="examSessions.localTimeNote"/></p>
-    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
     <c:if test="${page.roomCapacity gt 0 and page.step == 3}">
         <p class="hint"><fmt:message key="examSessions.roomCapacityLine">
             <fmt:param value="${page.roomCapacity}"/><fmt:param value="${page.roomUsedCapacity}"/><fmt:param value="${page.roomFreeCapacity}"/>

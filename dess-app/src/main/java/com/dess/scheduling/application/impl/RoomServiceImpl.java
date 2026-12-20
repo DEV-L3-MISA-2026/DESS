@@ -41,7 +41,31 @@ public class RoomServiceImpl implements RoomService {
     }
 
     @Override
+    public Room create(String code, String name, int capacity, String owningUnitId) {
+        Room room = Room.create(code, name, capacity).withOwningUnit(owningUnitId);
+        if (rooms.findByCode(code).isPresent()) {
+            throw new IllegalArgumentException("room code already exists: " + code);
+        }
+        return rooms.save(room);
+    }
+
+    @Override
+    public Room create(String code, String name, RoomLayout layout, String owningUnitId) {
+        if (rooms.findByCode(code).isPresent()) {
+            throw new IllegalArgumentException("room code already exists: " + code);
+        }
+        return rooms.save(Room.create(code, name, layout).withOwningUnit(owningUnitId));
+    }
+
+    @Override
     public Room update(UUID id, String name, int capacity) {
+        Room room = rooms.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("room not found: " + id));
+        return update(id, name, capacity, room.owningUnitId());
+    }
+
+    @Override
+    public Room update(UUID id, String name, int capacity, String owningUnitId) {
         Room room = rooms.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("room not found: " + id));
         if (room.hasConfiguredLayout() && capacity != room.capacity()) {
@@ -49,7 +73,7 @@ public class RoomServiceImpl implements RoomService {
                     "capacity follows the room layout; change the layout instead");
         }
         return rooms.save(new Room(room.id(), room.code(), name, capacity, room.active(),
-                room.layout()));
+                room.layout(), owningUnitId));
     }
 
     @Override

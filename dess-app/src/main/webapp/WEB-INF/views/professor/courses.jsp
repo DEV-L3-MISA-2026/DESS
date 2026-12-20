@@ -58,19 +58,19 @@
                     </select>
                 </label>
                 <label>
-                    <span><fmt:message key="professor.courses.filterParcours"/></span>
-                    <select id="professor-filter-parcours" data-course-filter="parcours">
+                    <span><fmt:message key="professor.courses.filterLevel"/></span>
+                    <select id="professor-filter-level" data-course-filter="level">
                         <option value=""><fmt:message key="professor.courses.filterAll"/></option>
-                        <c:forEach var="value" items="${page.parcoursList}">
+                        <c:forEach var="value" items="${page.levels}">
                             <option value="${fn:escapeXml(value)}"><c:out value="${value}"/></option>
                         </c:forEach>
                     </select>
                 </label>
                 <label>
-                    <span><fmt:message key="professor.courses.filterLevel"/></span>
-                    <select id="professor-filter-level" data-course-filter="level">
+                    <span><fmt:message key="professor.courses.filterParcours"/></span>
+                    <select id="professor-filter-parcours" data-course-filter="parcours">
                         <option value=""><fmt:message key="professor.courses.filterAll"/></option>
-                        <c:forEach var="value" items="${page.levels}">
+                        <c:forEach var="value" items="${page.parcoursList}">
                             <option value="${fn:escapeXml(value)}"><c:out value="${value}"/></option>
                         </c:forEach>
                     </select>
@@ -121,6 +121,12 @@
                             </header>
                             <h4><c:out value="${course.title}"/></h4>
                             <dl class="professor-course-meta">
+                                <c:if test="${not empty course.teachingUnit}">
+                                <div>
+                                    <dt><fmt:message key="professor.courses.teachingUnit"/></dt>
+                                    <dd><c:out value="${course.teachingUnit}"/></dd>
+                                </div>
+                                </c:if>
                                 <div>
                                     <dt><fmt:message key="professor.courses.period"/></dt>
                                     <dd><c:out value="${course.period}"/></dd>

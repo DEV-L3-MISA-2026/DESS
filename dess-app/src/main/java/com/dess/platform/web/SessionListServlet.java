@@ -19,13 +19,12 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
-import com.dess.institution.application.HierarchyService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.academic.application.CourseService;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.platform.web.view.ManagedSessionRow;
 import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.SessionListView;
@@ -67,10 +66,7 @@ public class SessionListServlet extends HttpServlet
     private AuthorizationService authorizationService;
 
     @Inject
-    private HierarchyService unitHierarchyService;
-
-    @Inject
-    private AssessmentHierarchyService assessmentHierarchyService;
+    private AssessmentHierarchyService hierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -151,15 +147,7 @@ public class SessionListServlet extends HttpServlet
         Map<UUID, String> roomLabels = allRooms.stream()
                 .collect(Collectors.toMap(room -> room.id(),
                         room -> room.code() + " - " + room.name()));
-        String context = ExamContext.resolve(request, unitHierarchyService);
-        String scope = ExamContext.scopeOf(request);
-        List<Assessment> assessments = assessmentService.list().stream()
-                .filter(assessment -> ExamContext.assessmentVisible(
-                        assessment, context, scope,
-                        assessmentHierarchyService))
-                .toList();
-        java.util.Set<UUID> visibleAssessments = assessments.stream()
-                .map(Assessment::id).collect(Collectors.toSet());
+        List<Assessment> assessments = assessmentService.list();
         Map<UUID, Assessment> assessmentById = assessments.stream()
                 .collect(Collectors.toMap(Assessment::id, a -> a));
         Map<UUID, String> assessmentLabels = AssessmentPresentation.labels(assessments);
@@ -167,6 +155,35 @@ public class SessionListServlet extends HttpServlet
                 : courseService.list().stream().collect(Collectors.toMap(
                         course -> course.id(),
                         course -> course.code() + " - " + course.title()));
+        Map<UUID, String> hierarchyLabels = new java.util.HashMap<>();
+        if (hierarchyService != null)
+        {
+            for (Assessment assessment : assessments)
+            {
+                var paths = hierarchyService.pathsForAssessment(assessment);
+                if (!paths.isEmpty())
+                {
+                    String label = String.join(" / ", ProfessorExamServlet
+                            .mentionLevelParcours(paths.get(0)));
+                    Assessment assessmentRef = assessment;
+                    var course = courseService == null ? null
+                            : courseService.list().stream()
+                                    .filter(item -> item.id()
+                                            .equals(assessmentRef.courseId()))
+                                    .findFirst().orElse(null);
+                    if (course != null && course.teachingUnitId() != null)
+                    {
+                        var unit = courseService.teachingUnitsById()
+                                .get(course.teachingUnitId());
+                        if (unit != null)
+                        {
+                            label = label + " / " + unit.shortLabel();
+                        }
+                    }
+                    hierarchyLabels.put(assessment.id(), label);
+                }
+            }
+        }
 
         String query = Web.param(request, "q");
         String requestedStatus = Web.param(request, "status");
@@ -182,8 +199,6 @@ public class SessionListServlet extends HttpServlet
         String needle = query.toLowerCase(Locale.ROOT);
 
         List<ExamSession> filtered = examSessionService.findAll().stream()
-                .filter(session -> visibleAssessments
-                        .contains(session.assessmentId()))
                 .filter(session -> switch (status)
                 {
                     case "cancelled" -> session.isCancelled();
@@ -210,7 +225,7 @@ public class SessionListServlet extends HttpServlet
                 })
                 .filter(session -> needle.isBlank()
                         || searchable(session, assessmentById, assessmentLabels,
-                                courseLabels, roomLabels).contains(needle))
+                                courseLabels, roomLabels, hierarchyLabels).contains(needle))
                 .sorted((left, right) -> {
                     int leftGroup = left.isCancelled() ? 2 : left.endsAt().isBefore(now) ? 1 : 0;
                     int rightGroup = right.isCancelled() ? 2 : right.endsAt().isBefore(now) ? 1 : 0;
@@ -218,8 +233,16 @@ public class SessionListServlet extends HttpServlet
                     {
                         return Integer.compare(leftGroup, rightGroup);
                     }
-                    return leftGroup == 0 ? left.startsAt().compareTo(right.startsAt())
+                    int byStart = leftGroup == 0
+                            ? left.startsAt().compareTo(right.startsAt())
                             : right.startsAt().compareTo(left.startsAt());
+                    if (byStart != 0)
+                    {
+                        return byStart;
+                    }
+                    return hierarchyLabels.getOrDefault(left.assessmentId(), "")
+                            .compareTo(hierarchyLabels.getOrDefault(
+                                    right.assessmentId(), ""));
                 })
                 .toList();
 
@@ -239,30 +262,31 @@ public class SessionListServlet extends HttpServlet
         int to = Math.min(filtered.size(), from + pageSize);
         List<ManagedSessionRow> sessions = filtered.subList(from, to).stream()
                 .map(session -> row(session, assessmentById, assessmentLabels,
-                        courseLabels, roomLabels))
+                        courseLabels, roomLabels, hierarchyLabels))
                 .toList();
-        List<Option> roomOptions = allRooms.stream()
-                .map(room -> Option.of(room.id().toString(),
-                        room.code() + " - " + room.name() + " (" + room.capacity() + ")",
-                        room.id().toString().equals(roomId)))
-                .toList();
-        List<Option> assessmentOptions = assessments.stream()
-                .map(a -> Option.of(a.id().toString(), a.title(),
-                        a.id().toString().equals(assessmentId)))
-                .toList();
+        String roomFilterLabel = allRooms.stream()
+                .filter(room -> room.id().toString().equals(roomId))
+                .map(room -> room.code() + " - " + room.name()
+                        + " (" + room.capacity() + ")")
+                .findFirst().orElse("");
+        String assessmentFilterLabel = assessments.stream()
+                .filter(a -> a.id().toString().equals(assessmentId))
+                .map(Assessment::title).findFirst().orElse("");
 
         SessionListView view = new SessionListView(sessions, query,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
                 cancelErrors, examSessionService.findAll().size(), status, period, roomId,
-                assessmentId, roomOptions, assessmentOptions, pageNumber, pageCount,
-                filtered.size());
+                assessmentId, List.of(), List.of(), pageNumber, pageCount,
+                filtered.size())
+                .withFilterLabels(roomFilterLabel, assessmentFilterLabel);
         Views.render(request, response, view);
     }
 
     private ManagedSessionRow row(ExamSession session, Map<UUID, Assessment> assessmentById,
                                   Map<UUID, String> assessmentLabels,
                                   Map<UUID, String> courseLabels,
-                                  Map<UUID, String> roomLabels)
+                                  Map<UUID, String> roomLabels,
+                                  Map<UUID, String> hierarchyLabels)
     {
         Assessment assessment = assessmentById.get(session.assessmentId());
         return new ManagedSessionRow(session.id().toString(),
@@ -277,13 +301,15 @@ public class SessionListServlet extends HttpServlet
                 session.isCancelled() ? Messages.get("examSessions.cancelledBy",
                         session.cancelledBy(), Web.moment(session.cancelledAt())) : "",
                 session.isCancelled(), session.assessmentId().toString(),
-                assessment == null ? "" : courseLabels.getOrDefault(assessment.courseId(), ""));
+                assessment == null ? "" : courseLabels.getOrDefault(assessment.courseId(), ""),
+                hierarchyLabels.getOrDefault(session.assessmentId(), ""));
     }
 
     private String searchable(ExamSession session, Map<UUID, Assessment> assessmentById,
                               Map<UUID, String> assessmentLabels,
                               Map<UUID, String> courseLabels,
-                              Map<UUID, String> roomLabels)
+                              Map<UUID, String> roomLabels,
+                              Map<UUID, String> hierarchyLabels)
     {
         Assessment assessment = assessmentById.get(session.assessmentId());
         String course = assessment == null ? ""
@@ -292,6 +318,7 @@ public class SessionListServlet extends HttpServlet
                 .map(this::personName).collect(Collectors.joining(" "));
         return (AssessmentPresentation.label(session.assessmentId(),
                 assessmentLabels) + " " + course + " "
+                + hierarchyLabels.getOrDefault(session.assessmentId(), "") + " "
                 + roomLabels.getOrDefault(session.roomId(), "") + " " + invigilators)
                 .toLowerCase(Locale.ROOT);
     }

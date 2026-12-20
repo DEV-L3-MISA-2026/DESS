@@ -1,145 +1,203 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Template de test Université d'Antananarivo. Modèle réaliste pour tester, pas une structure officielle exhaustive. -->
-<institution id="ua-antananarivo-test" code="UA_TEST" name="Université d'Antananarivo (modèle de test)" description="Template de test : facultés, mentions, parcours et niveaux représentatifs, données fictives.">
+<!-- Template de test Université d'Antananarivo. Modèle réaliste pour tester, pas une structure officielle exhaustive.
+     Hiérarchie : Université, Faculté, Mention, Niveau (L1, L2, L3), Parcours dans la mention à ce niveau, puis Groupe.
+     Exemple : Mention Informatique, L1 et L2 communs, puis en L3 Parcours Développement et Parcours Réseaux. -->
+<institution id="ua-antananarivo-test" code="UA_TEST" name="Université d'Antananarivo (modèle de test)" description="Template de test : facultés, mentions, niveaux et parcours représentatifs, données fictives.">
     <unitTypes>
         <type code="UNIVERSITE" label="Université"/>
         <type code="FACULTE" label="Faculté"/>
         <type code="MENTION" label="Mention"/>
-        <type code="PARCOURS" label="Parcours"/>
         <type code="NIVEAU" label="Niveau"/>
+        <type code="PARCOURS" label="Parcours"/>
     </unitTypes>
     <allowedParentChildPairs>
         <allow parent="UNIVERSITE" child="FACULTE"/>
         <allow parent="FACULTE" child="MENTION"/>
-        <allow parent="MENTION" child="PARCOURS"/>
-        <allow parent="PARCOURS" child="NIVEAU"/>
+        <allow parent="MENTION" child="NIVEAU"/>
+        <allow parent="NIVEAU" child="PARCOURS"/>
     </allowedParentChildPairs>
     <units>
         <unit id="ua-antananarivo" code="UA" name="Université d'Antananarivo (modèle de test)" type="UNIVERSITE">
             <children>
                 <unit id="ua-sciences" code="SCIENCES" name="Faculté des Sciences" type="FACULTE"><children>
                     <unit id="ua-sciences-info" code="MENTION_INFO" name="Mention Informatique" type="MENTION"><children>
-                        <unit id="ua-sciences-info-gl" code="PARCOURS_GL" name="Parcours Génie Logiciel" type="PARCOURS"><children>
-                            <unit id="ua-sciences-info-gl-l1" code="PARCOURS_GL_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-sciences-info-gl-l2" code="PARCOURS_GL_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-sciences-info-gl-l3" code="PARCOURS_GL_L3" name="L3" type="NIVEAU"/>
-                            <unit id="ua-sciences-info-gl-m1" code="PARCOURS_GL_M1" name="M1" type="NIVEAU"/>
-                            <unit id="ua-sciences-info-gl-m2" code="PARCOURS_GL_M2" name="M2" type="NIVEAU"/>
+                        <unit id="ua-sciences-info-l1" code="MENTION_INFO_L1" name="L1" type="NIVEAU"/>
+                        <unit id="ua-sciences-info-l2" code="MENTION_INFO_L2" name="L2" type="NIVEAU"/>
+                        <unit id="ua-sciences-info-l3" code="MENTION_INFO_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-sciences-info-l3-developpement" code="MENTION_INFO_L3_DEVELOPPEMENT" name="Parcours Développement" type="PARCOURS"/>
+                            <unit id="ua-sciences-info-l3-reseaux" code="MENTION_INFO_L3_RESEAUX" name="Parcours Réseaux" type="PARCOURS"/>
                         </children></unit>
-                        <unit id="ua-sciences-info-reseaux" code="PARCOURS_RESEAUX" name="Parcours Réseaux et Systèmes" type="PARCOURS"><children>
-                            <unit id="ua-sciences-info-reseaux-l1" code="PARCOURS_RESEAUX_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-sciences-info-reseaux-l2" code="PARCOURS_RESEAUX_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-sciences-info-reseaux-l3" code="PARCOURS_RESEAUX_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-sciences-info-m1" code="MENTION_INFO_M1" name="M1" type="NIVEAU"><children>
+                            <unit id="ua-sciences-info-m1-developpement" code="MENTION_INFO_M1_DEVELOPPEMENT" name="Parcours Développement" type="PARCOURS"/>
+                            <unit id="ua-sciences-info-m1-reseaux" code="MENTION_INFO_M1_RESEAUX" name="Parcours Réseaux" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-sciences-info-m2" code="MENTION_INFO_M2" name="M2" type="NIVEAU"><children>
+                            <unit id="ua-sciences-info-m2-developpement" code="MENTION_INFO_M2_DEVELOPPEMENT" name="Parcours Développement" type="PARCOURS"/>
+                            <unit id="ua-sciences-info-m2-reseaux" code="MENTION_INFO_M2_RESEAUX" name="Parcours Réseaux" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                     <unit id="ua-sciences-math" code="MENTION_MATH" name="Mention Mathématiques" type="MENTION"><children>
-                        <unit id="ua-sciences-math-generale" code="PARCOURS_MATH" name="Parcours Mathématiques" type="PARCOURS"><children>
-                            <unit id="ua-sciences-math-generale-l1" code="PARCOURS_MATH_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-sciences-math-generale-l2" code="PARCOURS_MATH_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-sciences-math-generale-l3" code="PARCOURS_MATH_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-sciences-math-l1" code="MENTION_MATH_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-sciences-math-l1-mathematiques" code="MENTION_MATH_L1_MATHEMATIQUES" name="Parcours Mathématiques" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-sciences-math-l2" code="MENTION_MATH_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-sciences-math-l2-mathematiques" code="MENTION_MATH_L2_MATHEMATIQUES" name="Parcours Mathématiques" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-sciences-math-l3" code="MENTION_MATH_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-sciences-math-l3-mathematiques" code="MENTION_MATH_L3_MATHEMATIQUES" name="Parcours Mathématiques" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                     <unit id="ua-sciences-pc" code="MENTION_PC" name="Mention Physique-Chimie" type="MENTION"><children>
-                        <unit id="ua-sciences-pc-physique" code="PARCOURS_PHYSIQUE" name="Parcours Physique" type="PARCOURS"><children>
-                            <unit id="ua-sciences-pc-physique-l1" code="PARCOURS_PHYSIQUE_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-sciences-pc-physique-l2" code="PARCOURS_PHYSIQUE_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-sciences-pc-physique-l3" code="PARCOURS_PHYSIQUE_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-sciences-pc-l1" code="MENTION_PC_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-sciences-pc-l1-physique" code="MENTION_PC_L1_PHYSIQUE" name="Parcours Physique" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-sciences-pc-l2" code="MENTION_PC_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-sciences-pc-l2-physique" code="MENTION_PC_L2_PHYSIQUE" name="Parcours Physique" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-sciences-pc-l3" code="MENTION_PC_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-sciences-pc-l3-physique" code="MENTION_PC_L3_PHYSIQUE" name="Parcours Physique" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                 </children></unit>
                 <unit id="ua-degs" code="DEGS" name="Faculté de Droit, d'Économie, de Gestion et de Sociologie" type="FACULTE"><children>
                     <unit id="ua-degs-droit" code="MENTION_DROIT" name="Mention Droit" type="MENTION"><children>
-                        <unit id="ua-degs-droit-prive" code="PARCOURS_DROIT_PRIVE" name="Parcours Droit Privé" type="PARCOURS"><children>
-                            <unit id="ua-degs-droit-prive-l1" code="PARCOURS_DROIT_PRIVE_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-degs-droit-prive-l2" code="PARCOURS_DROIT_PRIVE_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-degs-droit-prive-l3" code="PARCOURS_DROIT_PRIVE_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-degs-droit-l1" code="MENTION_DROIT_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-degs-droit-l1-prive" code="MENTION_DROIT_L1_PRIVE" name="Parcours Droit Privé" type="PARCOURS"/>
+                            <unit id="ua-degs-droit-l1-public" code="MENTION_DROIT_L1_PUBLIC" name="Parcours Droit Public" type="PARCOURS"/>
                         </children></unit>
-                        <unit id="ua-degs-droit-public" code="PARCOURS_DROIT_PUBLIC" name="Parcours Droit Public" type="PARCOURS"><children>
-                            <unit id="ua-degs-droit-public-l1" code="PARCOURS_DROIT_PUBLIC_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-degs-droit-public-l2" code="PARCOURS_DROIT_PUBLIC_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-degs-droit-public-l3" code="PARCOURS_DROIT_PUBLIC_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-degs-droit-l2" code="MENTION_DROIT_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-degs-droit-l2-prive" code="MENTION_DROIT_L2_PRIVE" name="Parcours Droit Privé" type="PARCOURS"/>
+                            <unit id="ua-degs-droit-l2-public" code="MENTION_DROIT_L2_PUBLIC" name="Parcours Droit Public" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-degs-droit-l3" code="MENTION_DROIT_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-degs-droit-l3-prive" code="MENTION_DROIT_L3_PRIVE" name="Parcours Droit Privé" type="PARCOURS"/>
+                            <unit id="ua-degs-droit-l3-public" code="MENTION_DROIT_L3_PUBLIC" name="Parcours Droit Public" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                     <unit id="ua-degs-eco" code="MENTION_ECO" name="Mention Économie" type="MENTION"><children>
-                        <unit id="ua-degs-eco-generale" code="PARCOURS_ECO" name="Parcours Économie Générale" type="PARCOURS"><children>
-                            <unit id="ua-degs-eco-generale-l1" code="PARCOURS_ECO_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-degs-eco-generale-l2" code="PARCOURS_ECO_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-degs-eco-generale-l3" code="PARCOURS_ECO_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-degs-eco-l1" code="MENTION_ECO_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-degs-eco-l1-generale" code="MENTION_ECO_L1_GENERALE" name="Parcours Économie Générale" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-degs-eco-l2" code="MENTION_ECO_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-degs-eco-l2-generale" code="MENTION_ECO_L2_GENERALE" name="Parcours Économie Générale" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-degs-eco-l3" code="MENTION_ECO_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-degs-eco-l3-generale" code="MENTION_ECO_L3_GENERALE" name="Parcours Économie Générale" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                     <unit id="ua-degs-gestion" code="MENTION_GESTION" name="Mention Gestion" type="MENTION"><children>
-                        <unit id="ua-degs-gestion-entreprise" code="PARCOURS_GESTION" name="Parcours Gestion des Entreprises" type="PARCOURS"><children>
-                            <unit id="ua-degs-gestion-entreprise-l1" code="PARCOURS_GESTION_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-degs-gestion-entreprise-l2" code="PARCOURS_GESTION_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-degs-gestion-entreprise-l3" code="PARCOURS_GESTION_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-degs-gestion-l1" code="MENTION_GESTION_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-degs-gestion-l1-entreprise" code="MENTION_GESTION_L1_ENTREPRISE" name="Parcours Gestion des Entreprises" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-degs-gestion-l2" code="MENTION_GESTION_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-degs-gestion-l2-entreprise" code="MENTION_GESTION_L2_ENTREPRISE" name="Parcours Gestion des Entreprises" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-degs-gestion-l3" code="MENTION_GESTION_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-degs-gestion-l3-entreprise" code="MENTION_GESTION_L3_ENTREPRISE" name="Parcours Gestion des Entreprises" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                 </children></unit>
                 <unit id="ua-medecine" code="MEDECINE" name="Faculté de Médecine" type="FACULTE"><children>
                     <unit id="ua-medecine-mention" code="MENTION_MEDECINE" name="Mention Médecine" type="MENTION"><children>
-                        <unit id="ua-medecine-parcours" code="PARCOURS_MEDECINE" name="Parcours Médecine" type="PARCOURS"><children>
-                            <unit id="ua-medecine-parcours-a1" code="PARCOURS_MEDECINE_A1" name="A1" type="NIVEAU"/>
-                            <unit id="ua-medecine-parcours-a2" code="PARCOURS_MEDECINE_A2" name="A2" type="NIVEAU"/>
-                            <unit id="ua-medecine-parcours-a3" code="PARCOURS_MEDECINE_A3" name="A3" type="NIVEAU"/>
-                            <unit id="ua-medecine-parcours-a4" code="PARCOURS_MEDECINE_A4" name="A4" type="NIVEAU"/>
-                            <unit id="ua-medecine-parcours-a5" code="PARCOURS_MEDECINE_A5" name="A5" type="NIVEAU"/>
+                        <unit id="ua-medecine-mention-a1" code="MENTION_MEDECINE_A1" name="A1" type="NIVEAU"><children>
+                            <unit id="ua-medecine-mention-a1-medecine" code="MENTION_MEDECINE_A1_MEDECINE" name="Parcours Médecine" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-medecine-mention-a2" code="MENTION_MEDECINE_A2" name="A2" type="NIVEAU"><children>
+                            <unit id="ua-medecine-mention-a2-medecine" code="MENTION_MEDECINE_A2_MEDECINE" name="Parcours Médecine" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-medecine-mention-a3" code="MENTION_MEDECINE_A3" name="A3" type="NIVEAU"><children>
+                            <unit id="ua-medecine-mention-a3-medecine" code="MENTION_MEDECINE_A3_MEDECINE" name="Parcours Médecine" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-medecine-mention-a4" code="MENTION_MEDECINE_A4" name="A4" type="NIVEAU"><children>
+                            <unit id="ua-medecine-mention-a4-medecine" code="MENTION_MEDECINE_A4_MEDECINE" name="Parcours Médecine" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-medecine-mention-a5" code="MENTION_MEDECINE_A5" name="A5" type="NIVEAU"><children>
+                            <unit id="ua-medecine-mention-a5-medecine" code="MENTION_MEDECINE_A5_MEDECINE" name="Parcours Médecine" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                 </children></unit>
                 <unit id="ua-flsh" code="FLSH" name="Faculté des Lettres et Sciences Humaines" type="FACULTE"><children>
                     <unit id="ua-flsh-langues" code="MENTION_LANGUES" name="Mention Langues et Littératures" type="MENTION"><children>
-                        <unit id="ua-flsh-langues-parcours" code="PARCOURS_LANGUES" name="Parcours Langues et Littératures" type="PARCOURS"><children>
-                            <unit id="ua-flsh-langues-parcours-l1" code="PARCOURS_LANGUES_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-flsh-langues-parcours-l2" code="PARCOURS_LANGUES_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-flsh-langues-parcours-l3" code="PARCOURS_LANGUES_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-flsh-langues-l1" code="MENTION_LANGUES_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-flsh-langues-l1-langues" code="MENTION_LANGUES_L1_LANGUES" name="Parcours Langues et Littératures" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-flsh-langues-l2" code="MENTION_LANGUES_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-flsh-langues-l2-langues" code="MENTION_LANGUES_L2_LANGUES" name="Parcours Langues et Littératures" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-flsh-langues-l3" code="MENTION_LANGUES_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-flsh-langues-l3-langues" code="MENTION_LANGUES_L3_LANGUES" name="Parcours Langues et Littératures" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                     <unit id="ua-flsh-histoire" code="MENTION_HISTOIRE" name="Mention Histoire" type="MENTION"><children>
-                        <unit id="ua-flsh-histoire-parcours" code="PARCOURS_HISTOIRE" name="Parcours Histoire" type="PARCOURS"><children>
-                            <unit id="ua-flsh-histoire-parcours-l1" code="PARCOURS_HISTOIRE_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-flsh-histoire-parcours-l2" code="PARCOURS_HISTOIRE_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-flsh-histoire-parcours-l3" code="PARCOURS_HISTOIRE_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-flsh-histoire-l1" code="MENTION_HISTOIRE_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-flsh-histoire-l1-histoire" code="MENTION_HISTOIRE_L1_HISTOIRE" name="Parcours Histoire" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-flsh-histoire-l2" code="MENTION_HISTOIRE_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-flsh-histoire-l2-histoire" code="MENTION_HISTOIRE_L2_HISTOIRE" name="Parcours Histoire" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-flsh-histoire-l3" code="MENTION_HISTOIRE_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-flsh-histoire-l3-histoire" code="MENTION_HISTOIRE_L3_HISTOIRE" name="Parcours Histoire" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                 </children></unit>
                 <unit id="ua-ens" code="ENS" name="École Normale Supérieure" type="FACULTE"><children>
                     <unit id="ua-ens-secondaire" code="MENTION_ENS_SECONDAIRE" name="Mention Enseignement Secondaire" type="MENTION"><children>
-                        <unit id="ua-ens-secondaire-math" code="PARCOURS_ENS_MATH" name="Parcours Enseignement des Mathématiques" type="PARCOURS"><children>
-                            <unit id="ua-ens-secondaire-math-l1" code="PARCOURS_ENS_MATH_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-ens-secondaire-math-l2" code="PARCOURS_ENS_MATH_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-ens-secondaire-math-l3" code="PARCOURS_ENS_MATH_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-ens-secondaire-l1" code="MENTION_ENS_SECONDAIRE_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-ens-secondaire-l1-mathematiques" code="MENTION_ENS_SECONDAIRE_L1_MATHEMATIQUES" name="Parcours Enseignement des Mathématiques" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-ens-secondaire-l2" code="MENTION_ENS_SECONDAIRE_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-ens-secondaire-l2-mathematiques" code="MENTION_ENS_SECONDAIRE_L2_MATHEMATIQUES" name="Parcours Enseignement des Mathématiques" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-ens-secondaire-l3" code="MENTION_ENS_SECONDAIRE_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-ens-secondaire-l3-mathematiques" code="MENTION_ENS_SECONDAIRE_L3_MATHEMATIQUES" name="Parcours Enseignement des Mathématiques" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                 </children></unit>
                 <unit id="ua-espa" code="ESPA" name="École Supérieure Polytechnique d'Antananarivo" type="FACULTE"><children>
                     <unit id="ua-espa-gc" code="MENTION_GC" name="Mention Génie Civil" type="MENTION"><children>
-                        <unit id="ua-espa-gc-parcours" code="PARCOURS_GC" name="Parcours Génie Civil" type="PARCOURS"><children>
-                            <unit id="ua-espa-gc-parcours-l1" code="PARCOURS_GC_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-espa-gc-parcours-l2" code="PARCOURS_GC_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-espa-gc-parcours-l3" code="PARCOURS_GC_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-espa-gc-l1" code="MENTION_GC_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-espa-gc-l1-genie-civil" code="MENTION_GC_L1_GENIE_CIVIL" name="Parcours Génie Civil" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-espa-gc-l2" code="MENTION_GC_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-espa-gc-l2-genie-civil" code="MENTION_GC_L2_GENIE_CIVIL" name="Parcours Génie Civil" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-espa-gc-l3" code="MENTION_GC_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-espa-gc-l3-genie-civil" code="MENTION_GC_L3_GENIE_CIVIL" name="Parcours Génie Civil" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                     <unit id="ua-espa-ge" code="MENTION_GE" name="Mention Génie Électrique" type="MENTION"><children>
-                        <unit id="ua-espa-ge-parcours" code="PARCOURS_GE" name="Parcours Génie Électrique" type="PARCOURS"><children>
-                            <unit id="ua-espa-ge-parcours-l1" code="PARCOURS_GE_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-espa-ge-parcours-l2" code="PARCOURS_GE_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-espa-ge-parcours-l3" code="PARCOURS_GE_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-espa-ge-l1" code="MENTION_GE_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-espa-ge-l1-genie-electrique" code="MENTION_GE_L1_GENIE_ELECTRIQUE" name="Parcours Génie Électrique" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-espa-ge-l2" code="MENTION_GE_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-espa-ge-l2-genie-electrique" code="MENTION_GE_L2_GENIE_ELECTRIQUE" name="Parcours Génie Électrique" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-espa-ge-l3" code="MENTION_GE_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-espa-ge-l3-genie-electrique" code="MENTION_GE_L3_GENIE_ELECTRIQUE" name="Parcours Génie Électrique" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                 </children></unit>
                 <unit id="ua-essa" code="ESSA" name="École Supérieure des Sciences Agronomiques" type="FACULTE"><children>
                     <unit id="ua-essa-agri" code="MENTION_AGRI" name="Mention Agriculture" type="MENTION"><children>
-                        <unit id="ua-essa-agri-parcours" code="PARCOURS_AGRI" name="Parcours Agriculture" type="PARCOURS"><children>
-                            <unit id="ua-essa-agri-parcours-l1" code="PARCOURS_AGRI_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-essa-agri-parcours-l2" code="PARCOURS_AGRI_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-essa-agri-parcours-l3" code="PARCOURS_AGRI_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-essa-agri-l1" code="MENTION_AGRI_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-essa-agri-l1-agriculture" code="MENTION_AGRI_L1_AGRICULTURE" name="Parcours Agriculture" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-essa-agri-l2" code="MENTION_AGRI_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-essa-agri-l2-agriculture" code="MENTION_AGRI_L2_AGRICULTURE" name="Parcours Agriculture" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-essa-agri-l3" code="MENTION_AGRI_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-essa-agri-l3-agriculture" code="MENTION_AGRI_L3_AGRICULTURE" name="Parcours Agriculture" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                     <unit id="ua-essa-elevage" code="MENTION_ELEVAGE" name="Mention Élevage" type="MENTION"><children>
-                        <unit id="ua-essa-elevage-parcours" code="PARCOURS_ELEVAGE" name="Parcours Élevage" type="PARCOURS"><children>
-                            <unit id="ua-essa-elevage-parcours-l1" code="PARCOURS_ELEVAGE_L1" name="L1" type="NIVEAU"/>
-                            <unit id="ua-essa-elevage-parcours-l2" code="PARCOURS_ELEVAGE_L2" name="L2" type="NIVEAU"/>
-                            <unit id="ua-essa-elevage-parcours-l3" code="PARCOURS_ELEVAGE_L3" name="L3" type="NIVEAU"/>
+                        <unit id="ua-essa-elevage-l1" code="MENTION_ELEVAGE_L1" name="L1" type="NIVEAU"><children>
+                            <unit id="ua-essa-elevage-l1-elevage" code="MENTION_ELEVAGE_L1_ELEVAGE" name="Parcours Élevage" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-essa-elevage-l2" code="MENTION_ELEVAGE_L2" name="L2" type="NIVEAU"><children>
+                            <unit id="ua-essa-elevage-l2-elevage" code="MENTION_ELEVAGE_L2_ELEVAGE" name="Parcours Élevage" type="PARCOURS"/>
+                        </children></unit>
+                        <unit id="ua-essa-elevage-l3" code="MENTION_ELEVAGE_L3" name="L3" type="NIVEAU"><children>
+                            <unit id="ua-essa-elevage-l3-elevage" code="MENTION_ELEVAGE_L3_ELEVAGE" name="Parcours Élevage" type="PARCOURS"/>
                         </children></unit>
                     </children></unit>
                 </children></unit>

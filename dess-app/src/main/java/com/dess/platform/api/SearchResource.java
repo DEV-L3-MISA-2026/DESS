@@ -38,6 +38,8 @@ import com.dess.academic.domain.StudentGroup;
 import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.domain.Assessment;
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
@@ -92,6 +94,9 @@ public class SearchResource
 
     @Inject
     private AssessmentHierarchyService hierarchyService;
+
+    @Inject
+    private HierarchyService unitHierarchyService;
 
     @Context
     private HttpServletRequest httpRequest;
@@ -261,6 +266,74 @@ public class SearchResource
      * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
      * @return up to {@code limit} active students, empty when nothing was typed
      */
+    /**
+     * @param query typed text, matched against the group code and name
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @return up to {@code limit} active class groups, empty when nothing
+     *         was typed, so filter pages never preload every group
+     */
+    /**
+     * @param query typed text, matched against the unit name and code
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @return up to {@code limit} institution units, empty when nothing
+     *         was typed, so room forms never preload the whole tree
+     */
+    @GET
+    @Path("/units")
+    @Operation(
+        summary = "Suggest institution units",
+        description = "Returns the units whose name or code contains the typed "
+                + "text, with their parent name. An empty query returns no row."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Matching units, at most the requested limit",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "No signed-in user",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "403",
+        description = "The account may neither read scheduling nor assessments",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    public Response units(@QueryParam("q") @DefaultValue("") String query,
+                          @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchUnits(query, limit, currentUser()));
+    }
+
+    @GET
+    @Path("/groups")
+    @Operation(
+        summary = "Suggest class groups",
+        description = "Returns the active class groups whose code or name contains "
+                + "the typed text. An empty query returns no row."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Matching class groups, at most the requested limit",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "No signed-in user",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "403",
+        description = "The account may neither read assessments nor academic data",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    public Response groups(@QueryParam("q") @DefaultValue("") String query,
+                           @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchGroups(query, limit, currentUser()));
+    }
+
     @GET
     @Path("/students")
     @Operation(
@@ -561,6 +634,93 @@ public class SearchResource
      * @param user signed-in user, or {@code null} without a session
      * @return the status, the matches and the error when rejected
      */
+    SearchOutcome searchUnits(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.SCHEDULING_READ, RoleCatalog.ASSESSMENT_READ,
+                RoleCatalog.ACADEMIC_READ);
+
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        String text = needle(query);
+
+        if (text == null || unitHierarchyService == null)
+        {
+            return ok();
+        }
+
+        List<OrganizationalUnit> units = new ArrayList<>();
+        try
+        {
+            for (OrganizationalUnit rootUnit : unitHierarchyService.getRoots())
+            {
+                units.addAll(unitHierarchyService.getSubtree(rootUnit.id()));
+            }
+        }
+        catch (RuntimeException exception)
+        {
+            return ok();
+        }
+
+        int capped = cap(limit);
+        List<Suggestion> matches = units.stream()
+                .filter(unit -> contains(unit.name(), text)
+                        || contains(unit.code(), text))
+                .sorted(Comparator.comparing(OrganizationalUnit::name,
+                        String.CASE_INSENSITIVE_ORDER))
+                .limit(capped)
+                .map(unit -> new Suggestion(unit.id(), unitLabel(unit)))
+                .toList();
+
+        return ok(matches);
+    }
+
+    private String unitLabel(OrganizationalUnit unit)
+    {
+        if (unit.parentId() == null)
+        {
+            return unit.name();
+        }
+        return unitHierarchyService.getById(unit.parentId())
+                .map(parent -> parent.name() + " / " + unit.name())
+                .orElse(unit.name());
+    }
+
+    SearchOutcome searchGroups(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.ASSESSMENT_READ, RoleCatalog.ACADEMIC_READ);
+
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        String text = needle(query);
+
+        if (text == null || studentGroupService == null)
+        {
+            return ok();
+        }
+
+        int capped = cap(limit);
+        List<Suggestion> matches = studentGroupService.listAll().stream()
+                .filter(StudentGroup::active)
+                .filter(group -> contains(group.code(), text)
+                        || contains(group.name(), text))
+                .sorted(Comparator.comparing(StudentGroup::name,
+                        String.CASE_INSENSITIVE_ORDER))
+                .limit(capped)
+                .map(group -> new Suggestion(group.id().toString(),
+                        group.name()))
+                .toList();
+
+        return ok(matches);
+    }
+
     SearchOutcome searchStudents(String query, int limit, SessionUser user)
     {
         SearchOutcome rejected = rejectUnless(user,

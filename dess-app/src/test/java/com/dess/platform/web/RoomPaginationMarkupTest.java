@@ -137,7 +137,7 @@ class RoomPaginationMarkupTest
     {
         RoomAvailabilityPanel.RoomChoice room = new RoomAvailabilityPanel.RoomChoice(
                 "id", "A1", "Salle A1", 40, "", "Libre", "free", "", 40,
-                true, false, List.of(), List.of(), "0", "0", false);
+                true, false, List.of(), List.of(), "0", "0", false, "", "");
         RoomAvailabilityPanel panel = new RoomAvailabilityPanel(true, false, 0,
                 "", "", List.of(room, room), List.of(), false);
 

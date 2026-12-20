@@ -14,7 +14,6 @@
         </c:if>
     </div>
 
-    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
 
     <form method="get" action="${ctx}/app/exam-sessions/sessions" class="compact-filters" role="search">
         <div class="field field-search">
@@ -40,23 +39,51 @@
                 <option value="past" ${page.period eq 'past' ? 'selected' : ''}><fmt:message key="examSessions.past"/></option>
             </select>
         </div>
-        <div class="field">
-            <label for="sessionRoom"><fmt:message key="scheduling.rooms"/></label>
-            <select id="sessionRoom" name="roomId">
-                <option value=""><fmt:message key="examSessions.allRooms"/></option>
-                <c:forEach var="room" items="${page.roomOptions}">
-                    <option value="${room.value}" ${room.selectedAttribute}><c:out value="${room.label}"/></option>
-                </c:forEach>
-            </select>
+        <div class="field field-search">
+            <c:set var="searchId" value="sessionRoom"/>
+            <c:set var="searchName" value="roomId"/>
+            <c:set var="searchScope" value="rooms"/>
+            <c:set var="searchBase" value="${ctx}/api/search"/>
+            <c:set var="searchLabel"><fmt:message key="scheduling.rooms"/></c:set>
+            <c:set var="searchRequired" value=""/>
+            <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+            <c:set var="searchValue" value="${page.roomId}"/>
+            <c:set var="searchValueLabel" value="${page.roomLabel}"/>
+            <c:set var="searchError" value=""/>
+            <c:set var="searchHint" value=""/>
+            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+            <c:set var="searchClass" value=""/>
+            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+            <c:remove var="searchId"/><c:remove var="searchName"/>
+            <c:remove var="searchScope"/><c:remove var="searchBase"/>
+            <c:remove var="searchLabel"/><c:remove var="searchRequired"/>
+            <c:remove var="searchPlaceholder"/><c:remove var="searchValue"/>
+            <c:remove var="searchValueLabel"/><c:remove var="searchError"/>
+            <c:remove var="searchHint"/><c:remove var="searchClearLabel"/>
+            <c:remove var="searchClass"/>
         </div>
-        <div class="field">
-            <label for="sessionExam"><fmt:message key="examSessions.exam"/></label>
-            <select id="sessionExam" name="assessmentId">
-                <option value=""><fmt:message key="examSessions.allExams"/></option>
-                <c:forEach var="exam" items="${page.assessmentOptions}">
-                    <option value="${exam.value}" ${exam.selectedAttribute}><c:out value="${exam.label}"/></option>
-                </c:forEach>
-            </select>
+        <div class="field field-search">
+            <c:set var="searchId" value="sessionExam"/>
+            <c:set var="searchName" value="assessmentId"/>
+            <c:set var="searchScope" value="assessments"/>
+            <c:set var="searchBase" value="${ctx}/api/search"/>
+            <c:set var="searchLabel"><fmt:message key="examSessions.exam"/></c:set>
+            <c:set var="searchRequired" value=""/>
+            <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+            <c:set var="searchValue" value="${page.assessmentId}"/>
+            <c:set var="searchValueLabel" value="${page.assessmentLabel}"/>
+            <c:set var="searchError" value=""/>
+            <c:set var="searchHint" value=""/>
+            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+            <c:set var="searchClass" value=""/>
+            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+            <c:remove var="searchId"/><c:remove var="searchName"/>
+            <c:remove var="searchScope"/><c:remove var="searchBase"/>
+            <c:remove var="searchLabel"/><c:remove var="searchRequired"/>
+            <c:remove var="searchPlaceholder"/><c:remove var="searchValue"/>
+            <c:remove var="searchValueLabel"/><c:remove var="searchError"/>
+            <c:remove var="searchHint"/><c:remove var="searchClearLabel"/>
+            <c:remove var="searchClass"/>
         </div>
         <div class="form-actions">
             <button class="btn" type="submit"><fmt:message key="examSessions.filter"/></button>
@@ -90,6 +117,9 @@
                         <div class="session-card-meta">
                             <c:if test="${not empty session.course}">
                                 <span><c:out value="${session.course}"/></span>
+                            </c:if>
+                            <c:if test="${not empty session.hierarchy}">
+                                <span class="session-card-hierarchy"><c:out value="${session.hierarchy}"/></span>
                             </c:if>
                             <span class="mono"><c:out value="${session.startsAt}"/> - <c:out value="${session.endsAt}"/></span>
                             <span><c:out value="${session.room}"/></span>

@@ -32,6 +32,7 @@ public final class AssessmentsView implements PageView
     private final String filterCourse;
     private final String filterGroup;
     private String countLabel;
+    private String filterGroupLabel = "";
     private int pageNumber = 1;
     private int pageCount = 1;
     private int totalCount;
@@ -212,6 +213,18 @@ public final class AssessmentsView implements PageView
     public String getFilterGroup()
     {
         return filterGroup;
+    }
+
+    public String getFilterGroupLabel()
+    {
+        return filterGroupLabel;
+    }
+
+    /** Selected group label for the search chip, the id stays posted. */
+    public AssessmentsView withFilterGroupLabel(String label)
+    {
+        this.filterGroupLabel = label == null ? "" : label;
+        return this;
     }
 
     public boolean isEditDialogOpen()

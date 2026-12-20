@@ -25,7 +25,6 @@
         </div>
     </div>
 
-    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
 
     <c:choose>
         <c:when test="${empty page.sessions}">

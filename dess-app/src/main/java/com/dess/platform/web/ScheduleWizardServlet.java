@@ -47,6 +47,7 @@ import com.dess.scheduling.domain.ResourceRef;
 import com.dess.scheduling.domain.Room;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.SessionUser;
 import com.dess.shared.i18n.Messages;
 
 /**
@@ -91,10 +92,10 @@ public class ScheduleWizardServlet extends HttpServlet
     private AuthorizationService authorizationService;
 
     @Inject
-    private HierarchyService unitHierarchyService;
+    private AssessmentHierarchyService hierarchyService;
 
     @Inject
-    private AssessmentHierarchyService assessmentHierarchyService;
+    private HierarchyService unitHierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -111,7 +112,7 @@ public class ScheduleWizardServlet extends HttpServlet
         if (!assessmentId.isBlank())
         {
             Map<String, String> errors = Web.errors();
-            if (draft.setAssessment(assessmentId, assessmentIds(request), errors))
+            if (draft.setAssessment(assessmentId, assessmentIds(), errors))
             {
                 render(request, response, 2, Web.form(), Map.of());
             }
@@ -148,7 +149,7 @@ public class ScheduleWizardServlet extends HttpServlet
         {
             case "next1" ->
             {
-                if (draft.setAssessment(form.get("assessmentId"), assessmentIds(request), errors))
+                if (draft.setAssessment(form.get("assessmentId"), assessmentIds(), errors))
                 {
                     render(request, response, 2, Web.form(), Map.of());
                 }
@@ -181,7 +182,7 @@ public class ScheduleWizardServlet extends HttpServlet
                     render(request, response, missing, Web.form(), Map.of());
                 }
                 else if (draft.setSlot(form.get("roomId"), form.get("startsAt"),
-                        form.get("endsAt"), roomIds(), errors,
+                        form.get("endsAt"), roomIds(request, draft), errors,
                         endManual(draft, form))
                         && roomFreeForSlot(draft, errors)
                         && capacityFits(draft, errors))
@@ -241,7 +242,7 @@ public class ScheduleWizardServlet extends HttpServlet
                 }
                 else
                 {
-                    Map<String, String> filled = proposalForm(action, form);
+                    Map<String, String> filled = proposalForm(request, draft, action, form);
                     // An applied proposal is a chosen slot: its start
                     // and end are kept exactly, duration included.
                     draft.rememberSlotCriteria(filled.get("roomId"),
@@ -305,7 +306,7 @@ public class ScheduleWizardServlet extends HttpServlet
         {
             case 1 -> draft.hasAssessment()
                     || draft.setAssessment(form.get("assessmentId"),
-                            assessmentIds(request), errors);
+                            assessmentIds(), errors);
             case 2 -> !draft.hasAssessment()
                     || draft.setCandidates(checked(request, "candidateId"),
                             eligibleIds(draft), errors);
@@ -436,7 +437,6 @@ public class ScheduleWizardServlet extends HttpServlet
             throws ServletException, IOException
     {
         ScheduleDraft draft = draft(request);
-        ExamContext.resolve(request, unitHierarchyService);
         if (step == 3)
         {
             // Initial setting only: while the user has not changed the
@@ -507,14 +507,15 @@ public class ScheduleWizardServlet extends HttpServlet
                         + " (" + room.capacity() + ")",
                 room == null ? 0 : room.capacity(), used,
                 durationMinutes(draft), durationWarning(draft, step, form),
-                roomAvailabilityPanel(draft, step, form, forceProposals, notice),
+                roomAvailabilityPanel(request, draft, step, form, forceProposals, notice),
                 invigilatorChoices(draft, step),
                 contextLine(draft, step, room));
 
         Views.render(request, response, view);
     }
 
-    private RoomAvailabilityPanel roomAvailabilityPanel(ScheduleDraft draft, int step,
+    private RoomAvailabilityPanel roomAvailabilityPanel(HttpServletRequest request,
+                                                        ScheduleDraft draft, int step,
                                                         Map<String, String> form,
                                                         boolean forceProposals,
                                                         String notice)
@@ -537,10 +538,17 @@ public class ScheduleWizardServlet extends HttpServlet
             }
             String selectedRoom = blank(form.get("roomId"))
                     ? draft.getRoomId() : form.get("roomId");
+            RoomHierarchyFilter.Scope scope = roomScope(request, draft);
             RoomAvailabilityPanel panel = RoomAvailabilityPresentation.panel(
-                    bookingService, roomService.findAll(), startsAt, endsAt,
+                    bookingService, scope.rooms(), startsAt, endsAt,
                     candidateCount, null, selectedRoom,
-                    draft.getInvigilatorIds(), this::personName, forceProposals);
+                    draft.getInvigilatorIds(), this::personName, forceProposals,
+                    RoomHierarchyFilter.unitLabels(scope.rooms(),
+                            unitHierarchyService))
+                    .withScope(RoomHierarchyFilter.scopeNotice(scope),
+                            "/app/exam-sessions/schedule?step=3&roomsScope=all",
+                            "/app/exam-sessions/schedule?step=3",
+                            scope.widened(), !scope.anyLinked());
             String fullNotice = notice == null ? "" : notice;
             if (panel.isProposalsShown())
             {
@@ -589,11 +597,13 @@ public class ScheduleWizardServlet extends HttpServlet
     }
 
     /** A proposal click fills room, date and times, it saves nothing. */
-    private Map<String, String> proposalForm(String action, Map<String, String> form)
+    private Map<String, String> proposalForm(HttpServletRequest request,
+                                             ScheduleDraft draft, String action,
+                                             Map<String, String> form)
     {
         Map<String, String> filled = new LinkedHashMap<>(form);
         String[] parts = action.substring(action.indexOf(':') + 1).split("\\|", -1);
-        if (parts.length == 3 && roomIds().contains(parts[0]))
+        if (parts.length == 3 && roomIds(request, draft).contains(parts[0]))
         {
             filled.put("roomId", parts[0]);
             filled.put("startsAt", parts[1]);
@@ -791,22 +801,43 @@ public class ScheduleWizardServlet extends HttpServlet
                 .orElse(Messages.get("seating.candidate", personId));
     }
 
-    private Set<String> assessmentIds(HttpServletRequest request)
+    private Set<String> assessmentIds()
     {
-        String context = ExamContext.resolve(request, unitHierarchyService);
-        String scope = ExamContext.scopeOf(request);
         return assessmentService.list().stream()
                 .filter(Assessment::active)
-                .filter(assessment -> ExamContext.assessmentVisible(
-                        assessment, context, scope,
-                        assessmentHierarchyService))
                 .map(assessment -> assessment.id().toString())
                 .collect(Collectors.toSet());
     }
 
-    private Set<String> roomIds()
+    /**
+     * Rooms fetched for this exam: its hierarchy branch only, unless the
+     * account explicitly widened. The wizard already requires write
+     * permission, so widening is allowed here; a scoped account stays
+     * inside its branch.
+     */
+    private RoomHierarchyFilter.Scope roomScope(HttpServletRequest request,
+                                                ScheduleDraft draft)
     {
-        return roomService.findAll().stream()
+        Assessment assessment = draft.hasAssessment()
+                ? assessmentService.list().stream()
+                        .filter(item -> item.id().toString()
+                                .equals(draft.getAssessmentId()))
+                        .findFirst().orElse(null)
+                : null;
+        List<AssessmentHierarchyService.Path> paths =
+                assessment == null || hierarchyService == null ? List.of()
+                        : hierarchyService.pathsForAssessment(assessment);
+        SessionUser user = Web.currentUser(request);
+        return RoomHierarchyFilter.visible(roomService.findAll(), paths,
+                unitHierarchyService,
+                user == null ? null : user.getScopeUnitId(),
+                RoomHierarchyFilter.widenRequested(request), true,
+                draft.getRoomId());
+    }
+
+    private Set<String> roomIds(HttpServletRequest request, ScheduleDraft draft)
+    {
+        return roomScope(request, draft).rooms().stream()
                 .map(room -> room.id().toString())
                 .collect(Collectors.toSet());
     }
