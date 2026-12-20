@@ -102,7 +102,7 @@ class BookingConcurrencyTest {
                             }
                         };
                         Throwable result = inTransaction(call);
-                        successes.incrementAndGet();
+                        if (result == null) successes.incrementAndGet();
                         return result;
                     } catch (Exception e) {
                         return e;

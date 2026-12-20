@@ -358,7 +358,26 @@ public class StudentDashboardServlet extends HttpServlet
         String token = attendanceTokenService.issue(session.id(), identity.personId(),
                 expiresAt);
         String seatLabel;
-        if (attendanceService.state(session.id()).placementMode() == PlacementMode.FREE)
+        boolean freePlacement = attendanceService.state(session.id()).placementMode()
+                == PlacementMode.FREE;
+        Integer mySeat = freePlacement ? null : data.seatBySession().get(session.id());
+        java.util.List<com.dess.platform.web.view.StudentQrView.SeatCell> anonymousSeats =
+                new java.util.ArrayList<>();
+        if (room != null)
+        {
+            var layout = room.effectiveLayout();
+            for (var position : layout.positions())
+            {
+                int aislesBefore = (int) layout.aisleAfterColumns().stream()
+                        .filter(column -> column < position.column()).count();
+                anonymousSeats.add(new com.dess.platform.web.view.StudentQrView.SeatCell(
+                        position.seatNumber(), position.row(),
+                        position.column() + aislesBefore,
+                        mySeat != null && mySeat == position.seatNumber(),
+                        layout.isBlocked(position.seatNumber())));
+            }
+        }
+        if (freePlacement)
         {
             seatLabel = Messages.get("attendance.student.seatFree");
         }
@@ -378,7 +397,8 @@ public class StudentDashboardServlet extends HttpServlet
                 Web.moment(session.startsAt()), Web.moment(session.endsAt()),
                 seatLabel, QrSvg.render(token),
                 attendanceTokenService.manualCode(session.id(), identity.personId()),
-                Messages.get("attendance.student.expires", Web.moment(expiresAt))));
+                Messages.get("attendance.student.expires", Web.moment(expiresAt)),
+                anonymousSeats, freePlacement));
     }
 
     private void renderResults(HttpServletRequest request, HttpServletResponse response,

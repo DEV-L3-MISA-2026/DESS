@@ -27,11 +27,13 @@ public class JpaRoomRepository implements RoomRepository
         {
             entity = new RoomEntity(room.id(), room.code(), room.name(), room.capacity(), room.active());
             entity.setLayout(layoutText(room), aisleText(room), blockedText(room));
+            entity.update(room.name(), room.capacity(), room.active(), layoutText(room),
+                    aisleText(room), blockedText(room), room.owningUnitId());
             entityManager.persist(entity);
         }
         else
         {
-            entity.update(room.name(), room.capacity(), room.active(), layoutText(room), aisleText(room), blockedText(room));
+            entity.update(room.name(), room.capacity(), room.active(), layoutText(room), aisleText(room), blockedText(room), room.owningUnitId());
         }
         return toDomain(entity);
     }
@@ -72,7 +74,7 @@ public class JpaRoomRepository implements RoomRepository
                     RoomLayout.parseNumberSet(entity.getLayoutBlockedSeats()));
         }
         return new Room(entity.getId(), entity.getCode(), entity.getName(), entity.getCapacity(),
-                entity.isActive(), layout);
+                entity.isActive(), layout, entity.getOwningUnitId());
     }
 
     private static String layoutText(Room room)

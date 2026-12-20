@@ -1,0 +1,349 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Placement, isolated ___ classnames, Miranto CSS untouched.
+     Free or assigned stays, automatic fill with preview, apply, cancel,
+     manual and drag and drop with click fallback, occupied locked.
+     Vars: placementCandidates, placementModeValue, placementBlockedValue,
+     placementSeats, placementOccupied, placementRemaining, placementCapacity. --%>
+<fieldset class="span-2 ___exam-placement" data-placement
+          data-capacity="${placementCapacity}">
+    <legend><fmt:message key="placement.title"/></legend>
+    <div class="___placement-controls">
+        <label class="checkbox">
+            <input type="radio" name="placementMode" value="FREE"
+                   ${placementModeValue == 'FREE' ? 'checked' : ''} data-placement-mode>
+            <fmt:message key="placement.free"/>
+        </label>
+        <label class="checkbox">
+            <input type="radio" name="placementMode" value="ASSIGNED"
+                   ${placementModeValue == 'FREE' ? '' : 'checked'} data-placement-mode>
+            <fmt:message key="placement.assigned"/>
+        </label>
+        <button type="button" class="btn btn-ghost btn-sm" data-placement-auto-preview>
+            <fmt:message key="placement.auto"/> : aperçu</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-placement-clear>Vider</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-placement-undo>Annuler</button>
+        <p class="___placement-counters" role="status" data-placement-counters></p>
+    </div>
+    <div class="___placement-preview-bar" data-placement-preview-bar hidden>
+        <span data-placement-preview-text></span>
+        <button type="button" class="btn btn-sm" data-placement-auto-apply>Appliquer</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-placement-auto-cancel>Annuler l’aperçu</button>
+    </div>
+    <c:if test="${not empty placementOccupied}">
+        <ul class="___placement-occupied" data-placement-occupied>
+            <c:forEach var="occupied" items="${placementOccupied}">
+                <li draggable="false"><span class="___lock" aria-hidden="true"></span> <c:out value="${occupied}"/></li>
+            </c:forEach>
+        </ul>
+    </c:if>
+    <div data-placement-assigned>
+        <div class="field">
+            <label for="placement-search">Rechercher un candidat</label>
+            <input id="placement-search" type="search" data-placement-search
+                   placeholder="Nom du candidat" autocomplete="off">
+        </div>
+        <div class="field">
+            <label for="blockedSeats"><fmt:message key="placement.blocked"/></label>
+            <input id="blockedSeats" name="blockedSeats" inputmode="numeric"
+                   placeholder="3, 7, 12" value="${placementBlockedValue}" data-placement-blocked>
+        </div>
+        <p class="hint">Glissez un candidat vers une place libre, ou cliquez le candidat puis la place. Glisser sur un autre candidat échange les places.</p>
+        <ul class="___placement-candidates" data-placement-candidates>
+            <c:forEach var="candidate" items="${placementCandidates}">
+                <li data-candidate-name="<c:out value='${candidate.name}'/>"
+                    data-candidate-detail="<c:out value='${candidate.detail}'/>">
+                    <button type="button" class="___placement-chip" draggable="true"
+                            data-placement-chip="${candidate.id}">
+                        <c:out value="${candidate.name}"/>
+                    </button>
+                    <input type="number" min="1" name="seat-${candidate.id}"
+                           value="${placementSeats[candidate.id]}"
+                           data-placement-seat="${candidate.id}"
+                           aria-label="<fmt:message key='placement.seatFor'/> <c:out value='${candidate.name}'/>">
+                </li>
+            </c:forEach>
+        </ul>
+        <div class="___room-front">
+            <span class="___room-board">Tableau</span>
+            <span class="___room-door">Porte</span>
+        </div>
+        <div class="___placement-plan" data-placement-plan aria-label="Plan de salle"></div>
+        <ul class="___placement-legend">
+            <li><span class="___legend-swatch ___is-free"></span> Libre</li>
+            <li><span class="___legend-swatch ___is-assigned"></span> Attribuée</li>
+            <li><span class="___legend-swatch ___is-preview"></span> Aperçu automatique</li>
+            <li><span class="___legend-swatch ___is-occupied"></span> Déjà assis, autre examen</li>
+            <li><span class="___legend-swatch ___is-blocked"></span> Bloquée</li>
+        </ul>
+        <p role="status" data-placement-preview></p>
+    </div>
+    <script>
+    (function () {
+        var root = document.currentScript.closest('[data-placement]');
+        if (!root || root.dataset.ready) { return; }
+        root.dataset.ready = '1';
+        var plan = root.querySelector('[data-placement-plan]');
+        var selected = null;
+        var history = [];
+        var preview = null;
+        var DESK = '<svg class="___seat-icon" viewBox="0 0 48 40" aria-hidden="true">'
+            + '<rect x="6" y="4" width="36" height="14" rx="3"></rect>'
+            + '<rect x="10" y="18" width="4" height="10"></rect>'
+            + '<rect x="34" y="18" width="4" height="10"></rect>'
+            + '<rect x="16" y="28" width="16" height="5" rx="2"></rect>'
+            + '<rect x="18" y="33" width="3" height="6"></rect>'
+            + '<rect x="27" y="33" width="3" height="6"></rect></svg>';
+        function seats() {
+            return Array.from(root.querySelectorAll('[data-placement-seat]'));
+        }
+        function nameOf(personId) {
+            var item = root.querySelector('[data-placement-chip="' + personId + '"]');
+            return item ? item.textContent.trim() : '';
+        }
+        function initials(name) {
+            return name.split(/\s+/).filter(Boolean).slice(0, 2)
+                .map(function (part) { return part[0].toUpperCase(); }).join('');
+        }
+        function snapshot() {
+            history.push(seats().map(function (input) { return input.value; }));
+            if (history.length > 20) { history.shift(); }
+        }
+        function blockedSet() {
+            return new Set((root.querySelector('[data-placement-blocked]').value || '')
+                .split(/[,; ]+/).filter(Boolean).map(Number));
+        }
+        function occupiedMap() {
+            var values = new Map();
+            root.querySelectorAll('[data-placement-occupied] li').forEach(function (item) {
+                var match = item.textContent.match(/:\s*(\d+)/);
+                if (match) { values.set(Number(match[1]), item.textContent.trim()); }
+            });
+            return values;
+        }
+        function assign(personId, seatNumber) {
+            if (blockedSet().has(seatNumber) || occupiedMap().has(seatNumber)) {
+                return false;
+            }
+            snapshot();
+            preview = null;
+            var mine = root.querySelector('[data-placement-seat="' + personId + '"]');
+            var other = seats().find(function (input) {
+                return input !== mine && Number(input.value) === seatNumber;
+            });
+            var previous = mine.value;
+            mine.value = seatNumber;
+            if (other) { other.value = previous || ''; }
+            refresh();
+            return true;
+        }
+        function autoPreview() {
+            var capacity = Number(root.dataset.capacity || 0);
+            var inputs = seats();
+            var total = capacity || Math.max(inputs.length + occupiedMap().size, 12);
+            var taken = new Set();
+            blockedSet().forEach(function (seat) { taken.add(seat); });
+            occupiedMap().forEach(function (label, seat) { taken.add(seat); });
+            inputs.forEach(function (input) {
+                if (input.value) { taken.add(Number(input.value)); }
+            });
+            var free = [];
+            for (var seat = 1; seat <= total; seat++) {
+                if (!taken.has(seat)) { free.push(seat); }
+            }
+            var unplaced = inputs.filter(function (input) { return !input.value; });
+            /* Alternate candidate groups when known, so neighbours differ. */
+            var groups = new Map();
+            unplaced.forEach(function (input) {
+                var row = input.closest('[data-candidate-detail]');
+                var key = row ? row.dataset.candidateDetail : '';
+                if (!groups.has(key)) { groups.set(key, []); }
+                groups.get(key).push(input);
+            });
+            var ordered = [];
+            var queues = Array.from(groups.values());
+            while (queues.some(function (queue) { return queue.length; })) {
+                queues.forEach(function (queue) {
+                    if (queue.length) { ordered.push(queue.shift()); }
+                });
+            }
+            preview = new Map();
+            ordered.forEach(function (input, index) {
+                if (free[index]) {
+                    preview.set(free[index], input.dataset.placementSeat);
+                }
+            });
+            refresh();
+        }
+        function refresh() {
+            var mode = root.querySelector('[name="placementMode"]:checked');
+            var isFree = mode && mode.value === 'FREE';
+            root.querySelector('[data-placement-assigned]').hidden = isFree;
+            var inputs = seats();
+            var placed = inputs.filter(function (input) { return input.value; }).length;
+            var occupied = occupiedMap().size;
+            var capacity = Number(root.dataset.capacity || 0);
+            var remaining = capacity ? Math.max(0, capacity - occupied - placed) : 0;
+            root.querySelector('[data-placement-counters]').textContent =
+                inputs.length + ' attendus · ' + placed + ' placés · ' +
+                occupied + ' déjà assis · ' + remaining + ' places restantes';
+            root.querySelector('[data-placement-preview]').textContent = isFree
+                ? 'Placement libre explicite'
+                : placed + ' / ' + inputs.length + ' placés';
+            var bar = root.querySelector('[data-placement-preview-bar]');
+            bar.hidden = !preview || preview.size === 0;
+            if (preview && preview.size) {
+                root.querySelector('[data-placement-preview-text]').textContent =
+                    'Aperçu automatique : ' + preview.size
+                    + ' places proposées, rien n’est encore appliqué.';
+            }
+            if (!plan) { return; }
+            plan.innerHTML = '';
+            var total = capacity || Math.max(inputs.length + occupied, 12);
+            var blocked = blockedSet();
+            var occupiedSeats = occupiedMap();
+            var perRow = 6;
+            for (var rowStart = 1; rowStart <= total; rowStart += perRow) {
+                var row = document.createElement('div');
+                row.className = '___room-row';
+                var bench = null;
+                for (var seat = rowStart; seat < rowStart + perRow && seat <= total; seat++) {
+                    if ((seat - rowStart) % 2 === 0) {
+                        if (bench) { row.appendChild(bench); }
+                        if (seat > rowStart) {
+                            var aisle = document.createElement('span');
+                            aisle.className = '___room-aisle';
+                            aisle.setAttribute('aria-hidden', 'true');
+                            row.appendChild(aisle);
+                        }
+                        bench = document.createElement('div');
+                        bench.className = '___room-bench';
+                    }
+                    bench.appendChild(tileFor(seat, inputs, blocked, occupiedSeats));
+                }
+                if (bench) { row.appendChild(bench); }
+                plan.appendChild(row);
+            }
+        }
+        function tileFor(seat, inputs, blocked, occupiedSeats) {
+            var tile = document.createElement('button');
+            tile.type = 'button';
+            tile.className = '___room-seat';
+            tile.dataset.seat = seat;
+            var holder = inputs.find(function (input) {
+                return Number(input.value) === seat;
+            });
+            var previewHolder = preview ? preview.get(seat) : null;
+            var label = 'Place ' + seat + ', libre';
+            var person = '';
+            if (blocked.has(seat)) {
+                tile.classList.add('___is-blocked'); tile.disabled = true;
+                label = 'Place ' + seat + ', bloquée';
+            } else if (occupiedSeats.has(seat)) {
+                tile.classList.add('___is-occupied'); tile.disabled = true;
+                label = 'Place ' + seat + ', déjà assis : ' + occupiedSeats.get(seat);
+                person = occupiedSeats.get(seat).replace(/:\s*\d+.*$/, '');
+            } else if (holder) {
+                tile.classList.add('___is-assigned');
+                person = nameOf(holder.dataset.placementSeat);
+                label = 'Place ' + seat + ', ' + person;
+            } else if (previewHolder) {
+                tile.classList.add('___is-preview');
+                person = nameOf(previewHolder);
+                label = 'Place ' + seat + ', aperçu : ' + person;
+            }
+            tile.setAttribute('aria-label', label);
+            tile.title = label;
+            tile.innerHTML = DESK
+                + '<span class="___seat-number">' + seat + '</span>'
+                + (person
+                    ? '<span class="___seat-initials">' + initials(person) + '</span>'
+                        + '<span class="___seat-name"></span>'
+                    : '<span class="___seat-state">Libre</span>');
+            if (person) {
+                tile.querySelector('.___seat-name').textContent =
+                    person.split(/\s+/)[0];
+            }
+            tile.draggable = !!holder;
+            tile.addEventListener('dragstart', function (event) {
+                if (holder) {
+                    event.dataTransfer.setData('text/plain',
+                        holder.dataset.placementSeat);
+                }
+            });
+            tile.addEventListener('click', function () {
+                if (selected) { assign(selected, seat); selected = null; }
+                else if (holder) { selected = holder.dataset.placementSeat; }
+            });
+            tile.addEventListener('dragover', function (event) {
+                event.preventDefault();
+                tile.classList.add(blocked.has(seat) || occupiedSeats.has(seat)
+                    ? '___is-drop-invalid' : '___is-drop-valid');
+            });
+            tile.addEventListener('dragleave', function () {
+                tile.classList.remove('___is-drop-valid', '___is-drop-invalid');
+            });
+            tile.addEventListener('drop', function (event) {
+                event.preventDefault();
+                tile.classList.remove('___is-drop-valid', '___is-drop-invalid');
+                var personId = event.dataTransfer.getData('text/plain');
+                if (personId) { assign(personId, seat); }
+            });
+            return tile;
+        }
+        root.querySelectorAll('[data-placement-chip]').forEach(function (chip) {
+            chip.addEventListener('dragstart', function (event) {
+                event.dataTransfer.setData('text/plain', chip.dataset.placementChip);
+            });
+            chip.addEventListener('click', function () {
+                selected = chip.dataset.placementChip;
+                root.querySelectorAll('.___placement-chip').forEach(function (other) {
+                    other.classList.toggle('___is-selected', other === chip);
+                });
+            });
+        });
+        root.querySelector('[data-placement-search]').addEventListener('input', function () {
+            var query = this.value.toLowerCase();
+            root.querySelectorAll('[data-candidate-name]').forEach(function (item) {
+                item.hidden = query && item.dataset.candidateName.toLowerCase()
+                    .indexOf(query) < 0;
+            });
+        });
+        root.querySelector('[data-placement-auto-preview]')
+            .addEventListener('click', autoPreview);
+        root.querySelector('[data-placement-auto-apply]')
+            .addEventListener('click', function () {
+                if (!preview) { return; }
+                snapshot();
+                preview.forEach(function (personId, seat) {
+                    var input = root.querySelector(
+                        '[data-placement-seat="' + personId + '"]');
+                    if (input) { input.value = seat; }
+                });
+                preview = null;
+                refresh();
+            });
+        root.querySelector('[data-placement-auto-cancel]')
+            .addEventListener('click', function () {
+                preview = null;
+                refresh();
+            });
+        root.querySelector('[data-placement-clear]').addEventListener('click', function () {
+            snapshot();
+            preview = null;
+            seats().forEach(function (input) { input.value = ''; });
+            refresh();
+        });
+        root.querySelector('[data-placement-undo]').addEventListener('click', function () {
+            var previous = history.pop();
+            if (!previous) { return; }
+            seats().forEach(function (input, index) { input.value = previous[index] || ''; });
+            refresh();
+        });
+        root.addEventListener('input', function (event) {
+            if (!event.target.matches('[data-placement-search]')) { refresh(); }
+        });
+        root.addEventListener('change', refresh);
+        refresh();
+    })();
+    </script>
+</fieldset>

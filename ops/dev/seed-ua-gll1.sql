@@ -1,10 +1,10 @@
--- Donnees de test UA : parcours Genie Logiciel, niveau L1.
+-- Donnees de test UA : Mention Informatique, niveau L1 commun.
 --
 -- Chaine de liaison :
---   unite XML "ua-sciences-info-gl-l1" (NIVEAU)
---     -> student_group.GL-L1-G1 (owning_unit_id)
---     -> course_offering (par UE) -> course (UE1..UE3)
---     -> assessment sur UE1, etudiants eligibles via program_enrollment ACTIVE
+--   unite XML "ua-sciences-info-l1" (NIVEAU)
+--     -> student_group INFO-L1-GROUPE-1 (owning_unit_id)
+--     -> course_offering -> course INFO-L1-01..03
+--     -> assessment sur INFO-L1-01, etudiants eligibles via program_enrollment ACTIVE
 --
 -- Ids fixes reserves a ce seed local : personnes 9200001-9200003,
 -- period/program/program_version 9200001, UUID ...e0xx. Idempotent :
@@ -54,24 +54,21 @@ VALUES
     (9200002, 9200003, 9200001, '2026-09-01', NULL, 'ACTIVE')
 ON CONFLICT (id) DO NOTHING;
 
--- Groupe rattache a l'unite NIVEAU "ua-sciences-info-gl-l1" du XML.
+-- Groupe rattache a l'unite NIVEAU "ua-sciences-info-l1" du XML.
 INSERT INTO student_group
     (id, code, name, owning_unit_id, academic_period_id, active)
 VALUES
-    ('00000000-0000-4000-8000-00000000e001', 'GL-L1-G1',
-     'Genie Logiciel L1 Groupe 1 (exemple)',
-     'ua-sciences-info-gl-l1', 9200001, TRUE)
-ON CONFLICT (id) DO NOTHING;
+    ('00000000-0000-4000-8000-00000000e001', 'INFO-L1-GROUPE-1', 'Informatique L1, Groupe 1',
+     'ua-sciences-info-l1', 9200001, TRUE)
+ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name = EXCLUDED.name,
+    owning_unit_id = EXCLUDED.owning_unit_id;
 
--- Les 3 UE du L1 : memes noms que dans config/institution.xml.
+-- Les 3 cours du L1 Informatique.
 INSERT INTO course (id, code, title, active)
 VALUES
-    ('00000000-0000-4000-8000-00000000e011', 'GL-L1-UE1',
-     'Algorithmique et programmation 1', TRUE),
-    ('00000000-0000-4000-8000-00000000e012', 'GL-L1-UE2',
-     'Mathematiques discretes', TRUE),
-    ('00000000-0000-4000-8000-00000000e013', 'GL-L1-UE3',
-     'Anglais et communication', TRUE)
+    ('00000000-0000-4000-8000-00000000e011', 'INFO-L1-01', 'Algorithmique et programmation', TRUE),
+    ('00000000-0000-4000-8000-00000000e012', 'INFO-L1-02', 'Mathématiques discrètes', TRUE),
+    ('00000000-0000-4000-8000-00000000e013', 'INFO-L1-03', 'Anglais et communication', TRUE)
 ON CONFLICT (id) DO NOTHING;
 
 -- Inscriptions des etudiants dans le groupe.
@@ -90,7 +87,7 @@ VALUES
      '2026-09-01T00:00:00Z')
 ON CONFLICT (id) DO NOTHING;
 
--- Une offre par UE, toutes pour le groupe GL-L1-G1.
+-- Une offre par cours, toutes pour le groupe INFO-L1-GROUPE-1.
 INSERT INTO course_offering (id, course_id, academic_period_id)
 VALUES
     ('00000000-0000-4000-8000-00000000e031',
@@ -111,7 +108,7 @@ VALUES
      '00000000-0000-4000-8000-00000000e001', 0)
 ON CONFLICT (course_offering_id, group_id) DO NOTHING;
 
--- Enseignant affecte a l'offre UE1.
+-- Enseignant affecte a l'offre INFO-L1-01.
 INSERT INTO course_offering_teacher (id, course_offering_id, teacher_person_id)
 VALUES
     ('00000000-0000-4000-8000-00000000e034',
@@ -147,7 +144,7 @@ VALUES
      'Salle examen 02 (exemple)', 150)
 ON CONFLICT (id) DO NOTHING;
 
--- Une evaluation sur l'UE1, prete pour creer une session d'examen.
+-- Une evaluation sur INFO-L1-01, prete pour creer une session d'examen.
 INSERT INTO assessment
     (id, course_id, title, type, maximum_score, duration_minutes, active)
 VALUES
@@ -163,27 +160,27 @@ BEGIN
                      '00000000-0000-4000-8000-00000000e032',
                      '00000000-0000-4000-8000-00000000e033')) <> 3
     THEN
-        RAISE EXCEPTION 'les trois offres GL-L1 sont attendues';
+        RAISE EXCEPTION 'les trois offres Informatique L1 sont attendues';
     END IF;
 
     IF NOT EXISTS (
         SELECT 1 FROM student_group
         WHERE id = '00000000-0000-4000-8000-00000000e001'
-          AND owning_unit_id = 'ua-sciences-info-gl-l1')
+          AND owning_unit_id = 'ua-sciences-info-l1')
     THEN
-        RAISE EXCEPTION 'le groupe doit pointer sur l''unite ua-sciences-info-gl-l1';
+        RAISE EXCEPTION 'le groupe doit pointer sur l''unite ua-sciences-info-l1';
     END IF;
 
     IF (SELECT count(*) FROM group_enrollment
         WHERE group_id = '00000000-0000-4000-8000-00000000e001') <> 2
     THEN
-        RAISE EXCEPTION 'le groupe GL-L1-G1 doit avoir ses deux etudiants';
+        RAISE EXCEPTION 'le groupe Informatique L1 doit avoir ses deux etudiants';
     END IF;
 END $$;
 
 COMMIT;
 
-\echo 'Seed UA-GL-L1 pret :'
+\echo 'Seed UA Informatique L1 pret :'
 SELECT c.code AS cours, g.code AS groupe, g.owning_unit_id AS unite_xml,
        p.academic_year, p.term
 FROM course_offering co

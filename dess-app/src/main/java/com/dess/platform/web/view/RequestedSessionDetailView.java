@@ -23,6 +23,10 @@ public final class RequestedSessionDetailView implements PageView
     private final RoomAvailabilityPanel roomAvailability;
     private final String error;
     private final boolean canWrite;
+    private List<PersonChoice> placementCandidates = List.of();
+    private String placementMode = "ASSIGNED";
+    private String placementBlocked = "";
+    private java.util.Map<Long, Integer> placementSeats = java.util.Map.of();
 
     public RequestedSessionDetailView(SessionRequestRow request,
                                       String assessmentId,
@@ -67,4 +71,20 @@ public final class RequestedSessionDetailView implements PageView
     }
     public String getError() { return error; }
     public boolean isCanWrite() { return canWrite; }
+    public List<PersonChoice> getPlacementCandidates() { return placementCandidates; }
+    public String getPlacementMode() { return placementMode; }
+    public String getPlacementBlocked() { return placementBlocked; }
+    public java.util.Map<Long, Integer> getPlacementSeats() { return placementSeats; }
+    public RequestedSessionDetailView withPlacement(
+            List<PersonChoice> candidates, String mode, String blocked,
+            java.util.Map<Long, Integer> seats)
+    {
+        this.placementCandidates = candidates == null ? List.of()
+                : List.copyOf(candidates);
+        this.placementMode = mode == null ? "ASSIGNED" : mode;
+        this.placementBlocked = blocked == null ? "" : blocked;
+        this.placementSeats = seats == null ? java.util.Map.of()
+                : java.util.Map.copyOf(seats);
+        return this;
+    }
 }

@@ -11,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 
@@ -35,12 +36,47 @@ import com.dess.shared.i18n.Messages;
  * filtered to the window that matters: the requested day plus the
  * proposal horizon. All shown times are Madagascar local time.
  */
-final class RoomAvailabilityPresentation
+public final class RoomAvailabilityPresentation
 {
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm");
 
     private RoomAvailabilityPresentation()
     {
+    }
+
+    /** Server page request: search, status, capacity, page and size. */
+    public record PageRequest(String query, String status, int minCapacity,
+                              int page, int size)
+    {
+        public static PageRequest firstPage()
+        {
+            return new PageRequest("", "all", 0, 1, 6);
+        }
+    }
+
+    private static final ThreadLocal<PageRequest> PAGE = new ThreadLocal<>();
+
+    /** Same panel, filtered and paginated on the server. */
+    public static RoomAvailabilityPanel panel(BookingService bookingService,
+            List<Room> rooms, OffsetDateTime startsAt, OffsetDateTime endsAt,
+            Integer candidateCount, UUID excludingSessionId,
+            String selectedRoomId, List<Long> invigilatorIds,
+            java.util.function.Function<Long, String> personName,
+            boolean forceProposals, Map<UUID, String> unitLabels,
+            Set<UUID> linkedRoomIds, PageRequest pageRequest)
+    {
+        PAGE.set(pageRequest == null ? PageRequest.firstPage() : pageRequest);
+        try
+        {
+            return panel(bookingService, rooms, startsAt, endsAt,
+                    candidateCount, excludingSessionId, selectedRoomId,
+                    invigilatorIds, personName, forceProposals, unitLabels,
+                    linkedRoomIds);
+        }
+        finally
+        {
+            PAGE.remove();
+        }
     }
 
     /**
@@ -56,6 +92,20 @@ final class RoomAvailabilityPresentation
                                        String selectedRoomId, List<Long> invigilatorIds,
                                        Function<Long, String> personName,
                                        boolean forceProposals)
+    {
+        return panel(bookingService, rooms, startsAt, endsAt, candidateCount,
+                excludingSessionId, selectedRoomId, invigilatorIds, personName,
+                forceProposals, Map.of(), Set.of());
+    }
+
+    public static RoomAvailabilityPanel panel(BookingService bookingService, List<Room> rooms,
+                                       OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                       Integer candidateCount, UUID excludingSessionId,
+                                       String selectedRoomId, List<Long> invigilatorIds,
+                                       Function<Long, String> personName,
+                                       boolean forceProposals,
+                                       Map<UUID, String> unitLabels,
+                                       Set<UUID> linkedRoomIds)
     {
         LocalDate day = startsAt.atZoneSameInstant(Web.INSTITUTION_ZONE).toLocalDate();
         OffsetDateTime windowFrom = day.atStartOfDay(Web.INSTITUTION_ZONE)
@@ -128,14 +178,19 @@ final class RoomAvailabilityPresentation
                 windowEnd = LocalTime.of(23, 59);
             }
         }
+        List<RoomOption> ranked = new ArrayList<>(options);
+        ranked.sort(java.util.Comparator.comparing(
+                option -> !linkedRoomIds.contains(option.room().id())));
         List<RoomAvailabilityPanel.RoomChoice> choices = new ArrayList<>();
-        for (RoomOption option : options)
+        for (RoomOption option : ranked)
         {
             choices.add(choice(option, startsAt, endsAt, candidateCount,
-                    selectedRoomId, day, windowStart, windowEnd));
+                    selectedRoomId, day, windowStart, windowEnd,
+                    unitLabels.getOrDefault(option.room().id(), "")));
         }
         boolean anySelectable = options.stream().anyMatch(RoomOption::selectable);
-        boolean showProposals = forceProposals || !anySelectable;
+        boolean showProposals = !rooms.isEmpty()
+                && (forceProposals || !anySelectable);
         List<RoomAvailabilityPanel.SlotProposal> proposals = List.of();
         if (showProposals)
         {
@@ -155,15 +210,57 @@ final class RoomAvailabilityPresentation
                 Web.moment(startsAt), timeOf(endsAt));
         String windowLabel = Messages.get("roomAvailability.dayWindow",
                 TIME.format(windowStart), TIME.format(windowEnd));
-        return new RoomAvailabilityPanel(true, candidateCount != null,
+        // Server pagination: filter first, then one page only. The page
+        // holding a still valid selection reopens when page 1 is asked.
+        PageRequest pageRequest = PAGE.get() == null
+                ? PageRequest.firstPage() : PAGE.get();
+        String needle = pageRequest.query() == null ? ""
+                : pageRequest.query().trim().toLowerCase(java.util.Locale.ROOT);
+        List<RoomAvailabilityPanel.RoomChoice> filtered = choices.stream()
+                .filter(choice -> needle.isBlank()
+                        || (choice.getCode() + " " + choice.getName() + " "
+                                + choice.getUnitLabel())
+                                .toLowerCase(java.util.Locale.ROOT)
+                                .contains(needle))
+                .filter(choice -> switch (pageRequest.status() == null
+                        ? "all" : pageRequest.status())
+                {
+                    case "available" -> choice.isSelectable();
+                    case "blocked" -> !choice.isSelectable();
+                    default -> true;
+                })
+                .filter(choice -> ("shared".equals(choice.getStateClass())
+                        ? choice.getRemainingPlaces() : choice.getCapacity())
+                        >= pageRequest.minCapacity())
+                .toList();
+        int size = Math.min(24, Math.max(1, pageRequest.size()));
+        int pageCount = Math.max(1, (filtered.size() + size - 1) / size);
+        int page = Math.min(pageCount, Math.max(1, pageRequest.page()));
+        if (page == 1 && selectedRoomId != null)
+        {
+            for (int index = 0; index < filtered.size(); index++)
+            {
+                if (filtered.get(index).getRoomId().equals(selectedRoomId))
+                {
+                    page = index / size + 1;
+                    break;
+                }
+            }
+        }
+        int from = (page - 1) * size;
+        int to = Math.min(filtered.size(), from + size);
+        RoomAvailabilityPanel panel = new RoomAvailabilityPanel(true,
+                candidateCount != null,
                 candidateCount == null ? 0 : candidateCount, desiredLabel,
                 windowLabel, choices, proposals, showProposals);
+        return panel.withPage(filtered.subList(from, to), filtered.size())
+                .withPageInfo(page, pageCount, size, anySelectable);
     }
 
     private static RoomAvailabilityPanel.RoomChoice choice(
             RoomOption option, OffsetDateTime startsAt, OffsetDateTime endsAt,
             Integer candidateCount, String selectedRoomId, LocalDate day,
-            LocalTime windowStart, LocalTime windowEnd)
+            LocalTime windowStart, LocalTime windowEnd, String unitLabel)
     {
         Room room = option.room();
         String layoutLabel = room.hasConfiguredLayout()
@@ -199,6 +296,10 @@ final class RoomAvailabilityPresentation
             }
         }
         double[] requested = span(startsAt, endsAt, day, windowStart, windowEnd);
+        String placesLabel = option.state() == State.SHARED
+                ? Messages.get("roomAvailability.placesRemaining",
+                        option.remainingPlaces())
+                : Messages.get("roomAvailability.capacity", room.capacity());
         return new RoomAvailabilityPanel.RoomChoice(room.id().toString(), room.code(),
                 room.name(), room.capacity(), layoutLabel, stateLabel,
                 option.state().name().toLowerCase(Locale.ROOT).replace('_', '-'),
@@ -207,7 +308,7 @@ final class RoomAvailabilityPresentation
                 timeline, dayList,
                 requested == null ? "0" : percent(requested[0]),
                 requested == null ? "0" : percent(requested[1]),
-                requested != null);
+                requested != null, unitLabel, placesLabel);
     }
 
     private static String reason(RoomOption option, Integer candidateCount)

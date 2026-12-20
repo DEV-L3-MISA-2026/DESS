@@ -84,6 +84,11 @@
                 <c:set var="availabilityProposeAction" value="proposeApproval"/>
                 <c:set var="availabilityProposalAction" value="applyApprovalProposal"/>
                 <%@ include file="/WEB-INF/views/components/room-availability.jspf" %>
+                <c:set var="placementCandidates" value="${page.placementCandidates}"/>
+                <c:set var="placementModeValue" value="${page.placementMode}"/>
+                <c:set var="placementBlockedValue" value="${page.placementBlocked}"/>
+                <c:set var="placementSeats" value="${page.placementSeats}"/>
+                <%@ include file="/WEB-INF/views/components/placement.jspf" %>
                 <div class="form-actions">
                     <button class="btn btn-primary" type="submit" name="action" value="approveRequest" data-disable-on-submit>
                         <fmt:message key="sessionRequests.approve"/>

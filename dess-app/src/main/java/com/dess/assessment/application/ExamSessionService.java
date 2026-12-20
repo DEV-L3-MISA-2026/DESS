@@ -7,6 +7,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.domain.ExamSessionKind;
 import com.dess.assessment.domain.SeatAssignment;
 
 /**
@@ -64,6 +65,21 @@ public interface ExamSessionService
                                              String createdBy, UUID clientRequestId)
     {
         throw new UnsupportedOperationException("atomic exam creation is not supported");
+    }
+
+    default ExamSession createWithCandidates(UUID assessmentId, UUID roomId,
+                                             OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                             List<Long> candidatePersonIds,
+                                             List<Long> invigilatorPersonIds,
+                                             String createdBy, UUID clientRequestId,
+                                             ExamSessionKind kind)
+    {
+        if (kind == ExamSessionKind.RETAKE)
+        {
+            throw new UnsupportedOperationException("retake session unsupported");
+        }
+        return createWithCandidates(assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds, createdBy, clientRequestId);
     }
 
     /** Active sessions sharing the same room and overlapping time, this one included. */
@@ -137,6 +153,13 @@ public interface ExamSessionService
     default List<SeatAssignment> sharedSeatingList(UUID sessionId)
     {
         return seatingList(sessionId);
+    }
+
+    /** Seats already taken in one room at an overlapping time, locked. */
+    default List<SeatAssignment> occupiedSeats(UUID roomId,
+            java.time.OffsetDateTime startsAt, java.time.OffsetDateTime endsAt)
+    {
+        return List.of();
     }
 
     default void removeSeat(UUID sessionId, long personId)

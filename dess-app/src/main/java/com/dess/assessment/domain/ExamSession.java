@@ -51,7 +51,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                           OffsetDateTime createdAt, String createdBy,
                           ExamSessionStatus status,
                           String cancelledBy, OffsetDateTime cancelledAt,
-                          UUID clientRequestId)
+                          UUID clientRequestId, ExamSessionKind kind)
 {
     public ExamSession(UUID id, UUID assessmentId, UUID roomId,
                        OffsetDateTime startsAt, OffsetDateTime endsAt,
@@ -62,7 +62,20 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         this(id, assessmentId, roomId, startsAt, endsAt, candidatePersonIds,
                 invigilatorPersonIds, createdAt, createdBy, status,
-                cancelledBy, cancelledAt, null);
+                cancelledBy, cancelledAt, null, ExamSessionKind.NORMAL);
+    }
+
+    public ExamSession(UUID id, UUID assessmentId, UUID roomId,
+                       OffsetDateTime startsAt, OffsetDateTime endsAt,
+                       List<Long> candidatePersonIds, List<Long> invigilatorPersonIds,
+                       OffsetDateTime createdAt, String createdBy,
+                       ExamSessionStatus status,
+                       String cancelledBy, OffsetDateTime cancelledAt,
+                       UUID clientRequestId)
+    {
+        this(id, assessmentId, roomId, startsAt, endsAt, candidatePersonIds,
+                invigilatorPersonIds, createdAt, createdBy, status,
+                cancelledBy, cancelledAt, clientRequestId, ExamSessionKind.NORMAL);
     }
 
     public ExamSession
@@ -107,6 +120,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
                     "createdBy must contain at most 200 characters");
         }
         Objects.requireNonNull(status, "status is required");
+        kind = kind == null ? ExamSessionKind.NORMAL : kind;
         if (cancelledBy != null)
         {
             cancelledBy = cancelledBy.trim();
@@ -153,22 +167,31 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(UUID.randomUUID(), assessmentId, roomId, startsAt, endsAt,
                 List.of(), List.of(), OffsetDateTime.now(ZoneOffset.UTC), createdBy,
-                ExamSessionStatus.ACTIVE, null, null, null);
+                ExamSessionStatus.ACTIVE, null, null, null, ExamSessionKind.NORMAL);
     }
 
     public ExamSession withClientRequestId(UUID requestId)
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilatorPersonIds, createdAt, createdBy, status,
-                cancelledBy, cancelledAt, requestId);
+                cancelledBy, cancelledAt, requestId, kind);
     }
 
     /** Returns a copy of this session with the given candidates. */
+    public ExamSession withKind(ExamSessionKind newKind)
+    {
+        return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds, createdAt, createdBy, status,
+                cancelledBy, cancelledAt, clientRequestId, newKind);
+    }
+
+    public boolean isRetake() { return kind == ExamSessionKind.RETAKE; }
+
     public ExamSession withCandidates(List<Long> candidates)
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidates, invigilatorPersonIds, createdAt, createdBy, status,
-                cancelledBy, cancelledAt, clientRequestId);
+                cancelledBy, cancelledAt, clientRequestId, kind);
     }
 
     /** Returns a copy of this session with the given invigilators. */
@@ -176,7 +199,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilators, createdAt, createdBy, status,
-                cancelledBy, cancelledAt, clientRequestId);
+                cancelledBy, cancelledAt, clientRequestId, kind);
     }
 
     /**
@@ -188,7 +211,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilatorPersonIds, createdAt, createdBy,
-                ExamSessionStatus.CANCELLED, cancelledBy, cancelledAt, clientRequestId);
+                ExamSessionStatus.CANCELLED, cancelledBy, cancelledAt, clientRequestId, kind);
     }
 
     /** @return true when the session was cancelled */
@@ -202,7 +225,7 @@ public record ExamSession(UUID id, UUID assessmentId, UUID roomId,
     {
         return new ExamSession(id, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilatorPersonIds, createdAt, createdBy, status,
-                cancelledBy, cancelledAt, clientRequestId);
+                cancelledBy, cancelledAt, clientRequestId, kind);
     }
 
     /**

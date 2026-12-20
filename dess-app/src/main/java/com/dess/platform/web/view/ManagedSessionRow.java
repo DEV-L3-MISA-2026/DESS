@@ -18,6 +18,7 @@ public final class ManagedSessionRow
     private final boolean cancelled;
     private final String assessmentId;
     private final String course;
+    private final String hierarchy;
 
     /**
      * @param id session id
@@ -36,13 +37,22 @@ public final class ManagedSessionRow
                              String createdBy, String cancelledLabel, boolean cancelled)
     {
         this(id, assessment, startsAt, endsAt, room, candidateCount, invigilators,
-                createdBy, cancelledLabel, cancelled, "", "");
+                createdBy, cancelledLabel, cancelled, "", "", "");
     }
 
     public ManagedSessionRow(String id, String assessment, String startsAt, String endsAt,
                              String room, int candidateCount, String invigilators,
                              String createdBy, String cancelledLabel, boolean cancelled,
                              String assessmentId, String course)
+    {
+        this(id, assessment, startsAt, endsAt, room, candidateCount, invigilators,
+                createdBy, cancelledLabel, cancelled, assessmentId, course, "");
+    }
+
+    public ManagedSessionRow(String id, String assessment, String startsAt, String endsAt,
+                             String room, int candidateCount, String invigilators,
+                             String createdBy, String cancelledLabel, boolean cancelled,
+                             String assessmentId, String course, String hierarchy)
     {
         this.id = Objects.requireNonNull(id, "id is required");
         this.assessment = Objects.requireNonNull(assessment, "assessment is required");
@@ -58,6 +68,13 @@ public final class ManagedSessionRow
         this.cancelled = cancelled;
         this.assessmentId = assessmentId == null ? "" : assessmentId;
         this.course = course == null ? "" : course;
+        this.hierarchy = hierarchy == null ? "" : hierarchy;
+    }
+
+    /** Mention, Niveau, Parcours label, empty when unknown. */
+    public String getHierarchy()
+    {
+        return hierarchy;
     }
 
     public String getId()

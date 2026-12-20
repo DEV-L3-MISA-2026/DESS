@@ -28,6 +28,17 @@ public final class SessionListView implements PageView
     private final int pageNumber;
     private final int pageCount;
     private final int filteredTotal;
+    private String roomLabel = "";
+    private String assessmentLabel = "";
+    private String filterLevel = "";
+    private String filterSemester = "";
+    private String filterTeachingUnit = "";
+    private String filterTeachingUnitLabel = "";
+    private String filterUnit = "";
+    private String filterUnitLabel = "";
+    private String periodLabel = "";
+    private String filterCourse = "";
+    private String filterCourseLabel = "";
 
     /**
      * @param sessions visible session rows
@@ -134,6 +145,42 @@ public final class SessionListView implements PageView
     public int getPageNumber() { return pageNumber; }
     public int getPageCount() { return pageCount; }
     public int getFilteredTotal() { return filteredTotal; }
+    public String getRoomLabel() { return roomLabel; }
+    public String getAssessmentLabel() { return assessmentLabel; }
+
+    /** Selected filter labels for the search chips, ids stay posted. */
+    public SessionListView withFilterLabels(String roomLabel,
+                                            String assessmentLabel)
+    {
+        this.roomLabel = roomLabel == null ? "" : roomLabel;
+        this.assessmentLabel = assessmentLabel == null ? "" : assessmentLabel;
+        return this;
+    }
+    public String getFilterLevel() { return filterLevel; }
+    public String getFilterSemester() { return filterSemester; }
+    public String getFilterTeachingUnit() { return filterTeachingUnit; }
+    public String getFilterTeachingUnitLabel() { return filterTeachingUnitLabel; }
+    public String getFilterUnit() { return filterUnit; }
+    public String getFilterUnitLabel() { return filterUnitLabel; }
+    public String getPeriodLabel() { return periodLabel; }
+    public String getFilterCourse() { return filterCourse; }
+    public String getFilterCourseLabel() { return filterCourseLabel; }
+    public SessionListView withExtraFilters(String level, String semester,
+            String teachingUnit, String teachingUnitLabel, String unit,
+            String unitLabel, String period, String course, String courseLabel)
+    {
+        this.filterLevel = level == null ? "" : level;
+        this.filterSemester = semester == null ? "" : semester;
+        this.filterTeachingUnit = teachingUnit == null ? "" : teachingUnit;
+        this.filterTeachingUnitLabel = teachingUnitLabel == null ? ""
+                : teachingUnitLabel;
+        this.filterUnit = unit == null ? "" : unit;
+        this.filterUnitLabel = unitLabel == null ? "" : unitLabel;
+        this.periodLabel = period == null ? "" : period;
+        this.filterCourse = course == null ? "" : course;
+        this.filterCourseLabel = courseLabel == null ? "" : courseLabel;
+        return this;
+    }
     public boolean isHasPreviousPage() { return pageNumber > 1; }
     public boolean isHasNextPage() { return pageNumber < pageCount; }
 }

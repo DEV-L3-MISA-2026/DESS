@@ -23,6 +23,7 @@ public final class AssessmentRow
     private final String retakeOfTitle;
     private final String courseCode;
     private final String hierarchyLabel;
+    private final String teachingUnit;
 
     /**
      * @param id assessment id, used by the row actions
@@ -81,12 +82,13 @@ public final class AssessmentRow
                 "durationMinutes is required");
         this.duration = Objects.requireNonNull(duration, "duration is required");
         this.active = active;
-        this.status = Badge.active(active);
+        this.status = Badge.assessment(active);
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt is required");
         this.eligibilityHref = Objects.requireNonNull(eligibilityHref,
                 "eligibilityHref is required");
         this.courseCode = "";
         this.hierarchyLabel = "";
+        this.teachingUnit = "";
     }
 
     /** Row with the course code apart and its hierarchy group label. */
@@ -97,6 +99,21 @@ public final class AssessmentRow
                          String createdAt, String eligibilityHref,
                          String retakeOfTitle, String courseCode,
                          String hierarchyLabel)
+    {
+        this(id, title, courseId, course, studentGroupId, studentGroup,
+                typeValue, type, maximumScore, durationMinutes, duration,
+                active, createdAt, eligibilityHref, retakeOfTitle, courseCode,
+                hierarchyLabel, "");
+    }
+
+    /** Row with ECUE code, hierarchy and UE parent short label. */
+    public AssessmentRow(String id, String title, String courseId, String course,
+                         String studentGroupId, String studentGroup,
+                         String typeValue, String type, String maximumScore,
+                         String durationMinutes, String duration, boolean active,
+                         String createdAt, String eligibilityHref,
+                         String retakeOfTitle, String courseCode,
+                         String hierarchyLabel, String teachingUnit)
     {
         this.retakeOfTitle = Objects.requireNonNull(retakeOfTitle, "retakeOfTitle is required");
         this.id = Objects.requireNonNull(id, "id is required");
@@ -115,12 +132,19 @@ public final class AssessmentRow
                 "durationMinutes is required");
         this.duration = Objects.requireNonNull(duration, "duration is required");
         this.active = active;
-        this.status = Badge.active(active);
+        this.status = Badge.assessment(active);
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt is required");
         this.eligibilityHref = Objects.requireNonNull(eligibilityHref,
                 "eligibilityHref is required");
         this.courseCode = courseCode == null ? "" : courseCode;
         this.hierarchyLabel = hierarchyLabel == null ? "" : hierarchyLabel;
+        this.teachingUnit = teachingUnit == null ? "" : teachingUnit;
+    }
+
+    /** UE parent short label of the ECUE, empty outside university. */
+    public String getTeachingUnit()
+    {
+        return teachingUnit;
     }
 
     /** Row without a class group. */

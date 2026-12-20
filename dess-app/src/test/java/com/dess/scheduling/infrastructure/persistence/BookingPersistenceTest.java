@@ -565,6 +565,7 @@ void databaseRejectsOverlappingStudentGroupSlot() throws Exception
     {
         applySql(findMigrationFile("V20261117_0900__scheduling_create_room_and_booking.sql"));
         applySql(findMigrationFile("V20261202_1200__scheduling_room_active.sql"));
+        applySql(findMigrationFile("V20261220_1000__scheduling_room_owning_unit.sql"));
         applySql(findMigrationFile("V20261204_0900__scheduling_booking_cancellation_audit.sql"));
         applySqlText("ALTER TABLE room ADD COLUMN layout_row_lengths VARCHAR(500), "
                 + "ADD COLUMN layout_aisle_after_columns VARCHAR(500), "

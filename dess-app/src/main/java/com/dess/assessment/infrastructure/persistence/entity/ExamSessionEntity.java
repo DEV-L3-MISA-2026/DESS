@@ -17,6 +17,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.Table;
 
+import com.dess.assessment.domain.ExamSessionKind;
 import com.dess.assessment.domain.ExamSessionStatus;
 
 /**
@@ -74,6 +75,10 @@ public class ExamSessionEntity
 
     @Column(name = "cancelled_at")
     private OffsetDateTime cancelledAt;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "session_kind", nullable = false, length = 20)
+    private ExamSessionKind kind = ExamSessionKind.NORMAL;
 
     @Column(name = "client_request_id", unique = true)
     private UUID clientRequestId;
@@ -133,4 +138,6 @@ public class ExamSessionEntity
     public OffsetDateTime getCancelledAt() { return cancelledAt; }
     public UUID getClientRequestId() { return clientRequestId; }
     public void setClientRequestId(UUID clientRequestId) { this.clientRequestId = clientRequestId; }
+    public ExamSessionKind getKind() { return kind == null ? ExamSessionKind.NORMAL : kind; }
+    public void setKind(ExamSessionKind kind) { this.kind = kind == null ? ExamSessionKind.NORMAL : kind; }
 }

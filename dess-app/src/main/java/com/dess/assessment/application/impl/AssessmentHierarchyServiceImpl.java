@@ -82,7 +82,7 @@ public class AssessmentHierarchyServiceImpl implements AssessmentHierarchyServic
                 }
                 Path path = new Path(offering.id(), group.id(), group.code(),
                         group.name(), units);
-                found.putIfAbsent(path.label(), path);
+                found.putIfAbsent(path.offeringId() + "|" + path.groupId() + "|" + path.label(), path);
             }
         }
         return List.copyOf(found.values());
