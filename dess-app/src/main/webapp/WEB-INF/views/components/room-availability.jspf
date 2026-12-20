@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <%-- Ranked room tiles: square tiles, search, one detail block.
      Expects availabilityPanel, availabilityCheckAction,
      availabilityProposeAction and availabilityProposalAction, and sits

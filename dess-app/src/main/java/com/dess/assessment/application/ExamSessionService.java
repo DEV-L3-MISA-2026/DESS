@@ -139,6 +139,13 @@ public interface ExamSessionService
         return seatingList(sessionId);
     }
 
+    /** Seats already taken in one room at an overlapping time, locked. */
+    default List<SeatAssignment> occupiedSeats(UUID roomId,
+            java.time.OffsetDateTime startsAt, java.time.OffsetDateTime endsAt)
+    {
+        return List.of();
+    }
+
     default void removeSeat(UUID sessionId, long personId)
     {
         throw new UnsupportedOperationException("seat removal is not supported");

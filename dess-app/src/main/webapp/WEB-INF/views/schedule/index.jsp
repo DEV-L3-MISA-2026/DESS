@@ -239,12 +239,36 @@
             </form>
         </c:when>
 
-        <%-- Step 4: invigilators ranked for the chosen room and time --%>
+        <%-- Step 4: places, after room and time, already seated locked --%>
         <c:when test="${page.step == 4}">
             <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack" data-wizard-form>
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="currentStep" value="4">
                 <input type="hidden" name="action" value="next4">
+                <c:if test="${not empty page.errors.form}">
+                    <p class="field-error"><c:out value="${page.errors.form}"/></p>
+                </c:if>
+                <c:set var="placementCandidates" value="${page.placementCandidates}"/>
+                <c:set var="placementOccupied" value="${page.placementOccupied}"/>
+                <c:set var="placementRemaining" value="${page.placementRemaining}"/>
+                <c:set var="placementModeValue" value="${page.placementMode}"/>
+                <c:set var="placementBlockedValue" value="${page.placementBlocked}"/>
+                <c:set var="placementSeats" value="${page.placementSeats}"/>
+                <c:set var="placementCapacity" value="${page.roomCapacity}"/>
+                <%@ include file="/WEB-INF/views/components/placement.jspf" %>
+                <div class="form-actions">
+                    <button class="btn btn-ghost" type="submit" name="action" value="back4" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
+                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueReview"/></button>
+                </div>
+            </form>
+        </c:when>
+
+        <%-- Step 5: invigilators ranked for the chosen room and time --%>
+        <c:when test="${page.step == 5}">
+            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack" data-wizard-form>
+                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="currentStep" value="5">
+                <input type="hidden" name="action" value="next5">
                 <c:if test="${not empty page.contextLine}">
                     <p class="hint"><c:out value="${page.contextLine}"/></p>
                 </c:if>
@@ -281,13 +305,13 @@
                     </c:forEach>
                 </ul>
                 <div class="form-actions">
-                    <button class="btn btn-ghost" type="submit" name="action" value="back4" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
+                    <button class="btn btn-ghost" type="submit" name="action" value="back5" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
                     <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueReview"/></button>
                 </div>
             </form>
         </c:when>
 
-        <%-- Step 5: review --%>
+        <%-- Step 6: review --%>
         <c:otherwise>
             <div class="flash info" role="status"><fmt:message key="examSessions.wizardNoHold"/></div>
             <ul class="import-list">
@@ -296,7 +320,7 @@
                 </c:forEach>
             </ul>
             <div class="form-actions">
-                <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=4"><fmt:message key="examSessions.wizardBack"/></a>
+                <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=5"><fmt:message key="examSessions.wizardBack"/></a>
                 <form method="post" action="${ctx}/app/exam-sessions/schedule" class="inline"
                       onsubmit="return confirm('<fmt:message key="examSessions.confirmDiscard"/>');">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
@@ -306,8 +330,6 @@
                 <form method="post" action="${ctx}/app/exam-sessions/schedule">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="create">
-                    <c:set var="placementCandidates" value="${page.placementCandidates}"/>
-                    <%@ include file="/WEB-INF/views/components/placement.jspf" %>
                     <button class="btn" type="submit" data-disable-on-submit><fmt:message key="examSessions.wizardSchedule"/></button>
                 </form>
             </div>

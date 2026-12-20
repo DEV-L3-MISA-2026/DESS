@@ -173,6 +173,39 @@ public final class SchedulingView implements PageView {
         return offerings;
     }
 
+    private RoomRow detailRoom;
+    private String roomQuery = "";
+    private String roomStatus = "";
+    private String roomMinCapacity = "";
+    private String roomUnitId = "";
+    private String roomUnitLabel = "";
+    private int roomPage = 1;
+    private int roomTotalPages = 1;
+    private int roomTotal;
+    public RoomRow getDetailRoom() { return detailRoom; }
+    public String getRoomQuery() { return roomQuery; }
+    public String getRoomStatus() { return roomStatus; }
+    public String getRoomMinCapacity() { return roomMinCapacity; }
+    public String getRoomUnitId() { return roomUnitId; }
+    public String getRoomUnitLabel() { return roomUnitLabel; }
+    public int getRoomPage() { return roomPage; }
+    public int getRoomTotalPages() { return roomTotalPages; }
+    public int getRoomTotal() { return roomTotal; }
+    public SchedulingView withRoomList(RoomRow detail, String query, String status,
+            String minCapacity, String unitId, String unitLabel, int page,
+            int totalPages, int total)
+    {
+        this.detailRoom = detail;
+        this.roomQuery = query == null ? "" : query;
+        this.roomStatus = status == null ? "" : status;
+        this.roomMinCapacity = minCapacity == null ? "" : minCapacity;
+        this.roomUnitId = unitId == null ? "" : unitId;
+        this.roomUnitLabel = unitLabel == null ? "" : unitLabel;
+        this.roomPage = page;
+        this.roomTotalPages = totalPages;
+        this.roomTotal = total;
+        return this;
+    }
     private Map<String, String> planForm = Map.of();
     private String planOfferingLabel = "";
     private String planRoomLabel = "";

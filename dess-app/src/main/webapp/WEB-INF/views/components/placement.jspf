@@ -1,72 +1,196 @@
-<%-- Placement before sending: free or assigned, automatic preview,
-     manual seats for eligible candidates, blocked seats.
-     Optional vars: placementCandidates (id, name), placementModeValue,
-     placementBlockedValue, placementSeats (map personId to seat). --%>
-<fieldset class="span-2 dess-exam-placement" data-placement>
+<%@ page pageEncoding="UTF-8" %>
+<%-- Placement controls first, then plan. Free or assigned, automatic,
+     manual, drag and drop with click fallback, occupied locked.
+     Vars: placementCandidates, placementModeValue, placementBlockedValue,
+     placementSeats, placementOccupied, placementRemaining, placementCapacity. --%>
+<fieldset class="span-2 dess-exam-placement" data-placement
+          data-capacity="${placementCapacity}">
     <legend><fmt:message key="placement.title"/></legend>
-    <p class="hint"><fmt:message key="placement.hint"/></p>
-    <label class="checkbox">
-        <input type="radio" name="placementMode" value="FREE"
-               ${placementModeValue == 'FREE' ? 'checked' : ''} data-placement-mode>
-        <fmt:message key="placement.free"/>
-    </label>
-    <label class="checkbox">
-        <input type="radio" name="placementMode" value="ASSIGNED"
-               ${placementModeValue == 'FREE' ? '' : 'checked'} data-placement-mode>
-        <fmt:message key="placement.assigned"/>
-    </label>
-    <div data-placement-assigned>
+    <div class="dess-placement-controls">
+        <label class="checkbox">
+            <input type="radio" name="placementMode" value="FREE"
+                   ${placementModeValue == 'FREE' ? 'checked' : ''} data-placement-mode>
+            <fmt:message key="placement.free"/>
+        </label>
+        <label class="checkbox">
+            <input type="radio" name="placementMode" value="ASSIGNED"
+                   ${placementModeValue == 'FREE' ? '' : 'checked'} data-placement-mode>
+            <fmt:message key="placement.assigned"/>
+        </label>
         <label class="checkbox">
             <input type="checkbox" name="placementAuto" checked data-placement-auto>
             <fmt:message key="placement.auto"/>
         </label>
+        <button type="button" class="btn btn-ghost btn-sm" data-placement-clear>Vider</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-placement-undo>Annuler</button>
+        <p role="status" data-placement-counters></p>
+    </div>
+    <c:if test="${not empty placementOccupied}">
+        <ul class="checkbox-list" data-placement-occupied>
+            <c:forEach var="occupied" items="${placementOccupied}">
+                <li draggable="false"><span aria-hidden="true">🔒</span> <c:out value="${occupied}"/></li>
+            </c:forEach>
+        </ul>
+    </c:if>
+    <div data-placement-assigned>
+        <div class="field">
+            <label for="placement-search">Rechercher un candidat</label>
+            <input id="placement-search" type="search" data-placement-search
+                   placeholder="Nom du candidat" autocomplete="off">
+        </div>
         <div class="field">
             <label for="blockedSeats"><fmt:message key="placement.blocked"/></label>
             <input id="blockedSeats" name="blockedSeats" inputmode="numeric"
                    placeholder="3, 7, 12" value="${placementBlockedValue}" data-placement-blocked>
         </div>
-        <c:if test="${not empty placementCandidates}">
-            <p class="hint"><fmt:message key="placement.manualHint"/></p>
-            <ul class="checkbox-list" data-placement-candidates>
-                <c:forEach var="candidate" items="${placementCandidates}">
-                    <li>
-                        <label>
-                            <c:out value="${candidate.name}"/>
-                            <input type="number" min="1" name="seat-${candidate.id}"
-                                   value="${placementSeats[candidate.id]}"
-                                   data-placement-seat="${candidate.id}"
-                                   aria-label="<fmt:message key='placement.seatFor'/> <c:out value='${candidate.name}'/>">
-                        </label>
-                    </li>
-                </c:forEach>
-            </ul>
-        </c:if>
+        <p class="hint">Glissez un candidat vers une place libre, ou cliquez le candidat puis la place. Glisser sur un autre candidat échange les places.</p>
+        <ul class="dess-placement-candidates" data-placement-candidates>
+            <c:forEach var="candidate" items="${placementCandidates}">
+                <li data-candidate-name="<c:out value='${candidate.name}'/>">
+                    <button type="button" class="dess-placement-chip" draggable="true"
+                            data-placement-chip="${candidate.id}">
+                        <c:out value="${candidate.name}"/>
+                    </button>
+                    <input type="number" min="1" name="seat-${candidate.id}"
+                           value="${placementSeats[candidate.id]}"
+                           data-placement-seat="${candidate.id}"
+                           aria-label="<fmt:message key='placement.seatFor'/> <c:out value='${candidate.name}'/>">
+                </li>
+            </c:forEach>
+        </ul>
+        <div class="dess-room-board"><span>Tableau</span><span class="dess-room-door">Porte</span></div>
+        <div class="dess-placement-plan" data-placement-plan aria-label="Plan de salle"></div>
         <p role="status" data-placement-preview></p>
     </div>
     <script>
     (function () {
         var root = document.currentScript.closest('[data-placement]');
-        if (!root) { return; }
+        if (!root || root.dataset.ready) { return; }
+        root.dataset.ready = '1';
+        var plan = root.querySelector('[data-placement-plan]');
+        var selected = null;
+        var history = [];
+        function seats() {
+            return Array.from(root.querySelectorAll('[data-placement-seat]'));
+        }
+        function snapshot() {
+            history.push(seats().map(function (input) { return input.value; }));
+            if (history.length > 20) { history.shift(); }
+        }
+        function blockedSet() {
+            return new Set((root.querySelector('[data-placement-blocked]').value || '')
+                .split(/[,; ]+/).filter(Boolean).map(Number));
+        }
+        function occupiedSet() {
+            var values = new Set();
+            root.querySelectorAll('[data-placement-occupied] li').forEach(function (item) {
+                var match = item.textContent.match(/:\s*(\d+)/);
+                if (match) { values.add(Number(match[1])); }
+            });
+            return values;
+        }
+        function assign(personId, seatNumber) {
+            var blocked = blockedSet();
+            var occupied = occupiedSet();
+            if (blocked.has(seatNumber) || occupied.has(seatNumber)) { return false; }
+            snapshot();
+            var mine = root.querySelector('[data-placement-seat="' + personId + '"]');
+            var other = seats().find(function (input) {
+                return input !== mine && Number(input.value) === seatNumber;
+            });
+            var previous = mine.value;
+            mine.value = seatNumber;
+            if (other) { other.value = previous || ''; }
+            refresh();
+            return true;
+        }
         function refresh() {
             var free = root.querySelector('[name="placementMode"]:checked');
             var assigned = root.querySelector('[data-placement-assigned]');
-            var preview = root.querySelector('[data-placement-preview]');
             var isFree = free && free.value === 'FREE';
             assigned.hidden = isFree;
-            if (isFree) { preview.textContent = ''; return; }
-            var blocked = (root.querySelector('[data-placement-blocked]').value || '')
-                .split(/[,; ]+/).filter(Boolean).map(Number);
-            var manual = Array.from(root.querySelectorAll('[data-placement-seat]'))
-                .filter(function (input) { return input.value; })
-                .map(function (input) { return Number(input.value); });
-            var auto = root.querySelector('[data-placement-auto]').checked;
-            var count = root.querySelectorAll('[data-placement-seat]').length;
-            preview.textContent = auto
-                ? count + ' candidat(s), remplissage automatique, places bloquees : '
-                    + (blocked.join(', ') || 'aucune')
-                    + (manual.length ? ', places manuelles gardees : ' + manual.join(', ') : '')
-                : manual.length + ' place(s) manuelle(s)';
+            var inputs = seats();
+            var placed = inputs.filter(function (input) { return input.value; }).length;
+            var occupied = occupiedSet().size;
+            var capacity = Number(root.dataset.capacity || 0);
+            var remaining = capacity ? Math.max(0, capacity - occupied - placed) : 0;
+            root.querySelector('[data-placement-counters]').textContent =
+                inputs.length + ' attendus · ' + placed + ' placés · ' +
+                occupied + ' déjà assis · ' + remaining + ' places restantes';
+            root.querySelector('[data-placement-preview]').textContent = isFree
+                ? 'Placement libre explicite'
+                : placed + ' / ' + inputs.length + ' placés';
+            if (!plan) { return; }
+            plan.innerHTML = '';
+            var total = capacity || Math.max(inputs.length + occupied, 12);
+            var blocked = blockedSet();
+            var occupiedSeats = occupiedSet();
+            for (var seat = 1; seat <= total; seat++) {
+                var tile = document.createElement('button');
+                tile.type = 'button';
+                tile.className = 'dess-room-seat';
+                tile.textContent = seat;
+                tile.dataset.seat = seat;
+                if (blocked.has(seat)) { tile.classList.add('is-blocked'); tile.disabled = true; }
+                if (occupiedSeats.has(seat)) {
+                    tile.classList.add('is-occupied'); tile.disabled = true;
+                    tile.textContent = '🔒 ' + seat;
+                }
+                var holder = inputs.find(function (input) {
+                    return Number(input.value) === seat;
+                });
+                if (holder) {
+                    tile.classList.add('is-assigned');
+                    tile.title = holder.getAttribute('aria-label') || '';
+                }
+                (function (number) {
+                    tile.addEventListener('click', function () {
+                        if (selected) { assign(selected, number); selected = null; }
+                    });
+                    tile.addEventListener('dragover', function (event) {
+                        event.preventDefault();
+                        tile.classList.add(blocked.has(number) || occupiedSeats.has(number)
+                            ? 'is-drop-invalid' : 'is-drop-valid');
+                    });
+                    tile.addEventListener('dragleave', function () {
+                        tile.classList.remove('is-drop-valid', 'is-drop-invalid');
+                    });
+                    tile.addEventListener('drop', function (event) {
+                        event.preventDefault();
+                        tile.classList.remove('is-drop-valid', 'is-drop-invalid');
+                        var personId = event.dataTransfer.getData('text/plain');
+                        if (personId) { assign(personId, number); }
+                    });
+                })(seat);
+                plan.appendChild(tile);
+            }
         }
+        root.querySelectorAll('[data-placement-chip]').forEach(function (chip) {
+            chip.addEventListener('dragstart', function (event) {
+                event.dataTransfer.setData('text/plain', chip.dataset.placementChip);
+            });
+            chip.addEventListener('click', function () {
+                selected = chip.dataset.placementChip;
+            });
+        });
+        root.querySelector('[data-placement-search]').addEventListener('input', function () {
+            var query = this.value.toLowerCase();
+            root.querySelectorAll('[data-candidate-name]').forEach(function (item) {
+                item.hidden = query && item.dataset.candidateName.toLowerCase()
+                    .indexOf(query) < 0;
+            });
+        });
+        root.querySelector('[data-placement-clear]').addEventListener('click', function () {
+            snapshot();
+            seats().forEach(function (input) { input.value = ''; });
+            refresh();
+        });
+        root.querySelector('[data-placement-undo]').addEventListener('click', function () {
+            var previous = history.pop();
+            if (!previous) { return; }
+            seats().forEach(function (input, index) { input.value = previous[index] || ''; });
+            refresh();
+        });
         root.addEventListener('input', refresh);
         root.addEventListener('change', refresh);
         refresh();

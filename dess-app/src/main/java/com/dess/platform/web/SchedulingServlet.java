@@ -88,7 +88,7 @@ import java.util.stream.Collectors;
 @WebServlet("/app/scheduling")
 public class SchedulingServlet extends HttpServlet {
     private static final String LIST_PATH = "/app/scheduling";
-    private static final Set<String> SECTIONS = Set.of("menu", "rooms", "add", "availability", "timetable", "teachers", "roomTimetable", "plan");
+    private static final Set<String> SECTIONS = Set.of("menu", "rooms", "room", "add", "availability", "timetable", "teachers", "roomTimetable", "plan");
 
     @Inject
     private RoomService roomService;
@@ -187,7 +187,7 @@ public class SchedulingServlet extends HttpServlet {
             } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", ErrorMessages.of(exception));
             }
-            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            Web.redirect(request, response, LIST_PATH + "?section=room&roomId=" + Web.param(request, "roomId"));
             return;
         }
 
@@ -201,7 +201,7 @@ public class SchedulingServlet extends HttpServlet {
             } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", ErrorMessages.of(exception));
             }
-            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            Web.redirect(request, response, LIST_PATH + "?section=room&roomId=" + Web.param(request, "roomId"));
             return;
         }
 
@@ -214,7 +214,7 @@ public class SchedulingServlet extends HttpServlet {
             } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", ErrorMessages.of(exception));
             }
-            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            Web.redirect(request, response, LIST_PATH + "?section=room&roomId=" + Web.param(request, "roomId"));
             return;
         }
 
@@ -227,7 +227,7 @@ public class SchedulingServlet extends HttpServlet {
             } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", ErrorMessages.of(exception));
             }
-            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            Web.redirect(request, response, LIST_PATH + "?section=room&roomId=" + Web.param(request, "roomId"));
             return;
         }
         if ("reactivateRoom".equals(action)) {
@@ -239,7 +239,7 @@ public class SchedulingServlet extends HttpServlet {
             } catch (IllegalArgumentException exception) {
                 Web.flash(request, "error", ErrorMessages.of(exception));
             }
-            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            Web.redirect(request, response, LIST_PATH + "?section=room&roomId=" + Web.param(request, "roomId"));
             return;
         }
 
@@ -432,7 +432,7 @@ public class SchedulingServlet extends HttpServlet {
                     : roomService.create(form.get("code"), form.get("name"), layout,
                             owningUnitId);
             Web.flash(request, "success", Messages.get("scheduling.roomCreated", room.code()));
-            Web.redirect(request, response, LIST_PATH + "?section=rooms");
+            Web.redirect(request, response, LIST_PATH + "?section=room&roomId=" + Web.param(request, "roomId"));
         } catch (IllegalArgumentException exception) {
             errors.putIfAbsent("form", ErrorMessages.of(exception));
             renderError(request, response, form, errors);
@@ -675,6 +675,50 @@ public class SchedulingServlet extends HttpServlet {
                         room.hasConfiguredLayout() ? room.layout().blockedSeatsText() : "")
                         .withUnit(room.owningUnitId(), unitLabel(room.owningUnitId())))
                 .toList();
+
+        RoomRow detailRoom = null;
+        String roomQuery = Web.param(request, "q");
+        String roomStatus = Web.param(request, "status");
+        String roomMinCapacity = Web.param(request, "minCapacity");
+        String roomUnitId = Web.param(request, "owningUnitId");
+        int roomPage = 1;
+        int roomTotalPages = 1;
+        int roomTotal = rooms.size();
+        if ("room".equals(section))
+        {
+            String wanted = Web.param(request, "roomId");
+            detailRoom = rooms.stream().filter(room -> room.getId().equals(wanted))
+                    .findFirst().orElse(null);
+            if (detailRoom == null)
+            {
+                section = "rooms";
+            }
+        }
+        if ("rooms".equals(section))
+        {
+            String query = roomQuery == null ? "" : roomQuery.trim().toLowerCase();
+            int minCapacity = 0;
+            try { minCapacity = Integer.parseInt(roomMinCapacity); }
+            catch (RuntimeException ignored) { }
+            int minimum = minCapacity;
+            List<RoomRow> filtered = rooms.stream()
+                    .filter(room -> query.isBlank()
+                            || (room.getCode() + " " + room.getName()).toLowerCase().contains(query))
+                    .filter(room -> roomStatus == null || roomStatus.isBlank()
+                            || ("active".equals(roomStatus) && room.isActive())
+                            || ("inactive".equals(roomStatus) && !room.isActive()))
+                    .filter(room -> room.getCapacity() >= minimum)
+                    .filter(room -> roomUnitId == null || roomUnitId.isBlank()
+                            || roomUnitId.equals(room.getOwningUnitId()))
+                    .toList();
+            roomTotal = filtered.size();
+            roomTotalPages = Math.max(1, (roomTotal + 11) / 12);
+            try { roomPage = Integer.parseInt(Web.param(request, "page")); }
+            catch (RuntimeException ignored) { }
+            roomPage = Math.min(roomTotalPages, Math.max(1, roomPage));
+            int from = (roomPage - 1) * 12;
+            rooms = filtered.subList(from, Math.min(filtered.size(), from + 12));
+        }
 
         List<TreeNode> tree = new ArrayList<>();
         Map<String, List<StudentGroup>> groupsByUnit = Map.of();
@@ -999,7 +1043,10 @@ public class SchedulingServlet extends HttpServlet {
                 roomForm, roomErrors, section, tree, selectedGroup, timetableDays,
                 treeHtml, selectionTitle, selection, roomCalendar, availabilityRange,
                 noRoomAvailable, selectedRoomId, selectedRoomLabel, offerings,
-                availabilityNavigation, teachers, selectedTeacher, selectedTimetableRoom);
+                availabilityNavigation, teachers, selectedTeacher, selectedTimetableRoom)
+                .withRoomList(detailRoom, roomQuery, roomStatus, roomMinCapacity,
+                        roomUnitId, unitLabel(roomUnitId), roomPage, roomTotalPages,
+                        roomTotal);
 
         if ("plan".equals(section)) {
             Map<String, String> planForm = new HashMap<>();

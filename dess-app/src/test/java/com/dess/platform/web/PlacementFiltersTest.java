@@ -126,4 +126,21 @@ class PlacementFiltersTest
         assertFalse(ExamListFilters.matches(assessment, course, byId,
                 List.of(path), "L3", "6", "", ""));
     }
+
+    @Test
+    void wizardOrderPlacesBeforeInvigilators()
+    {
+        ScheduleDraft draft = new ScheduleDraft();
+        assertEquals(1, ScheduleWizardServlet.firstMissingStep(draft));
+    }
+
+    @Test
+    void benchLayoutCapacityCountsUsableSeats()
+    {
+        var layout = com.dess.scheduling.domain.RoomLayout.configured(
+                java.util.List.of(7, 7), java.util.Set.of(3),
+                java.util.Set.of(2));
+        assertEquals(13, layout.usableSeats());
+        assertEquals(14, layout.totalSeats());
+    }
 }

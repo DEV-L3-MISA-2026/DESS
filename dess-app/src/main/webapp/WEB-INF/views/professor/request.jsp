@@ -26,7 +26,7 @@
             </fmt:message></p>
         </div>
         <fieldset class="span-2">
-            <legend><fmt:message key="professor.request.candidates"/></legend>
+            <legend>2. <fmt:message key="professor.request.candidates"/></legend>
             <p class="hint"><fmt:message key="professor.request.candidatesHint"/></p>
             <c:choose>
                 <c:when test="${empty page.candidates}">
@@ -45,8 +45,15 @@
                 </c:otherwise>
             </c:choose>
         </fieldset>
+        <c:set var="availabilityPanel" value="${page.roomAvailability}"/>
+        <c:set var="availabilityCheckAction" value="checkRequest"/>
+        <c:set var="availabilityProposeAction" value="proposeRequest"/>
+        <c:set var="availabilityProposalAction" value="applyRequestProposal"/>
+        <%@ include file="/WEB-INF/views/components/room-availability.jspf" %>
+        <c:set var="placementCandidates" value="${page.candidates}"/>
+        <%@ include file="/WEB-INF/views/components/placement.jspf" %>
         <fieldset class="span-2">
-            <legend><fmt:message key="professor.request.invigilators"/></legend>
+            <legend>5. <fmt:message key="professor.request.invigilators"/></legend>
             <ul class="checkbox-list">
             <c:forEach var="invigilator" items="${page.invigilators}">
                 <li><label class="checkbox">
@@ -56,13 +63,7 @@
             </c:forEach>
             </ul>
         </fieldset>
-        <c:set var="availabilityPanel" value="${page.roomAvailability}"/>
-        <c:set var="availabilityCheckAction" value="checkRequest"/>
-        <c:set var="availabilityProposeAction" value="proposeRequest"/>
-        <c:set var="availabilityProposalAction" value="applyRequestProposal"/>
-        <%@ include file="/WEB-INF/views/components/room-availability.jspf" %>
-        <c:set var="placementCandidates" value="${page.candidates}"/>
-        <%@ include file="/WEB-INF/views/components/placement.jspf" %>
+        <p class="hint">6. Vérification avant envoi.</p>
         <div class="form-actions">
             <button class="btn btn-primary" type="submit" name="action" value="submitRequest" data-disable-on-submit>
                 <fmt:message key="professor.request.submit"/>

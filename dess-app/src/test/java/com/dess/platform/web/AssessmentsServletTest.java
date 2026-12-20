@@ -527,7 +527,8 @@ class AssessmentsServletTest
                 view.getAssessments().get(0).getStudentGroup());
         assertEquals(studentGroup.id().toString(),
                 view.getAssessments().get(0).getStudentGroupId());
-        assertEquals(1, view.getEditGroupOptions().size());
+        assertEquals(0, view.getEditGroupOptions().size(),
+                "group choices load by autocomplete, not all options");
         assertEquals(1, getView(Map.of("group", studentGroup.id().toString()))
                 .getAssessments().size());
         assertEquals(0, getView(Map.of("group", UUID.randomUUID().toString()))
@@ -546,8 +547,10 @@ class AssessmentsServletTest
         AssessmentsView view = getView(Map.of());
 
         String period = "2026-2027 " + PeriodRow.termLabel(PeriodType.SEMESTER, 1, null);
-        assertEquals("Licence 3 A \u00b7 " + period, view.getEditGroupOptions().get(0).getLabel());
-        assertEquals("Licence 3 A \u00b7 " + period, view.getGroupFilterOptions().get(0).getLabel());
+        assertTrue(view.getEditGroupOptions().isEmpty(),
+                "group choices load by autocomplete, not all options");
+        assertTrue(view.getGroupFilterOptions().isEmpty(),
+                "group filter loads by autocomplete, not all options");
     }
 
     @Test

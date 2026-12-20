@@ -352,6 +352,20 @@ public class ExamSessionServiceImpl implements ExamSessionService
     }
 
     @Override
+    public List<SeatAssignment> occupiedSeats(UUID roomId,
+            java.time.OffsetDateTime startsAt, java.time.OffsetDateTime endsAt)
+    {
+        return repository.findAll().stream()
+                .filter(other -> !other.isCancelled())
+                .filter(other -> other.roomId().equals(roomId))
+                .filter(other -> other.startsAt().isBefore(endsAt)
+                        && other.endsAt().isAfter(startsAt))
+                .flatMap(session -> seats.findBySessionId(session.id()).stream())
+                .sorted(Comparator.comparingInt(SeatAssignment::seatNumber))
+                .toList();
+    }
+
+    @Override
     public void removeSeat(UUID sessionId, long personId)
     {
         requireActive(find(sessionId));

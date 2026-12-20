@@ -151,3 +151,23 @@
 }
 .dess-exam .exam-tile-ue { color: var(--dess-text-muted); font-size: .82rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dess-exam .session-card-hierarchy { color: var(--dess-text-muted); }
+
+.dess-exam .dess-room-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:1rem}
+.dess-exam .dess-room-tile{display:flex;flex-direction:column;gap:.35rem;aspect-ratio:1;padding:1rem;border:1px solid var(--border,#ccc);border-radius:12px;text-decoration:none;color:inherit}
+.dess-exam .dess-room-tile-name{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.dess-exam .dess-room-editor-tools,.dess-exam .dess-placement-controls{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;margin-bottom:1rem}
+.dess-exam .dess-room-board{display:flex;justify-content:space-between;padding:.6rem 1rem;margin-bottom:1rem;background:var(--surface-muted,#eef2f5);border-radius:8px;font-weight:600}
+.dess-exam .dess-room-plan,.dess-exam .dess-placement-plan{display:flex;flex-wrap:wrap;gap:.4rem}
+.dess-exam .dess-room-row{display:flex;gap:.4rem;width:100%;flex-wrap:wrap}
+.dess-exam .dess-room-seat{min-width:44px;min-height:44px;border:1px solid var(--border,#bbb);border-radius:8px;background:var(--surface,#fff);color:inherit;cursor:pointer}
+.dess-exam .dess-room-seat.is-blocked{opacity:.45;text-decoration:line-through}
+.dess-exam .dess-room-seat.is-occupied{background:#f3e8e8}
+.dess-exam .dess-room-seat.is-assigned{outline:2px solid var(--accent,#2563eb)}
+.dess-exam .dess-room-seat.is-drop-valid{outline:3px solid #2e7d32}
+.dess-exam .dess-room-seat.is-drop-invalid{outline:3px solid #b3261e}
+.dess-exam .dess-room-aisle{width:28px}
+.dess-exam .dess-room-bench{display:flex;gap:.3rem;padding:.35rem;border:1px dashed var(--border,#bbb);border-radius:10px}
+.dess-exam .dess-placement-candidates{display:flex;flex-wrap:wrap;gap:.6rem;list-style:none;padding:0}
+.dess-exam .dess-placement-chip{min-height:44px;cursor:grab}
+.dess-exam .dess-pagination{display:flex;gap:1rem;align-items:center;margin-top:1rem}
+@media (max-width:640px){.dess-exam .dess-room-tiles{grid-template-columns:repeat(2,1fr)}.dess-exam .dess-placement-controls{flex-direction:column;align-items:stretch}}

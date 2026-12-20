@@ -1,0 +1,136 @@
+<%@ page pageEncoding="UTF-8" %>
+<%-- Visual room architecture editor: board, door, rows of numbered seats.
+     Hidden fields keep the existing rowLengths, aisleAfterColumns and
+     blockedSeats format, so saving stays compatible. --%>
+<div class="dess-room-editor" data-room-editor
+     data-row-lengths="<c:out value='${editorRowLengths}'/>"
+     data-aisles="<c:out value='${editorAisles}'/>"
+     data-blocked="<c:out value='${editorBlocked}'/>">
+    <div class="dess-room-editor-tools" role="group" aria-label="Architecture">
+        <button type="button" class="btn btn-ghost btn-sm" data-editor-add-row>+ Rangée</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-editor-remove-row>- Rangée</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-editor-add-seat>+ Place</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-editor-remove-seat>- Place</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-editor-aisle>Allée</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-editor-add-bench>+ Banc</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-editor-remove-bench>- Banc</button>
+        <strong data-editor-capacity></strong>
+    </div>
+    <div class="dess-room-board"><span>Tableau</span><span class="dess-room-door">Porte</span></div>
+    <div class="dess-room-plan" data-editor-plan></div>
+    <p class="hint">Banc : places côte à côte séparées par une allée. Cliquez une place pour la bloquer ou la débloquer.</p>
+    <input type="hidden" name="rowLengths" data-editor-rows>
+    <input type="hidden" name="aisleAfterColumns" data-editor-aisle-field>
+    <input type="hidden" name="blockedSeats" data-editor-blocked-field>
+    <details>
+        <summary>Champs avancés</summary>
+        <p class="hint" data-editor-summary></p>
+    </details>
+</div>
+<script>
+(function () {
+    "use strict";
+    document.querySelectorAll("[data-room-editor]").forEach(function (root) {
+        if (root.dataset.ready) { return; }
+        root.dataset.ready = "1";
+        function parseList(value) {
+            return (value || "").split(",").map(function (part) {
+                return parseInt(part.trim(), 10);
+            }).filter(function (n) { return n > 0; });
+        }
+        var rows = parseList(root.dataset.rowLengths);
+        if (!rows.length) { rows = [6, 6, 6, 6]; }
+        var aisles = new Set(parseList(root.dataset.aisles));
+        var blocked = new Set(parseList(root.dataset.blocked));
+        var aisleMode = false;
+        var plan = root.querySelector("[data-editor-plan]");
+        function total() { return rows.reduce(function (a, b) { return a + b; }, 0); }
+        function sync() {
+            root.querySelector("[data-editor-rows]").value = rows.join(",");
+            root.querySelector("[data-editor-aisle-field]").value =
+                Array.from(aisles).sort(function (a, b) { return a - b; }).join(",");
+            root.querySelector("[data-editor-blocked-field]").value =
+                Array.from(blocked).sort(function (a, b) { return a - b; }).join(",");
+            var usable = total() - blocked.size;
+            root.querySelector("[data-editor-capacity]").textContent =
+                usable + " places utiles";
+            root.querySelector("[data-editor-summary]").textContent =
+                "Rangées " + rows.join(",") + " · allées après " +
+                (Array.from(aisles).join(",") || "aucune") + " · bloquées " +
+                (Array.from(blocked).join(",") || "aucune");
+            var form = root.closest("form");
+            if (form) {
+                var capacity = form.querySelector("[name='capacity']");
+                if (capacity) { capacity.value = usable; }
+            }
+        }
+        function render() {
+            plan.innerHTML = "";
+            var seat = 0;
+            rows.forEach(function (length, rowIndex) {
+                var row = document.createElement("div");
+                row.className = "dess-room-row";
+                for (var column = 1; column <= length; column++) {
+                    seat += 1;
+                    var button = document.createElement("button");
+                    button.type = "button";
+                    button.className = "dess-room-seat" + (blocked.has(seat) ? " is-blocked" : "");
+                    button.textContent = seat;
+                    button.title = "Place " + seat;
+                    button.setAttribute("aria-pressed", blocked.has(seat) ? "true" : "false");
+                    (function (number, col) {
+                        button.addEventListener("click", function () {
+                            if (aisleMode) {
+                                if (aisles.has(col)) { aisles.delete(col); }
+                                else { aisles.add(col); }
+                            } else if (blocked.has(number)) { blocked.delete(number); }
+                            else { blocked.add(number); }
+                            render();
+                        });
+                    })(seat, column);
+                    row.appendChild(button);
+                    if (aisles.has(column) && column < length) {
+                        var gap = document.createElement("span");
+                        gap.className = "dess-room-aisle";
+                        row.appendChild(gap);
+                    }
+                }
+                plan.appendChild(row);
+            });
+            sync();
+        }
+        root.querySelector("[data-editor-add-row]").addEventListener("click", function () {
+            rows.push(rows[rows.length - 1] || 6); render();
+        });
+        root.querySelector("[data-editor-remove-row]").addEventListener("click", function () {
+            if (rows.length > 1) { rows.pop(); }
+            blocked = new Set(Array.from(blocked).filter(function (n) { return n <= total(); }));
+            render();
+        });
+        root.querySelector("[data-editor-add-seat]").addEventListener("click", function () {
+            rows = rows.map(function (n) { return n + 1; }); render();
+        });
+        root.querySelector("[data-editor-remove-seat]").addEventListener("click", function () {
+            rows = rows.map(function (n) { return Math.max(1, n - 1); });
+            blocked = new Set(Array.from(blocked).filter(function (n) { return n <= total(); }));
+            render();
+        });
+        root.querySelector("[data-editor-add-bench]").addEventListener("click", function () {
+            var benchSize = 3;
+            rows = rows.map(function (n) { return n + benchSize; });
+            aisles.add(Math.max.apply(null, rows) - benchSize);
+            render();
+        });
+        root.querySelector("[data-editor-remove-bench]").addEventListener("click", function () {
+            rows = rows.map(function (n) { return Math.max(1, n - 3); });
+            blocked = new Set(Array.from(blocked).filter(function (n) { return n <= total(); }));
+            render();
+        });
+        root.querySelector("[data-editor-aisle]").addEventListener("click", function () {
+            aisleMode = !aisleMode;
+            this.setAttribute("aria-pressed", aisleMode ? "true" : "false");
+        });
+        render();
+    });
+})();
+</script>
