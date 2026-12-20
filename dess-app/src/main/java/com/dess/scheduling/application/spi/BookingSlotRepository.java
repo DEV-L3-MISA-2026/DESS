@@ -19,4 +19,14 @@ public interface BookingSlotRepository
                        OffsetDateTime startsAt, OffsetDateTime endsAt);
     List<BookingSlot> findByResource(String resourceType, UUID resourceId,
                                      OffsetDateTime from, OffsetDateTime to);
+
+    /** Serializes shared-room capacity checks for one room in the current transaction. */
+    default void lockRoom(UUID roomId)
+    {
+    }
+
+    /** Serializes person overlap checks in the current transaction. */
+    default void lockPerson(UUID personResourceId)
+    {
+    }
 }

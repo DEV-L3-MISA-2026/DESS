@@ -34,11 +34,15 @@ public class JpaBookingSlotRepository implements BookingSlotRepository
             }
             entity = new BookingSlotEntity(slot.id(), booking, slot.resourceType(), slot.resourceId(),
                     slot.startsAt(), slot.endsAt(), slot.status().name());
+            entity.setOwnerType(slot.ownerType());
+            entity.setRequiredCapacity(slot.requiredCapacity());
             entityManager.persist(entity);
         }
         else
         {
             entity.setStatus(slot.status().name());
+            entity.setOwnerType(slot.ownerType());
+            entity.setRequiredCapacity(slot.requiredCapacity());
         }
         return toDomain(entity);
     }
@@ -78,11 +82,30 @@ public class JpaBookingSlotRepository implements BookingSlotRepository
         return count != null && count > 0;
     }
 
+    @Override
+    public void lockRoom(UUID roomId)
+    {
+        entityManager.createNativeQuery(
+                        "select pg_advisory_xact_lock(hashtext(?1))")
+                .setParameter(1, "dess-exam-room:" + roomId)
+                .getSingleResult();
+    }
+
+    @Override
+    public void lockPerson(UUID personResourceId)
+    {
+        entityManager.createNativeQuery(
+                        "select pg_advisory_xact_lock(hashtext(?1))")
+                .setParameter(1, "dess-person:" + personResourceId)
+                .getSingleResult();
+    }
+
     private BookingSlot toDomain(BookingSlotEntity entity)
     {
-        return new BookingSlot(entity.getId(), entity.getBooking().getId(), entity.getResourceType(),
-                entity.getResourceId(), entity.getStartsAt(), entity.getEndsAt(),
-                BookingStatus.valueOf(entity.getStatus()));
+        return new BookingSlot(entity.getId(), entity.getBooking().getId(), entity.getOwnerType(),
+                entity.getResourceType(), entity.getResourceId(), entity.getStartsAt(),
+                entity.getEndsAt(), BookingStatus.valueOf(entity.getStatus()),
+                entity.getRequiredCapacity());
     }
 
     @Override

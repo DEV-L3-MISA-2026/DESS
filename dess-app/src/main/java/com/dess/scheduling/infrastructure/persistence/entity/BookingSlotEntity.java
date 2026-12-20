@@ -39,6 +39,12 @@ public class BookingSlotEntity
     @Column(nullable = false, length = 20)
     private String status;
 
+    @Column(name = "owner_type", nullable = false, length = 30)
+    private String ownerType = "SESSION";
+
+    @Column(name = "required_capacity", nullable = false)
+    private int requiredCapacity;
+
     protected BookingSlotEntity()
     {
     }
@@ -64,4 +70,8 @@ public class BookingSlotEntity
     public OffsetDateTime getEndsAt() { return endsAt; }
     public String getStatus() { return status; }
     public void setStatus(String status) { this.status = status; }
+    public String getOwnerType() { return ownerType; }
+    public void setOwnerType(String ownerType) { this.ownerType = ownerType; }
+    public int getRequiredCapacity() { return requiredCapacity; }
+    public void setRequiredCapacity(int requiredCapacity) { this.requiredCapacity = requiredCapacity; }
 }

@@ -20,6 +20,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.Part;
 
 import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.AttendanceService;
 import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.ResultBatchService;
@@ -89,6 +90,9 @@ public class ResultEntryServlet extends HttpServlet
 
     @Inject
     private AuthorizationService authorizationService;
+
+    @Inject
+    private AttendanceService attendanceService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -304,6 +308,12 @@ public class ResultEntryServlet extends HttpServlet
 
         List<ResultEntryRow> rows = new ArrayList<>();
         Map<Long, String> registrations = registrationNumbers();
+        // Attendance only prefills Absent, to validate. It never
+        // writes a score and never touches the result model.
+        java.util.Set<Long> absentFromRollCall = attendanceService == null
+                ? java.util.Set.of()
+                : java.util.Set.copyOf(
+                        attendanceService.absentPersonIds(context.session().id()));
 
         for (long studentPersonId : context.session().candidatePersonIds())
         {
@@ -311,9 +321,13 @@ public class ResultEntryServlet extends HttpServlet
             EligibilityService.Eligibility eligibility =
                     eligibilityService.check(context.assessment().id(), studentPersonId);
 
+            boolean prefillAbsent = existingResult == null
+                    && absentFromRollCall.contains(studentPersonId);
             String statusValue = statusValues.containsKey(studentPersonId)
                     ? statusValues.get(studentPersonId)
-                    : existingResult == null ? "" : existingResult.status().name();
+                    : existingResult == null
+                            ? prefillAbsent ? ResultStatus.ABSENT.name() : ""
+                            : existingResult.status().name();
             String scoreValue = scoreValues.containsKey(studentPersonId)
                     ? scoreValues.get(studentPersonId)
                     : existingResult == null || existingResult.score() == null
@@ -329,7 +343,9 @@ public class ResultEntryServlet extends HttpServlet
                     ? null : outcome.errors().get(studentPersonId);
 
             String note = existingResult == null
-                    ? "" : Messages.get("results.entry.existingResult");
+                    ? prefillAbsent
+                            ? Messages.get("attendance.results.prefillAbsent") : ""
+                    : Messages.get("results.entry.existingResult");
             if (outcome != null)
             {
                 if (outcome.saved().contains(studentPersonId))

@@ -1,8 +1,6 @@
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
-
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
-
 <section class="panel" aria-labelledby="candidates-title">
     <div class="panel-head">
         <div>
@@ -43,8 +41,8 @@
             </div>
             <p class="hint"><fmt:message key="sessionCandidates.linkHint"/>
                 <a href="${ctx}/app/exam-sessions/sessions"><fmt:message key="sessionCandidates.sessionList"/></a></p>
+            <p class="hint"><a href="${ctx}/app/exam-sessions/detail?sessionId=${page.group.sessionId}#candidates"><fmt:message key="examSessions.updateCandidates"/></a></p>
         </c:otherwise>
     </c:choose>
 </section>
-
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

@@ -1,0 +1,204 @@
+package com.dess.platform.web.view;
+
+import java.util.List;
+
+/**
+ * Ranked room availability shown before a room is chosen, in the wizard
+ * room step and in the session reschedule form. Every state is a word,
+ * never colour alone. The day timeline is a bar plus a text list, so it
+ * stays readable on a phone without horizontal scrolling.
+ */
+public final class RoomAvailabilityPanel
+{
+    private final boolean checked;
+    private final boolean candidateKnown;
+    private final int candidateCount;
+    private final String desiredLabel;
+    private final String windowLabel;
+    private final List<RoomChoice> rooms;
+    private final List<SlotProposal> proposals;
+    private final boolean proposalsShown;
+    private final String notice;
+
+    public RoomAvailabilityPanel(boolean checked, boolean candidateKnown,
+                                 int candidateCount, String desiredLabel,
+                                 String windowLabel, List<RoomChoice> rooms,
+                                 List<SlotProposal> proposals, boolean proposalsShown)
+    {
+        this.checked = checked;
+        this.candidateKnown = candidateKnown;
+        this.candidateCount = candidateCount;
+        this.desiredLabel = desiredLabel == null ? "" : desiredLabel;
+        this.windowLabel = windowLabel == null ? "" : windowLabel;
+        this.rooms = List.copyOf(rooms);
+        this.proposals = List.copyOf(proposals);
+        this.proposalsShown = proposalsShown;
+        this.notice = "";
+    }
+
+    private RoomAvailabilityPanel(boolean checked, boolean candidateKnown,
+                                  int candidateCount, String desiredLabel,
+                                  String windowLabel, List<RoomChoice> rooms,
+                                  List<SlotProposal> proposals,
+                                  boolean proposalsShown, String notice)
+    {
+        this.checked = checked;
+        this.candidateKnown = candidateKnown;
+        this.candidateCount = candidateCount;
+        this.desiredLabel = desiredLabel;
+        this.windowLabel = windowLabel;
+        this.rooms = rooms;
+        this.proposals = proposals;
+        this.proposalsShown = proposalsShown;
+        this.notice = notice == null ? "" : notice;
+    }
+
+    public RoomAvailabilityPanel withNotice(String notice)
+    {
+        return new RoomAvailabilityPanel(checked, candidateKnown, candidateCount,
+                desiredLabel, windowLabel, rooms, proposals, proposalsShown, notice);
+    }
+
+    /** Panel before any date is chosen: the process asks for the date first. */
+    public static RoomAvailabilityPanel waiting(boolean candidateKnown, int candidateCount)
+    {
+        return new RoomAvailabilityPanel(false, candidateKnown, candidateCount,
+                "", "", List.of(), List.of(), false);
+    }
+
+    public boolean isChecked() { return checked; }
+    public boolean isCandidateKnown() { return candidateKnown; }
+    public int getCandidateCount() { return candidateCount; }
+    public String getDesiredLabel() { return desiredLabel; }
+    public String getWindowLabel() { return windowLabel; }
+    public List<RoomChoice> getRooms() { return rooms; }
+    public int getRoomCount() { return rooms.size(); }
+    public List<SlotProposal> getProposals() { return proposals; }
+    public boolean isProposalsShown() { return proposalsShown; }
+    public String getNotice() { return notice; }
+
+    public boolean isAnySelectable()
+    {
+        return rooms.stream().anyMatch(RoomChoice::isSelectable);
+    }
+
+    /** One room card, selectable by click or keyboard when it fits. */
+    public static final class RoomChoice
+    {
+        private final String roomId;
+        private final String code;
+        private final String name;
+        private final int capacity;
+        private final String layoutLabel;
+        private final String stateLabel;
+        private final String stateClass;
+        private final String reason;
+        private final int remainingPlaces;
+        private final boolean selectable;
+        private final boolean selected;
+        private final List<TimelineBlock> timeline;
+        private final List<String> dayList;
+        private final String requestedLeft;
+        private final String requestedWidth;
+        private final boolean requestedInWindow;
+
+        public RoomChoice(String roomId, String code, String name, int capacity,
+                          String layoutLabel, String stateLabel, String stateClass,
+                          String reason, int remainingPlaces, boolean selectable,
+                          boolean selected, List<TimelineBlock> timeline,
+                          List<String> dayList, String requestedLeft,
+                          String requestedWidth, boolean requestedInWindow)
+        {
+            this.roomId = roomId;
+            this.code = code;
+            this.name = name;
+            this.capacity = capacity;
+            this.layoutLabel = layoutLabel;
+            this.stateLabel = stateLabel;
+            this.stateClass = stateClass;
+            this.reason = reason;
+            this.remainingPlaces = remainingPlaces;
+            this.selectable = selectable;
+            this.selected = selected;
+            this.timeline = List.copyOf(timeline);
+            this.dayList = List.copyOf(dayList);
+            this.requestedLeft = requestedLeft;
+            this.requestedWidth = requestedWidth;
+            this.requestedInWindow = requestedInWindow;
+        }
+
+        public String getRoomId() { return roomId; }
+        public String getCode() { return code; }
+        public String getName() { return name; }
+        public int getCapacity() { return capacity; }
+        public String getLayoutLabel() { return layoutLabel; }
+        public String getStateLabel() { return stateLabel; }
+        public String getStateClass() { return stateClass; }
+        public String getReason() { return reason; }
+        public int getRemainingPlaces() { return remainingPlaces; }
+        public boolean isSelectable() { return selectable; }
+        public boolean isSelected() { return selected; }
+        public List<TimelineBlock> getTimeline() { return timeline; }
+        public List<String> getDayList() { return dayList; }
+        public String getRequestedLeft() { return requestedLeft; }
+        public String getRequestedWidth() { return requestedWidth; }
+        public boolean isRequestedInWindow() { return requestedInWindow; }
+    }
+
+    /** One named block of the day timeline bar, positioned in percent. */
+    public static final class TimelineBlock
+    {
+        private final String label;
+        private final String kindClass;
+        private final String left;
+        private final String width;
+
+        public TimelineBlock(String label, String kindClass, String left, String width)
+        {
+            this.label = label;
+            this.kindClass = kindClass;
+            this.left = left;
+            this.width = width;
+        }
+
+        public String getLabel() { return label; }
+        public String getKindClass() { return kindClass; }
+        public String getLeft() { return left; }
+        public String getWidth() { return width; }
+    }
+
+    /** One concrete alternative slot, one click fills the form. */
+    public static final class SlotProposal
+    {
+        private final String value;
+        private final String dateLabel;
+        private final String timeLabel;
+        private final String roomLabel;
+        private final String placesLabel;
+        private final String reason;
+        private final String blockedLabel;
+
+        public SlotProposal(String value, String dateLabel, String timeLabel,
+                            String roomLabel, String placesLabel, String reason,
+                            String blockedLabel)
+        {
+            this.value = value;
+            this.dateLabel = dateLabel;
+            this.timeLabel = timeLabel;
+            this.roomLabel = roomLabel;
+            this.placesLabel = placesLabel;
+            this.reason = reason;
+            this.blockedLabel = blockedLabel == null ? "" : blockedLabel;
+        }
+
+        /** Encoded room and local range, parsed back by the servlet. */
+        public String getValue() { return value; }
+        public String getDateLabel() { return dateLabel; }
+        public String getTimeLabel() { return timeLabel; }
+        public String getRoomLabel() { return roomLabel; }
+        public String getPlacesLabel() { return placesLabel; }
+        public String getReason() { return reason; }
+        public String getBlockedLabel() { return blockedLabel; }
+        public boolean isBlocked() { return !blockedLabel.isBlank(); }
+    }
+}

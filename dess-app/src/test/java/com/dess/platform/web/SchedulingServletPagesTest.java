@@ -212,7 +212,7 @@ class SchedulingServletPagesTest
                 OffsetDateTime.parse("2027-01-15T10:00Z"), "EXAM_SESSION"));
 
         assertEquals("La séance n'a pas pu être planifiée : La salle A101 est déjà occupée "
-                + "le 2027-01-15 de 08:00 à 10:00 (UTC) par : Session d'examen.",
+                + "le 2027-01-15 de 11:00 à 13:00 (heure locale) par : Session d'examen.",
                 session.get("flashMessage"));
     }
 
@@ -224,8 +224,8 @@ class SchedulingServletPagesTest
                 OffsetDateTime.parse("2027-01-15T09:30Z"),
                 OffsetDateTime.parse("2027-01-15T11:30Z"), "SESSION"));
 
-        assertEquals("The session could not be planned: The teacher Grace Hopper is already busy "
-                + "on 2027-01-15 from 09:30 to 11:30 (UTC) with: Teaching session.",
+        assertEquals("The session could not be planned: Teacher Grace Hopper is already taken "
+                + "on 2027-01-15 from 12:30 to 14:30 (local time) by: Teaching session.",
                 session.get("flashMessage"));
     }
 

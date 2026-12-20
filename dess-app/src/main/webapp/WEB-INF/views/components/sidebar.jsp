@@ -13,7 +13,11 @@
 <c:set var="ctx" value="${pageContext.request.contextPath}"/>
 <c:set var="active" value="${empty activeNav ? 'institution' : activeNav}"/>
 <c:set var="studentOnly" value="${sessionUser.hasRole('STUDENT') and not sessionUser.admin}"/>
+<c:set var="professorOnly" value="${sessionUser.hasRole('PROFESSOR') and not sessionUser.admin}"/>
 <c:choose>
+    <c:when test="${professorOnly}">
+        <c:set var="homeHref" value="${ctx}/app/professor"/>
+    </c:when>
     <c:when test="${studentOnly}">
         <c:set var="homeHref" value="${ctx}/app/student"/>
     </c:when>
@@ -58,6 +62,52 @@
 
     <nav class="dess-nav" aria-label="${primaryNavLabel}">
         <c:choose>
+            <c:when test="${professorOnly}">
+                <p class="dess-nav-heading"><fmt:message key="shell.professorSpace"/></p>
+                <ul class="dess-nav-list">
+                    <li>
+                        <a class="dess-nav-link" href="${ctx}/app/professor" data-tooltip="<fmt:message key='nav.professorExams'/>"
+                           ${active == 'professor-exams' ? 'aria-current="page"' : ''}>
+                            <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                 stroke-linejoin="round" aria-hidden="true">
+                                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/>
+                                <path d="M14 2v6h6"/>
+                                <path d="M8 13h8M8 17h5"/>
+                            </svg>
+                            <span class="dess-nav-label"><fmt:message key="nav.professorExams"/></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dess-nav-link" href="${ctx}/app/professor/courses" data-tooltip="<fmt:message key='nav.professorCourses'/>"
+                           ${active == 'professor-courses' ? 'aria-current="page"' : ''}>
+                            <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                 stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 19.5V5a2 2 0 0 1 2-2h13v18H6.5a2.5 2.5 0 0 1 0-5H19"/>
+                                <path d="M8 7h7M8 11h5"/>
+                            </svg>
+                            <span class="dess-nav-label"><fmt:message key="nav.professorCourses"/></span>
+                        </a>
+                    </li>
+                    <c:if test="${sessionUser.hasRole('STUDENT')}">
+                        <li>
+                            <a class="dess-nav-link" href="${ctx}/app/student" data-tooltip="<fmt:message key='nav.studentOverview'/>"
+                               ${active == 'student-overview' ? 'aria-current="page"' : ''}>
+                                <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                                     stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                     stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="3" width="7" height="7" rx="1.5"/>
+                                    <rect x="14" y="3" width="7" height="7" rx="1.5"/>
+                                    <rect x="3" y="14" width="7" height="7" rx="1.5"/>
+                                    <rect x="14" y="14" width="7" height="7" rx="1.5"/>
+                                </svg>
+                                <span class="dess-nav-label"><fmt:message key="nav.studentOverview"/></span>
+                            </a>
+                        </li>
+                    </c:if>
+                </ul>
+            </c:when>
             <c:when test="${studentOnly}">
                 <p class="dess-nav-heading"><fmt:message key="shell.studentSpace"/></p>
                 <ul class="dess-nav-list">
@@ -220,6 +270,20 @@
                                 <span class="dess-nav-label"><fmt:message key="nav.results"/></span>
                             </a>
                         </li>
+                        <c:if test="${sessionUser.hasRole('PROFESSOR')}">
+                            <li>
+                                <a class="dess-nav-link" href="${ctx}/app/professor/courses" data-tooltip="<fmt:message key='nav.professorCourses'/>"
+                                   ${active == 'professor-courses' ? 'aria-current="page"' : ''}>
+                                    <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                         stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M4 19.5V5a2 2 0 0 1 2-2h13v18H6.5a2.5 2.5 0 0 1 0-5H19"/>
+                                        <path d="M8 7h7M8 11h5"/>
+                                    </svg>
+                                    <span class="dess-nav-label"><fmt:message key="nav.professorCourses"/></span>
+                                </a>
+                            </li>
+                        </c:if>
                     </c:if>
                     <c:if test="${sessionUser.isPermitted('scheduling:read')}">
                         <li>

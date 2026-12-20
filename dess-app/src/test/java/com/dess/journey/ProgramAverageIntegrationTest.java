@@ -225,7 +225,8 @@ class ProgramAverageIntegrationTest
                 List.of(period.id())));
         programs.activate(program.id());
         ProgramVersion version = programs.createVersion(new CreateProgramVersionCommand(
-                program.id(), "2026", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30)));
+                program.id(), "2026", LocalDate.of(2026, 9, 1), LocalDate.of(2027, 6, 30),
+                period.id()));
         curriculum.addModule(new AddProgramVersionModuleCommand(version.id(), courseA.id(), 4));
         curriculum.addModule(new AddProgramVersionModuleCommand(version.id(), courseB.id(), 2));
         programs.activateVersion(version.id());

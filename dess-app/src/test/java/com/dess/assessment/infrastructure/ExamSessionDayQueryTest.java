@@ -31,7 +31,7 @@ import com.dess.assessment.infrastructure.persistence.JpaExamSessionRepository;
 /**
  * Integration tests of the exam session day query with real PostgreSQL.
  *
- * <p>The timetable shows one UTC day at a time, so the query must return
+ * <p>The timetable shows one Madagascar local day at a time, so the query must return
  * only the sessions starting on that day, earliest first.</p>
  */
 @Tag("container")
@@ -99,8 +99,8 @@ class ExamSessionDayQueryTest
     {
         ExamSession late = sessions.save(ExamSession.create(UUID.randomUUID(),
                 UUID.randomUUID(),
-                OffsetDateTime.parse("2026-11-23T23:30:00Z"),
-                OffsetDateTime.parse("2026-11-24T00:30:00Z"), "admin"));
+                OffsetDateTime.parse("2026-11-23T20:30:00Z"),
+                OffsetDateTime.parse("2026-11-23T21:30:00Z"), "admin"));
         sessions.save(ExamSession.create(UUID.randomUUID(), UUID.randomUUID(),
                 OffsetDateTime.parse("2026-11-23T09:00:00Z"),
                 OffsetDateTime.parse("2026-11-23T11:00:00Z"), "admin"));

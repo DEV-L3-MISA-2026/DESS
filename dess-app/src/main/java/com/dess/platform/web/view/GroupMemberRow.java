@@ -1,7 +1,7 @@
 package com.dess.platform.web.view;
 
 import java.time.Instant;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import java.util.UUID;
@@ -9,9 +9,10 @@ import java.util.UUID;
 /** One group membership row on the group members page. */
 public final class GroupMemberRow
 {
-    /** Minutes are enough to read a membership date; the table header says UTC. */
-    private static final DateTimeFormatter UTC_MINUTES =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneOffset.UTC);
+    /** Minutes are enough; the table header says Madagascar local time. */
+    private static final DateTimeFormatter LOCAL_MINUTES =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                    .withZone(ZoneId.of("Indian/Antananarivo"));
 
     private final UUID enrollmentId;
     private final long studentId;
@@ -50,11 +51,11 @@ public final class GroupMemberRow
     public boolean isCurrent() { return current; }
     public String getEnrolledAtLabel()
     {
-        return UTC_MINUTES.format(enrolledAt);
+        return LOCAL_MINUTES.format(enrolledAt);
     }
 
     public String getLeftAtLabel()
     {
-        return leftAt == null ? "—" : UTC_MINUTES.format(leftAt);
+        return leftAt == null ? "—" : LOCAL_MINUTES.format(leftAt);
     }
 }

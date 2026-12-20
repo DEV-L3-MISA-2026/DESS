@@ -34,11 +34,14 @@ import com.dess.academic.domain.ProgramVersion;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.TeachingSession;
 import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.AttendanceService;
+import com.dess.assessment.application.AttendanceTokenService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.ResultService;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.Result;
+import com.dess.assessment.domain.PlacementMode;
 import com.dess.assessment.domain.ResultStatus;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
@@ -50,6 +53,7 @@ import com.dess.platform.web.view.StudentCourseRow;
 import com.dess.platform.web.view.StudentDashboardView;
 import com.dess.platform.web.view.StudentExamRow;
 import com.dess.platform.web.view.StudentExamsView;
+import com.dess.platform.web.view.StudentQrView;
 import com.dess.platform.web.view.StudentGroupRow;
 import com.dess.platform.web.view.StudentMessageView;
 import com.dess.platform.web.view.StudentProgramRow;
@@ -78,6 +82,12 @@ import jakarta.servlet.http.HttpServletResponse;
  * The request never carries a student identifier, so a student cannot read another
  * student's data by changing a parameter. The security filter blocks the student role
  * from the administrative routes, and this servlet checks the role again.</p>
+ *
+ * <p>Exam scope: a student sees only their own seat number, never the other
+ * candidates or the full room plan, even when several levels share the room.
+ * A result is shown only after its whole assessment result set is published
+ * through the existing publication service; before that, no score and no
+ * result status reach this page or the dashboard count.</p>
  */
 @WebServlet(urlPatterns = {"/app/student", "/app/student/*"})
 public class StudentDashboardServlet extends HttpServlet
@@ -123,6 +133,12 @@ public class StudentDashboardServlet extends HttpServlet
     @Inject
     private ProgramService programService;
 
+    @Inject
+    private AttendanceService attendanceService;
+
+    @Inject
+    private AttendanceTokenService attendanceTokenService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -167,6 +183,7 @@ public class StudentDashboardServlet extends HttpServlet
                 case "schedule" -> renderSchedule(request, response, identity);
                 case "exams" -> renderExams(request, response, identity);
                 case "results" -> renderResults(request, response, identity);
+                case "exam-qr" -> renderExamQr(request, response, identity);
                 default -> response.sendError(HttpServletResponse.SC_NOT_FOUND);
             }
         }
@@ -192,6 +209,7 @@ public class StudentDashboardServlet extends HttpServlet
             case "/schedule" -> "schedule";
             case "/exams" -> "exams";
             case "/results" -> "results";
+            case "/exam-qr" -> "exam-qr";
             default -> null;
         };
     }
@@ -238,9 +256,10 @@ public class StudentDashboardServlet extends HttpServlet
                 .map(session -> sessionRow(session, data))
                 .toList();
 
+        // Cancelled future sessions stay visible with a cancelled badge, so a
+        // cancellation or a reschedule never looks like a silent disappearance.
         List<StudentExamRow> upcomingExams = data.exams().stream()
-                .filter(session -> !session.isCancelled())
-                .filter(session -> !session.startsAt().isBefore(now))
+                .filter(session -> !session.endsAt().isBefore(now))
                 .sorted(Comparator.comparing(ExamSession::startsAt)
                         .thenComparing(ExamSession::id))
                 .limit(DASHBOARD_LIMIT)
@@ -300,6 +319,66 @@ public class StudentDashboardServlet extends HttpServlet
                 .toList();
 
         Views.render(request, response, new StudentExamsView(exams));
+    }
+
+    /**
+     * Personal attendance QR for one session where this student is a
+     * candidate. Another session, or another student, is refused:
+     * the request never carries a student identifier.
+     */
+    private void renderExamQr(HttpServletRequest request, HttpServletResponse response,
+                              StudentIdentity identity) throws ServletException, IOException
+    {
+        UUID sessionId;
+        try
+        {
+            sessionId = UUID.fromString(Web.param(request, "sessionId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST);
+            return;
+        }
+        ExamSession session = examSessionService.findById(sessionId).orElse(null);
+        if (session == null)
+        {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            return;
+        }
+        if (!session.candidatePersonIds().contains(identity.personId())
+                || session.isCancelled())
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        StudentData data = loadData(identity);
+        Assessment assessment = data.assessmentsById().get(session.assessmentId());
+        Room room = data.roomsById().get(session.roomId());
+        OffsetDateTime expiresAt = session.endsAt().plusHours(2);
+        String token = attendanceTokenService.issue(session.id(), identity.personId(),
+                expiresAt);
+        String seatLabel;
+        if (attendanceService.state(session.id()).placementMode() == PlacementMode.FREE)
+        {
+            seatLabel = Messages.get("attendance.student.seatFree");
+        }
+        else
+        {
+            Integer seat = data.seatBySession().get(session.id());
+            seatLabel = seat == null
+                    ? Messages.get("attendance.student.seatUnknown")
+                    : Messages.get("attendance.student.seatAssigned", seat);
+        }
+        Views.render(request, response, new StudentQrView(
+                assessment == null ? Messages.get("student.unknownAssessment")
+                        : assessment.title(),
+                courseLabel(data.course(assessment == null ? null : assessment.courseId())),
+                room == null ? Messages.get("student.unknownRoom")
+                        : room.code() + " - " + room.name(),
+                Web.moment(session.startsAt()), Web.moment(session.endsAt()),
+                seatLabel, QrSvg.render(token),
+                attendanceTokenService.manualCode(session.id(), identity.personId()),
+                Messages.get("attendance.student.expires", Web.moment(expiresAt))));
     }
 
     private void renderResults(HttpServletRequest request, HttpServletResponse response,
@@ -365,7 +444,23 @@ public class StudentDashboardServlet extends HttpServlet
                 .collect(Collectors.toMap(Assessment::id, Function.identity(),
                         (first, second) -> first));
 
-        List<Result> results = resultService.listByStudent(identity.personId());
+        // Only this student's own seat per session is kept. The seating list
+        // of the shared room is never exposed to a student.
+        Map<UUID, Integer> seatBySession = new HashMap<>();
+        for (ExamSession exam : exams)
+        {
+            examSessionService.seatingList(exam.id()).stream()
+                    .filter(seat -> seat.personId() == identity.personId())
+                    .findFirst()
+                    .ifPresent(seat -> seatBySession.put(exam.id(), seat.seatNumber()));
+        }
+
+        // Publication gate: an unpublished result set shows nothing at all,
+        // neither score nor status, here or in the dashboard count.
+        List<Result> results = resultService.listByStudent(identity.personId()).stream()
+                .filter(result -> resultService.publicationFor(result.assessmentId())
+                        .isPresent())
+                .toList();
 
         List<ProgramEnrollment> programEnrollments =
                 programEnrollmentService.listByStudent(identity.personId());
@@ -386,7 +481,7 @@ public class StudentDashboardServlet extends HttpServlet
 
         return new StudentData(groupEnrollments, groupsById, periodsById, offerings,
                 coursesById, roomsById, teachingSessions, exams, assessmentsById,
-                results, programEnrollments, versionsById, programsById);
+                seatBySession, results, programEnrollments, versionsById, programsById);
     }
 
     private StudentSessionRow sessionRow(TeachingSession stored, StudentData data)
@@ -426,9 +521,14 @@ public class StudentDashboardServlet extends HttpServlet
         Badge status = session.isCancelled()
                 ? Badge.booking(false)
                 : Badge.confirmed();
+        Integer seat = data.seatBySession().get(session.id());
+        String seatLabel = seat == null
+                ? Messages.get("student.seat.none")
+                : Messages.get("student.seat.label", seat);
 
         return new StudentExamRow(Web.moment(session.startsAt()),
-                Web.moment(session.endsAt()), title, type, course, roomLabel, status);
+                Web.moment(session.endsAt()), title, type, course, roomLabel,
+                seatLabel, status, session.id().toString());
     }
 
     private StudentResultRow resultRow(Result result, StudentData data)
@@ -538,6 +638,7 @@ public class StudentDashboardServlet extends HttpServlet
             List<TeachingSession> teachingSessions,
             List<ExamSession> exams,
             Map<UUID, Assessment> assessmentsById,
+            Map<UUID, Integer> seatBySession,
             List<Result> results,
             List<ProgramEnrollment> programEnrollments,
             Map<Long, ProgramVersion> versionsById,

@@ -97,7 +97,7 @@ class SessionCandidatesServletTest
     }
 
     @Test
-    void eligibleStudentsAreShownWithTheirLinkState() throws Exception
+    void eligibleStudentsShowRegistrationNumberNotInternalId() throws Exception
     {
         params.put("sessionId", SESSION_ID.toString());
 
@@ -198,6 +198,11 @@ class SessionCandidatesServletTest
                     case "sendError" ->
                     {
                         errorStatus.set((int) args[0]);
+                        yield null;
+                    }
+                    case "sendRedirect" ->
+                    {
+                        forwarded.set((String) args[0]);
                         yield null;
                     }
                     default -> null;

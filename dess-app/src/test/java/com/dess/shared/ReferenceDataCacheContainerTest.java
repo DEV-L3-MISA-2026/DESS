@@ -239,6 +239,20 @@ class ReferenceDataCacheContainerTest
     {
         applySql(findMigrationFile("V20261117_0900__scheduling_create_room_and_booking.sql"));
         applySql(findMigrationFile("V20261202_1200__scheduling_room_active.sql"));
+        applySqlText("ALTER TABLE room ADD COLUMN layout_row_lengths VARCHAR(500), "
+                + "ADD COLUMN layout_aisle_after_columns VARCHAR(500), "
+                + "ADD COLUMN layout_blocked_seats VARCHAR(2000)");
+        applySqlText("ALTER TABLE booking_slot ADD COLUMN owner_type VARCHAR(30) NOT NULL DEFAULT 'SESSION', "
+                + "ADD COLUMN required_capacity INTEGER NOT NULL DEFAULT 0");
+    }
+
+    private static void applySqlText(String sql) throws Exception
+    {
+        try (Connection connection = DriverManager.getConnection(jdbcUrl, jdbcUser, jdbcPassword);
+             Statement statement = connection.createStatement())
+        {
+            statement.execute(sql);
+        }
     }
 
     private static void applySql(Path migration) throws Exception

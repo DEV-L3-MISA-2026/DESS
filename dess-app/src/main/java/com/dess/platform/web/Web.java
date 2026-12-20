@@ -11,7 +11,10 @@ import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.LinkedHashMap;
@@ -30,8 +33,11 @@ public final class Web
 {
     private static final String FLASH_KIND = "flashKind";
     private static final String FLASH_MESSAGE = "flashMessage";
+    public static final ZoneId INSTITUTION_ZONE = ZoneId.of("Indian/Antananarivo");
     private static final DateTimeFormatter MOMENT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+    private static final DateTimeFormatter LOCAL_INPUT =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm");
 
     private Web()
     {
@@ -58,6 +64,17 @@ public final class Web
     {
         return user != null
                 && user.hasRole(com.dess.security.domain.RoleCatalog.STUDENT)
+                && !user.isAdmin();
+    }
+
+    /**
+     * @param user signed-in user, may be null
+     * @return true when the account is a professor without the administrator role
+     */
+    public static boolean isProfessorOnly(SessionUser user)
+    {
+        return user != null
+                && user.hasRole(com.dess.security.domain.RoleCatalog.PROFESSOR)
                 && !user.isAdmin();
     }
 
@@ -179,14 +196,45 @@ public final class Web
     }
 
     /**
-     * Formats an instant the way the timetable pages display it.
-     *
-     * @param value instant to format, possibly with a non-UTC offset
-     * @return {@code yyyy-MM-dd HH:mm} in UTC
+     * Formats an instant in Madagascar local time. Storage stays UTC.
      */
     public static String moment(OffsetDateTime value)
     {
-        return MOMENT.format(value.withOffsetSameInstant(ZoneOffset.UTC));
+        return MOMENT.format(value.atZoneSameInstant(INSTITUTION_ZONE));
+    }
+
+    /** Parses a local Madagascar date-time into the UTC instant to store. */
+    public static OffsetDateTime parseLocal(String value)
+    {
+        return LocalDateTime.parse(value.trim()).atZone(INSTITUTION_ZONE)
+                .toOffsetDateTime().withOffsetSameInstant(ZoneOffset.UTC);
+    }
+
+    /** Formats an instant for a datetime-local input in Madagascar time. */
+    public static String localInput(OffsetDateTime value)
+    {
+        return LOCAL_INPUT.format(value.atZoneSameInstant(INSTITUTION_ZONE));
+    }
+
+    public static LocalDate today()
+    {
+        return LocalDate.now(INSTITUTION_ZONE);
+    }
+
+    public static String readableLocal(String localDateTime)
+    {
+        if (localDateTime == null || localDateTime.isBlank())
+        {
+            return "";
+        }
+        try
+        {
+            return MOMENT.format(LocalDateTime.parse(localDateTime.trim()));
+        }
+        catch (RuntimeException exception)
+        {
+            return localDateTime;
+        }
     }
 
     /**

@@ -12,6 +12,8 @@ public final class PublicationRow
     private final Badge publishedBadge;
     private final List<DeliveryRow> deliveries;
     private final String deliverySummary;
+    private final int resultCount;
+    private final int candidateCount;
 
     /**
      * @param assessmentId assessment id
@@ -25,12 +27,22 @@ public final class PublicationRow
                           Badge publishedBadge, List<DeliveryRow> deliveries,
                           String deliverySummary)
     {
+        this(assessmentId, assessment, published, publishedBadge, deliveries,
+                deliverySummary, 0, 0);
+    }
+
+    public PublicationRow(String assessmentId, String assessment, boolean published,
+                          Badge publishedBadge, List<DeliveryRow> deliveries,
+                          String deliverySummary, int resultCount, int candidateCount)
+    {
         this.assessmentId = Objects.requireNonNull(assessmentId, "assessmentId is required");
         this.assessment = Objects.requireNonNull(assessment, "assessment is required");
         this.published = published;
         this.publishedBadge = Objects.requireNonNull(publishedBadge, "publishedBadge is required");
         this.deliveries = List.copyOf(deliveries);
         this.deliverySummary = Objects.requireNonNull(deliverySummary, "deliverySummary is required");
+        this.resultCount = resultCount;
+        this.candidateCount = candidateCount;
     }
 
     public String getAssessmentId()
@@ -62,4 +74,7 @@ public final class PublicationRow
     {
         return deliverySummary;
     }
+
+    public int getResultCount() { return resultCount; }
+    public int getCandidateCount() { return candidateCount; }
 }

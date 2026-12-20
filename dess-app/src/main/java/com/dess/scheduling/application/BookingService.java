@@ -54,6 +54,53 @@ public interface BookingService {
                 request.endsAt(), resources);
     }
 
+    /**
+     * Creates an exam booking whose room may be shared with other exam
+     * sessions at the same time, as long as the combined candidate
+     * count fits the room. A teaching booking in the room stays a
+     * conflict. An invigilator may cover several overlapping exam
+     * sessions in that same room, never another room or a teaching
+     * session at the same time.
+     */
+    default Booking createExamSession(BookingRequest request, int candidateCount) {
+        throw new UnsupportedOperationException("shared exam room is not supported");
+    }
+
+    /**
+     * Rechecks and updates the candidate count of an existing exam
+     * room booking, for candidate changes after creation.
+     */
+    default void updateExamRoomCapacity(UUID examSessionId, UUID roomId,
+                                        OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                        int candidateCount) {
+        throw new UnsupportedOperationException("shared exam room is not supported");
+    }
+
+    /** True when an exam session can use the room for this many candidates. */
+    default boolean isExamRoomAvailable(UUID roomId, OffsetDateTime startsAt,
+                                        OffsetDateTime endsAt, int candidateCount,
+                                        UUID excludingExamSessionId) {
+        return isAvailable(ResourceRef.room(roomId), startsAt, endsAt);
+    }
+
+    /**
+     * True when this person can invigilate an exam in the given room:
+     * overlapping exam sessions in the same room are compatible, any
+     * other overlapping booking is not.
+     */
+    default boolean isExamInvigilatorAvailable(UUID personResourceId, UUID roomId,
+                                               OffsetDateTime startsAt,
+                                               OffsetDateTime endsAt,
+                                               UUID excludingExamSessionId) {
+        return isAvailable("PERSON", personResourceId, startsAt, endsAt);
+    }
+
+    /** Candidate places already used by overlapping exam sessions in a room. */
+    default int examRoomUsedCapacity(UUID roomId, OffsetDateTime startsAt,
+                                     OffsetDateTime endsAt, UUID excludingExamSessionId) {
+        return 0;
+    }
+
     Booking cancel(UUID bookingId);
 
     /**

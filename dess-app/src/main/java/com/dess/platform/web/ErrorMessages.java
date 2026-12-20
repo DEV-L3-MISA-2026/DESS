@@ -30,6 +30,7 @@ import com.dess.assessment.exception.InvalidAssessmentException;
 import com.dess.assessment.exception.InvalidResultException;
 import com.dess.assessment.exception.ResultNotFoundException;
 import com.dess.assessment.exception.RetakeOfRetakeException;
+import com.dess.assessment.exception.DuplicateRetakeException;
 import com.dess.assessment.exception.RetakeWithoutNormalSessionException;
 import com.dess.institution.exception.InstitutionException;
 import com.dess.institution.exception.NotInitializedException;
@@ -43,6 +44,8 @@ import com.dess.shared.i18n.Messages;
 
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Turns a failure into one localized sentence for the page.
@@ -64,6 +67,7 @@ public final class ErrorMessages
             Map.entry(PersonNotFoundException.class, "error.personNotFound"),
             Map.entry(PeopleException.class, "error.people"),
             Map.entry(AssessmentNotFoundException.class, "error.assessmentNotFound"),
+            Map.entry(DuplicateRetakeException.class, "error.duplicateRetake"),
             Map.entry(RetakeWithoutNormalSessionException.class, "error.retakeWithoutSession"),
             Map.entry(RetakeOfRetakeException.class, "error.retakeOfRetake"),
             Map.entry(InvalidAssessmentException.class, "error.invalidAssessment"),
@@ -115,8 +119,107 @@ public final class ErrorMessages
     {
         if (failure instanceof RoomCapacityExceededException tooSmall)
         {
+            if (tooSmall.alreadyUsed() > 0)
+            {
+                return Messages.get("error.capacityDetail", tooSmall.roomCode(),
+                        tooSmall.capacity(), tooSmall.alreadyUsed(), tooSmall.required());
+            }
             return Messages.get("error.roomTooSmall", tooSmall.roomCode(),
                     tooSmall.capacity(), tooSmall.required());
+        }
+        if (failure instanceof ExamSessionConflictException conflict
+                && conflict.hasConflictDetail())
+        {
+            String owner = switch (conflict.conflictOwnerType() == null
+                    ? "" : conflict.conflictOwnerType())
+            {
+                case "SESSION" -> Messages.get("error.examConflictTeaching");
+                case "EXAM_SESSION" -> Messages.get("error.examConflictExam");
+                default -> Messages.get("error.examConflictSession");
+            };
+            return Messages.get("error.examConflictDetail", conflict.resourceLabel(),
+                    Web.moment(conflict.conflictStartsAt()),
+                    Web.moment(conflict.conflictEndsAt()), owner);
+        }
+        if (failure != null && failure.getMessage() != null)
+        {
+            if (failure.getMessage().startsWith(
+                    "assessment hierarchy link required"))
+            {
+                return Messages.get("error.assessmentHierarchy");
+            }
+            if (failure.getMessage().startsWith(
+                    "exam session requires at least one eligible candidate"))
+            {
+                return Messages.get("error.sessionNoEligibleCandidate");
+            }
+            Matcher ineligible = Pattern.compile(
+                    "ineligible exam session candidates: (.+)")
+                    .matcher(failure.getMessage());
+            if (ineligible.matches())
+            {
+                return Messages.get("error.sessionIneligibleCandidates",
+                        ineligible.group(1));
+            }
+            if (failure.getMessage().startsWith(
+                    "professor does not teach this course offering"))
+            {
+                return Messages.get("error.requestNotTaught");
+            }
+            if (failure.getMessage().startsWith(
+                    "assessment does not belong to this course offering")
+                    || failure.getMessage().startsWith(
+                    "assessment group does not belong to this course offering"))
+            {
+                return Messages.get("error.requestWrongCourse");
+            }
+            if (failure.getMessage().startsWith(
+                    "exam session request already decided"))
+            {
+                return Messages.get("error.requestAlreadyDecided");
+            }
+            if (failure.getMessage().startsWith(
+                    "exam session request outside unit scope"))
+            {
+                return Messages.get("error.requestOutsideScope");
+            }
+            if (failure.getMessage().startsWith(
+                    "exam session request rejection reason required"))
+            {
+                return Messages.get("error.requestRejectReason");
+            }
+            if (failure.getMessage().startsWith("at least one invigilator is required")
+                    || failure.getMessage().startsWith(
+                    "invigilator must be a professor"))
+            {
+                return Messages.get("error.requestInvigilator");
+            }
+            Matcher capacity = Pattern.compile(
+                    "room capacity is insufficient: room (.+) holds (\\d+), (\\d+) places already used.*?, (\\d+) candidates requested")
+                    .matcher(failure.getMessage());
+            if (capacity.matches())
+            {
+                return Messages.get("error.capacityDetail", capacity.group(1),
+                        capacity.group(2), capacity.group(3), capacity.group(4));
+            }
+            Matcher duplicate = Pattern.compile("seat (\\d+) is already assigned.*")
+                    .matcher(failure.getMessage());
+            if (duplicate.matches())
+            {
+                return Messages.get("error.seatDuplicate", duplicate.group(1));
+            }
+            Matcher blocked = Pattern.compile("seat (\\d+) is blocked")
+                    .matcher(failure.getMessage());
+            if (blocked.matches())
+            {
+                return Messages.get("error.seatBlocked", blocked.group(1));
+            }
+            Matcher missing = Pattern.compile("seat (\\d+) does not exist.*")
+                    .matcher(failure.getMessage());
+            if (missing.matches())
+            {
+                return Messages.get("error.seatMissing", missing.group(1));
+            }
         }
         if (failure != null)
         {

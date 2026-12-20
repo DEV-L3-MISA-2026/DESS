@@ -81,6 +81,16 @@ public class TeachingAssignmentServiceImpl implements TeachingAssignmentService
         return repository.findByOffering(courseOfferingId);
     }
 
+    @Override
+    public List<TeachingAssignment> findByTeacher(long teacherPersonId)
+    {
+        if (teacherPersonId <= 0)
+        {
+            throw new IllegalArgumentException("teacherPersonId must be positive");
+        }
+        return repository.findByTeacher(teacherPersonId);
+    }
+
     private void requireOffering(UUID courseOfferingId)
     {
         if (courseOfferingId == null)

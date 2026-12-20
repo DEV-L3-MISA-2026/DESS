@@ -60,7 +60,10 @@ class ScheduleWizardCapacityTest
         servlet = new ScheduleWizardServlet();
         setField("authorizationService", new AuthorizationServiceImpl());
         setField("assessmentService", fake(AssessmentService.class, Map.of()));
-        setField("bookingService", fake(BookingService.class, Map.of()));
+        setField("bookingService", fake(BookingService.class, Map.of(
+                "isExamRoomAvailable", args -> true,
+                "examRoomUsedCapacity", args -> 0,
+                "findAll", args -> List.of())));
         setField("roomService", fake(RoomService.class, Map.of(
                 "findById", args -> Optional.of(room),
                 "findAll", args -> List.of(room))));
@@ -88,36 +91,43 @@ class ScheduleWizardCapacityTest
     }
 
     @Test
-    void tooManyCandidatesForTheRoomStayOnTheCandidatesStep() throws Exception
+    void tooManyCandidatesForTheRoomStayOnTheRoomStep() throws Exception
     {
-        ScheduleWizardView view = post("next3", "21", "22", "23");
+        // Wizard order: candidates are step 2, room and time step 3, so the
+        // exact candidate count is known when the room is chosen.
+        draft().setCandidates(List.of("21", "22", "23"), Set.of(21L, 22L, 23L),
+                new HashMap<>());
+
+        ScheduleWizardView view = postRoom();
 
         assertEquals(3, view.getStep());
-        assertEquals("La salle A101 est trop petite : elle accueille 2 personnes et 3 sont attendues.",
-                view.getErrors().get("candidates"));
+        assertEquals("Trop de candidats pour cette salle : 2 places utiles, "
+                        + "0 déjà utilisées, 3 candidats demandés.",
+                view.getErrors().get("form"));
     }
 
     @Test
     void candidatesThatFitTheRoomGoOnToTheInvigilators() throws Exception
     {
-        ScheduleWizardView view = post("next3", "21", "22");
+        draft().setCandidates(List.of("21", "22"), Set.of(21L, 22L), new HashMap<>());
+
+        ScheduleWizardView view = postRoom();
 
         assertEquals(4, view.getStep());
         assertTrue(view.getErrors().isEmpty(), view.getErrors().toString());
     }
 
     @Test
-    void aCapacityRefusalAtCreationCancelsTheHalfMadeSession() throws Exception
+    void aCapacityRefusalAtCreationLeavesNoHalfMadeSession() throws Exception
     {
-        // The room shrank after the candidates step: the service is the last guard.
-        ((ScheduleDraft) session.get(ScheduleWizardServlet.DRAFT_ATTRIBUTE))
-                .setCandidates(List.of("21", "22"), Set.of(21L, 22L), new HashMap<>());
-        ExamSession created = ExamSession.create(assessmentId, room.id(),
-                java.time.OffsetDateTime.parse("2027-01-15T09:00Z"),
-                java.time.OffsetDateTime.parse("2027-01-15T11:00Z"), "admin");
+        // The room shrank after the room step: creation is atomic with its
+        // candidates, so a refusal saves nothing and needs no cancellation.
+        draft().setCandidates(List.of("21", "22"), Set.of(21L, 22L), new HashMap<>());
+        draft().setSlot(room.id().toString(), "2027-01-15T09:00", "2027-01-15T11:00",
+                Set.of(room.id().toString()), new HashMap<>());
+        draft().setInvigilators(List.of(), Set.of(), new HashMap<>());
         setField("examSessionService", fake(ExamSessionService.class, Map.of(
-                "create", args -> created,
-                "withCandidates", args ->
+                "createWithCandidates", args ->
                 {
                     throw new RoomCapacityExceededException("A101", 1, 2);
                 },
@@ -129,11 +139,25 @@ class ScheduleWizardCapacityTest
 
         ScheduleWizardView view = post("create");
 
-        assertEquals(List.of(created.id()), cancelled);
+        assertEquals(List.of(), cancelled);
         assertNull(redirect);
         assertEquals(3, view.getStep());
-        assertTrue(view.getErrors().get("candidates").startsWith("La salle A101 est trop petite"),
+        assertTrue(view.getErrors().get("form").startsWith("La salle A101 est trop petite"),
                 view.getErrors().toString());
+    }
+
+    private ScheduleDraft draft()
+    {
+        return (ScheduleDraft) session.get(ScheduleWizardServlet.DRAFT_ATTRIBUTE);
+    }
+
+    private ScheduleWizardView postRoom() throws Exception
+    {
+        Map<String, Object> attributes = new HashMap<>();
+        servlet.doPost(request(Map.of("action", "next3", "roomId", room.id().toString(),
+                "startsAt", "2027-01-15T09:00", "endsAt", "2027-01-15T11:00"),
+                new String[0], attributes), response());
+        return (ScheduleWizardView) attributes.get("page");
     }
 
     private ScheduleWizardView post(String action, String... candidateIds) throws Exception

@@ -131,6 +131,18 @@ class SecurityFilterTest
     }
 
     @Test
+    void professorWritesIncludeOwnCourseAssessmentCreationOnly()
+    {
+        assertTrue(filter.estCheminProfesseur(
+                "/app/professor/create-exam", "POST"));
+        assertTrue(filter.estCheminProfesseur(
+                "/app/professor/request-session", "POST"));
+        assertFalse(filter.estCheminProfesseur("/app/assessments", "POST"));
+        assertFalse(filter.estCheminProfesseur(
+                "/app/exam-sessions/requests", "POST"));
+    }
+
+    @Test
     void institutionWritesAreDetectedOnRootEditorAndAliases()
     {
         assertTrue(filter.estEcritureInstitution("/", "POST"));
@@ -377,6 +389,55 @@ class SecurityFilterTest
         assertFalse(filter.estCheminEtudiant(null, "GET"));
         assertFalse(filter.estCheminEtudiant("/app/people", "GET"));
         assertFalse(filter.estCheminEtudiant("/app/student/../people", "GET"));
+    }
+
+    @Test
+    void professorOnlyAccountCanUseOnlyTheProfessorExamSpace() throws Exception
+    {
+        SessionUser professor = professor();
+
+        assertAllowed(professor, "/dess-app/app", "/dess-app", "GET");
+        assertAllowed(professor, "/dess-app/app/professor", "/dess-app", "GET");
+        assertAllowed(professor, "/dess-app/app/professor/session", "/dess-app", "GET");
+        assertAllowed(professor, "/dess-app/logout", "/dess-app", "POST");
+        assertAllowed(professor, "/dess-app/api/auth/password", "/dess-app", "POST");
+        assertAllowed(professor, "/dess-app/app/professor/attendance", "/dess-app", "GET");
+        assertAllowed(professor, "/dess-app/app/professor/attendance", "/dess-app", "POST");
+        assertAllowed(professor, "/dess-app/language", "/dess-app", "POST");
+    }
+
+    @Test
+    void professorOnlyAccountIsRefusedOnAdministrativeRoutes() throws Exception
+    {
+        SessionUser professor = professor();
+
+        assertForbidden(professor, "/dess-app/app/security", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/people", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/academic", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/scheduling", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/assessments", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/exam-sessions", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/exam-sessions/seating", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/results", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/results", "/dess-app", "POST");
+        assertForbidden(professor, "/dess-app/app/student", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/api/search/students", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/professor", "/dess-app", "POST");
+        assertForbidden(professor, "/dess-app/app/professor-extra", "/dess-app", "GET");
+    }
+
+    @Test
+    void professorPathRuleRefusesNullAndNonProfessorPaths()
+    {
+        assertFalse(filter.estCheminProfesseur(null, "GET"));
+        assertFalse(filter.estCheminProfesseur("/app/people", "GET"));
+        assertFalse(filter.estCheminProfesseur("/app/professor/../people", "GET"));
+    }
+
+    private static SessionUser professor()
+    {
+        return SessionUser.from(new UserAccount("u-professor", "prof@example.com",
+                "Professor", "hash", true, Set.of(RoleCatalog.professor())));
     }
 
     private static SessionUser student()

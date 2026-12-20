@@ -1,7 +1,7 @@
 package com.dess.scheduling.application;
 
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 
@@ -9,7 +9,7 @@ import java.util.Objects;
  * The one sentence teaching and exam sessions use to explain a booking
  * conflict.
  *
- * <p>A conflict names the resource, the occupied range in UTC and the
+ * <p>A conflict names the resource, the occupied range in Madagascar local time and the
  * owner of the conflicting booking. Both callers build their message
  * here so the wording cannot drift between the two modules.</p>
  */
@@ -44,7 +44,7 @@ public final class BookingConflictMessage
     }
 
     /**
-     * @return the shared sentence: resource, occupied range in UTC and the
+     * @return the shared sentence: resource, occupied range in Madagascar local time and the
      *         owner of the conflicting booking
      */
     public static String describe(String resourceLabel, OffsetDateTime startsAt,
@@ -55,11 +55,11 @@ public final class BookingConflictMessage
         Objects.requireNonNull(endsAt, "endsAt");
         Objects.requireNonNull(ownerType, "ownerType");
         return resourceLabel + " is already booked from " + moment(startsAt)
-                + " to " + moment(endsAt) + " UTC by " + ownerType + ".";
+                + " to " + moment(endsAt) + " Madagascar local time by " + ownerType + ".";
     }
 
     private static String moment(OffsetDateTime value)
     {
-        return MOMENT.format(value.withOffsetSameInstant(ZoneOffset.UTC));
+        return MOMENT.format(value.atZoneSameInstant(ZoneId.of("Indian/Antananarivo")));
     }
 }

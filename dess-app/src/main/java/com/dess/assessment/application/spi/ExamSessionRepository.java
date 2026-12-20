@@ -27,6 +27,11 @@ public interface ExamSessionRepository
      */
     Optional<ExamSession> findById(UUID id);
 
+    default Optional<ExamSession> findByClientRequestId(UUID clientRequestId)
+    {
+        return Optional.empty();
+    }
+
     /**
      * @return all stored sessions, cancelled ones included
      */

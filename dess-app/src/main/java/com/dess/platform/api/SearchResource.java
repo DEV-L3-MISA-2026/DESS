@@ -35,6 +35,7 @@ import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.StudentGroup;
+import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.domain.Assessment;
 import com.dess.people.application.PeopleService;
@@ -88,6 +89,9 @@ public class SearchResource
 
     @Inject
     private StudentGroupService studentGroupService;
+
+    @Inject
+    private AssessmentHierarchyService hierarchyService;
 
     @Context
     private HttpServletRequest httpRequest;
@@ -174,6 +178,16 @@ public class SearchResource
                             @QueryParam("limit") @DefaultValue("20") int limit)
     {
         return answer(searchCourses(query, limit, currentUser()));
+    }
+
+    /** Courses that may carry an exam: only hierarchy-linked courses. */
+    @GET
+    @Path("/assessment-courses")
+    public Response assessmentCourses(
+            @QueryParam("q") @DefaultValue("") String query,
+            @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchAssessmentCourses(query, limit, currentUser()));
     }
 
     /**
@@ -314,6 +328,42 @@ public class SearchResource
         return ok(matches);
     }
 
+    SearchOutcome searchAssessmentCourses(String query, int limit,
+                                          SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.ASSESSMENT_READ, RoleCatalog.ACADEMIC_READ);
+        if (rejected != null)
+        {
+            return rejected;
+        }
+        String text = needle(query);
+        if (text == null || hierarchyService == null)
+        {
+            return ok();
+        }
+        List<Suggestion> matches = new ArrayList<>();
+        for (Course course : courseService.list())
+        {
+            List<AssessmentHierarchyService.Path> paths =
+                    hierarchyService.pathsForCourse(course.id(), null);
+            if (paths.isEmpty())
+            {
+                continue;
+            }
+            String label = courseLabel(course) + " - " + paths.get(0).label();
+            if (contains(course.code(), text) || contains(course.title(), text)
+                    || contains(label, text))
+            {
+                matches.add(new Suggestion(course.id().toString(), label));
+            }
+        }
+        return ok(matches.stream()
+                .sorted(Comparator.comparing(Suggestion::label,
+                        String.CASE_INSENSITIVE_ORDER))
+                .limit(cap(limit)).toList());
+    }
+
     /**
      * Runs the assessment search without touching JAX-RS, so unit tests
      * cover the matching, the limit and the permission rules.
@@ -345,7 +395,7 @@ public class SearchResource
                 .filter(assessment -> contains(assessment.title(), text))
                 .limit(capped)
                 .map(assessment -> new Suggestion(assessment.id().toString(),
-                        assessment.title()))
+                        assessment.title() + " (" + assessment.durationMinutes() + " min)"))
                 .toList();
 
         return ok(matches);
@@ -491,7 +541,7 @@ public class SearchResource
                 .sorted(Comparator.comparing(Room::code, String.CASE_INSENSITIVE_ORDER))
                 .limit(capped)
                 .map(room -> new Suggestion(room.id().toString(),
-                        room.code() + " - " + room.name()))
+                        room.code() + " - " + room.name() + " (" + room.capacity() + ")"))
                 .toList();
 
         return ok(matches);

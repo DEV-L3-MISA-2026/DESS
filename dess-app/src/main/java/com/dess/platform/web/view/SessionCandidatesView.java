@@ -5,6 +5,8 @@ import com.dess.shared.i18n.Messages;
 import java.util.List;
 import java.util.Objects;
 
+import com.dess.shared.i18n.Messages;
+
 /** Eligible students of one exam session, read-only. */
 public final class SessionCandidatesView implements PageView
 {
@@ -26,7 +28,8 @@ public final class SessionCandidatesView implements PageView
                 .description(Messages.get("sessionCandidates.description"))
                 .breadcrumb(Messages.get("nav.overview"), "/app")
                 .section(Messages.get("examSessions.title"), "/app/exam-sessions")
-                .headerAction(Messages.get("examinations.manageSessions"), "/app/exam-sessions")
+                .headerAction(Messages.get("examSessions.backToSessions"),
+                        "/app/exam-sessions/sessions")
                 .writable(false)
                 .build();
         this.group = Objects.requireNonNull(group, "group is required");

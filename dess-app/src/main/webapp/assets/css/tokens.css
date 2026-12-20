@@ -49,6 +49,14 @@
     --dess-info-strong: #0F5FA3;
     --dess-info-soft: #E8F0F7;
 
+    /* Seating plan group colours, always paired with a text label */
+    --dess-seat-0: #0F5FA3; --dess-seat-0-soft: #E8F0F7;
+    --dess-seat-1: #81500B; --dess-seat-1-soft: #FBF1DF;
+    --dess-seat-2: #356961; --dess-seat-2-soft: #E8F1ED;
+    --dess-seat-3: #7A3E7A; --dess-seat-3-soft: #F4EAF4;
+    --dess-seat-4: #9E3E3E; --dess-seat-4-soft: #F9EDED;
+    --dess-seat-5: #43536B; --dess-seat-5-soft: #E9EDF3;
+
     /* Typography */
     --dess-font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI",
         "Helvetica Neue", Arial, sans-serif;

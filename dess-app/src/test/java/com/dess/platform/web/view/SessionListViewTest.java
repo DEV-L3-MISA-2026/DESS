@@ -24,7 +24,7 @@ class SessionListViewTest
         SessionListView view = view("", List.of(), 0);
 
         assertEquals("No exam session yet.", view.getSessionsEmpty().getTitle());
-        assertEquals("", view.getSessionsEmpty().getActionLabel());
+        assertEquals("Schedule a session", view.getSessionsEmpty().getActionLabel());
     }
 
     @Test
@@ -32,7 +32,7 @@ class SessionListViewTest
     {
         SessionListView view = view("abc", List.of(), 2);
 
-        assertEquals("No session matches this search.", view.getSessionsEmpty().getTitle());
+        assertEquals("No session matches these criteria.", view.getSessionsEmpty().getTitle());
         assertEquals("Clear search", view.getSessionsEmpty().getActionLabel());
         assertEquals("/app/exam-sessions/sessions",
                 view.getSessionsEmpty().getActionHref());

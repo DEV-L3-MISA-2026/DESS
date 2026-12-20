@@ -32,8 +32,8 @@ VALUES
 ON CONFLICT (id) DO NOTHING;
 
 -- Periode 2026-2027, semestre 1.
-INSERT INTO period (id, academic_year, term, period_type, period_count)
-VALUES (9200001, '2026-2027', 1, 'SEMESTER', 2)
+INSERT INTO period (id, academic_year, term, period_type, period_count, label)
+VALUES (9200001, '2026-2027', 2, 'SEMESTER', 2, 'Semestre 2')
 ON CONFLICT (id) DO NOTHING;
 
 -- Programme Genie Logiciel et sa version 2026.
@@ -42,9 +42,8 @@ VALUES (9200001, 'UA-GL', 'Genie Logiciel (exemple)', 'ACTIVE')
 ON CONFLICT (id) DO NOTHING;
 
 INSERT INTO program_version
-    (id, program_id, code, status, min_credits, max_credits,
-     academic_period_id)
-VALUES (9200001, 9200001, 'V2026', 'ACTIVE', 0, NULL, 9200001)
+    (id, program_id, code, status, version, min_credits, max_credits, academic_period_id)
+VALUES (9200001, 9200001, 'V2026', 'ACTIVE', 0, 0, NULL, 9200001)
 ON CONFLICT (id) DO NOTHING;
 
 -- Inscriptions au programme : rend les deux etudiants eligibles.

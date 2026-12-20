@@ -5,9 +5,9 @@ These are proposed target values for the visual direction in
 the [Smart Partshala reference](https://dribbble.com/shots/26325013-Smart-Partshala-Modern-School-Management-UI);
 the sidebar neutrals take cues from
 [RecruitSmart](https://dribbble.com/shots/27027875-RecruitSmart-Compliance-Management-for-School-HR-Systems).
-They are not yet synchronized with
-dess-app/src/main/webapp/assets/css/tokens.css. Implement and verify that
-change separately.
+They are synchronized with
+dess-app/src/main/webapp/assets/css/tokens.css. Keep both files together in
+any change that accepts a new value.
 
 ## Color
 
@@ -45,6 +45,12 @@ change separately.
 | --dess-info | #0F5FA3 | Information marker |
 | --dess-info-strong | #0F5FA3 | Information text |
 | --dess-info-soft | #E8F0F7 | Information background |
+| --dess-seat-0 / -soft | #0F5FA3 / #E8F0F7 | Seating group 1 text and tile |
+| --dess-seat-1 / -soft | #81500B / #FBF1DF | Seating group 2 text and tile |
+| --dess-seat-2 / -soft | #356961 / #E8F1ED | Seating group 3 text and tile |
+| --dess-seat-3 / -soft | #7A3E7A / #F4EAF4 | Seating group 4 text and tile |
+| --dess-seat-4 / -soft | #9E3E3E / #F9EDED | Seating group 5 text and tile |
+| --dess-seat-5 / -soft | #43536B / #E9EDF3 | Seating group 6 text and tile |
 
 The institution banner may use a blue-to-gold gradient made from the primary
 and accent colors. Keep text within a single color region. Do not place white
@@ -77,6 +83,12 @@ approved by this table.
 | --dess-warning-strong | --dess-warning-soft | 6.1:1 |
 | --dess-danger-strong | --dess-surface | 6.5:1 |
 | --dess-danger-strong | --dess-danger-soft | 5.7:1 |
+| --dess-seat-0 | --dess-seat-0-soft | 5.7:1 |
+| --dess-seat-1 | --dess-seat-1-soft | 6.1:1 |
+| --dess-seat-2 | --dess-seat-2-soft | 5.5:1 |
+| --dess-seat-3 | --dess-seat-3-soft | 6.4:1 |
+| --dess-seat-4 | --dess-seat-4-soft | 5.7:1 |
+| --dess-seat-5 | --dess-seat-5-soft | 6.7:1 |
 
 For controls, --dess-border-control measures 3.4:1 against white and 3.2:1
 against the proposed canvas. The lighter border token is for separation; do not
@@ -174,7 +186,6 @@ Respect prefers-reduced-motion. Use the drawer transition only for navigation.
 
 ## Change rule
 
-Treat these values as a proposed target until the responsive examples have
-been reviewed. Before implementation, check all text and control color pairs,
+Before accepting a new value, check all text and control color pairs,
 the banner gradient, and data visualizations. Synchronize accepted values with
 tokens.css in the implementation change.

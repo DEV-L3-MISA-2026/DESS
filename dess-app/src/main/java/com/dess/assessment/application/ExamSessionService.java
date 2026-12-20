@@ -54,6 +54,39 @@ public interface ExamSessionService
     ExamSession withInvigilators(UUID sessionId, List<Long> invigilatorPersonIds);
 
     /**
+     * Creates a session with candidates and invigilators in one atomic
+     * operation. A repeated client request id returns the first session.
+     */
+    default ExamSession createWithCandidates(UUID assessmentId, UUID roomId,
+                                             OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                             List<Long> candidatePersonIds,
+                                             List<Long> invigilatorPersonIds,
+                                             String createdBy, UUID clientRequestId)
+    {
+        throw new UnsupportedOperationException("atomic exam creation is not supported");
+    }
+
+    /** Active sessions sharing the same room and overlapping time, this one included. */
+    default List<ExamSession> sharedRoomSessions(UUID sessionId)
+    {
+        return findById(sessionId).map(List::of).orElse(List.of());
+    }
+
+    /** Candidate places already used in the room by other overlapping exam sessions. */
+    default int sharedRoomUsedCapacity(UUID roomId, OffsetDateTime startsAt,
+                                       OffsetDateTime endsAt, UUID excludingSessionId)
+    {
+        return 0;
+    }
+
+    default boolean isRoomAvailableForExam(UUID roomId, OffsetDateTime startsAt,
+                                           OffsetDateTime endsAt, int candidateCount,
+                                           UUID excludingSessionId)
+    {
+        return true;
+    }
+
+    /**
      * @brief Links candidates once eligibility is known.
      * @param sessionId session id
      * @param candidatePersonIds new person ids; the room capacity is rechecked
@@ -99,6 +132,47 @@ public interface ExamSessionService
      * @return the session's assignments, lowest seat number first
      */
     List<SeatAssignment> seatingList(UUID sessionId);
+
+    /** All assignments of the shared room plan. */
+    default List<SeatAssignment> sharedSeatingList(UUID sessionId)
+    {
+        return seatingList(sessionId);
+    }
+
+    default void removeSeat(UUID sessionId, long personId)
+    {
+        throw new UnsupportedOperationException("seat removal is not supported");
+    }
+
+    default void swapSeats(UUID firstSessionId, long firstPersonId,
+                           UUID secondSessionId, long secondPersonId)
+    {
+        throw new UnsupportedOperationException("seat swap is not supported");
+    }
+
+    /** Preview only: computes automatic assignments without saving them. */
+    default List<SeatAssignment> previewAutoSeats(UUID sessionId,
+                                                  List<SeatAutoAssigner.Candidate> candidates,
+                                                  SeatAutoAssigner.Mode mode,
+                                                  boolean redoAutomatic)
+    {
+        throw new UnsupportedOperationException("automatic seating is not supported");
+    }
+
+    /** Applies automatic assignments for the whole shared room plan. */
+    default List<SeatAssignment> applyAutoSeats(UUID sessionId,
+                                                List<SeatAutoAssigner.Candidate> candidates,
+                                                SeatAutoAssigner.Mode mode,
+                                                boolean redoAutomatic)
+    {
+        throw new UnsupportedOperationException("automatic seating is not supported");
+    }
+
+    /** Clears automatic seats of the shared plan; manual seats stay. */
+    default int clearAutomaticSeats(UUID sessionId)
+    {
+        throw new UnsupportedOperationException("automatic seating is not supported");
+    }
 
     /**
      * @param id session id

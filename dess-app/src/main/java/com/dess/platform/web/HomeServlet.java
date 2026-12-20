@@ -63,6 +63,15 @@ public class HomeServlet extends HttpServlet
 
         var user = Web.currentUser(request);
 
+        // Professors have their own exam space, limited to the sessions
+        // they invigilate. The administrative overview is never rendered
+        // for a professor without the administrator role.
+        if (Web.isProfessorOnly(user))
+        {
+            Web.redirect(request, response, "/app/professor");
+            return;
+        }
+
         // Students have their own space. The administrative overview and its
         // figures are never rendered for them.
         if (Web.isStudentOnly(user))

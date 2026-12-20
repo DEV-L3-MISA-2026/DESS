@@ -68,4 +68,21 @@ public interface CourseOfferingService
      * @return true when the student is enrolled in a matching offering
      */
     boolean isEnrolled(UUID courseId, UUID studentGroupId, long studentPersonId);
+
+    /** Read view for other modules, without exposing the academic domain. */
+    default Optional<CourseOfferingView> findViewById(UUID id)
+    {
+        return findById(id).map(offering -> new CourseOfferingView(offering.id(),
+                offering.courseId(), offering.academicPeriodId(), offering.groupIds()));
+    }
+
+    /** Read views of every offering of a course, for other modules. */
+    default List<CourseOfferingView> findViewsByCourse(UUID courseId)
+    {
+        return findByCourse(courseId).stream()
+                .map(offering -> new CourseOfferingView(offering.id(),
+                        offering.courseId(), offering.academicPeriodId(),
+                        offering.groupIds()))
+                .toList();
+    }
 }

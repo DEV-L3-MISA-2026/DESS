@@ -75,6 +75,9 @@ public class ExamSessionEntity
     @Column(name = "cancelled_at")
     private OffsetDateTime cancelledAt;
 
+    @Column(name = "client_request_id", unique = true)
+    private UUID clientRequestId;
+
     protected ExamSessionEntity()
     {
     }
@@ -128,4 +131,6 @@ public class ExamSessionEntity
     public ExamSessionStatus getStatus() { return status; }
     public String getCancelledBy() { return cancelledBy; }
     public OffsetDateTime getCancelledAt() { return cancelledAt; }
+    public UUID getClientRequestId() { return clientRequestId; }
+    public void setClientRequestId(UUID clientRequestId) { this.clientRequestId = clientRequestId; }
 }

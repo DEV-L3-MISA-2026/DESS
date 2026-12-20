@@ -33,6 +33,7 @@
     <link rel="stylesheet" href="${ctx}/assets/css/pages.css?v=${applicationScope.assetVersion}">
     <script src="${ctx}/assets/js/shell.js?v=${applicationScope.assetVersion}" defer></script>
     <script src="${ctx}/assets/js/forms.js?v=${applicationScope.assetVersion}" defer></script>
+    <script src="${ctx}/assets/js/room-pagination.js?v=${applicationScope.assetVersion}" defer></script>
 </head>
 <body>
 <a class="dess-skip-link" href="#main-content"><fmt:message key="shell.skipToContent"/></a>

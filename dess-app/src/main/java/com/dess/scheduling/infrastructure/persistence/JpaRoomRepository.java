@@ -2,6 +2,7 @@ package com.dess.scheduling.infrastructure.persistence;
 
 import com.dess.scheduling.application.spi.RoomRepository;
 import com.dess.scheduling.domain.Room;
+import com.dess.scheduling.domain.RoomLayout;
 import com.dess.scheduling.infrastructure.persistence.entity.RoomEntity;
 import jakarta.persistence.EntityManager;
 
@@ -25,11 +26,12 @@ public class JpaRoomRepository implements RoomRepository
         if (entity == null)
         {
             entity = new RoomEntity(room.id(), room.code(), room.name(), room.capacity(), room.active());
+            entity.setLayout(layoutText(room), aisleText(room), blockedText(room));
             entityManager.persist(entity);
         }
         else
         {
-            entity.update(room.name(), room.capacity(), room.active());
+            entity.update(room.name(), room.capacity(), room.active(), layoutText(room), aisleText(room), blockedText(room));
         }
         return toDomain(entity);
     }
@@ -61,7 +63,30 @@ public class JpaRoomRepository implements RoomRepository
 
     private Room toDomain(RoomEntity entity)
     {
+        RoomLayout layout = null;
+        if (entity.getLayoutRowLengths() != null && !entity.getLayoutRowLengths().isBlank())
+        {
+            layout = RoomLayout.configured(
+                    RoomLayout.parseRowLengths(entity.getLayoutRowLengths()),
+                    RoomLayout.parseNumberSet(entity.getLayoutAisleAfterColumns()),
+                    RoomLayout.parseNumberSet(entity.getLayoutBlockedSeats()));
+        }
         return new Room(entity.getId(), entity.getCode(), entity.getName(), entity.getCapacity(),
-                entity.isActive());
+                entity.isActive(), layout);
+    }
+
+    private static String layoutText(Room room)
+    {
+        return room.hasConfiguredLayout() ? room.layout().rowLengthsText() : null;
+    }
+
+    private static String aisleText(Room room)
+    {
+        return room.hasConfiguredLayout() ? room.layout().aisleAfterColumnsText() : null;
+    }
+
+    private static String blockedText(Room room)
+    {
+        return room.hasConfiguredLayout() ? room.layout().blockedSeatsText() : null;
     }
 }

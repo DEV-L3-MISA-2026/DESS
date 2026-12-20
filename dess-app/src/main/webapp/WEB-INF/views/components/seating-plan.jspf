@@ -1,0 +1,116 @@
+<%--
+    Shared room seating plan: counters, legend, candidate search and the
+    room drawing in icons. Used by the administrator seating page and by
+    the professor session detail.
+
+    The including page sets planReadOnly to true for a read-only plan
+    (professor): seats are then plain labelled blocks, never buttons, and
+    no assignment hint is shown. The page model must expose the SeatingView
+    plan getters (rows, legend, counters, gridColumns).
+--%>
+    <div class="seating-counters" aria-label="<fmt:message key='seating.planTitle'/>">
+        <div><strong><c:out value="${page.capacity}"/></strong><span><fmt:message key="seating.capacity"/></span></div>
+        <div><strong><c:out value="${page.seatedCandidateCount}"/>/<c:out value="${page.candidateCount}"/></strong><span><fmt:message key="seating.candidatesPlaced"/></span></div>
+        <div><strong><c:out value="${page.freeCount}"/></strong><span><fmt:message key="seating.placesFree"/></span></div>
+        <div><strong><c:out value="${page.unseatedCandidateCount}"/></strong><span><fmt:message key="seating.unseated"/></span></div>
+        <c:if test="${page.blockedCount gt 0}">
+            <div><strong><c:out value="${page.blockedCount}"/></strong><span><fmt:message key="seating.placesBlocked"/></span></div>
+        </c:if>
+    </div>
+
+    <c:if test="${not empty page.legend}">
+        <div class="seating-legend" aria-label="<fmt:message key='seating.legend'/>">
+            <h3><fmt:message key="seating.legend"/></h3>
+            <ul>
+                <c:forEach var="item" items="${page.legend}">
+                    <li>
+                        <span class="seating-swatch seating-color-${item.colorIndex}" aria-hidden="true"></span>
+                        <span><strong><c:out value="${item.label}"/></strong>
+                        <small><c:out value="${item.detail}"/> -
+                        <fmt:message key="seating.legendCount">
+                            <fmt:param value="${item.seatedCount}"/><fmt:param value="${item.candidateCount}"/>
+                        </fmt:message></small></span>
+                    </li>
+                </c:forEach>
+            </ul>
+        </div>
+    </c:if>
+
+    <div class="field seating-search no-print">
+        <label for="seating-search"><fmt:message key="seating.searchCandidate"/></label>
+        <input id="seating-search" type="search" autocomplete="off"
+               placeholder="<fmt:message key='seating.searchPlaceholder'/>">
+    </div>
+    <c:if test="${not planReadOnly}">
+        <p class="hint no-print"><fmt:message key="seating.manualHint"/></p>
+        <p class="seating-selection-status" id="seating-selection-status" role="status" aria-live="polite"></p>
+    </c:if>
+
+    <div class="seating-room" role="group" aria-label="<fmt:message key='seating.planTitle'/>">
+        <div class="seating-front">
+            <span class="seating-door" aria-label="<fmt:message key='seating.door'/>">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 21V4a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v17M3 21h18M13 12h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+                <fmt:message key="seating.door"/>
+            </span>
+            <span class="seating-board"><fmt:message key="seating.board"/></span>
+            <span class="seating-door-spacer" aria-hidden="true"></span>
+        </div>
+
+        <c:forEach var="row" items="${page.rows}" varStatus="rowStatus">
+            <div class="seating-row" style="--seating-columns:${page.gridColumns}">
+                <span class="seating-row-label">
+                    <fmt:message key="seating.row"><fmt:param value="${rowStatus.index + 1}"/></fmt:message>
+                </span>
+                <c:forEach var="seat" items="${row}">
+                    <c:choose>
+                        <c:when test="${planReadOnly}">
+                            <div class="seating-seat seating-readonly seating-${seat.state} seating-color-${seat.colorIndex}"
+                                 style="grid-column:${seat.gridColumn + 1}"
+                                 data-seat-number="${seat.seatNumber}"
+                                 data-state="${seat.state}"
+                                 data-search="<c:out value='${seat.searchText}'/>"
+                                 role="img"
+                                 aria-label="<c:out value='${seat.ariaLabel}'/>">
+                                <%@ include file="/WEB-INF/views/components/seating-seat-content.jspf" %>
+                            </div>
+                        </c:when>
+                        <c:otherwise>
+                            <button type="button"
+                                    class="seating-seat seating-${seat.state} seating-color-${seat.colorIndex}"
+                                    style="grid-column:${seat.gridColumn + 1}"
+                                    data-seat-number="${seat.seatNumber}"
+                                    data-state="${seat.state}"
+                                    data-candidate-key="<c:if test='${seat.occupied}'>${seat.sessionId}:${seat.personId}</c:if>"
+                                    data-candidate-name="<c:out value='${seat.candidateLabel}'/>"
+                                    data-search="<c:out value='${seat.searchText}'/>"
+                                    aria-label="<c:out value='${seat.ariaLabel}'/>"
+                                    aria-pressed="false"
+                                    <c:if test="${seat.blocked}">disabled</c:if>>
+                                <%@ include file="/WEB-INF/views/components/seating-seat-content.jspf" %>
+                            </button>
+                        </c:otherwise>
+                    </c:choose>
+                </c:forEach>
+            </div>
+        </c:forEach>
+    </div>
+
+<script>
+(function () {
+    var printButton = document.getElementById('print-seating');
+    if (printButton) printButton.addEventListener('click', function () { window.print(); });
+
+    var search = document.getElementById('seating-search');
+    var seats = Array.prototype.slice.call(document.querySelectorAll('.seating-seat'));
+    if (search) {
+        search.addEventListener('input', function () {
+            var query = search.value.trim().toLocaleLowerCase();
+            seats.forEach(function (seat) {
+                var match = query && (seat.getAttribute('data-search') || '').indexOf(query) >= 0;
+                seat.classList.toggle('seating-search-match', !!match);
+                seat.classList.toggle('seating-search-dim', !!query && !match);
+            });
+        });
+    }
+})();
+</script>

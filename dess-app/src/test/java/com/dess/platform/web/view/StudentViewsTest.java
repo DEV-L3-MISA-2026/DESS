@@ -62,7 +62,7 @@ class StudentViewsTest
         assertEquals("0 results", results.getCountLabel());
         assertEquals("No teaching session.", schedule.getSessionsEmpty().getTitle());
         assertEquals("No exam session.", exams.getExamsEmpty().getTitle());
-        assertEquals("No result.", results.getResultsEmpty().getTitle());
+        assertEquals("No published result.", results.getResultsEmpty().getTitle());
     }
 
     @Test

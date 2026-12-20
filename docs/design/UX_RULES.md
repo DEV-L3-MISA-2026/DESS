@@ -31,7 +31,24 @@ Review pages against the visual direction in
 - [ ] Success appears only after the server confirms the change.
 - [ ] Consequential actions name the affected object and consequence.
 - [ ] Status and selection are not communicated by color alone.
-- [ ] Dates, times, and time zones are unambiguous.
+- [ ] Dates, times, and time zones are unambiguous. Exam times read as
+      Madagascar local time and say so; storage stays in UTC.
+- [ ] A shared exam room shows every overlapping session in one plan, with
+      the level or group named in text beside its color.
+- [ ] Room choice shows ranked availability cards with the state in words
+      and a day timeline, never a bare select, and alternative slots fill
+      the form without saving.
+- [ ] The simple seating case (one session, one level, unknown group, or no
+      defined room architecture) shows no multi-level controls and invents
+      no level label.
+- [ ] Automatic seat filling previews before it applies, and cancelling the
+      preview changes nothing. Manual seats survive an automatic refill.
+- [ ] A student sees only their own seat number, never the other candidates
+      or the full room plan, and an unpublished result shows no score and
+      no result status.
+- [ ] A non-administrator professor lands in the professor exam space, sees
+      only sessions they invigilate, and cannot open another professor's
+      session or an administrative route by direct address.
 
 ## Accessibility
 
@@ -90,3 +107,17 @@ work.
   layout, or inconsistent behavior that can cause user error.
 - **Minor:** visual inconsistency, spacing issue, unclear copy, or a
   non-blocking accessibility improvement.
+
+## Hierarchy, eligibility and requests
+
+- Never show a course in Mes cours unless the professor is assigned to
+  teach that offering. Direct URLs to other courses are refused server side.
+- Always show the faculty, mention and parcours path next to a taught
+  course and next to a session request, so the professor and the
+  administrator see where the exam belongs.
+- A pending session request must say clearly that nothing is reserved yet.
+- Candidate lists for a session or a request contain eligible students
+  only, and the server rechecks eligibility on every write.
+- The Université d Antananarivo template is a test model, labelled as
+  such, with fictional students and professors. It is installed only in
+  explicit demo mode.

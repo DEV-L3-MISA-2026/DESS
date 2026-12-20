@@ -134,7 +134,7 @@ class SearchResourceTest
 
         assertEquals(200, outcome.status());
         assertEquals(1, outcome.suggestions().size());
-        assertEquals("Examen Algorithmique", outcome.suggestions().get(0).label());
+        assertEquals("Examen Algorithmique (120 min)", outcome.suggestions().get(0).label());
     }
 
     @Test
@@ -154,7 +154,7 @@ class SearchResourceTest
 
         assertEquals(200, outcome.status());
         assertEquals(2, outcome.suggestions().size());
-        assertEquals("UA-EXAM-01 - Salle examen 01",
+        assertEquals("UA-EXAM-01 - Salle examen 01 (30)",
                 outcome.suggestions().get(0).label());
     }
 

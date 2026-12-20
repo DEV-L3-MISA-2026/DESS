@@ -11,6 +11,7 @@ public class RoomCapacityExceededException extends IllegalArgumentException
 {
     private final String roomCode;
     private final int capacity;
+    private final int alreadyUsed;
     private final int required;
 
     /**
@@ -24,6 +25,28 @@ public class RoomCapacityExceededException extends IllegalArgumentException
                 + ", " + required + " requested");
         this.roomCode = roomCode;
         this.capacity = capacity;
+        this.alreadyUsed = 0;
+        this.required = required;
+    }
+
+    /**
+     * Shared exam room variant: overlapping exam sessions already use part of
+     * the room, so the message names the places already taken as well.
+     *
+     * @param roomCode code of the room, shown to the user
+     * @param capacity number of people the room holds
+     * @param alreadyUsed places taken by overlapping exam sessions
+     * @param required number of candidates requested for this session
+     */
+    public RoomCapacityExceededException(String roomCode, int capacity, int alreadyUsed,
+                                         int required)
+    {
+        super("room capacity is insufficient: room " + roomCode + " holds " + capacity
+                + ", " + alreadyUsed + " places already used by overlapping exam sessions, "
+                + required + " candidates requested");
+        this.roomCode = roomCode;
+        this.capacity = capacity;
+        this.alreadyUsed = alreadyUsed;
         this.required = required;
     }
 
@@ -37,6 +60,12 @@ public class RoomCapacityExceededException extends IllegalArgumentException
     public int capacity()
     {
         return capacity;
+    }
+
+    /** @return places already used by overlapping exam sessions, 0 when not shared */
+    public int alreadyUsed()
+    {
+        return alreadyUsed;
     }
 
     /** @return number of people the booking needs */

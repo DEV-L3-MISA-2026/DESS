@@ -15,11 +15,18 @@ public final class ScheduleWizardView implements PageView
     private final List<Option> options;
     private final Map<String, String> form;
     private final Map<String, String> errors;
-    private final List<String> recap;
     private final List<String> review;
+    private final List<InvigilatorChoice> invigilatorChoices;
+    private final String contextLine;
     private final String selectedAssessmentLabel;
     private final String selectedRoomLabel;
     private final String countLabel;
+    private final List<String> stepLabels;
+    private final int roomCapacity;
+    private final int roomUsedCapacity;
+    private final int durationMinutes;
+    private final String durationWarning;
+    private final RoomAvailabilityPanel roomAvailability;
 
     /**
      * @param step current step, 1 to 5
@@ -27,15 +34,29 @@ public final class ScheduleWizardView implements PageView
      * @param options choices of the current step, empty on steps without a list
      * @param form submitted values
      * @param errors field errors
-     * @param recap choices kept from the previous steps
-     * @param review summary shown on the last step
+     * @param review full summary shown only on the last step
      * @param selectedAssessmentLabel display label of the chosen assessment, empty when none
      * @param selectedRoomLabel display label of the chosen room, empty when none
      */
     public ScheduleWizardView(int step, String stepTitle, List<Option> options,
                               Map<String, String> form, Map<String, String> errors,
-                              List<String> recap, List<String> review,
+                              List<String> review,
                               String selectedAssessmentLabel, String selectedRoomLabel)
+    {
+        this(step, stepTitle, options, form, errors, review,
+                selectedAssessmentLabel, selectedRoomLabel, 0, 0, 0, "",
+                RoomAvailabilityPanel.waiting(false, 0), List.of(), "");
+    }
+
+    public ScheduleWizardView(int step, String stepTitle, List<Option> options,
+                              Map<String, String> form, Map<String, String> errors,
+                              List<String> review,
+                              String selectedAssessmentLabel, String selectedRoomLabel,
+                              int roomCapacity, int roomUsedCapacity,
+                              int durationMinutes, String durationWarning,
+                              RoomAvailabilityPanel roomAvailability,
+                              List<InvigilatorChoice> invigilatorChoices,
+                              String contextLine)
     {
         if (step < 1 || step > 5)
         {
@@ -56,12 +77,23 @@ public final class ScheduleWizardView implements PageView
         this.options = List.copyOf(options);
         this.form = Map.copyOf(form);
         this.errors = Map.copyOf(errors);
-        this.recap = List.copyOf(recap);
         this.review = List.copyOf(review);
+        this.invigilatorChoices = invigilatorChoices == null
+                ? List.of() : List.copyOf(invigilatorChoices);
+        this.contextLine = contextLine == null ? "" : contextLine;
         this.selectedAssessmentLabel = selectedAssessmentLabel == null
                 ? "" : selectedAssessmentLabel;
         this.selectedRoomLabel = selectedRoomLabel == null ? "" : selectedRoomLabel;
         this.countLabel = Messages.get("examSessions.stepOf", step);
+        this.stepLabels = List.of(Messages.get("examSessions.step1"),
+                Messages.get("examSessions.step2"), Messages.get("examSessions.step3"),
+                Messages.get("examSessions.step4"), Messages.get("examSessions.step5"));
+        this.roomCapacity = roomCapacity;
+        this.roomUsedCapacity = roomUsedCapacity;
+        this.durationMinutes = durationMinutes;
+        this.durationWarning = durationWarning == null ? "" : durationWarning;
+        this.roomAvailability = roomAvailability == null
+                ? RoomAvailabilityPanel.waiting(false, 0) : roomAvailability;
     }
 
     @Override
@@ -95,11 +127,6 @@ public final class ScheduleWizardView implements PageView
         return errors;
     }
 
-    public List<String> getRecap()
-    {
-        return recap;
-    }
-
     public List<String> getReview()
     {
         return review;
@@ -119,4 +146,14 @@ public final class ScheduleWizardView implements PageView
     {
         return countLabel;
     }
+
+    public List<String> getStepLabels() { return stepLabels; }
+    public int getRoomCapacity() { return roomCapacity; }
+    public int getRoomUsedCapacity() { return roomUsedCapacity; }
+    public int getRoomFreeCapacity() { return Math.max(0, roomCapacity - roomUsedCapacity); }
+    public int getDurationMinutes() { return durationMinutes; }
+    public String getDurationWarning() { return durationWarning; }
+    public RoomAvailabilityPanel getRoomAvailability() { return roomAvailability; }
+    public List<InvigilatorChoice> getInvigilatorChoices() { return invigilatorChoices; }
+    public String getContextLine() { return contextLine; }
 }

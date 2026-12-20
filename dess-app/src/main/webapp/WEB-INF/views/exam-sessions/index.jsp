@@ -5,12 +5,15 @@
 
 <fmt:message key="nav.examinations" var="examHubLabel"/>
 
-<section class="panel" aria-labelledby="exam-hub-title">
+<section class="panel exam-hub" aria-labelledby="exam-hub-title">
     <div class="panel-head">
         <div>
             <h2 class="section-title" id="exam-hub-title"><fmt:message key="nav.examinations"/></h2>
         </div>
     </div>
+    <c:set var="contextSelector" value="true"/>
+    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
+    <c:remove var="contextSelector"/>
     <nav aria-label="${examHubLabel}">
         <div class="menu-grid">
             <c:if test="${canWrite}">
@@ -46,6 +49,24 @@
                 <span class="menu-card-title"><fmt:message key="examSessions.listTitle"/></span>
                 <span class="menu-card-note"><fmt:message key="examSessions.toolSessionsNote"/></span>
             </a>
+            <c:if test="${page.showRequests}">
+                <a class="menu-card menu-card-pending" href="${ctx}/app/exam-sessions/requests">
+                    <c:if test="${page.pendingCount > 0}">
+                        <span class="menu-card-badge" aria-hidden="true"><c:out value="${page.pendingCount}"/></span>
+                    </c:if>
+                    <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                         stroke-linejoin="round" aria-hidden="true">
+                        <path d="M4 4h16v16H4z"/>
+                        <path d="M8 9h8M8 13h5"/>
+                        <circle cx="17" cy="17" r="3"/>
+                        <path d="M17 15.5V17l1 1"/>
+                    </svg>
+                    <span class="menu-card-title"><fmt:message key="sessionRequests.pendingTitle"/></span>
+                    <span class="menu-card-note"><fmt:message key="sessionRequests.cardPendingNote"/></span>
+                    <span class="visually-hidden"><c:out value="${page.pendingCountLabel}"/></span>
+                </a>
+            </c:if>
             <a class="menu-card" href="${ctx}/app/results">
                 <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
@@ -59,5 +80,6 @@
         </div>
     </nav>
 </section>
+
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

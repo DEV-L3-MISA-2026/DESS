@@ -9,6 +9,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -57,6 +58,16 @@ class SidebarMarkupTest
 
         assertTrue(links > 0, "no navigation link found");
         assertEquals(links, count(sidebar, "class=\"dess-nav-label\""));
+    }
+
+    @Test
+    void theSidebarHasNoSessionRequestsEntry() throws IOException
+    {
+        String sidebar = Files.readString(SIDEBAR);
+
+        assertFalse(sidebar.contains("/app/exam-sessions/requests"), sidebar);
+        assertFalse(sidebar.contains("nav.sessionRequests"), sidebar);
+        assertTrue(sidebar.contains("/app/professor/courses"), sidebar);
     }
 
     private static int count(String text, String part)

@@ -31,7 +31,7 @@ import com.dess.shared.i18n.Messages;
 /**
  * @brief Eligible students of one exam session.
  *
- * <p>Read-only: linking happens from the management page. Reading is open to
+ * <p>Read-only here: linking happens from the session detail page. Reading is open to
  * every signed-in user with the assessment read permission.</p>
  */
 @WebServlet("/app/exam-sessions/candidates")
@@ -135,7 +135,7 @@ public class SessionCandidatesServlet extends HttpServlet
 
         if (value == null || value.isBlank())
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing session id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, com.dess.shared.i18n.Messages.get("results.entry.missingSession"));
             return null;
         }
 
@@ -145,7 +145,7 @@ public class SessionCandidatesServlet extends HttpServlet
         }
         catch (IllegalArgumentException exception)
         {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid session id.");
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST, com.dess.shared.i18n.Messages.get("results.entry.invalidSession"));
             return null;
         }
     }

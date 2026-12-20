@@ -8,16 +8,30 @@ import java.util.UUID;
 public record BookingSlot(
         UUID id,
         UUID bookingId,
+        String ownerType,
         String resourceType,
         UUID resourceId,
         OffsetDateTime startsAt,
         OffsetDateTime endsAt,
-        BookingStatus status)
+        BookingStatus status,
+        int requiredCapacity)
 {
+    public BookingSlot(UUID id, UUID bookingId, String resourceType, UUID resourceId,
+                       OffsetDateTime startsAt, OffsetDateTime endsAt, BookingStatus status)
+    {
+        this(id, bookingId, OwnerType.SESSION.name(), resourceType, resourceId,
+                startsAt, endsAt, status, 0);
+    }
+
     public BookingSlot
     {
         Objects.requireNonNull(id, "id is required");
         Objects.requireNonNull(bookingId, "bookingId is required");
+        if (ownerType == null || ownerType.isBlank())
+        {
+            throw new IllegalArgumentException("ownerType is required");
+        }
+        OwnerType.parse(ownerType);
         if (resourceType == null || resourceType.isBlank())
         {
             throw new IllegalArgumentException("resourceType is required");
@@ -34,18 +48,36 @@ public record BookingSlot(
             throw new IllegalArgumentException("startsAt must be before endsAt");
         }
         Objects.requireNonNull(status, "status is required");
+        if (requiredCapacity < 0)
+        {
+            throw new IllegalArgumentException("requiredCapacity cannot be negative");
+        }
     }
 
     public static BookingSlot create(UUID bookingId, String resourceType, UUID resourceId,
                                      OffsetDateTime startsAt, OffsetDateTime endsAt)
     {
-        return new BookingSlot(UUID.randomUUID(), bookingId, resourceType, resourceId,
-                startsAt, endsAt, BookingStatus.ACTIVE);
+        return create(bookingId, OwnerType.SESSION.name(), resourceType, resourceId,
+                startsAt, endsAt, 0);
+    }
+
+    public static BookingSlot create(UUID bookingId, String ownerType, String resourceType,
+                                     UUID resourceId, OffsetDateTime startsAt,
+                                     OffsetDateTime endsAt, int requiredCapacity)
+    {
+        return new BookingSlot(UUID.randomUUID(), bookingId, ownerType, resourceType, resourceId,
+                startsAt, endsAt, BookingStatus.ACTIVE, requiredCapacity);
+    }
+
+    public BookingSlot withRequiredCapacity(int newRequiredCapacity)
+    {
+        return new BookingSlot(id, bookingId, ownerType, resourceType, resourceId,
+                startsAt, endsAt, status, newRequiredCapacity);
     }
 
     public BookingSlot cancel()
     {
-        return new BookingSlot(id, bookingId, resourceType, resourceId,
-                startsAt, endsAt, BookingStatus.CANCELLED);
+        return new BookingSlot(id, bookingId, ownerType, resourceType, resourceId,
+                startsAt, endsAt, BookingStatus.CANCELLED, requiredCapacity);
     }
 }

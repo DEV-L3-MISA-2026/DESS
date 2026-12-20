@@ -11,6 +11,10 @@ public final class RoomRow {
     private final int capacity;
     private final boolean active;
     private final List<UpcomingBooking> upcoming;
+    private final boolean layoutConfigured;
+    private final String rowLengths;
+    private final String aisleAfterColumns;
+    private final String blockedSeats;
 
     /**
      * @param code     room code
@@ -26,12 +30,22 @@ public final class RoomRow {
      */
     public RoomRow(String id, String code, String name, int capacity, boolean active,
                    List<UpcomingBooking> upcoming) {
+        this(id, code, name, capacity, active, upcoming, false, "", "", "");
+    }
+
+    public RoomRow(String id, String code, String name, int capacity, boolean active,
+                   List<UpcomingBooking> upcoming, boolean layoutConfigured,
+                   String rowLengths, String aisleAfterColumns, String blockedSeats) {
         this.id = Objects.requireNonNull(id, "id is required");
         this.code = Objects.requireNonNull(code, "code is required");
         this.name = Objects.requireNonNull(name, "name is required");
         this.capacity = capacity;
         this.active = active;
         this.upcoming = List.copyOf(Objects.requireNonNull(upcoming, "upcoming is required"));
+        this.layoutConfigured = layoutConfigured;
+        this.rowLengths = rowLengths == null ? "" : rowLengths;
+        this.aisleAfterColumns = aisleAfterColumns == null ? "" : aisleAfterColumns;
+        this.blockedSeats = blockedSeats == null ? "" : blockedSeats;
     }
 
     public String getCode() {
@@ -55,4 +69,8 @@ public final class RoomRow {
     public List<UpcomingBooking> getUpcoming() {
         return upcoming;
     }
+    public boolean isLayoutConfigured() { return layoutConfigured; }
+    public String getRowLengths() { return rowLengths; }
+    public String getAisleAfterColumns() { return aisleAfterColumns; }
+    public String getBlockedSeats() { return blockedSeats; }
 }

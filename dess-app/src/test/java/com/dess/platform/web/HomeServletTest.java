@@ -34,6 +34,21 @@ class HomeServletTest
     }
 
     @Test
+    void professorIsSentToTheProfessorExamSpace() throws Exception
+    {
+        SessionUser professor = SessionUser.from(new UserAccount("u-prof",
+                "prof@example.com", "Professor", "hash", true,
+                Set.of(RoleCatalog.professor())));
+        AtomicReference<String> redirect = new AtomicReference<>();
+
+        new HomeServlet().doGet(request(professor), response(redirect));
+
+        assertEquals("/dess-app/app/professor", redirect.get());
+        assertTrue(Web.isProfessorOnly(professor));
+        assertFalse(Web.isProfessorOnly(null));
+    }
+
+    @Test
     void onlyAStudentWithoutAdminRoleIsSentToTheStudentSpace()
     {
         SessionUser student = SessionUser.from(new UserAccount("u-student",

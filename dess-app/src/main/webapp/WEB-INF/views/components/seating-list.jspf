@@ -1,0 +1,44 @@
+<%--
+    Printable seat list beside the room plan, shared by the administrator
+    seating page and the professor session detail. The page model exposes
+    seats (SeatingRow list) and seatsEmpty.
+--%>
+    <section class="seating-print-list" aria-labelledby="seating-list-title">
+        <h3 id="seating-list-title"><fmt:message key="seating.listByGroup"/></h3>
+        <c:choose>
+            <c:when test="${empty page.seats}">
+                <c:set var="emptyState" value="${page.seatsEmpty}"/>
+                <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
+            </c:when>
+            <c:otherwise>
+                <div class="table-wrap" tabindex="0">
+                    <table class="table-stack">
+                        <thead><tr>
+                            <th scope="col"><fmt:message key="seating.seat"/></th>
+                            <th scope="col"><fmt:message key="results.candidate"/></th>
+                            <th scope="col"><fmt:message key="seating.group"/></th>
+                            <th scope="col"><fmt:message key="seating.session"/></th>
+                            <th scope="col"><fmt:message key="seating.source"/></th>
+                        </tr></thead>
+                        <tbody>
+                        <c:forEach var="seat" items="${page.seats}">
+                            <tr>
+                                <td data-label="<fmt:message key='seating.seat'/>"><c:out value="${seat.seatNumber}"/></td>
+                                <td data-label="<fmt:message key='results.candidate'/>"><c:out value="${seat.candidateLabel}"/></td>
+                                <td data-label="<fmt:message key='seating.group'/>">
+                                    <c:choose><c:when test="${empty seat.groupLabel}"><fmt:message key="seating.noGroup"/></c:when>
+                                    <c:otherwise><c:out value="${seat.groupLabel}"/></c:otherwise></c:choose>
+                                </td>
+                                <td data-label="<fmt:message key='seating.session'/>"><c:out value="${seat.sessionLabel}"/></td>
+                                <td data-label="<fmt:message key='seating.source'/>">
+                                    <c:choose><c:when test="${seat.source eq 'AUTOMATIC'}"><fmt:message key="seating.sourceAutomatic"/></c:when>
+                                    <c:otherwise><fmt:message key="seating.sourceManual"/></c:otherwise></c:choose>
+                                </td>
+                            </tr>
+                        </c:forEach>
+                        </tbody>
+                    </table>
+                </div>
+            </c:otherwise>
+        </c:choose>
+    </section>

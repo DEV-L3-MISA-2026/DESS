@@ -24,6 +24,9 @@ public class SeatAssignmentEntity
     @Column(name = "seat_number", nullable = false)
     private int seatNumber;
 
+    @Column(name = "source", nullable = false, length = 20)
+    private String source = "MANUAL";
+
     protected SeatAssignmentEntity()
     {
     }
@@ -38,4 +41,6 @@ public class SeatAssignmentEntity
     public long getPersonId() { return id.getPersonId(); }
     public int getSeatNumber() { return seatNumber; }
     public void setSeatNumber(int seatNumber) { this.seatNumber = seatNumber; }
+    public String getSource() { return source; }
+    public void setSource(String source) { this.source = source; }
 }

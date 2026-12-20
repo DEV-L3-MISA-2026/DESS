@@ -21,6 +21,8 @@ public final class AssessmentRow
     private final String createdAt;
     private final String eligibilityHref;
     private final String retakeOfTitle;
+    private final String courseCode;
+    private final String hierarchyLabel;
 
     /**
      * @param id assessment id, used by the row actions
@@ -83,6 +85,42 @@ public final class AssessmentRow
         this.createdAt = Objects.requireNonNull(createdAt, "createdAt is required");
         this.eligibilityHref = Objects.requireNonNull(eligibilityHref,
                 "eligibilityHref is required");
+        this.courseCode = "";
+        this.hierarchyLabel = "";
+    }
+
+    /** Row with the course code apart and its hierarchy group label. */
+    public AssessmentRow(String id, String title, String courseId, String course,
+                         String studentGroupId, String studentGroup,
+                         String typeValue, String type, String maximumScore,
+                         String durationMinutes, String duration, boolean active,
+                         String createdAt, String eligibilityHref,
+                         String retakeOfTitle, String courseCode,
+                         String hierarchyLabel)
+    {
+        this.retakeOfTitle = Objects.requireNonNull(retakeOfTitle, "retakeOfTitle is required");
+        this.id = Objects.requireNonNull(id, "id is required");
+        this.title = Objects.requireNonNull(title, "title is required");
+        this.courseId = Objects.requireNonNull(courseId, "courseId is required");
+        this.course = Objects.requireNonNull(course, "course is required");
+        this.studentGroupId = Objects.requireNonNull(studentGroupId,
+                "studentGroupId is required");
+        this.studentGroup = Objects.requireNonNull(studentGroup,
+                "studentGroup is required");
+        this.typeValue = Objects.requireNonNull(typeValue, "typeValue is required");
+        this.type = Objects.requireNonNull(type, "type is required");
+        this.maximumScore = Objects.requireNonNull(maximumScore,
+                "maximumScore is required");
+        this.durationMinutes = Objects.requireNonNull(durationMinutes,
+                "durationMinutes is required");
+        this.duration = Objects.requireNonNull(duration, "duration is required");
+        this.active = active;
+        this.status = Badge.active(active);
+        this.createdAt = Objects.requireNonNull(createdAt, "createdAt is required");
+        this.eligibilityHref = Objects.requireNonNull(eligibilityHref,
+                "eligibilityHref is required");
+        this.courseCode = courseCode == null ? "" : courseCode;
+        this.hierarchyLabel = hierarchyLabel == null ? "" : hierarchyLabel;
     }
 
     /** Row without a class group. */
@@ -180,5 +218,16 @@ public final class AssessmentRow
     public String getEligibilityHref()
     {
         return eligibilityHref;
+    }
+
+    public String getCourseCode()
+    {
+        return courseCode;
+    }
+
+    /** Hierarchy path shown once as the group heading of the card list. */
+    public String getHierarchyLabel()
+    {
+        return hierarchyLabel;
     }
 }

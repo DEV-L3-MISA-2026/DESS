@@ -200,6 +200,15 @@ final class TeachingPathFakes
                             .thenComparing(TeachingPattern::id))
                     .toList();
         }
+
+        @Override
+        public List<TeachingPattern> findAll()
+        {
+            return values.values().stream()
+                    .sorted(Comparator.comparing(TeachingPattern::createdAt)
+                            .thenComparing(TeachingPattern::id))
+                    .toList();
+        }
     }
 
     static final class InMemoryTeachingAssignmentRepository

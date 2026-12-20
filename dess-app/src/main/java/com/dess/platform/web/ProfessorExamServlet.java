@@ -1,0 +1,1083 @@
+package com.dess.platform.web;
+
+import java.io.IOException;
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.CourseService;
+import com.dess.academic.application.PeriodService;
+import com.dess.academic.application.TeachingAssignmentService;
+import com.dess.academic.application.GroupEnrollmentService;
+import com.dess.academic.application.StudentGroupService;
+import com.dess.academic.domain.Course;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.assessment.application.AssessmentHierarchyService;
+import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.CreateAssessmentCommand;
+import com.dess.assessment.application.CreateRetakeCommand;
+import com.dess.assessment.application.EligibilityService;
+import com.dess.assessment.application.ExamSessionRequestService;
+import com.dess.assessment.application.ExamSessionService;
+import com.dess.assessment.application.ResultService;
+import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.AssessmentType;
+import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.domain.ResultPublication;
+import com.dess.assessment.domain.SeatAssignment;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.Person;
+import com.dess.platform.web.view.Badge;
+import com.dess.platform.web.view.ProfessorCandidateRow;
+import com.dess.platform.web.view.ProfessorExamRow;
+import com.dess.platform.web.view.PersonChoice;
+import com.dess.platform.web.view.Option;
+import com.dess.platform.web.view.ProfessorCoursesView;
+import com.dess.platform.web.view.ProfessorCreateExamView;
+import com.dess.platform.web.view.ProfessorExamsView;
+import com.dess.platform.web.view.ProfessorRequestView;
+import com.dess.platform.web.view.RoomAvailabilityPanel;
+import com.dess.platform.web.view.ProfessorMessageView;
+import com.dess.platform.web.view.ProfessorSessionView;
+import com.dess.platform.web.view.Views;
+import com.dess.scheduling.application.BookingService;
+import com.dess.scheduling.application.RoomService;
+import com.dess.scheduling.domain.Room;
+import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.SessionUser;
+import com.dess.shared.i18n.Messages;
+
+import jakarta.inject.Inject;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+/**
+ * Professor exam space.
+ *
+ * <p>Scope is the exam sessions this professor invigilates, the courses
+ * where this professor is an assigned teacher, assessment creation for
+ * those taught courses only, and session requests for those assessments.
+ * Assessment creation is refused here for a course the professor does not
+ * teach, even when the offering identifier is typed in the address bar or
+ * changed in the form. A co-teacher assigned to the same offering is
+ * allowed. No score entry and no publication action live here.</p>
+ *
+ * <p>The account is linked to the professor profile by email, like the
+ * student space. A session the professor does not invigilate is refused
+ * even when its identifier is typed in the address bar. The security
+ * filter restricts a non-administrator professor to this space, and this
+ * servlet checks the role again.</p>
+ */
+@WebServlet(urlPatterns = {"/app/professor", "/app/professor/*"})
+public class ProfessorExamServlet extends HttpServlet
+{
+    @Inject
+    private PeopleService peopleService;
+
+    @Inject
+    private ExamSessionService examSessionService;
+
+    @Inject
+    private AssessmentService assessmentService;
+
+    @Inject
+    private ResultService resultService;
+
+    @Inject
+    private RoomService roomService;
+
+    @Inject
+    private CourseService courseService;
+
+    @Inject
+    private GroupEnrollmentService groupEnrollmentService;
+
+    @Inject
+    private StudentGroupService studentGroupService;
+
+    @Inject
+    private TeachingAssignmentService teachingAssignmentService;
+
+    @Inject
+    private CourseOfferingService courseOfferingService;
+
+    @Inject
+    private AssessmentHierarchyService hierarchyService;
+
+    @Inject
+    private EligibilityService eligibilityService;
+
+    @Inject
+    private ExamSessionRequestService requestService;
+
+    @Inject
+    private BookingService bookingService;
+
+    @Inject
+    private PeriodService periodService;
+
+    @Override
+    protected void doGet(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Web.exposeFlash(request);
+
+        SessionUser user = Web.currentUser(request);
+        if (user == null)
+        {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+        if (!user.hasRole(RoleCatalog.PROFESSOR))
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+
+        try
+        {
+            ProfessorIdentity identity = resolveProfessor(user);
+            if (identity == null)
+            {
+                Views.render(request, response, new ProfessorMessageView(
+                        Messages.get("professor.profileMissing.title"),
+                        Messages.get("professor.profileMissing.message")));
+                return;
+            }
+
+            String section = section(request.getPathInfo());
+            if (section == null)
+            {
+                response.sendError(HttpServletResponse.SC_NOT_FOUND);
+                return;
+            }
+            switch (section)
+            {
+                case "home" -> renderHome(request, response, identity);
+                case "session" -> renderSession(request, response, identity);
+                case "courses" -> renderCourses(request, response, identity);
+                case "request-session" -> renderRequest(request, response, identity,
+                        null, "", false);
+                case "create-exam" -> renderCreateExam(request, response, identity,
+                        Map.of(), Map.of());
+                default -> response.sendError(HttpServletResponse.SC_NOT_FOUND);
+            }
+        }
+        catch (RuntimeException exception)
+        {
+            response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
+            Views.render(request, response, new ProfessorMessageView(
+                    Messages.get("professor.error.title"),
+                    Messages.get("professor.error.message")));
+        }
+    }
+
+    private static String section(String pathInfo)
+    {
+        if (pathInfo == null || pathInfo.isEmpty() || "/".equals(pathInfo))
+        {
+            return "home";
+        }
+        return switch (pathInfo)
+        {
+            case "/session" -> "session";
+            case "/courses" -> "courses";
+            case "/request-session" -> "request-session";
+            case "/create-exam" -> "create-exam";
+            default -> null;
+        };
+    }
+
+    private ProfessorIdentity resolveProfessor(SessionUser user)
+    {
+        try
+        {
+            Optional<Person> person = peopleService.findByEmail(user.getUsername());
+            if (person.isEmpty() || !peopleService.teacherExists(person.get().id()))
+            {
+                return null;
+            }
+            Person found = person.get();
+            return new ProfessorIdentity(found.id(),
+                    (found.firstName() + " " + found.lastName()).trim());
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+    }
+
+    private void renderHome(HttpServletRequest request, HttpServletResponse response,
+                            ProfessorIdentity identity) throws ServletException, IOException
+    {
+        Context context = loadContext();
+        OffsetDateTime now = OffsetDateTime.now(ZoneOffset.UTC);
+        List<ExamSession> mine = examSessionService.findAll().stream()
+                .filter(session -> session.invigilatorPersonIds().contains(identity.personId()))
+                .toList();
+        // Next sessions first, cancelled future ones included with their
+        // badge, then past sessions from the most recent.
+        List<ExamSession> ordered = new ArrayList<>();
+        mine.stream()
+                .filter(session -> !session.endsAt().isBefore(now))
+                .sorted(Comparator.comparing(ExamSession::startsAt)
+                        .thenComparing(ExamSession::id))
+                .forEach(ordered::add);
+        mine.stream()
+                .filter(session -> session.endsAt().isBefore(now))
+                .sorted(Comparator.comparing(ExamSession::startsAt).reversed()
+                        .thenComparing(ExamSession::id))
+                .forEach(ordered::add);
+
+        List<ProfessorExamRow> rows = ordered.stream()
+                .map(session -> examRow(session, context))
+                .toList();
+        Views.render(request, response, new ProfessorExamsView(identity.name(), rows));
+    }
+
+    private void renderSession(HttpServletRequest request, HttpServletResponse response,
+                               ProfessorIdentity identity) throws ServletException, IOException
+    {
+        String value = Web.param(request, "sessionId");
+        UUID sessionId;
+        try
+        {
+            sessionId = UUID.fromString(value == null ? "" : value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("results.entry.invalidSession"));
+            return;
+        }
+        ExamSession session = examSessionService.findById(sessionId).orElse(null);
+        if (session == null)
+        {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    Messages.get("results.entry.unknownSession"));
+            return;
+        }
+        if (!session.invigilatorPersonIds().contains(identity.personId()))
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+
+        Context context = loadContext();
+        Assessment assessment = context.assessments().get(session.assessmentId());
+        Room room = context.rooms().get(session.roomId());
+        String roomLabel = roomLabel(room);
+        List<ExamSession> shared = examSessionService.sharedRoomSessions(sessionId);
+        SeatingPlanBuilder builder = new SeatingPlanBuilder(peopleService,
+                groupEnrollmentService, studentGroupService);
+        Map<UUID, String> labels = AssessmentPresentation.labels(
+                List.copyOf(context.assessments().values()));
+        SeatingPlanBuilder.Built built = builder.build(shared, context.assessments(), labels,
+                room, roomLabel, examSessionService.sharedSeatingList(sessionId),
+                List.of(), "", false, null);
+
+        Map<Long, Integer> seatByPerson = new HashMap<>();
+        for (SeatAssignment seat : examSessionService.seatingList(sessionId))
+        {
+            seatByPerson.put(seat.personId(), seat.seatNumber());
+        }
+        Map<Long, String> groupByPerson = new HashMap<>();
+        built.candidateInfos().stream()
+                .filter(info -> info.sessionId().equals(sessionId))
+                .forEach(info -> groupByPerson.put(info.personId(), info.groupLabel()));
+        List<ProfessorCandidateRow> candidates = session.candidatePersonIds().stream()
+                .map(personId -> new ProfessorCandidateRow(builder.personName(personId),
+                        groupByPerson.getOrDefault(personId, ""),
+                        seatByPerson.containsKey(personId)
+                                ? Messages.get("student.seat.label", seatByPerson.get(personId))
+                                : Messages.get("student.seat.none")))
+                .sorted(Comparator.comparing(ProfessorCandidateRow::getName,
+                        String.CASE_INSENSITIVE_ORDER))
+                .toList();
+        List<String> invigilators = session.invigilatorPersonIds().stream()
+                .map(builder::personName)
+                .sorted(String.CASE_INSENSITIVE_ORDER)
+                .toList();
+        Optional<ResultPublication> publication =
+                resultService.publicationFor(session.assessmentId());
+
+        Views.render(request, response, new ProfessorSessionView(
+                assessment == null
+                        ? Messages.get("student.unknownAssessment") : assessment.title(),
+                courseLabel(context, assessment),
+                roomLabel,
+                Web.moment(session.startsAt()),
+                Web.moment(session.endsAt()),
+                statusBadge(session),
+                publicationBadge(publication),
+                publication.map(published -> Messages.get("professor.publication.publishedAt",
+                        Web.moment(published.publishedAt()))).orElse(""),
+                invigilators, candidates, built.seats(), built.plan())
+                .withSessionId(sessionId.toString()));
+    }
+
+    private ProfessorExamRow examRow(ExamSession session, Context context)
+    {
+        Assessment assessment = context.assessments().get(session.assessmentId());
+        return new ProfessorExamRow(
+                session.id().toString(),
+                Web.moment(session.startsAt()),
+                Web.moment(session.endsAt()),
+                assessment == null
+                        ? Messages.get("student.unknownAssessment") : assessment.title(),
+                courseLabel(context, assessment),
+                roomLabel(context.rooms().get(session.roomId())),
+                session.candidatePersonIds().size(),
+                statusBadge(session),
+                publicationBadge(resultService.publicationFor(session.assessmentId())));
+    }
+
+    private static Badge statusBadge(ExamSession session)
+    {
+        return session.isCancelled() ? Badge.booking(false) : Badge.confirmed();
+    }
+
+    private static Badge publicationBadge(Optional<ResultPublication> publication)
+    {
+        return publication.isPresent()
+                ? Badge.of("ok", Messages.get("professor.publication.published"))
+                : Badge.of("warn", Messages.get("professor.publication.notPublished"));
+    }
+
+    private static String roomLabel(Room room)
+    {
+        return room == null
+                ? Messages.get("student.unknownRoom")
+                : room.code() + " - " + room.name();
+    }
+
+    private static String courseLabel(Context context, Assessment assessment)
+    {
+        if (assessment == null)
+        {
+            return Messages.get("student.unknownCourse");
+        }
+        Course course = context.courses().get(assessment.courseId());
+        return course == null
+                ? Messages.get("student.unknownCourse")
+                : course.code() + " - " + course.title();
+    }
+
+    private Context loadContext()
+    {
+        Map<UUID, Assessment> assessments = assessmentService.list().stream()
+                .collect(Collectors.toMap(Assessment::id, Function.identity(),
+                        (first, second) -> first));
+        Map<UUID, Room> rooms = roomService.findAll().stream()
+                .collect(Collectors.toMap(Room::id, Function.identity(),
+                        (first, second) -> first));
+        Map<UUID, Course> courses = courseService.list().stream()
+                .collect(Collectors.toMap(Course::id, Function.identity(),
+                        (first, second) -> first));
+        return new Context(assessments, rooms, courses);
+    }
+
+
+    @Override
+    protected void doPost(HttpServletRequest request, HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        SessionUser user = Web.currentUser(request);
+        if (user == null)
+        {
+            response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
+            return;
+        }
+        if (!user.hasRole(RoleCatalog.PROFESSOR)
+                || (!"/request-session".equals(request.getPathInfo())
+                && !"/create-exam".equals(request.getPathInfo())))
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+        ProfessorIdentity identity = resolveProfessor(user);
+        if (identity == null)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("professor.profileMissing.message"));
+            return;
+        }
+        if ("/create-exam".equals(request.getPathInfo()))
+        {
+            createExam(request, response, identity);
+            return;
+        }
+        String action = Web.param(request, "action");
+        String verb = action == null ? "" : action.split(":", 2)[0];
+        try
+        {
+            switch (verb)
+            {
+                case "checkRequest", "proposeRequest", "applyRequestProposal" ->
+                        renderRequest(request, response, identity,
+                                requestForm(request, action), "",
+                                "proposeRequest".equals(verb));
+                case "submitRequest" -> {
+                    requestService.create(identity.personId(),
+                            UUID.fromString(Web.param(request, "offeringId")),
+                            UUID.fromString(Web.param(request, "assessmentId")),
+                            UUID.fromString(Web.param(request, "roomId")),
+                            Web.parseLocal(Web.param(request, "startsAt")),
+                            Web.parseLocal(Web.param(request, "endsAt")),
+                            personIds(request, "candidateIds"),
+                            personIds(request, "invigilatorIds"));
+                    Web.flash(request, "success",
+                            Messages.get("professor.request.sent"));
+                    Web.redirect(request, response, "/app/professor/courses");
+                }
+                default -> response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                        Messages.get("error.unknownAction"));
+            }
+        }
+        catch (RuntimeException exception)
+        {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            try
+            {
+                renderRequest(request, response, identity,
+                        requestForm(request, action),
+                        ErrorMessages.of(exception), true);
+            }
+            catch (RuntimeException renderFailure)
+            {
+                Views.render(request, response, new ProfessorMessageView(
+                        Messages.get("professor.error.title"),
+                        ErrorMessages.of(exception)));
+            }
+        }
+    }
+
+    private record RequestForm(String startsAt, String endsAt, String roomId,
+                               List<Long> candidateIds, List<Long> invigilatorIds)
+    {
+    }
+
+    private RequestForm requestForm(HttpServletRequest request, String action)
+    {
+        String startsAt = Web.param(request, "startsAt");
+        String endsAt = Web.param(request, "endsAt");
+        String roomId = Web.param(request, "roomId");
+        if (action != null && action.startsWith("applyRequestProposal:"))
+        {
+            String[] parts = action.substring("applyRequestProposal:".length())
+                    .split("\\|");
+            if (parts.length == 3)
+            {
+                roomId = parts[0];
+                startsAt = parts[1];
+                endsAt = parts[2];
+            }
+        }
+        return new RequestForm(startsAt, endsAt, roomId,
+                personIds(request, "candidateIds"),
+                personIds(request, "invigilatorIds"));
+    }
+
+    private static List<Long> personIds(HttpServletRequest request, String name)
+    {
+        String[] values = request.getParameterValues(name);
+        List<Long> ids = new ArrayList<>();
+        if (values != null)
+        {
+            for (String value : values)
+            {
+                ids.add(Long.parseLong(value));
+            }
+        }
+        return ids;
+    }
+
+
+    private record TaughtCourse(CourseOffering offering, Course course)
+    {
+    }
+
+    /**
+     * Returns the offering and course only when this professor is an
+     * assigned teacher of that exact offering. Co-teachers pass, every
+     * other professor is refused.
+     */
+    private TaughtCourse taughtCourse(ProfessorIdentity identity, UUID offeringId)
+    {
+        boolean teaches = teachingAssignmentService.findByTeacher(identity.personId())
+                .stream().anyMatch(item -> item.courseOfferingId().equals(offeringId));
+        if (!teaches)
+        {
+            return null;
+        }
+        CourseOffering offering = courseOfferingService.findById(offeringId).orElse(null);
+        if (offering == null)
+        {
+            return null;
+        }
+        Course course = courseService.list().stream()
+                .filter(item -> item.id().equals(offering.courseId()))
+                .findFirst().orElse(null);
+        return course == null ? null : new TaughtCourse(offering, course);
+    }
+
+    private Assessment retakeOriginal(TaughtCourse taught, String retakeOf)
+    {
+        if (retakeOf == null || retakeOf.isBlank())
+        {
+            return null;
+        }
+        Assessment original;
+        try
+        {
+            original = assessmentService.get(UUID.fromString(retakeOf));
+        }
+        catch (RuntimeException exception)
+        {
+            return null;
+        }
+        if (original == null || original.isRetake()
+                || !original.courseId().equals(taught.course().id())
+                || (original.studentGroupId() != null
+                && !taught.offering().groupIds().contains(original.studentGroupId())))
+        {
+            return null;
+        }
+        return original;
+    }
+
+    private List<AssessmentHierarchyService.Path> taughtPaths(TaughtCourse taught,
+                                                              UUID groupId)
+    {
+        if (hierarchyService == null)
+        {
+            return List.of();
+        }
+        return hierarchyService.pathsForCourse(taught.course().id(), groupId).stream()
+                .filter(path -> taught.offering().id().equals(path.offeringId()))
+                .filter(path -> groupId == null || groupId.equals(path.groupId()))
+                .toList();
+    }
+
+    private void renderCreateExam(HttpServletRequest request,
+                                  HttpServletResponse response,
+                                  ProfessorIdentity identity,
+                                  Map<String, String> submitted,
+                                  Map<String, String> submittedErrors)
+            throws ServletException, IOException
+    {
+        UUID offeringId;
+        try
+        {
+            offeringId = UUID.fromString(Web.param(request, "offeringId"));
+        }
+        catch (RuntimeException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("error.createExamNotTaught"));
+            return;
+        }
+        TaughtCourse taught = taughtCourse(identity, offeringId);
+        if (taught == null)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.createExamNotTaught"));
+            return;
+        }
+        String retakeOf = Web.param(request, "retakeOf");
+        Assessment original = retakeOriginal(taught, retakeOf);
+        if (!retakeOf.isBlank() && original == null)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.requestWrongCourse"));
+            return;
+        }
+
+        Map<String, String> form = new LinkedHashMap<>(submitted);
+        Map<String, String> errors = new LinkedHashMap<>(submittedErrors);
+        if (form.isEmpty())
+        {
+            if (original != null)
+            {
+                form.put("title", Messages.get("assessments.retakeDefaultTitle",
+                        original.title()));
+                form.put("type", original.type().name());
+                form.put("maximumScore", original.maximumScore().toPlainString());
+                form.put("durationMinutes",
+                        Integer.toString(original.durationMinutes()));
+                form.put("studentGroupId", original.studentGroupId() == null
+                        ? "" : original.studentGroupId().toString());
+            }
+            else
+            {
+                form.put("title", "");
+                form.put("type", AssessmentType.EXAM.name());
+                form.put("maximumScore", "20");
+                form.put("durationMinutes", "60");
+                form.put("studentGroupId", taught.offering().groupIds().size() == 1
+                        ? taught.offering().groupIds().get(0).toString() : "");
+            }
+        }
+        form.putIfAbsent("title", "");
+        form.putIfAbsent("type", original == null
+                ? AssessmentType.EXAM.name() : original.type().name());
+        form.putIfAbsent("maximumScore", "");
+        form.putIfAbsent("durationMinutes", "");
+        form.putIfAbsent("studentGroupId", "");
+        form.put("typeLabel", typeLabel(form.get("type")));
+
+        UUID selectedGroup = parseUuid(form.get("studentGroupId"));
+        UUID hierarchyGroup = original != null
+                ? original.studentGroupId() : selectedGroup;
+        List<AssessmentHierarchyService.Path> paths =
+                taughtPaths(taught, hierarchyGroup);
+        if (paths.isEmpty() && hierarchyGroup != null)
+        {
+            // Keep the full taught path visible while the field error or the
+            // hierarchy error explains why this choice cannot be saved.
+            paths = taughtPaths(taught, null);
+        }
+        String hierarchy = paths.stream()
+                .map(AssessmentHierarchyService.Path::label)
+                .distinct().collect(Collectors.joining(" ; "));
+        if (hierarchy.isBlank())
+        {
+            errors.putIfAbsent("form",
+                    Messages.get("professor.createExam.hierarchyMissing"));
+        }
+
+        List<Option> groupOptions = taught.offering().groupIds().stream()
+                .map(groupId -> Option.of(groupId.toString(),
+                        groupLabel(taught, groupId),
+                        groupId.toString().equals(form.get("studentGroupId"))))
+                .toList();
+        List<Option> typeOptions = List.of(
+                Option.of(AssessmentType.EXAM.name(),
+                        Messages.get("assessment.type.exam"),
+                        AssessmentType.EXAM.name().equals(form.get("type"))),
+                Option.of(AssessmentType.TEST.name(),
+                        Messages.get("assessment.type.test"),
+                        AssessmentType.TEST.name().equals(form.get("type"))),
+                Option.of(AssessmentType.PRACTICAL.name(),
+                        Messages.get("assessment.type.practical"),
+                        AssessmentType.PRACTICAL.name().equals(form.get("type"))));
+
+        Views.render(request, response, new ProfessorCreateExamView(
+                offeringId.toString(), original == null ? "" : original.id().toString(),
+                original == null ? "" : original.title(),
+                SessionRequestPresentation.courseLabel(taught.course()),
+                hierarchy, groupOptions, typeOptions, form, errors));
+    }
+
+    private String groupLabel(TaughtCourse taught, UUID groupId)
+    {
+        String group = studentGroupService.findById(groupId)
+                .map(item -> item.code() + " - " + item.name())
+                .orElse(groupId.toString());
+        String path = taughtPaths(taught, groupId).stream()
+                .map(AssessmentHierarchyService.Path::label)
+                .distinct().collect(Collectors.joining(" ; "));
+        return path.isBlank() ? group : group + " : " + path;
+    }
+
+    private static String typeLabel(String type)
+    {
+        return switch (type == null ? "" : type)
+        {
+            case "TEST" -> Messages.get("assessment.type.test");
+            case "PRACTICAL" -> Messages.get("assessment.type.practical");
+            default -> Messages.get("assessment.type.exam");
+        };
+    }
+
+    private static UUID parseUuid(String value)
+    {
+        try
+        {
+            return value == null || value.isBlank() ? null : UUID.fromString(value);
+        }
+        catch (IllegalArgumentException exception)
+        {
+            return null;
+        }
+    }
+
+    private void createExam(HttpServletRequest request,
+                            HttpServletResponse response,
+                            ProfessorIdentity identity)
+            throws ServletException, IOException
+    {
+        UUID offeringId = parseUuid(Web.param(request, "offeringId"));
+        TaughtCourse taught = offeringId == null
+                ? null : taughtCourse(identity, offeringId);
+        if (taught == null)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.createExamNotTaught"));
+            return;
+        }
+        String retakeOf = Web.param(request, "retakeOf");
+        Assessment original = retakeOriginal(taught, retakeOf);
+        if (!retakeOf.isBlank() && original == null)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.requestWrongCourse"));
+            return;
+        }
+
+        Map<String, String> form = new LinkedHashMap<>();
+        form.put("title", Web.param(request, "title"));
+        form.put("type", original == null
+                ? Web.param(request, "type") : original.type().name());
+        form.put("maximumScore", Web.param(request, "maximumScore"));
+        form.put("durationMinutes", Web.param(request, "durationMinutes"));
+        form.put("studentGroupId", original == null
+                ? Web.param(request, "studentGroupId")
+                : original.studentGroupId() == null
+                        ? "" : original.studentGroupId().toString());
+        Map<String, String> errors = new LinkedHashMap<>();
+
+        String title = form.get("title");
+        if (title.isBlank())
+        {
+            errors.put("title", Messages.get("assessments.enterTitle"));
+        }
+        else if (title.length() > 200)
+        {
+            errors.put("title", Messages.get("assessments.titleTooLong", 200));
+        }
+        AssessmentType type = null;
+        try
+        {
+            type = AssessmentType.valueOf(form.get("type"));
+        }
+        catch (RuntimeException exception)
+        {
+            errors.put("type", Messages.get("assessments.chooseTypeError"));
+        }
+        BigDecimal maximumScore = parseMaximumScore(form.get("maximumScore"), errors);
+        Integer duration = parseDuration(form.get("durationMinutes"), errors);
+
+        UUID groupId;
+        if (original != null)
+        {
+            groupId = original.studentGroupId();
+        }
+        else
+        {
+            groupId = parseUuid(form.get("studentGroupId"));
+            if (groupId == null)
+            {
+                errors.put("studentGroupId",
+                        Messages.get("professor.createExam.chooseGroup"));
+            }
+            else if (!taught.offering().groupIds().contains(groupId))
+            {
+                errors.put("studentGroupId",
+                        Messages.get("professor.createExam.groupNotTaught"));
+            }
+        }
+        if (errors.isEmpty() && taughtPaths(taught, groupId).isEmpty())
+        {
+            errors.put("form",
+                    Messages.get("professor.createExam.hierarchyMissing"));
+        }
+        if (!errors.isEmpty())
+        {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            renderCreateExam(request, response, identity, form, errors);
+            return;
+        }
+
+        try
+        {
+            Assessment created = original == null
+                    ? assessmentService.create(new CreateAssessmentCommand(
+                            taught.course().id(), groupId, title, type,
+                            maximumScore, duration))
+                    : assessmentService.createRetake(new CreateRetakeCommand(
+                            original.id(), title, type, maximumScore, duration));
+            Web.flash(request, "success", Messages.get(original == null
+                    ? "professor.createExam.created"
+                    : "assessments.retakeCreated", created.title()));
+            Web.redirect(request, response, "/app/professor/courses");
+        }
+        catch (RuntimeException exception)
+        {
+            errors.put("form", ErrorMessages.of(exception));
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            renderCreateExam(request, response, identity, form, errors);
+        }
+    }
+
+    private static BigDecimal parseMaximumScore(String value,
+                                                Map<String, String> errors)
+    {
+        if (value == null || value.isBlank())
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.enterMaximumScore"));
+            return null;
+        }
+        BigDecimal score;
+        try
+        {
+            score = new BigDecimal(value.trim().replace(',', '.'));
+        }
+        catch (NumberFormatException exception)
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.maximumScoreNumber"));
+            return null;
+        }
+        if (score.compareTo(BigDecimal.ZERO) <= 0)
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.maximumScorePositive"));
+            return null;
+        }
+        if (score.scale() > 2)
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.maximumScoreDecimals"));
+            return null;
+        }
+        if (score.compareTo(new BigDecimal("9999.99")) > 0)
+        {
+            errors.put("maximumScore",
+                    Messages.get("assessments.maximumScoreTooHigh", "9999.99"));
+            return null;
+        }
+        return score;
+    }
+
+    private static Integer parseDuration(String value, Map<String, String> errors)
+    {
+        if (value == null || value.isBlank())
+        {
+            errors.put("durationMinutes", Messages.get("assessments.enterDuration"));
+            return null;
+        }
+        try
+        {
+            int minutes = Integer.parseInt(value.trim());
+            if (minutes <= 0)
+            {
+                errors.put("durationMinutes",
+                        Messages.get("assessments.durationPositive"));
+                return null;
+            }
+            return minutes;
+        }
+        catch (NumberFormatException exception)
+        {
+            errors.put("durationMinutes",
+                    Messages.get("assessments.durationNumber"));
+            return null;
+        }
+    }
+
+    private void renderCourses(HttpServletRequest request, HttpServletResponse response,
+                               ProfessorIdentity identity)
+            throws ServletException, IOException
+    {
+        List<ProfessorCoursesView.CourseRow> courses = new ArrayList<>();
+        for (var assignment : teachingAssignmentService.findByTeacher(identity.personId()))
+        {
+            CourseOffering offering = courseOfferingService
+                    .findById(assignment.courseOfferingId()).orElse(null);
+            if (offering == null)
+            {
+                continue;
+            }
+            Course course = courseService.list().stream()
+                    .filter(item -> item.id().equals(offering.courseId()))
+                    .findFirst().orElse(null);
+            if (course == null)
+            {
+                continue;
+            }
+            List<String> hierarchyParts = offering.groupIds().stream()
+                    .flatMap(groupId -> hierarchyService
+                            .pathsForCourse(course.id(), groupId).stream())
+                    .findFirst()
+                    .map(path -> path.units().stream()
+                            .map(unit -> unit.name()).toList())
+                    .orElse(List.of());
+            List<String> groupLabels = offering.groupIds().stream()
+                    .map(groupId -> studentGroupService.findById(groupId)
+                            .map(group -> group.code())
+                            .orElse(groupId.toString()))
+                    .distinct().sorted().toList();
+            String period = periodService.listAll().stream()
+                    .filter(item -> item.id() != null
+                            && item.id() == offering.academicPeriodId())
+                    .map(item -> item.academicYear() + " - " + item.label())
+                    .findFirst().orElse(String.valueOf(offering.academicPeriodId()));
+            List<String> teacherNames = teachingAssignmentService
+                    .findByOffering(offering.id()).stream()
+                    .map(item -> SessionRequestPresentation.personName(
+                            peopleService, item.teacherPersonId()))
+                    .distinct().sorted().toList();
+            List<ProfessorCoursesView.AssessmentLink> assessments =
+                    assessmentService.listByCourse(course.id()).stream()
+                            .filter(Assessment::active)
+                            .filter(item -> item.studentGroupId() == null
+                                    || offering.groupIds().contains(item.studentGroupId()))
+                            .map(item -> new ProfessorCoursesView.AssessmentLink(
+                                    item.id().toString(), item.title(),
+                                    item.durationMinutes(), item.isRetake()))
+                            .toList();
+            courses.add(new ProfessorCoursesView.CourseRow(offering.id().toString(),
+                    course.code(), course.title(), hierarchyParts, groupLabels,
+                    period, teacherNames, assessments));
+        }
+        var requests = requestService.findByProfessor(identity.personId()).stream()
+                .map(item -> SessionRequestPresentation.row(item, peopleService,
+                        assessmentService, courseService, hierarchyService, roomService))
+                .toList();
+        Views.render(request, response,
+                new ProfessorCoursesView(identity.name(), courses, requests));
+    }
+
+    private void renderRequest(HttpServletRequest request, HttpServletResponse response,
+                               ProfessorIdentity identity, RequestForm form, String error,
+                               boolean forceProposals)
+            throws ServletException, IOException
+    {
+        UUID offeringId;
+        UUID assessmentId;
+        try
+        {
+            offeringId = UUID.fromString(Web.param(request, "offeringId"));
+            assessmentId = UUID.fromString(Web.param(request, "assessmentId"));
+        }
+        catch (RuntimeException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("error.requestWrongCourse"));
+            return;
+        }
+        boolean teaches = teachingAssignmentService.findByTeacher(identity.personId())
+                .stream().anyMatch(item -> item.courseOfferingId().equals(offeringId));
+        if (!teaches)
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.requestNotTaught"));
+            return;
+        }
+        CourseOffering offering = courseOfferingService.findById(offeringId).orElse(null);
+        Assessment assessment = null;
+        try
+        {
+            assessment = assessmentService.get(assessmentId);
+        }
+        catch (RuntimeException ignored)
+        {
+            assessment = null;
+        }
+        if (offering == null || assessment == null || !assessment.active()
+                || !assessment.courseId().equals(offering.courseId())
+                || (assessment.studentGroupId() != null
+                && !offering.groupIds().contains(assessment.studentGroupId())))
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                    Messages.get("error.requestWrongCourse"));
+            return;
+        }
+        Course course = courseService.list().stream()
+                .filter(item -> item.id().equals(offering.courseId()))
+                .findFirst().orElse(null);
+        String hierarchy = hierarchyService.pathsForAssessment(assessment).stream()
+                .map(AssessmentHierarchyService.Path::label)
+                .distinct().collect(Collectors.joining(" ; "));
+        List<Long> eligibleIds = peopleService.listStudents().stream()
+                .map(student -> student.personId())
+                .filter(id -> eligibilityService.check(assessmentId, id).eligible())
+                .toList();
+        List<Long> selectedCandidates = form == null ? eligibleIds : form.candidateIds();
+        List<PersonChoice> candidates = peopleService.listStudents().stream()
+                .filter(student -> eligibleIds.contains(student.personId()))
+                .map(student -> new PersonChoice(student.personId(),
+                        SessionRequestPresentation.personName(peopleService,
+                                student.personId()),
+                        student.registrationNumber(),
+                        selectedCandidates.contains(student.personId())))
+                .toList();
+        List<Long> selectedInvigilators = form == null
+                ? List.of(identity.personId()) : form.invigilatorIds();
+        List<PersonChoice> invigilators = peopleService.listTeachers().stream()
+                .map(teacher -> new PersonChoice(teacher.personId(),
+                        SessionRequestPresentation.personName(peopleService,
+                                teacher.personId()),
+                        teacher.academicRank(),
+                        selectedInvigilators.contains(teacher.personId())))
+                .toList();
+        String startsAt = form != null && form.startsAt() != null ? form.startsAt()
+                : defaultStartInput();
+        String endsAt = form != null && form.endsAt() != null ? form.endsAt()
+                : Web.localInput(Web.parseLocal(startsAt)
+                        .plusMinutes(assessment.durationMinutes()));
+        String roomId = form == null ? "" : form.roomId();
+        RoomAvailabilityPanel panel;
+        try
+        {
+            OffsetDateTime starts = Web.parseLocal(startsAt);
+            OffsetDateTime ends = Web.parseLocal(endsAt);
+            panel = starts.isBefore(ends)
+                    ? RoomAvailabilityPresentation.panel(bookingService,
+                            roomService.findAll(), starts, ends,
+                            selectedCandidates.size(), null, roomId,
+                            selectedInvigilators,
+                            id -> SessionRequestPresentation.personName(
+                                    peopleService, id),
+                            forceProposals)
+                    : RoomAvailabilityPanel.waiting(true, selectedCandidates.size());
+        }
+        catch (RuntimeException exception)
+        {
+            panel = RoomAvailabilityPanel.waiting(true, selectedCandidates.size());
+        }
+        Views.render(request, response, new ProfessorRequestView(offeringId.toString(),
+                assessmentId.toString(), assessment.title(),
+                course == null ? "" : SessionRequestPresentation.courseLabel(course),
+                hierarchy, assessment.durationMinutes(), startsAt, endsAt, candidates,
+                invigilators, panel, error));
+    }
+
+    private static String defaultStartInput()
+    {
+        LocalDate day = LocalDate.now(Web.INSTITUTION_ZONE).plusDays(1);
+        while (day.getDayOfWeek().getValue() >= 6)
+        {
+            day = day.plusDays(1);
+        }
+        return Web.localInput(day.atTime(LocalTime.of(8, 0))
+                .atZone(Web.INSTITUTION_ZONE).toOffsetDateTime());
+    }
+
+    private record ProfessorIdentity(long personId, String name)
+    {
+    }
+
+    private record Context(Map<UUID, Assessment> assessments, Map<UUID, Room> rooms,
+                           Map<UUID, Course> courses)
+    {
+    }
+}

@@ -230,6 +230,21 @@ understandable.
 - Keep existing results valid when an assessment is deactivated. Do not allow
   the maximum score to be lowered below an existing result.
 
+### Exams hub and pending requests
+
+- Limit what one page does. The exams hub is navigation only: airy cards
+  to assessments, session scheduling, sessions, pending requests and
+  results, each opening its dedicated page. No list, table, form or
+  business section is stacked under the hub cards.
+- The pending requests card carries a red count badge for requests in
+  the signed in account scope. It opens a dedicated pending requests
+  page, never a sidebar entry and never a section under the hub.
+- The pending requests page has one job: list pending professor session
+  requests as airy cards, professor, exam, hierarchy, local schedule,
+  room and status, then open the requested session detail. No table.
+- Approval or disapproval with a reason happens only in the requested
+  session detail, with the information needed for that decision.
+
 ### Exam sessions
 
 - Identify the assessment, date, start and end time, room, supervisors, and
@@ -237,7 +252,127 @@ understandable.
 - Support scheduling, search, invigilator changes, and cancellation.
 - Show an unknown assessment reference clearly instead of presenting a
   misleading title.
-- A session calendar and an assessment detail page remain unspecified.
+- The session list searches by exam, course, room and invigilator, filters by
+  status, period, room and exam, shows the next sessions first, paginates,
+  and keeps the session identifier secondary and copyable. On phones each
+  session is a stacked card with visible actions.
+- All exam times are entered and shown in Madagascar local time
+  (`Indian/Antananarivo`) and stored in UTC. The page states the timezone.
+
+### Exam detail
+- Opening an exam shows its summary (course, group, type, duration, maximum
+  score, status) and its own sessions, in start order.
+- One primary action plans a new session for this exam, with the exam already
+  chosen in the wizard. An exam without sessions shows an empty state with
+  that same action.
+- The exam list and the exams hub link here. The detail page reads the exam
+  definition; it does not edit definitions, eligibility or results.
+
+### Session detail
+- One session page shows the exam, room and capacity, local start and end,
+  and candidate count, with links back to the exam, the session list, the
+  seating plan and the results.
+- Candidates and invigilators are editable here with search, counters and
+  select-all controls. Invigilators are ranked for this room and time:
+  free, already in this room on another exam, then blocked with place and
+  local time named. Saving rechecks combined room capacity and the
+  invigilator rule.
+- Rescheduling is a form (local start, local end, then ranked rooms), not
+  drag and drop only. Cancellation asks for confirmation naming the exam.
+  A cancelled session is read-only.
+- The scheduling wizard order is exam, candidates, room and time,
+  invigilators, review. Candidates come before the room so the exact
+  student count is known. Invigilators come after room and time, in the
+  next-to-last step, because one professor may cover several overlapping
+  exams in the same room. Going back keeps candidates, invigilators, room
+  and times already chosen. The draft remembers every criterion exactly
+  as typed, date, start, end, duration and room included, across back
+  navigation, step links, room re-ranking, applied proposals and page
+  reload in the same session. No summary block repeats on each step: step
+  titles and progress, the exact candidate count at the room step, one
+  short room and time line at the invigilator step, and the full recap
+  only at review. Changing a criterion re-ranks rooms without clearing
+  the others; a kept room that no longer fits is named with its reason
+  and the typed times stay. Kept invigilators are ranked again after a
+  slot change and blocked ones are named, never dropped silently. There
+  is no temporary hold: the room is confirmed only at creation, the
+  review step says so, a final room conflict returns to step 3 with every
+  criterion kept and alternative slots, and a final invigilator conflict
+  returns to step 4.
+- Room choice is a visible process, never a bare select, in rescheduling
+  and in the wizard room step: pick the date and times first, then rooms
+  are ranked as cards (free rooms that fit first, tightest first, then
+  shareable with exact seats left, then blocked: class occupation, full,
+  too small), each with code, name, usable seats, defined architecture or
+  default plan, the state in words and the blocking reason with local
+  times. A day timeline bar (gold frame for the requested range, named
+  exam and class blocks) plus a text list shows the day; on phones the
+  list replaces the bar. Selection is a radio card, click or keyboard,
+  and confirmation stays disabled until a fitting room is chosen.
+- When no room fits, or on request, up to five concrete alternative
+  slots of the same duration are proposed: weekdays, 7:00 to 18:00
+  Madagascar local time, never in the past, within 14 days after the
+  requested day, each with date, times, room, seats and a short ranking
+  reason. One click fills date, times and room in the form and saves
+  nothing. Rescheduling excludes the session itself and flags a current
+  invigilator who is busy at a proposed slot, unless that exam is in the
+  proposed room itself; creation always ranks on the exact candidate
+  count chosen at step 2, zero included. Creation proposals rank on room
+  and capacity and say invigilators are chosen and checked next; kept
+  invigilators from a back navigation are ranked again at step 4.
+
+### Shared room and seating plan
+- Several exam sessions at different levels may share one room at overlapping
+  times while their combined candidate count fits the room capacity. A
+  teaching session in the room stays a conflict. One invigilator may
+  cover several overlapping exam sessions in the same room, because they
+  supervise the whole room; another room or a teaching session at the
+  same time stays blocked with place and time named. Cancelling one
+  shared session does not free the invigilator while another session in
+  the room still keeps them.
+- The seating plan is common to the sessions sharing the room: board, door,
+  aisles, rows, desk-and-chair icons, seat numbers, occupant name and real
+  level or group label, legend, counters and remaining seats.
+- Room architecture is configurable per room (row lengths, aisle positions,
+  blocked seats). Without a defined architecture a simple default plan is
+  used and labelled as such. Irregular rows and aisles are supported.
+- Manual assignment (assign, remove, swap) is always available and
+  prioritized. Automatic filling is optional, previews before applying,
+  alternates levels only when several levels or sessions are really present,
+  and otherwise offers simple alphabetical, spaced or row-by-row modes.
+- The simple case stays simple: one session, one level, unknown group or
+  default architecture must not add multi-level controls or an invented
+  level label.
+
+### Student exam view
+- In My exams and in the dashboard next exams, the student sees only their
+  own seat number, or a clear "seat not assigned yet" text. The other
+  candidates and the full room plan are never shown to a student, even when
+  several levels share the room.
+- A cancelled future session stays visible with a cancelled status in
+  words; a rescheduled session shows its new Madagascar local time.
+- Student results show a result only after the whole result set of its
+  assessment is published. Before publication there is no score and no
+  result status, in the list or in the dashboard count, and the empty state
+  says that no result is published yet.
+
+### Professor exam view
+- A professor without the administrator role lands in a dedicated exam
+  space with its own sidebar menu, never on the administrative overview,
+  and the menu does not offer the full people list.
+- The home list shows only the sessions this professor invigilates, next
+  ones first, with Madagascar local time, room, exam, course, candidate
+  count, session status in words and results publication state.
+- The session detail is read only: candidates with their seats, the shared
+  room plan in icons, a printable plan and seat list, the other
+  invigilators, and the publication state of the linked assessment. There
+  is no score entry and no publication action, and no course, group or
+  teaching session in this space.
+- The account is linked to the professor profile by email, like the
+  student space. A missing profile shows a clear message. A session this
+  professor does not invigilate is refused even by direct address, and a
+  non-administrator professor is restricted to this space by route, not
+  only by menu.
 
 ### Eligibility
 
@@ -255,9 +390,9 @@ understandable.
 ### Current boundary
 
 The previous document records eligibility over all students rather than a
-session-specific candidate list. The assessment detail page and session
-calendar are not available. Recheck these details against the approved release
-scope before implementation.
+session-specific candidate list. The exam detail and session detail pages
+above are specified; a session calendar view remains unspecified. Recheck
+these details against the approved release scope before implementation.
 
 ## 7. Results
 
@@ -277,6 +412,9 @@ Record, correct, and consult final assessment results.
   values.
 - A result detail view is read-only and shows the assessment, candidate,
   status, score, maximum, last editor, update time, and correction history.
+- Publishing results asks for confirmation first, naming the exam, the number
+  of results and the number of deliveries that will be created, and guards
+  against double submission.
 
 ### Release boundary
 
@@ -309,3 +447,23 @@ accounts with person records.
 Authentication pages, person details and editing, and page-level academic
 workflows do not yet have complete specifications. Resolve their user-facing
 requirements before treating this document as complete application coverage.
+
+## Professor courses and session requests
+
+- Mes cours lists only course offerings where the signed-in professor is an
+  assigned teacher, co-teaching included. Each course shows its full
+  hierarchy path: university, faculty, mention, parcours, level and group.
+- A professor requests a session only for an existing active assessment of
+  a taught course. The form proposes the assessment duration as the initial
+  end time, editable, ranked available rooms with the day timeline and slot
+  proposals, eligible candidates only, and proposed invigilators.
+- A pending request reserves nothing. The professor sees Pending, Approved
+  or Rejected, with the rejection reason.
+- Administrators decide requests under Examens, Demandes de session. They
+  can adjust room, time and invigilators before approval. Approval creates
+  the real session with every conflict, capacity, shared room, shared
+  invigilator, hierarchy and eligibility check. A scoped administrator
+  only sees requests inside the assigned unit.
+- An assessment cannot be created or edited without a valid hierarchy
+  path, and an exam session cannot be created or edited without at least
+  one eligible candidate. Refusals name the reason in French and English.

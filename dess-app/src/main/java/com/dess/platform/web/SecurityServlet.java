@@ -659,8 +659,8 @@ public class SecurityServlet extends HttpServlet
                         : Messages.get("security.roleInUnit", role,
                         scopeLabel(invitation.scopeUnitId())),
                 invitation.invitedBy(),
-                Web.moment(invitation.createdAt()) + " UTC",
-                Web.moment(invitation.expiresAt()) + " UTC",
+                Web.moment(invitation.createdAt()),
+                Web.moment(invitation.expiresAt()),
                 invitation.status(now),
                 joinUrl(request, invitation.token()));
     }

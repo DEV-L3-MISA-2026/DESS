@@ -87,14 +87,45 @@ class AssessmentPagesMarkupTest
     @Test
     void theEditButtonFillsTheSearchSelectCourseField() throws IOException
     {
+        // Editing moved to the exam detail: the list only opens the detail,
+        // the detail form posts the correction with the course kept.
         String assessments = read("assessments/index.jsp");
+        String detail = read("exam-sessions/exam-detail.jsp");
 
-        // The course field is a search-select: its visible input is "<id>-input" and its
-        // value is a hidden input without an id. Writing to "editCourseId" threw an error
-        // and the edit dialog never opened.
-        assertFalse(assessments.contains("getElementById('editCourseId')"));
-        assertTrue(assessments.contains("data-course-label="));
-        assertTrue(assessments.contains("getElementById('editCourseId-input')"));
+        assertFalse(assessments.contains("data-open-edit-dialog"));
+        assertTrue(detail.contains("value=\"updateAssessment\""));
+        assertTrue(detail.contains("name=\"courseId\""));
+        assertTrue(detail.contains("value=\"exam\""));
+    }
+
+    @Test
+    void adminAssessmentsHaveNoCreationOrRetakeDialog() throws IOException
+    {
+        String assessments = read("assessments/index.jsp");
+        String hub = read("exam-sessions/index.jsp");
+        String courses = read("professor/courses.jsp");
+
+        assertFalse(assessments.contains("createAssessment"), assessments);
+        assertFalse(assessments.contains("createRetake"), assessments);
+        assertFalse(assessments.contains("create-assessment-dialog"), assessments);
+        assertFalse(assessments.contains("retake-assessment-dialog"), assessments);
+        assertTrue(assessments.contains("assessments.professorCreationNote"));
+        assertFalse(assessments.contains("updateAssessment"));
+        assertTrue(hub.contains("sessionRequests.pendingTitle"));
+        assertTrue(hub.contains("/app/exam-sessions/requests"));
+        assertFalse(hub.contains("page.pendingRequests"), hub);
+        assertFalse(hub.contains("<table"), hub);
+        String requests = read("exam-sessions/requests.jsp");
+        assertTrue(requests.contains("pending-request-card"));
+        assertFalse(requests.contains("<table"), requests);
+        assertTrue(courses.contains("/app/professor/create-exam?offeringId="));
+        assertTrue(courses.contains("professor.createExam.action"));
+        assertTrue(courses.contains("professor.requests.title"));
+        assertFalse(courses.contains("<table"), courses);
+        assertTrue(courses.contains("professor-course-grid"));
+        assertTrue(courses.contains("data-course-group"));
+        assertTrue(courses.contains("professor-course-search"));
+        assertTrue(courses.contains("professor-request-list"));
     }
 
     private static String read(String name) throws IOException

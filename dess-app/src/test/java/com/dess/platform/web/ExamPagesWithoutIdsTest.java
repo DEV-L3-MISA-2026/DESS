@@ -54,8 +54,8 @@ class ExamPagesWithoutIdsTest
                 OffsetDateTime.of(2027, 2, 3, 9, 0, 0, 0, ZoneOffset.UTC),
                 OffsetDateTime.of(2027, 2, 3, 11, 0, 0, 0, ZoneOffset.UTC), "EXAM_SESSION");
 
-        assertEquals(Messages.get("scheduleWizard.roomBusy", "B202", "2027-02-03 09:00",
-                "2027-02-03 11:00", Messages.get("scheduleWizard.owner.exam")), sentence);
+        assertEquals(Messages.get("scheduleWizard.roomBusy", "B202", "2027-02-03 12:00",
+                "2027-02-03 14:00", Messages.get("scheduleWizard.owner.exam")), sentence);
         assertFalse(sentence.contains("EXAM_SESSION"));
     }
 

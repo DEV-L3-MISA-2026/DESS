@@ -24,7 +24,7 @@ class ExaminationsViewTest
         assertEquals("2026-11-26", view.getNextDayValue());
         assertEquals(2, view.getGroups().size());
         assertEquals("B202 - Lab B202", view.getGroups().get(0).getRoom());
-        assertEquals("2 sessions in 2 rooms on Wednesday, 25 November 2026. Times are in UTC.",
+        assertEquals("2 sessions in 2 rooms on Wednesday, 25 November 2026. Times are in Madagascar local time.",
                 view.getCountLabel());
     }
 
@@ -35,7 +35,7 @@ class ExaminationsViewTest
 
         assertEquals("No exam session on Thursday, 26 November 2026.",
                 view.getSessionsEmpty().getTitle());
-        assertEquals("0 sessions in 0 rooms on Thursday, 26 November 2026. Times are in UTC.",
+        assertEquals("0 sessions in 0 rooms on Thursday, 26 November 2026. Times are in Madagascar local time.",
                 view.getCountLabel());
     }
 

@@ -19,7 +19,7 @@
         </c:when>
         <c:otherwise>
             <div class="table-wrap" tabindex="0" role="region" aria-label="${resultsLabel}">
-                <table>
+                <table class="table-stack">
                     <thead>
                     <tr>
                         <th scope="col"><fmt:message key="student.column.assessment"/></th>
@@ -33,15 +33,15 @@
                     <tbody>
                     <c:forEach var="result" items="${page.results}">
                         <tr>
-                            <td><c:out value="${result.assessment}"/></td>
-                            <td><c:out value="${result.course}"/></td>
-                            <td><c:out value="${result.type}"/></td>
-                            <td class="mono"><c:out value="${result.score}"/></td>
-                            <td>
+                            <td data-label="<fmt:message key='student.column.assessment'/>"><c:out value="${result.assessment}"/></td>
+                            <td data-label="<fmt:message key='student.column.course'/>"><c:out value="${result.course}"/></td>
+                            <td data-label="<fmt:message key='student.column.type'/>"><c:out value="${result.type}"/></td>
+                            <td class="mono" data-label="<fmt:message key='student.column.score'/>"><c:out value="${result.score}"/></td>
+                            <td data-label="<fmt:message key='student.column.status'/>">
                                 <c:set var="badge" value="${result.status}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
-                            <td class="mono"><c:out value="${result.updatedAt}"/></td>
+                            <td class="mono" data-label="<fmt:message key='student.column.updated'/>"><c:out value="${result.updatedAt}"/></td>
                         </tr>
                     </c:forEach>
                     </tbody>
