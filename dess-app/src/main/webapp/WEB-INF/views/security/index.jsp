@@ -36,6 +36,16 @@
                 </c:forEach>
             </select>
         </div>
+        <fieldset class="span-2">
+            <legend><fmt:message key="security.permissionMode"/></legend>
+            <div class="security-permission-modes">
+                <label><input type="radio" name="permissionMode" value="normal" checked> <span><fmt:message key="security.permissionNormal"/></span></label>
+                <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
+            </div>
+            <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
+            <c:set var="permissionPrefix" value="group-invite"/>
+            <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
+        </fieldset>
         <div class="form-actions span-2">
             <button type="submit" class="btn"><fmt:message key="security.sendGroupInvites"/></button>
         </div>
@@ -91,6 +101,16 @@
                 </c:if>
             </div>
         </c:if>
+        <fieldset class="span-2">
+            <legend><fmt:message key="security.permissionMode"/></legend>
+            <div class="security-permission-modes">
+                <label><input type="radio" name="permissionMode" value="normal" checked> <span><fmt:message key="security.permissionNormal"/></span></label>
+                <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
+            </div>
+            <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
+            <c:set var="permissionPrefix" value="invite"/>
+            <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
+        </fieldset>
         <div class="form-actions span-2">
             <button type="submit" class="btn"><fmt:message key="security.createInvite"/></button>
         </div>
