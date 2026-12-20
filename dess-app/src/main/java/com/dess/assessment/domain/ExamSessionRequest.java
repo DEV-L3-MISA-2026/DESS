@@ -27,7 +27,8 @@ public record ExamSessionRequest(UUID id, long professorPersonId, UUID courseOff
                                  UUID createdSessionId,
                                  PlacementMode placementMode,
                                  Map<Long, Integer> proposedSeats,
-                                 List<Integer> blockedSeats)
+                                 List<Integer> blockedSeats,
+                                 ExamSessionKind kind)
 {
     public ExamSessionRequest
     {
@@ -90,6 +91,7 @@ public record ExamSessionRequest(UUID id, long professorPersonId, UUID courseOff
         invigilatorPersonIds = List.copyOf(invigilatorPersonIds);
         placementMode = placementMode == null ? PlacementMode.ASSIGNED
                 : placementMode;
+        kind = kind == null ? ExamSessionKind.NORMAL : kind;
         proposedSeats = proposedSeats == null ? Map.of()
                 : Map.copyOf(new LinkedHashMap<>(proposedSeats));
         blockedSeats = blockedSeats == null ? List.of()
@@ -137,7 +139,28 @@ public record ExamSessionRequest(UUID id, long professorPersonId, UUID courseOff
         this(id, professorPersonId, courseOfferingId, assessmentId, roomId,
                 startsAt, endsAt, candidatePersonIds, invigilatorPersonIds,
                 status, createdAt, decidedAt, decidedBy, decisionReason,
-                createdSessionId, PlacementMode.ASSIGNED, Map.of(), List.of());
+                createdSessionId, PlacementMode.ASSIGNED, Map.of(), List.of(), ExamSessionKind.NORMAL);
+    }
+
+    public ExamSessionRequest(UUID id, long professorPersonId,
+                              UUID courseOfferingId, UUID assessmentId,
+                              UUID roomId, OffsetDateTime startsAt,
+                              OffsetDateTime endsAt,
+                              List<Long> candidatePersonIds,
+                              List<Long> invigilatorPersonIds,
+                              ExamSessionRequestStatus status,
+                              OffsetDateTime createdAt, OffsetDateTime decidedAt,
+                              String decidedBy, String decisionReason,
+                              UUID createdSessionId,
+                              PlacementMode placementMode,
+                              Map<Long, Integer> proposedSeats,
+                              List<Integer> blockedSeats)
+    {
+        this(id, professorPersonId, courseOfferingId, assessmentId, roomId,
+                startsAt, endsAt, candidatePersonIds, invigilatorPersonIds,
+                status, createdAt, decidedAt, decidedBy, decisionReason,
+                createdSessionId, placementMode, proposedSeats, blockedSeats,
+                ExamSessionKind.NORMAL);
     }
 
     /** Same request with an adjusted placement, admin approval adjustment. */
@@ -148,7 +171,7 @@ public record ExamSessionRequest(UUID id, long professorPersonId, UUID courseOff
         return new ExamSessionRequest(id, professorPersonId, courseOfferingId,
                 assessmentId, roomId, startsAt, endsAt, candidatePersonIds,
                 invigilatorPersonIds, status, createdAt, decidedAt, decidedBy,
-                decisionReason, createdSessionId, mode, seats, blocked);
+                decisionReason, createdSessionId, mode, seats, blocked, kind);
     }
 
     private static String clean(String value)
@@ -173,7 +196,7 @@ public record ExamSessionRequest(UUID id, long professorPersonId, UUID courseOff
         return new ExamSessionRequest(id, professorPersonId, courseOfferingId, assessmentId,
                 approvedRoomId, approvedStartsAt, approvedEndsAt, candidatePersonIds,
                 approvedInvigilators, ExamSessionRequestStatus.APPROVED, createdAt, at, by,
-                null, sessionId, placementMode, proposedSeats, blockedSeats);
+                null, sessionId, placementMode, proposedSeats, blockedSeats, kind);
     }
 
     public ExamSessionRequest rejected(String by, OffsetDateTime at, String reason)
@@ -181,6 +204,17 @@ public record ExamSessionRequest(UUID id, long professorPersonId, UUID courseOff
         return new ExamSessionRequest(id, professorPersonId, courseOfferingId, assessmentId,
                 roomId, startsAt, endsAt, candidatePersonIds, invigilatorPersonIds,
                 ExamSessionRequestStatus.REJECTED, createdAt, at, by, reason, null,
-                placementMode, proposedSeats, blockedSeats);
+                placementMode, proposedSeats, blockedSeats, kind);
     }
+
+    public ExamSessionRequest withKind(ExamSessionKind newKind)
+    {
+        return new ExamSessionRequest(id, professorPersonId, courseOfferingId,
+                assessmentId, roomId, startsAt, endsAt, candidatePersonIds,
+                invigilatorPersonIds, status, createdAt, decidedAt, decidedBy,
+                decisionReason, createdSessionId, placementMode, proposedSeats,
+                blockedSeats, newKind);
+    }
+
+    public boolean isRetake() { return kind == ExamSessionKind.RETAKE; }
 }

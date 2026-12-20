@@ -77,6 +77,14 @@ public class RoomServiceImpl implements RoomService {
     }
 
     @Override
+    public Room update(UUID id, String name, RoomLayout layout, String owningUnitId) {
+        Room room = rooms.findById(id)
+                .orElseThrow(() -> new IllegalArgumentException("room not found: " + id));
+        return rooms.save(new Room(room.id(), room.code(), name, layout.usableSeats(),
+                room.active(), layout, owningUnitId));
+    }
+
+    @Override
     public Room updateLayout(UUID id, RoomLayout layout) {
         Room room = rooms.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("room not found: " + id));

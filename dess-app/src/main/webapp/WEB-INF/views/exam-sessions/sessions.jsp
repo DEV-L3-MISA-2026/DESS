@@ -15,7 +15,7 @@
     </div>
 
 
-    <form method="get" action="${ctx}/app/exam-sessions/sessions" class="compact-filters" role="search">
+    <form method="get" action="${ctx}/app/exam-sessions/sessions" class="compact-filters" role="search" data-auto-filter>
         <div class="field field-search">
             <label for="sessionSearch"><fmt:message key="examSessions.searchHuman"/></label>
             <input id="sessionSearch" name="q" type="search" value="<c:out value='${page.query}'/>"

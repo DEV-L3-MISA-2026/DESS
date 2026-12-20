@@ -36,6 +36,7 @@ public class JpaExamSessionRequestRepository implements ExamSessionRequestReposi
                     request.invigilatorPersonIds(), request.status(), request.createdAt(),
                     request.decidedAt(), request.decidedBy(), request.decisionReason(),
                     request.createdSessionId());
+            entity.setKind(request.kind());
             applyPlacement(entity, request);
             entityManager.persist(entity);
         }
@@ -45,6 +46,7 @@ public class JpaExamSessionRequestRepository implements ExamSessionRequestReposi
                     request.candidatePersonIds(), request.invigilatorPersonIds(),
                     request.status(), request.decidedAt(), request.decidedBy(),
                     request.decisionReason(), request.createdSessionId());
+            entity.setKind(request.kind());
             applyPlacement(entity, request);
         }
         return toDomain(entity);
@@ -93,7 +95,7 @@ public class JpaExamSessionRequestRepository implements ExamSessionRequestReposi
                 entity.getPlacementMode() == null ? PlacementMode.ASSIGNED
                         : PlacementMode.valueOf(entity.getPlacementMode()),
                 decodeSeats(entity.getProposedSeats()),
-                decodeBlocked(entity.getBlockedSeats()));
+                decodeBlocked(entity.getBlockedSeats()), entity.getKind());
     }
 
     private static void applyPlacement(ExamSessionRequestEntity entity,

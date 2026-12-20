@@ -90,6 +90,20 @@
                             <span class="dess-nav-label"><fmt:message key="nav.professorCourses"/></span>
                         </a>
                     </li>
+                    <li>
+                        <a class="dess-nav-link" href="${ctx}/app/professor/requests" data-tooltip="<fmt:message key='nav.professorRequests'/>"
+                           ${active == 'professor-requests' ? 'aria-current="page"' : ''}>
+                            <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                 stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 4h16v16H4z"/>
+                                <path d="M8 9h8M8 13h5"/>
+                                <circle cx="17" cy="17" r="3"/>
+                                <path d="M17 15.5V17l1 .7"/>
+                            </svg>
+                            <span class="dess-nav-label"><fmt:message key="nav.professorRequests"/></span>
+                        </a>
+                    </li>
                     <c:if test="${sessionUser.hasRole('STUDENT')}">
                         <li>
                             <a class="dess-nav-link" href="${ctx}/app/student" data-tooltip="<fmt:message key='nav.studentOverview'/>"
@@ -281,6 +295,20 @@
                                         <path d="M8 7h7M8 11h5"/>
                                     </svg>
                                     <span class="dess-nav-label"><fmt:message key="nav.professorCourses"/></span>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dess-nav-link" href="${ctx}/app/professor/requests" data-tooltip="<fmt:message key='nav.professorRequests'/>"
+                                   ${active == 'professor-requests' ? 'aria-current="page"' : ''}>
+                                    <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                         stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M4 4h16v16H4z"/>
+                                        <path d="M8 9h8M8 13h5"/>
+                                        <circle cx="17" cy="17" r="3"/>
+                                        <path d="M17 15.5V17l1 .7"/>
+                                    </svg>
+                                    <span class="dess-nav-label"><fmt:message key="nav.professorRequests"/></span>
                                 </a>
                             </li>
                         </c:if>

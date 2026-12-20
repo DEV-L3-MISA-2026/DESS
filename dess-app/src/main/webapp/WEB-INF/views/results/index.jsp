@@ -171,26 +171,37 @@
 </dialog>
 <script>
 (function () {
-    var dialog = document.getElementById('publish-dialog');
-    if (!dialog) return;
-    var text = document.getElementById('publish-dialog-text');
-    var idField = document.getElementById('publish-assessment-id');
-    document.querySelectorAll('[data-publish-open]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            idField.value = button.getAttribute('data-assessment-id');
-            text.textContent = '<fmt:message key="results.confirmPublishText"><fmt:param value="__EXAM__"/><fmt:param value="__RESULTS__"/><fmt:param value="__SENDS__"/></fmt:message>'
-                .replace('__EXAM__', button.getAttribute('data-assessment'))
-                .replace('__RESULTS__', button.getAttribute('data-result-count'))
-                .replace('__SENDS__', button.getAttribute('data-candidate-count'));
-            dialog.showModal();
+    function wire() {
+        var dialog = document.getElementById('publish-dialog');
+        if (!dialog) return;
+        var text = document.getElementById('publish-dialog-text');
+        var idField = document.getElementById('publish-assessment-id');
+        document.querySelectorAll('[data-publish-open]').forEach(function (button) {
+            if (button.dataset.wired) return;
+            button.dataset.wired = '1';
+            button.addEventListener('click', function () {
+                idField.value = button.getAttribute('data-assessment-id');
+                text.textContent = '<fmt:message key="results.confirmPublishText"><fmt:param value="__EXAM__"/><fmt:param value="__RESULTS__"/><fmt:param value="__SENDS__"/></fmt:message>'
+                    .replace('__EXAM__', button.getAttribute('data-assessment'))
+                    .replace('__RESULTS__', button.getAttribute('data-result-count'))
+                    .replace('__SENDS__', button.getAttribute('data-candidate-count'));
+                dialog.showModal();
+            });
         });
-    });
-    dialog.querySelectorAll('[data-publish-close]').forEach(function (button) {
-        button.addEventListener('click', function () { dialog.close(); });
-    });
-    document.querySelectorAll('[data-disable-on-submit]').forEach(function (button) {
-        if (button.form) button.form.addEventListener('submit', function () { button.disabled = true; });
-    });
+        dialog.querySelectorAll('[data-publish-close]').forEach(function (button) {
+            if (button.dataset.wired) return;
+            button.dataset.wired = '1';
+            button.addEventListener('click', function () { dialog.close(); });
+        });
+        document.querySelectorAll('[data-disable-on-submit]').forEach(function (button) {
+            if (button.dataset.wired) return;
+            button.dataset.wired = '1';
+            if (button.form) button.form.addEventListener('submit', function () { button.disabled = true; });
+        });
+    }
+    wire();
+    // Auto-filter swaps the main content without running this script again.
+    document.addEventListener('dess:content', wire);
 })();
 </script>
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

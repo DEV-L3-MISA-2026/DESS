@@ -1,6 +1,6 @@
 <%-- Compact hierarchy, level, period, UE, ECUE filters.
      Var: examFiltersAction. Values read from request parameters. --%>
-<form method="get" action="${examFiltersAction}" class="compact-filters" role="search">
+<form method="get" action="${examFiltersAction}" class="compact-filters" role="search" data-auto-filter>
     <div class="field">
         <label for="filterLevel"><fmt:message key="filters.level"/></label>
         <select id="filterLevel" name="level">

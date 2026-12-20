@@ -65,7 +65,7 @@
             <h2 class="section-title" id="rooms-title"><fmt:message key="scheduling.rooms"/></h2>
             <p class="panel-note">${page.roomTotal} <fmt:message key="scheduling.roomsCount"/></p>
         </div></div>
-        <form method="get" action="${ctx}/app/scheduling" class="dess-exam-filters">
+        <form method="get" action="${ctx}/app/scheduling" class="dess-exam-filters rooms-filters" data-auto-filter>
             <input type="hidden" name="section" value="rooms">
             <div class="field"><label for="room-q"><fmt:message key="scheduling.search"/></label>
                 <input id="room-q" name="q" type="search" value="<c:out value='${page.roomQuery}'/>" placeholder="Code ou nom"></div>
@@ -87,23 +87,23 @@
                 <c:set var="searchClass" value=""/>
                 <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
             </div>
-            <button class="btn btn-sm" type="submit"><fmt:message key="scheduling.filter"/></button>
+            <div class="form-actions"><button class="btn btn-sm" type="submit"><fmt:message key="scheduling.filter"/></button></div>
         </form>
         <div class="dess-room-tiles">
             <c:forEach var="room" items="${page.rooms}">
-                <a class="dess-room-tile" href="${ctx}/app/scheduling?section=room&amp;roomId=${room.id}">
-                    <strong><c:out value="${room.code}"/></strong>
+                <a class="dess-room-tile" href="${ctx}/app/scheduling?section=room&amp;roomId=${room.id}" title="<c:out value='${room.code} - ${room.name} - ${room.unitLabel}'/>">
+                    <strong class="dess-room-tile-code"><c:out value="${room.code}"/></strong>
                     <span class="dess-room-tile-name"><c:out value="${room.name}"/></span>
-                    <span>${room.capacity} <fmt:message key="scheduling.usefulSeats"/></span>
-                    <span><c:out value="${room.unitLabel}"/></span>
-                    <span class="badge ${room.active ? 'ok' : 'off'}"><fmt:message key="${room.active ? 'scheduling.active' : 'scheduling.inactive'}"/></span>
+                    <span class="dess-room-tile-capacity">${room.capacity} <fmt:message key="scheduling.usefulSeats"/></span>
+                    <span class="dess-room-tile-unit"><c:out value="${room.unitLabel}"/></span>
+                    <span class="badge dess-room-tile-badge ${room.active ? 'ok' : 'off'}"><fmt:message key="${room.active ? 'scheduling.active' : 'scheduling.inactive'}"/></span>
                 </a>
             </c:forEach>
         </div>
         <nav aria-label="Pagination" class="dess-pagination">
-            <c:if test="${page.roomPage gt 1}"><a href="${ctx}/app/scheduling?section=rooms&amp;page=${page.roomPage - 1}"><fmt:message key="scheduling.previous"/></a></c:if>
+            <c:if test="${page.roomPage gt 1}"><c:url var="roomsPrevUrl" value="/app/scheduling"><c:param name="section" value="rooms"/><c:param name="page" value="${page.roomPage - 1}"/><c:param name="q" value="${page.roomQuery}"/><c:param name="status" value="${page.roomStatus}"/><c:param name="minCapacity" value="${page.roomMinCapacity}"/><c:param name="owningUnitId" value="${page.roomUnitId}"/></c:url><a href="${roomsPrevUrl}"><fmt:message key="scheduling.previous"/></a></c:if>
             <span>${page.roomPage} / ${page.roomTotalPages}</span>
-            <c:if test="${page.roomPage lt page.roomTotalPages}"><a href="${ctx}/app/scheduling?section=rooms&amp;page=${page.roomPage + 1}"><fmt:message key="scheduling.next"/></a></c:if>
+            <c:if test="${page.roomPage lt page.roomTotalPages}"><c:url var="roomsNextUrl" value="/app/scheduling"><c:param name="section" value="rooms"/><c:param name="page" value="${page.roomPage + 1}"/><c:param name="q" value="${page.roomQuery}"/><c:param name="status" value="${page.roomStatus}"/><c:param name="minCapacity" value="${page.roomMinCapacity}"/><c:param name="owningUnitId" value="${page.roomUnitId}"/></c:url><a href="${roomsNextUrl}"><fmt:message key="scheduling.next"/></a></c:if>
         </nav>
     </section>
 </c:if>
@@ -127,7 +127,7 @@
                 <div class="field"><label for="detail-name"><fmt:message key="scheduling.name"/></label>
                     <input id="detail-name" name="name" value="<c:out value='${room.name}'/>"></div>
                 <div class="field"><label for="detail-capacity"><fmt:message key="scheduling.capacity"/></label>
-                    <input id="detail-capacity" name="capacity" type="number" min="1" value="${room.capacity}"></div>
+                    <input id="detail-capacity" name="capacity" type="number" min="1" value="${room.capacity}" data-room-capacity></div>
                 <div class="field">
                     <c:set var="searchId" value="detailRoomUnit"/><c:set var="searchName" value="owningUnitId"/>
                     <c:set var="searchScope" value="units"/><c:set var="searchBase" value="${ctx}/api/search"/>
@@ -138,19 +138,12 @@
                     <c:set var="searchClass" value=""/>
                     <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
                 </div>
-                <button class="btn" type="submit" onclick="return confirm('Enregistrer ?')"><fmt:message key="scheduling.save"/></button>
-            </form>
-            <h3><fmt:message key="scheduling.architecture"/></h3>
-            <form method="post" action="${ctx}/app/scheduling">
-                <input type="hidden" name="csrfToken" value="${csrfToken}">
-                <input type="hidden" name="action" value="updateRoomLayout">
-                <input type="hidden" name="roomId" value="${room.id}">
-                <input type="hidden" name="capacity" value="${room.capacity}">
+                <h3><fmt:message key="scheduling.architecture"/></h3>
                 <c:set var="editorRowLengths" value="${room.rowLengths}"/>
                 <c:set var="editorAisles" value="${room.aisleAfterColumns}"/>
-                <c:set var="editorBlocked" value="${room.blockedSeats}"/>
+                <c:set var="editorBlocked" value="${room.blockedSeats}"/><c:set var="editorCapacity" value="${room.capacity}"/>
                 <%@ include file="/WEB-INF/views/components/room-layout-editor.jspf" %>
-                <button class="btn" type="submit" onclick="return confirm('Enregistrer architecture ?')"><fmt:message key="scheduling.saveArchitecture"/></button>
+                <button class="btn" type="submit" onclick="return confirm('Enregistrer ?')"><fmt:message key="scheduling.save"/></button>
             </form>
             <form method="post" action="${ctx}/app/scheduling">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
@@ -209,7 +202,7 @@
                     </div>
                     <div class="field field-small">
                         <label for="roomCapacity"><fmt:message key="scheduling.capacity"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <input id="roomCapacity" name="capacity" type="number" min="1" step="1" required
+                        <input id="roomCapacity" name="capacity" type="number" min="1" step="1" required data-room-capacity
                             value="<c:out value='${page.roomForm.capacity}'/>" <c:if
                             test="${not empty page.roomErrors.roomCapacity}">aria-invalid="true"
                         aria-describedby="roomCapacity-error"</c:if>>
@@ -245,7 +238,7 @@
                     <div class="span-2">
                         <c:set var="editorRowLengths" value="${page.roomForm.rowLengths}"/>
                         <c:set var="editorAisles" value="${page.roomForm.aisleAfterColumns}"/>
-                        <c:set var="editorBlocked" value="${page.roomForm.blockedSeats}"/>
+                        <c:set var="editorBlocked" value="${page.roomForm.blockedSeats}"/><c:set var="editorCapacity" value="${page.roomForm.capacity}"/>
                         <%@ include file="/WEB-INF/views/components/room-layout-editor.jspf" %>
                     </div>
                     <div class="form-actions compact">

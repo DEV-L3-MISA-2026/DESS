@@ -178,10 +178,25 @@ public class SchedulingServlet extends HttpServlet {
         if ("updateRoom".equals(action)) {
             try {
                 int newCapacity = Integer.parseInt(Web.param(request, "capacity"));
-                Room room = roomService.update(
-                        UUID.fromString(Web.param(request, "roomId")),
-                        Web.param(request, "name"), newCapacity,
-                        validUnitId(Web.param(request, "owningUnitId")));
+                Room room;
+                if (Web.param(request, "rowLengths") != null
+                        && !Web.param(request, "rowLengths").isBlank()) {
+                    RoomLayout layout = parseLayout(request);
+                    if (layout.usableSeats() != newCapacity) {
+                        throw new IllegalArgumentException(
+                                "capacity " + newCapacity + " does not match layout usable seats "
+                                        + layout.usableSeats() + "; adjust the plan");
+                    }
+                    room = roomService.update(
+                            UUID.fromString(Web.param(request, "roomId")),
+                            Web.param(request, "name"), layout,
+                            validUnitId(Web.param(request, "owningUnitId")));
+                } else {
+                    room = roomService.update(
+                            UUID.fromString(Web.param(request, "roomId")),
+                            Web.param(request, "name"), newCapacity,
+                            validUnitId(Web.param(request, "owningUnitId")));
+                }
                 Web.flash(request, "success",
                         Messages.get("scheduling.roomUpdated", room.code()));
             } catch (IllegalArgumentException exception) {

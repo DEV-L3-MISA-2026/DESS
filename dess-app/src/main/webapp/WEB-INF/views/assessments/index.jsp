@@ -14,7 +14,7 @@
     </div>
 
 
-    <form method="get" action="${ctx}/app/assessments" class="compact-filters assessments-filters" role="search"
+    <form method="get" action="${ctx}/app/assessments" class="compact-filters assessments-filters" role="search" data-auto-filter
           aria-label="<fmt:message key='assessments.filterLabel'/>">
         <div class="field">
             <label for="filterType"><fmt:message key="assessments.type"/></label>

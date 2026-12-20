@@ -130,7 +130,7 @@
     <h2 class="section-title" id="session-presences-title">Présences</h2>
     <c:if test="${page.presenceFinal}"><p class="flash info">Bilan final</p></c:if>
     <p role="status"><c:out value="${page.presenceCounters}"/></p>
-    <form method="get" action="${ctx}/app/exam-sessions/detail" class="dess-exam-filters">
+    <form method="get" action="${ctx}/app/exam-sessions/detail" class="dess-exam-filters" data-auto-filter>
         <input type="hidden" name="sessionId" value="${page.sessionId}">
         <input type="hidden" name="section" value="presences">
         <div class="field"><label for="presence-q">Recherche</label>

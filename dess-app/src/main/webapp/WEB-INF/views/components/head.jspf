@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="${ctx}/assets/css/layout.css?v=${applicationScope.assetVersion}">
     <link rel="stylesheet" href="${ctx}/assets/css/components.css?v=${applicationScope.assetVersion}">
     <link rel="stylesheet" href="${ctx}/assets/css/pages.css?v=${applicationScope.assetVersion}">
-    <c:if test="${activeNav == 'examinations' || activeNav == 'assessments' || activeNav == 'professor-courses' || activeNav == 'professor-exams' || activeNav == 'results' || activeNav == 'scheduling'}">
+    <c:if test="${activeNav == 'examinations' || activeNav == 'assessments' || activeNav == 'professor-courses' || activeNav == 'professor-requests' || activeNav == 'professor-exams' || activeNav == 'results' || activeNav == 'scheduling'}">
     <link rel="stylesheet" href="${ctx}/assets/css/dess-exam.css?v=${applicationScope.assetVersion}">
     </c:if>
     <script src="${ctx}/assets/js/shell.js?v=${applicationScope.assetVersion}" defer></script>
@@ -47,5 +47,5 @@
     </c:if>
     <div class="dess-main">
         <%@ include file="/WEB-INF/views/components/topbar.jsp" %>
-        <main id="main-content" class="dess-content${activeNav == 'examinations' || activeNav == 'assessments' || activeNav == 'professor-courses' || activeNav == 'professor-exams' || activeNav == 'results' || activeNav == 'scheduling' ? ' dess-exam' : ''}" tabindex="-1">
+        <main id="main-content" class="dess-content${activeNav == 'examinations' || activeNav == 'assessments' || activeNav == 'professor-courses' || activeNav == 'professor-requests' || activeNav == 'professor-exams' || activeNav == 'results' || activeNav == 'scheduling' ? ' dess-exam' : ''}" tabindex="-1">
             <%@ include file="/WEB-INF/views/components/flash.jsp" %>

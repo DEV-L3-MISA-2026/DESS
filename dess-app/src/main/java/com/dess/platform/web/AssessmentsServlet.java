@@ -525,6 +525,7 @@ public class AssessmentsServlet extends HttpServlet
                 .collect(Collectors.toMap(Course::id, course -> course));
         var teachingUnits = courseService.teachingUnitsById();
         List<AssessmentRow> filtered = all.stream()
+                .filter(assessment -> !assessment.isRetake())
                 .filter(assessment -> !unknownFilter)
                 .filter(assessment -> typeFilter == null || assessment.type() == typeFilter)
                 .filter(assessment -> courseFilter == null

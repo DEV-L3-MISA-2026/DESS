@@ -1,12 +1,18 @@
 <%@ page pageEncoding="UTF-8" %>
-<%-- Visual room architecture editor: board, door, rows of numbered seats.
-     Hidden fields keep the existing rowLengths, aisleAfterColumns and
-     blockedSeats format, so saving stays compatible. --%>
+<%-- Visual room architecture editor: board, door, benches and numbered seats.
+     Capacity, benches, rows and usable seats stay in sync in both directions:
+     changing the capacity regenerates benches, changing the plan updates
+     every capacity field on the page. Hidden fields keep the existing
+     rowLengths, aisleAfterColumns and blockedSeats format. --%>
 <div class="dess-room-editor" data-room-editor
      data-row-lengths="<c:out value='${editorRowLengths}'/>"
      data-aisles="<c:out value='${editorAisles}'/>"
-     data-blocked="<c:out value='${editorBlocked}'/>">
+     data-blocked="<c:out value='${editorBlocked}'/>"
+     data-capacity="<c:out value='${editorCapacity}'/>">
     <div class="dess-room-editor-tools" role="group" aria-label="Architecture">
+        <label>Places par banc
+            <input type="number" min="1" max="10" value="3" data-editor-bench-size>
+        </label>
         <button type="button" class="btn btn-ghost btn-sm" data-editor-add-row>+ Rangée</button>
         <button type="button" class="btn btn-ghost btn-sm" data-editor-remove-row>- Rangée</button>
         <button type="button" class="btn btn-ghost btn-sm" data-editor-add-seat>+ Place</button>
@@ -16,9 +22,10 @@
         <button type="button" class="btn btn-ghost btn-sm" data-editor-remove-bench>- Banc</button>
         <strong data-editor-capacity></strong>
     </div>
+    <p class="hint" data-editor-warning role="status"></p>
     <div class="dess-room-board"><span>Tableau</span><span class="dess-room-door">Porte</span></div>
     <div class="dess-room-plan" data-editor-plan></div>
-    <p class="hint">Banc : places côte à côte séparées par une allée. Cliquez une place pour la bloquer ou la débloquer.</p>
+    <p class="hint">Banc : places côte à côte séparées par une allée. Cliquez une place pour la bloquer ou la débloquer. Changer la capacité régénère les bancs et les rangées. Numérotation continue de 1 à N après chaque ajout ou retrait. Une place bloquée garde son numéro, elle ne compte pas dans les places utiles.</p>
     <input type="hidden" name="rowLengths" data-editor-rows>
     <input type="hidden" name="aisleAfterColumns" data-editor-aisle-field>
     <input type="hidden" name="blockedSeats" data-editor-blocked-field>
@@ -38,39 +45,82 @@
                 return parseInt(part.trim(), 10);
             }).filter(function (n) { return n > 0; });
         }
+        var benchSizeInput = root.querySelector("[data-editor-bench-size]");
+        var plan = root.querySelector("[data-editor-plan]");
+        var warning = root.querySelector("[data-editor-warning]");
         var rows = parseList(root.dataset.rowLengths);
-        if (!rows.length) { rows = [6, 6, 6, 6]; }
         var aisles = new Set(parseList(root.dataset.aisles));
         var blocked = new Set(parseList(root.dataset.blocked));
         var aisleMode = false;
-        var plan = root.querySelector("[data-editor-plan]");
+        function benchSize() {
+            var value = parseInt(benchSizeInput.value, 10);
+            return value > 0 ? Math.min(value, 10) : 3;
+        }
         function total() { return rows.reduce(function (a, b) { return a + b; }, 0); }
-        function sync() {
+        function usable() { return total() - blocked.size; }
+        function benchCount() {
+            var size = benchSize();
+            return rows.reduce(function (sum, length) {
+                return sum + Math.ceil(length / size);
+            }, 0);
+        }
+        function generate(capacity) {
+            var size = benchSize();
+            var perRow = size * 4;
+            rows = [];
+            var remaining = capacity;
+            while (remaining > 0) {
+                var length = Math.min(perRow, remaining);
+                rows.push(length);
+                remaining -= length;
+            }
+            aisles = new Set();
+            for (var col = size; col < perRow; col += size) { aisles.add(col); }
+            blocked = new Set();
+        }
+        var initialCapacity = parseInt(root.dataset.capacity, 10);
+        if (!rows.length && initialCapacity > 0) {
+            generate(initialCapacity);
+        } else if (!rows.length) {
+            generate(24);
+        } else if (initialCapacity > 0 && usable() !== initialCapacity) {
+            warning.textContent = "Capacité affichée " + initialCapacity +
+                ", plan actuel " + usable() + " places utiles. Le plan a été ajusté à la capacité.";
+            generate(initialCapacity);
+        }
+        function capacityFields() {
+            return Array.from(document.querySelectorAll("[data-room-capacity], input[name='capacity']"));
+        }
+        function sync(source) {
             root.querySelector("[data-editor-rows]").value = rows.join(",");
             root.querySelector("[data-editor-aisle-field]").value =
                 Array.from(aisles).sort(function (a, b) { return a - b; }).join(",");
             root.querySelector("[data-editor-blocked-field]").value =
                 Array.from(blocked).sort(function (a, b) { return a - b; }).join(",");
-            var usable = total() - blocked.size;
             root.querySelector("[data-editor-capacity]").textContent =
-                usable + " places utiles";
+                usable() + " places utiles · " + benchCount() + " bancs · " +
+                rows.length + " rangées";
             root.querySelector("[data-editor-summary]").textContent =
-                "Rangées " + rows.join(",") + " · allées après " +
+                "Places 1 à " + total() + " · Rangées " + rows.join(",") + " · allées après " +
                 (Array.from(aisles).join(",") || "aucune") + " · bloquées " +
                 (Array.from(blocked).join(",") || "aucune");
-            var form = root.closest("form");
-            if (form) {
-                var capacity = form.querySelector("[name='capacity']");
-                if (capacity) { capacity.value = usable; }
+            if (source !== "capacity") {
+                capacityFields().forEach(function (field) { field.value = usable(); });
             }
         }
-        function render() {
+        function render(source) {
             plan.innerHTML = "";
             var seat = 0;
-            rows.forEach(function (length, rowIndex) {
+            rows.forEach(function (length) {
                 var row = document.createElement("div");
                 row.className = "dess-room-row";
+                var bench = null;
                 for (var column = 1; column <= length; column++) {
+                    if (!bench) {
+                        bench = document.createElement("span");
+                        bench.className = "dess-room-bench";
+                        row.appendChild(bench);
+                    }
                     seat += 1;
                     var button = document.createElement("button");
                     button.type = "button";
@@ -85,46 +135,75 @@
                                 else { aisles.add(col); }
                             } else if (blocked.has(number)) { blocked.delete(number); }
                             else { blocked.add(number); }
+                            warning.textContent = "";
                             render();
                         });
                     })(seat, column);
-                    row.appendChild(button);
+                    bench.appendChild(button);
                     if (aisles.has(column) && column < length) {
                         var gap = document.createElement("span");
                         gap.className = "dess-room-aisle";
                         row.appendChild(gap);
+                        bench = null;
                     }
                 }
                 plan.appendChild(row);
             });
-            sync();
+            sync(source);
         }
+        capacityFields().forEach(function (field) {
+            if (field.type === "hidden") { return; }
+            field.addEventListener("input", function () {
+                var capacity = parseInt(field.value, 10);
+                if (!(capacity > 0)) {
+                    warning.textContent = "Entrez une capacité pour générer les bancs.";
+                    return;
+                }
+                generate(capacity);
+                warning.textContent = "Plan régénéré : " + capacity + " places, " +
+                    benchCount() + " bancs de " + benchSize() + " places, " +
+                    rows.length + " rangées.";
+                render("capacity");
+                capacityFields().forEach(function (other) {
+                    if (other !== field) { other.value = capacity; }
+                });
+            });
+        });
+        benchSizeInput.addEventListener("input", function () {
+            var capacity = usable();
+            generate(capacity);
+            warning.textContent = "Bancs de " + benchSize() + " places : " +
+                benchCount() + " bancs pour " + capacity + " places.";
+            render();
+        });
         root.querySelector("[data-editor-add-row]").addEventListener("click", function () {
-            rows.push(rows[rows.length - 1] || 6); render();
+            rows.push(rows[rows.length - 1] || benchSize() * 4); warning.textContent = ""; render();
         });
         root.querySelector("[data-editor-remove-row]").addEventListener("click", function () {
             if (rows.length > 1) { rows.pop(); }
             blocked = new Set(Array.from(blocked).filter(function (n) { return n <= total(); }));
-            render();
+            warning.textContent = ""; render();
         });
         root.querySelector("[data-editor-add-seat]").addEventListener("click", function () {
-            rows = rows.map(function (n) { return n + 1; }); render();
+            rows = rows.map(function (n) { return n + 1; }); warning.textContent = ""; render();
         });
         root.querySelector("[data-editor-remove-seat]").addEventListener("click", function () {
             rows = rows.map(function (n) { return Math.max(1, n - 1); });
             blocked = new Set(Array.from(blocked).filter(function (n) { return n <= total(); }));
-            render();
+            warning.textContent = ""; render();
         });
         root.querySelector("[data-editor-add-bench]").addEventListener("click", function () {
-            var benchSize = 3;
-            rows = rows.map(function (n) { return n + benchSize; });
-            aisles.add(Math.max.apply(null, rows) - benchSize);
-            render();
+            var size = benchSize();
+            var before = Math.max.apply(null, rows);
+            rows = rows.map(function (n) { return n + size; });
+            aisles.add(before);
+            warning.textContent = ""; render();
         });
         root.querySelector("[data-editor-remove-bench]").addEventListener("click", function () {
-            rows = rows.map(function (n) { return Math.max(1, n - 3); });
+            var size = benchSize();
+            rows = rows.map(function (n) { return Math.max(1, n - size); });
             blocked = new Set(Array.from(blocked).filter(function (n) { return n <= total(); }));
-            render();
+            warning.textContent = ""; render();
         });
         root.querySelector("[data-editor-aisle]").addEventListener("click", function () {
             aisleMode = !aisleMode;

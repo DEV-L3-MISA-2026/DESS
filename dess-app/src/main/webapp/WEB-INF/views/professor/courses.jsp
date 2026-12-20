@@ -22,8 +22,10 @@
             <span><fmt:message key="professor.courses.summaryAssessments"/></span>
         </li>
         <li>
-            <strong><c:out value="${page.pendingRequestCount}"/></strong>
-            <span><fmt:message key="professor.courses.summaryPending"/></span>
+            <a href="${ctx}/app/professor/requests">
+                <strong><c:out value="${page.pendingRequestCount}"/></strong>
+                <span><fmt:message key="professor.courses.summaryPending"/></span>
+            </a>
         </li>
     </ul>
 
@@ -194,62 +196,11 @@
                 </section>
             </c:forEach>
             </div>
+            <nav class="dess-pagination professor-course-pagination" aria-label="Pagination Mes cours" data-course-pagination></nav>
         </c:otherwise>
     </c:choose>
 </section>
 
-<section class="professor-requests" aria-labelledby="professor-requests-title">
-    <div class="professor-requests-head">
-        <h2 class="section-title" id="professor-requests-title"><fmt:message key="professor.requests.title"/></h2>
-        <p class="panel-note"><fmt:message key="professor.requests.hint"/></p>
-    </div>
-    <c:choose>
-        <c:when test="${empty page.requests}">
-            <p class="flash info" role="status"><fmt:message key="professor.requests.empty"/></p>
-        </c:when>
-        <c:otherwise>
-            <ul class="professor-request-list">
-            <c:forEach var="item" items="${page.requests}">
-                <li class="professor-request-card">
-                    <div class="professor-request-main">
-                        <div class="professor-request-title-row">
-                            <h3><c:out value="${item.assessment}"/></h3>
-                            <c:set var="badge" value="${item.status}"/>
-                            <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
-                        </div>
-                        <p class="professor-request-course"><c:out value="${item.course}"/></p>
-                        <p class="professor-request-hierarchy"><c:out value="${item.hierarchy}"/></p>
-                        <dl class="professor-request-meta">
-                            <div>
-                                <dt><fmt:message key="professor.column.schedule"/></dt>
-                                <dd><c:out value="${item.startsAt}"/> <span aria-hidden="true">→</span> <c:out value="${item.endsAt}"/></dd>
-                            </div>
-                            <div>
-                                <dt><fmt:message key="student.column.room"/></dt>
-                                <dd><c:out value="${item.room}"/></dd>
-                            </div>
-                            <div>
-                                <dt><fmt:message key="professor.requests.reason"/></dt>
-                                <dd>
-                                    <c:choose>
-                                        <c:when test="${not empty item.reason}"><c:out value="${item.reason}"/></c:when>
-                                        <c:otherwise><fmt:message key="professor.requests.noReason"/></c:otherwise>
-                                    </c:choose>
-                                </dd>
-                            </div>
-                        </dl>
-                    </div>
-                    <c:if test="${not empty item.createdSessionId}">
-                        <a class="btn" href="${ctx}/app/professor/session?sessionId=${item.createdSessionId}">
-                            <fmt:message key="professor.requests.openSession"/>
-                        </a>
-                    </c:if>
-                </li>
-            </c:forEach>
-            </ul>
-        </c:otherwise>
-    </c:choose>
-</section>
 
 <script>
 (function () {
@@ -264,9 +215,40 @@
     function normalize(value) {
         return (value || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
     }
-    function apply() {
+    var pageSize = 9;
+    var currentPage = 1;
+    var pagination = document.querySelector('[data-course-pagination]');
+    function renderPagination(total) {
+        var pages = Math.max(1, Math.ceil(total / pageSize));
+        currentPage = Math.min(currentPage, pages);
+        pagination.innerHTML = '';
+        if (total <= pageSize) {
+            pagination.innerHTML = '<span>Page 1 sur 1 · ' + total + ' cours</span>';
+            return;
+        }
+        function button(label, page, disabled, current) {
+            var item = document.createElement('button');
+            item.type = 'button';
+            item.className = 'btn btn-ghost btn-sm' + (current ? ' is-current' : '');
+            item.textContent = label;
+            item.disabled = disabled;
+            if (current) { item.setAttribute('aria-current', 'page'); }
+            item.addEventListener('click', function () { currentPage = page; apply(false); });
+            pagination.appendChild(item);
+        }
+        button('Précédent', currentPage - 1, currentPage === 1, false);
+        for (var page = 1; page <= pages; page++) {
+            button(String(page), page, false, page === currentPage);
+        }
+        button('Suivant', currentPage + 1, currentPage === pages, false);
+        var status = document.createElement('span');
+        status.textContent = 'Page ' + currentPage + ' sur ' + pages + ' · ' + total + ' cours';
+        pagination.appendChild(status);
+    }
+    function apply(resetPage) {
+        if (resetPage) { currentPage = 1; }
         var query = normalize(search.value.trim());
-        var visible = 0;
+        var matched = [];
         cards.forEach(function (card) {
             var matches = !query || normalize(card.getAttribute('data-search')).indexOf(query) !== -1;
             filters.forEach(function (filter) {
@@ -275,24 +257,38 @@
                     matches = false;
                 }
             });
-            card.hidden = !matches;
-            if (matches) { visible += 1; }
+            card.dataset.matched = matches ? '1' : '';
+            if (matches) { matched.push(card); }
+        });
+        renderPagination(matched.length);
+        var start = (currentPage - 1) * pageSize;
+        cards.forEach(function (card) {
+            var index = matched.indexOf(card);
+            card.hidden = index === -1 || index < start || index >= start + pageSize;
         });
         groups.forEach(function (group) {
             group.hidden = !group.querySelector('[data-course-card]:not([hidden])');
         });
-        results.textContent = results.getAttribute('data-template').replace('{0}', visible);
-        empty.hidden = visible !== 0;
+        results.textContent = results.getAttribute('data-template').replace('{0}', matched.length);
+        empty.hidden = matched.length !== 0;
     }
-    search.addEventListener('input', apply);
-    filters.forEach(function (filter) { filter.addEventListener('change', apply); });
+    var searchTimer = null;
+    search.addEventListener('input', function () {
+        if (searchTimer) { clearTimeout(searchTimer); }
+        searchTimer = setTimeout(function () {
+            searchTimer = null;
+            apply(true);
+        }, 300);
+    });
+    filters.forEach(function (filter) { filter.addEventListener('change', function () { apply(true); }); });
     reset.addEventListener('click', function () {
+        if (searchTimer) { clearTimeout(searchTimer); searchTimer = null; }
         search.value = '';
         filters.forEach(function (filter) { filter.value = ''; });
-        apply();
+        apply(true);
         search.focus();
     });
-    apply();
+    apply(true);
 }());
 </script>
 

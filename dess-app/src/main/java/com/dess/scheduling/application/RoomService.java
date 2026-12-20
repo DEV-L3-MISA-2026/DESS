@@ -41,6 +41,12 @@ public interface RoomService
         throw new UnsupportedOperationException("room layout is not supported");
     }
 
+    /** Updates name, unit and architecture together; capacity follows usable seats. */
+    default Room update(UUID id, String name, RoomLayout layout, String owningUnitId)
+    {
+        throw new UnsupportedOperationException("room layout update is not supported");
+    }
+
     /** Sets or replaces the seat architecture; capacity follows usable seats. */
     default Room updateLayout(UUID id, RoomLayout layout)
     {

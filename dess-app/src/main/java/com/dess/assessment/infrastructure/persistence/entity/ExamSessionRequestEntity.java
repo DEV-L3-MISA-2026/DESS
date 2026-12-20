@@ -5,6 +5,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
+import com.dess.assessment.domain.ExamSessionKind;
 import com.dess.assessment.domain.ExamSessionRequestStatus;
 import jakarta.persistence.CollectionTable;
 import jakarta.persistence.Column;
@@ -77,6 +78,10 @@ public class ExamSessionRequestEntity
 
     @Column(name = "created_session_id")
     private UUID createdSessionId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "session_kind", nullable = false, length = 20)
+    private ExamSessionKind kind = ExamSessionKind.NORMAL;
 
     @Column(name = "placement_mode", length = 20)
     private String placementMode;
@@ -152,6 +157,8 @@ public class ExamSessionRequestEntity
     public String getDecidedBy() { return decidedBy; }
     public String getDecisionReason() { return decisionReason; }
     public UUID getCreatedSessionId() { return createdSessionId; }
+    public ExamSessionKind getKind() { return kind == null ? ExamSessionKind.NORMAL : kind; }
+    public void setKind(ExamSessionKind kind) { this.kind = kind == null ? ExamSessionKind.NORMAL : kind; }
     public String getPlacementMode() { return placementMode; }
     public void setPlacementMode(String placementMode) { this.placementMode = placementMode; }
     public String getProposedSeats() { return proposedSeats; }

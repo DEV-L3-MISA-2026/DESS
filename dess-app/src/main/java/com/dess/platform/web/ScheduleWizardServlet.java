@@ -112,6 +112,7 @@ public class ScheduleWizardServlet extends HttpServlet
 
         ScheduleDraft draft = draft(request);
         String assessmentId = Web.param(request, "assessmentId");
+        if (!Web.param(request, "sessionKind").isBlank()) { draft.setSessionKind(Web.param(request, "sessionKind")); }
         if (!assessmentId.isBlank())
         {
             Map<String, String> errors = Web.errors();
@@ -143,9 +144,10 @@ public class ScheduleWizardServlet extends HttpServlet
 
         ScheduleDraft draft = draft(request);
         String action = Web.param(request, "action");
-        Map<String, String> form = Web.form(request, "assessmentId", "roomId",
+        Map<String, String> form = Web.form(request, "assessmentId", "sessionKind", "roomId",
                 "startsAt", "endsAt", "endManual");
         Map<String, String> errors = Web.errors();
+        if (!Web.param(request, "sessionKind").isBlank()) { draft.setSessionKind(Web.param(request, "sessionKind")); }
 
         String verb = action == null ? "" : action.split(":", 2)[0];
         switch (verb)
@@ -400,7 +402,9 @@ public class ScheduleWizardServlet extends HttpServlet
                     draft.getCandidateIds(),
                     draft.getInvigilatorIds(),
                     Web.currentUser(request).getUsername(),
-                    draft.getClientRequestId());
+                    draft.getClientRequestId(),
+                    com.dess.assessment.domain.ExamSessionKind.valueOf(
+                            draft.getSessionKind()));
             if (attendanceService != null)
             {
                 attendanceService.setPlacementMode(created.id(),
@@ -488,6 +492,7 @@ public class ScheduleWizardServlet extends HttpServlet
             draft.applyInitialDuration(durationMinutes(draft));
         }
         Map<String, String> effectiveForm = new LinkedHashMap<>(form);
+        effectiveForm.putIfAbsent("sessionKind", draft.getSessionKind());
         if (step == 3 && !blank(effectiveForm.get("endsAt"))
                 && draft.getEndsAt() != null
                 && !draft.isEndManuallyChanged())

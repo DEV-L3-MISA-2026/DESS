@@ -198,3 +198,88 @@
 .dess-exam .room-choice-places, .dess-exam .room-state-badge { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
 .dess-exam .room-choice-head { padding-right: 4.75rem; min-height: var(--dess-touch-target); align-content: center; }
 .dess-exam .room-choice-code { -webkit-line-clamp: 2; font-size: .95rem; line-height: 1.25; }
+
+/* Rooms list: filters on one line, equal cards, long names abbreviated. */
+.dess-exam .rooms-filters { display: grid; grid-template-columns: minmax(0,1.5fr) minmax(0,.9fr) minmax(0,.7fr) minmax(0,1.5fr) auto; gap: var(--dess-space-3); align-items: end; margin: var(--dess-space-4) 0; }
+.dess-exam .rooms-filters .field { display: grid; grid-template-rows: 1.25rem var(--dess-touch-target); gap: var(--dess-space-1); min-width: 0; align-content: start; }
+.dess-exam .rooms-filters .field > label { display: flex; align-items: end; min-height: 1.25rem; line-height: 1.25rem; }
+.dess-exam .rooms-filters .search-select-combo { display: flex; min-width: 0; height: var(--dess-touch-target); }
+.dess-exam .rooms-filters .search-select-combo > input { flex: 1 1 auto; min-width: 0; }
+.dess-exam .dess-content .rooms-filters input, .dess-exam .dess-content .rooms-filters select { width: 100%; min-width: 0; height: var(--dess-touch-target); min-height: var(--dess-touch-target); box-sizing: border-box; text-overflow: ellipsis; }
+.dess-exam .rooms-filters .hint { display: none; }
+.dess-exam .rooms-filters .form-actions { display: flex; align-items: end; min-height: var(--dess-touch-target); }
+.dess-exam .rooms-filters .form-actions .btn { height: var(--dess-touch-target); min-height: var(--dess-touch-target); justify-content: center; box-sizing: border-box; }
+@media (max-width: 1100px) { .dess-exam .rooms-filters { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+@media (max-width: 560px) { .dess-exam .rooms-filters { grid-template-columns: minmax(0,1fr); } .dess-exam .rooms-filters .form-actions .btn { width: 100%; } }
+
+.dess-exam .dess-room-tiles { grid-template-columns: repeat(auto-fill, minmax(min(190px,100%),1fr)); grid-auto-rows: 1fr; align-items: stretch; }
+.dess-exam .dess-room-tile { height: 100%; min-height: 210px; box-sizing: border-box; overflow: hidden; }
+.dess-exam .dess-room-tile-code { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; min-height: 2.6em; }
+.dess-exam .dess-room-tile-name { min-height: 2.6em; line-height: 1.3; overflow-wrap: anywhere; }
+.dess-exam .dess-room-tile-capacity { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dess-exam .dess-room-tile-unit { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; min-height: 2.6em; color: var(--dess-text-muted); font-size: var(--dess-font-size-table); }
+.dess-exam .dess-room-tile-badge { margin-top: auto; align-self: flex-start; }
+@media (max-width: 640px) { .dess-exam .dess-room-tile { min-height: 190px; padding: var(--dess-space-3); } }
+
+/* Exam and session cards: equal dimensions, no blue top border. */
+.dess-exam .exam-card-list { grid-auto-rows: 1fr; align-items: stretch; }
+.dess-exam .exam-tile { height: 100%; border-top: 1px solid var(--dess-border); box-sizing: border-box; overflow: hidden; }
+.dess-exam .exam-tile.type-TEST, .dess-exam .exam-tile.type-PRACTICAL, .dess-exam .exam-tile.is-inactive { border-top: 1px solid var(--dess-border); }
+.dess-exam .exam-tile-link { height: 100%; box-sizing: border-box; overflow: hidden; }
+.dess-exam .exam-card-code { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.dess-exam .exam-card-title { min-height: 2.7em; }
+.dess-exam .exam-tile-course { min-height: 1.35em; }
+.dess-exam .session-card-list { grid-auto-rows: 1fr; }
+.dess-exam .session-card { height: 100%; box-sizing: border-box; overflow: hidden; }
+.dess-exam .session-card-title { min-height: 2.7em; }
+.dess-exam .session-card-meta { margin-top: auto; }
+.dess-exam .dess-room-editor-tools label { display: inline-flex; align-items: center; gap: .4rem; }
+.dess-exam .dess-room-editor-tools input[type="number"] { width: 4.5rem; min-height: var(--dess-touch-target); }
+
+/* Professor request wizard, same visual language as admin scheduling. */
+.dess-exam .dess-wizard-steps { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); list-style: none; padding: 0; margin: var(--dess-space-4) 0; }
+.dess-exam .dess-wizard-steps li { padding: .55rem .8rem; border: 1px solid var(--dess-border); border-radius: 999px; color: var(--dess-text-muted); font-weight: var(--dess-font-weight-semibold); }
+.dess-exam .dess-wizard-steps li.is-current { background: var(--dess-primary); border-color: var(--dess-primary); color: #fff; }
+.dess-exam [data-request-wizard] [data-request-step][hidden] { display: none; }
+.dess-exam .professor-course-grid { grid-auto-rows: 1fr; align-items: stretch; }
+.dess-exam .professor-course-card { height: 100%; box-sizing: border-box; overflow: hidden; }
+.dess-exam .professor-course-pagination, .dess-exam .professor-request-pagination { flex-wrap: wrap; }
+.dess-exam .professor-course-pagination .btn, .dess-exam .professor-request-pagination .btn { min-height: var(--dess-touch-target); min-width: var(--dess-touch-target); justify-content: center; }
+.dess-exam .professor-course-pagination .is-current, .dess-exam .professor-request-pagination .is-current { border-color: var(--dess-primary); background: var(--dess-blue-soft); color: var(--dess-primary); font-weight: var(--dess-font-weight-bold); }
+
+/* Mes cours summary: the pending tile links to Mes demandes. */
+.dess-exam .professor-course-summary a { display: grid; gap: 2px; color: inherit; text-decoration: none; }
+.dess-exam .professor-course-summary a:focus-visible { outline: 2px solid var(--dess-primary); outline-offset: 3px; border-radius: var(--dess-radius-sm); }
+/* Mes demandes is its own page now, no section gap from Mes cours. */
+.dess-exam .professor-requests { margin-top: 0; }
+
+/* Room tiles readability: same size, no overlap, detail below. */
+.dess-exam .room-choice-list { grid-template-columns: repeat(auto-fill, minmax(min(190px, 100%), 1fr)); grid-auto-rows: 1fr; align-items: stretch; }
+.dess-exam .room-tile-wrap { display: grid; grid-template-rows: 1fr auto; gap: var(--dess-space-2); height: 100%; min-width: 0; }
+.dess-exam .room-choice { height: 100%; box-sizing: border-box; aspect-ratio: auto; min-height: 190px; overflow: hidden; align-content: start; }
+.dess-exam .room-choice-head { padding-right: 0; min-height: 0; flex-wrap: nowrap; min-width: 0; }
+.dess-exam .room-choice-code { display: block; flex: 1 1 auto; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; -webkit-line-clamp: 1; font-size: 1rem; line-height: 1.3; }
+.dess-exam .room-choice-name { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; min-height: 2.6em; line-height: 1.3; overflow-wrap: anywhere; }
+.dess-exam .room-choice-places { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
+.dess-exam .room-choice .room-state-badge, .dess-exam .room-choice .room-selected-badge { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.3; }
+.dess-exam .room-info-btn { position: static; width: 100%; min-height: var(--dess-touch-target); justify-content: center; }
+@media (max-width: 560px) {
+    .dess-exam .room-choice-list { grid-template-columns: minmax(0, 1fr); }
+    .dess-exam .room-choice { min-height: 170px; }
+}
+
+.dess-exam .dess-room-tile { aspect-ratio: auto; }
+.dess-exam .dess-room-tile-code { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-height: 0; -webkit-line-clamp: 1; }
+.dess-exam .dess-room-tile-capacity { line-height: 1.4; min-height: 1.4em; }
+
+.dess-exam .attendance-hub { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); margin: var(--dess-space-4) 0; }
+.dess-exam .attendance-hub .btn { min-height: var(--dess-touch-target); }
+.dess-exam .attendance-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dess-space-3); margin-top: var(--dess-space-3); }
+.dess-exam .attendance-manual-form { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); align-items: center; }
+.dess-exam .attendance-manual-form .btn { min-height: var(--dess-touch-target); }
+
+.dess-exam .student-seat-plan { display: grid; gap: var(--dess-space-2); overflow-x: auto; padding: var(--dess-space-3) 0; }
+.dess-exam .student-seat { display: grid; place-items: center; min-width: 44px; min-height: 44px; padding: .35rem; border: 1px solid var(--dess-border); border-radius: var(--dess-radius-md); background: var(--dess-surface); color: var(--dess-text-muted); font-weight: var(--dess-font-weight-semibold); }
+.dess-exam .student-seat.is-mine { background: var(--dess-primary); border-color: var(--dess-primary); color: #fff; }
+.dess-exam .student-seat.is-blocked { background: var(--dess-background); text-decoration: line-through; }
+.dess-exam .student-seat small { font-size: .7rem; }

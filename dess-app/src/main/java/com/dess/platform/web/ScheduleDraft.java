@@ -26,6 +26,7 @@ import com.dess.shared.i18n.Messages;
 public final class ScheduleDraft
 {
     private String assessmentId;
+    private String sessionKind = "NORMAL";
     private String roomId;
     private String startsAt;
     private String endsAt;
@@ -55,6 +56,10 @@ public final class ScheduleDraft
         return assessmentId;
     }
 
+    public String getSessionKind() { return sessionKind; }
+    public void setSessionKind(String value) {
+        sessionKind = "RETAKE".equals(value) ? "RETAKE" : "NORMAL";
+    }
     public String getRoomId()
     {
         return roomId;

@@ -120,12 +120,16 @@ class AssessmentPagesMarkupTest
         assertFalse(requests.contains("<table"), requests);
         assertTrue(courses.contains("/app/professor/create-exam?offeringId="));
         assertTrue(courses.contains("professor.createExam.action"));
-        assertTrue(courses.contains("professor.requests.title"));
+        assertFalse(courses.contains("professor-request-list"), courses);
+        assertTrue(courses.contains("/app/professor/requests"));
         assertFalse(courses.contains("<table"), courses);
         assertTrue(courses.contains("professor-course-grid"));
         assertTrue(courses.contains("data-course-group"));
         assertTrue(courses.contains("professor-course-search"));
-        assertTrue(courses.contains("professor-request-list"));
+        String professorRequests = read("professor/requests.jsp");
+        assertTrue(professorRequests.contains("professor.requests.title"));
+        assertTrue(professorRequests.contains("professor-request-list"));
+        assertTrue(professorRequests.contains("data-request-pagination"));
     }
 
     private static String read(String name) throws IOException

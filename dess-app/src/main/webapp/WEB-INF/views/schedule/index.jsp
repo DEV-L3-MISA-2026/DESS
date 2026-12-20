@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
@@ -64,6 +65,12 @@
                     <c:set var="searchHint" value=""/>
                     <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
                     <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                    <fieldset class="field">
+                        <legend>Type de session</legend>
+                        <label class="checkbox"><input type="radio" name="sessionKind" value="NORMAL" ${page.form.sessionKind == 'RETAKE' ? '' : 'checked'}> Session normale</label>
+                        <label class="checkbox"><input type="radio" name="sessionKind" value="RETAKE" ${page.form.sessionKind == 'RETAKE' ? 'checked' : ''}> Session rattrapage</label>
+                        <p class="hint">Rattrapage : même examen, seulement après la session normale finie et les notes saisies, candidats en échec ou absents.</p>
+                    </fieldset>
                     <c:remove var="searchId"/>
                     <c:remove var="searchName"/>
                     <c:remove var="searchScope"/>

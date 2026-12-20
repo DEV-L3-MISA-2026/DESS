@@ -20,13 +20,26 @@ public final class ProfessorRequestView implements PageView
     private final List<PersonChoice> invigilators;
     private final RoomAvailabilityPanel roomAvailability;
     private final String error;
+    private final String sessionKind;
 
     public ProfessorRequestView(String offeringId, String assessmentId, String assessment,
                                 String course, String hierarchy, int durationMinutes,
                                 String startsAtInput, String endsAtInput,
                                 List<PersonChoice> candidates,
                                 List<PersonChoice> invigilators,
-                                RoomAvailabilityPanel roomAvailability, String error)
+                                RoomAvailabilityPanel roomAvailability, String error) {
+        this(offeringId, assessmentId, assessment, course, hierarchy, durationMinutes,
+                startsAtInput, endsAtInput, candidates, invigilators,
+                roomAvailability, error, "NORMAL");
+    }
+
+    public ProfessorRequestView(String offeringId, String assessmentId, String assessment,
+                                String course, String hierarchy, int durationMinutes,
+                                String startsAtInput, String endsAtInput,
+                                List<PersonChoice> candidates,
+                                List<PersonChoice> invigilators,
+                                RoomAvailabilityPanel roomAvailability, String error,
+                                String sessionKind)
     {
         this.chrome = PageChrome.builder(Messages.get("professor.request.title"),
                         Messages.get("professor.context"), "professor-courses",
@@ -46,6 +59,7 @@ public final class ProfessorRequestView implements PageView
         this.invigilators = List.copyOf(invigilators);
         this.roomAvailability = roomAvailability;
         this.error = error == null ? "" : error;
+        this.sessionKind = "RETAKE".equals(sessionKind) ? "RETAKE" : "NORMAL";
     }
 
     @Override
@@ -62,4 +76,6 @@ public final class ProfessorRequestView implements PageView
     public List<PersonChoice> getInvigilators() { return invigilators; }
     public RoomAvailabilityPanel getRoomAvailability() { return roomAvailability; }
     public String getError() { return error; }
+    public String getSessionKind() { return sessionKind; }
+    public boolean isRetake() { return "RETAKE".equals(sessionKind); }
 }

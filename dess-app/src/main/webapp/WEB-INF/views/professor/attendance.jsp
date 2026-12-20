@@ -32,26 +32,14 @@
         <div><strong data-counter="copies">${page.copies}</strong><span><fmt:message key="attendance.counters.copies"/></span></div>
     </div>
 
-    <form method="post" action="${ctx}/app/professor/attendance?sessionId=${page.sessionId}" class="attendance-mode no-print">
-        <input type="hidden" name="csrfToken" value="${csrfToken}">
-        <input type="hidden" name="action" value="mode">
-        <fieldset>
-            <legend><fmt:message key="attendance.mode.label"/></legend>
-            <label class="checkbox">
-                <input type="radio" name="placementMode" value="FREE" ${page.freePlacement ? 'checked' : ''}>
-                <span><strong><fmt:message key="attendance.mode.free"/></strong><br>
-                <small><fmt:message key="attendance.mode.freeHint"/></small></span>
-            </label>
-            <label class="checkbox">
-                <input type="radio" name="placementMode" value="ASSIGNED" ${page.freePlacement ? '' : 'checked'}>
-                <span><strong><fmt:message key="attendance.mode.assigned"/></strong><br>
-                <small><fmt:message key="attendance.mode.assignedHint"/></small></span>
-            </label>
-        </fieldset>
-        <button class="btn btn-ghost" type="submit"><fmt:message key="attendance.mode.save"/></button>
-    </form>
 
-    <div class="attendance-grid no-print">
+    <nav class="attendance-hub no-print" aria-label="Présences">
+        <button type="button" class="btn" data-attendance-nav="scan">Scan</button>
+        <button type="button" class="btn btn-ghost" data-attendance-nav="appel">Appel</button>
+        <button type="button" class="btn btn-ghost" data-attendance-nav="historique">Historique</button>
+        <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=places">Places, plan de salle</a>
+    </nav>
+    <div class="attendance-grid no-print" data-attendance-section="scan">
         <section class="attendance-card" aria-labelledby="attendance-scan-title">
             <h3 class="section-title" id="attendance-scan-title"><fmt:message key="attendance.scan.title"/></h3>
             <p class="hint"><fmt:message key="attendance.scan.cameraHint"/></p>
@@ -98,7 +86,7 @@
         </section>
     </div>
 
-    <section aria-labelledby="attendance-manual-title">
+    <section aria-labelledby="attendance-manual-title" data-attendance-section="appel" hidden>
         <h3 class="section-title" id="attendance-manual-title"><fmt:message key="attendance.manual.title"/></h3>
         <div class="field no-print">
             <label for="attendance-search"><fmt:message key="attendance.manual.search"/></label>
@@ -136,9 +124,11 @@
                                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                                 <input type="hidden" name="action" value="manual">
                                 <input type="hidden" name="personId" value="${candidate.personId}">
-                                <input type="text" name="reason" class="attendance-reason"
-                                       placeholder="<fmt:message key='attendance.manual.reason'/>"
-                                       aria-label="<fmt:message key='attendance.manual.reason'/>">
+                                <c:if test="${page.closed}">
+                                <input type="text" name="reason" class="attendance-reason" required
+                                       placeholder="Motif de correction"
+                                       aria-label="Motif de correction">
+                                </c:if>
                                 <button class="btn btn-sm" type="submit" name="status" value="PRESENT"><fmt:message key="attendance.manual.present"/></button>
                                 <button class="btn btn-sm btn-ghost" type="submit" name="status" value="LATE"><fmt:message key="attendance.manual.late"/></button>
                                 <button class="btn btn-sm btn-ghost" type="submit" name="status" value="ABSENT"><fmt:message key="attendance.manual.absent"/></button>
@@ -149,43 +139,15 @@
                 </tbody>
             </table>
         </div>
+        <nav class="attendance-pagination no-print" data-attendance-pagination aria-label="Pagination appel">
+            <button type="button" class="btn btn-ghost btn-sm" data-attendance-prev>Précédent</button>
+            <span data-attendance-page-status role="status"></span>
+            <button type="button" class="btn btn-ghost btn-sm" data-attendance-next>Suivant</button>
+        </nav>
+        <p class="hint">Place affichée en lecture seule. Changement de place dans Places, plan de salle du détail session.</p>
     </section>
 
-    <section class="no-print" aria-labelledby="attendance-seat-title">
-        <h3 class="section-title" id="attendance-seat-title"><fmt:message key="attendance.seat.planTitle"/></h3>
-        <p class="hint"><fmt:message key="attendance.seat.planHint"/></p>
-        <p class="hint" id="attendance-seat-selected" role="status"></p>
-        <form method="post" action="${ctx}/app/professor/attendance?sessionId=${page.sessionId}"
-              id="attendance-seat-form" class="attendance-seat-form">
-            <input type="hidden" name="csrfToken" value="${csrfToken}">
-            <input type="hidden" name="action" value="seat">
-            <label><fmt:message key="attendance.seat.candidate"/>
-                <select name="personId" id="attendance-seat-person" required>
-                    <c:forEach var="candidate" items="${page.candidates}">
-                        <option value="${candidate.personId}"><c:out value="${candidate.name}"/></option>
-                    </c:forEach>
-                </select>
-            </label>
-            <label><fmt:message key="attendance.seat.number"/>
-                <input name="seatNumber" id="attendance-seat-number" type="number" min="1" required>
-            </label>
-            <button class="btn" type="submit"><fmt:message key="attendance.seat.change"/></button>
-        </form>
-        <div class="attendance-seat-plan" data-attendance-seats>
-            <c:forEach var="seat" items="${page.seats}">
-                <button type="button" class="attendance-seat is-${seat.state}"
-                        data-seat-number="${seat.number}" ${seat.state == 'blocked' ? 'disabled' : ''}>
-                    <strong>${seat.number}</strong>
-                    <span><c:out value="${seat.label}"/></span>
-                    <c:if test="${not empty seat.sessionLabel}">
-                        <small><c:out value="${seat.sessionLabel}"/></small>
-                    </c:if>
-                </button>
-            </c:forEach>
-        </div>
-    </section>
-
-    <section aria-labelledby="attendance-history-title">
+    <section aria-labelledby="attendance-history-title" data-attendance-section="historique" hidden>
         <h3 class="section-title" id="attendance-history-title"><fmt:message key="attendance.history.title"/></h3>
         <c:choose>
             <c:when test="${empty page.history}">

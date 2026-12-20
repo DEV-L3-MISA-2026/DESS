@@ -50,9 +50,11 @@ import com.dess.platform.web.view.ProfessorCoursesView;
 import com.dess.platform.web.view.ProfessorCreateExamView;
 import com.dess.platform.web.view.ProfessorExamsView;
 import com.dess.platform.web.view.ProfessorRequestView;
+import com.dess.platform.web.view.ProfessorRequestsView;
 import com.dess.platform.web.view.RoomAvailabilityPanel;
 import com.dess.platform.web.view.ProfessorMessageView;
 import com.dess.platform.web.view.ProfessorSessionView;
+import com.dess.platform.web.view.SessionRequestRow;
 import com.dess.platform.web.view.Views;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
@@ -176,6 +178,7 @@ public class ProfessorExamServlet extends HttpServlet
                 case "home" -> renderHome(request, response, identity);
                 case "session" -> renderSession(request, response, identity);
                 case "courses" -> renderCourses(request, response, identity);
+                case "requests" -> renderRequests(request, response, identity);
                 case "request-session" -> renderRequest(request, response, identity,
                         null, "", false);
                 case "create-exam" -> renderCreateExam(request, response, identity,
@@ -202,6 +205,7 @@ public class ProfessorExamServlet extends HttpServlet
         {
             case "/session" -> "session";
             case "/courses" -> "courses";
+            case "/requests" -> "requests";
             case "/request-session" -> "request-session";
             case "/create-exam" -> "create-exam";
             default -> null;
@@ -460,7 +464,10 @@ public class ProfessorExamServlet extends HttpServlet
                             personIds(request, "candidateIds"),
                             personIds(request, "invigilatorIds"),
                             placement.mode(), placement.seats(),
-                            placement.blockedSeats());
+                            placement.blockedSeats(),
+                            "RETAKE".equals(Web.param(request, "sessionKind"))
+                                    ? com.dess.assessment.domain.ExamSessionKind.RETAKE
+                                    : com.dess.assessment.domain.ExamSessionKind.NORMAL);
                     Web.flash(request, "success",
                             Messages.get("professor.request.sent"));
                     Web.redirect(request, response, "/app/professor/courses");
@@ -628,6 +635,13 @@ public class ProfessorExamServlet extends HttpServlet
             return;
         }
 
+        if (original != null)
+        {
+            Web.redirect(request, response, "/app/professor/request-session?offeringId="
+                    + offeringId + "&assessmentId=" + original.id()
+                    + "&sessionKind=RETAKE");
+            return;
+        }
         Map<String, String> form = new LinkedHashMap<>(submitted);
         Map<String, String> errors = new LinkedHashMap<>(submittedErrors);
         if (form.isEmpty())
@@ -973,6 +987,7 @@ public class ProfessorExamServlet extends HttpServlet
             List<ProfessorCoursesView.AssessmentLink> assessments =
                     assessmentService.listByCourse(course.id()).stream()
                             .filter(Assessment::active)
+                            .filter(item -> !item.isRetake())
                             .filter(item -> item.studentGroupId() == null
                                     || offering.groupIds().contains(item.studentGroupId()))
                             .map(item -> new ProfessorCoursesView.AssessmentLink(
@@ -990,12 +1005,25 @@ public class ProfessorExamServlet extends HttpServlet
                     course.code(), course.title(), hierarchyParts, faculty,
                     teachingUnit, groupLabels, period, teacherNames, assessments));
         }
-        var requests = requestService.findByProfessor(identity.personId()).stream()
+        Views.render(request, response, new ProfessorCoursesView(identity.name(),
+                courses, professorRequests(identity)));
+    }
+
+    private void renderRequests(HttpServletRequest request,
+                                HttpServletResponse response,
+                                ProfessorIdentity identity)
+            throws ServletException, IOException
+    {
+        Views.render(request, response, new ProfessorRequestsView(identity.name(),
+                professorRequests(identity)));
+    }
+
+    private List<SessionRequestRow> professorRequests(ProfessorIdentity identity)
+    {
+        return requestService.findByProfessor(identity.personId()).stream()
                 .map(item -> SessionRequestPresentation.row(item, peopleService,
                         assessmentService, courseService, hierarchyService, roomService))
                 .toList();
-        Views.render(request, response,
-                new ProfessorCoursesView(identity.name(), courses, requests));
     }
 
     /** Mention, Niveau, Parcours, extracted by unit type, generic fallback last units. */
@@ -1129,7 +1157,7 @@ public class ProfessorExamServlet extends HttpServlet
                 assessmentId.toString(), assessment.title(),
                 course == null ? "" : SessionRequestPresentation.courseLabel(course),
                 hierarchy, assessment.durationMinutes(), startsAt, endsAt, candidates,
-                invigilators, panel, error));
+                invigilators, panel, error, Web.param(request, "sessionKind")));
     }
 
     /**

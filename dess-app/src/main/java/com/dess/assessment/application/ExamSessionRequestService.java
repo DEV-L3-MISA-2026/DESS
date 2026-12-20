@@ -6,6 +6,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.dess.assessment.domain.ExamSessionRequest;
+import com.dess.assessment.domain.ExamSessionKind;
 import com.dess.assessment.domain.PlacementMode;
 import java.util.Map;
 
@@ -49,6 +50,26 @@ public interface ExamSessionRequestService
                                       List<Integer> blockedSeats)
     {
         throw new UnsupportedOperationException("placement proposal unsupported");
+    }
+
+    default ExamSessionRequest create(long professorPersonId,
+                                      UUID courseOfferingId, UUID assessmentId,
+                                      UUID roomId, OffsetDateTime startsAt,
+                                      OffsetDateTime endsAt,
+                                      List<Long> candidatePersonIds,
+                                      List<Long> invigilatorPersonIds,
+                                      PlacementMode placementMode,
+                                      Map<Long, Integer> proposedSeats,
+                                      List<Integer> blockedSeats,
+                                      ExamSessionKind kind)
+    {
+        if (kind == ExamSessionKind.RETAKE)
+        {
+            throw new UnsupportedOperationException("retake request unsupported");
+        }
+        return create(professorPersonId, courseOfferingId, assessmentId, roomId,
+                startsAt, endsAt, candidatePersonIds, invigilatorPersonIds,
+                placementMode, proposedSeats, blockedSeats);
     }
 
     /** Approve, optionally adjusting the placement proposal. */

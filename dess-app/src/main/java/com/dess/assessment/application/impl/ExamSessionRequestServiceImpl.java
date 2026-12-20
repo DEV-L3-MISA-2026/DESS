@@ -20,6 +20,7 @@ import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.spi.ExamSessionRequestRepository;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.domain.ExamSessionKind;
 import com.dess.assessment.domain.ExamSessionRequest;
 import com.dess.assessment.domain.ExamSessionRequestStatus;
 import com.dess.assessment.domain.PlacementMode;
@@ -54,6 +55,9 @@ public class ExamSessionRequestServiceImpl implements ExamSessionRequestService
 
     @Inject
     private AttendanceService attendance;
+
+    @Inject
+    private RetakeSessionValidator retakeValidator;
 
     @Inject
     public ExamSessionRequestServiceImpl(ExamSessionRequestRepository requests,
@@ -103,13 +107,35 @@ public class ExamSessionRequestServiceImpl implements ExamSessionRequestService
                                      Map<Long, Integer> proposedSeats,
                                      List<Integer> blockedSeats)
     {
+        return create(professorPersonId, courseOfferingId, assessmentId, roomId,
+                startsAt, endsAt, candidatePersonIds, invigilatorPersonIds,
+                placementMode, proposedSeats, blockedSeats, ExamSessionKind.NORMAL);
+    }
+
+    @Override
+    public ExamSessionRequest create(long professorPersonId, UUID courseOfferingId,
+                                     UUID assessmentId, UUID roomId,
+                                     OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                     List<Long> candidatePersonIds,
+                                     List<Long> invigilatorPersonIds,
+                                     PlacementMode placementMode,
+                                     Map<Long, Integer> proposedSeats,
+                                     List<Integer> blockedSeats,
+                                     ExamSessionKind kind)
+    {
         validate(professorPersonId, courseOfferingId, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilatorPersonIds);
+        ExamSessionKind effective = kind == null ? ExamSessionKind.NORMAL : kind;
+        if (effective == ExamSessionKind.RETAKE)
+        {
+            retakeValidator.validate(assessmentId, candidatePersonIds, startsAt,
+                    OffsetDateTime.now(ZoneOffset.UTC));
+        }
         return requests.save(new ExamSessionRequest(UUID.randomUUID(), professorPersonId,
                 courseOfferingId, assessmentId, roomId, startsAt, endsAt,
                 candidatePersonIds, invigilatorPersonIds, ExamSessionRequestStatus.PENDING,
                 OffsetDateTime.now(ZoneOffset.UTC), null, null, null, null,
-                placementMode, proposedSeats, blockedSeats));
+                placementMode, proposedSeats, blockedSeats, effective));
     }
 
     @Override
@@ -155,7 +181,7 @@ public class ExamSessionRequestServiceImpl implements ExamSessionRequestService
                 request.candidatePersonIds(), invigilatorPersonIds);
         ExamSession session = sessions.createWithCandidates(request.assessmentId(), roomId,
                 startsAt, endsAt, request.candidatePersonIds(), invigilatorPersonIds,
-                decidedBy, request.id());
+                decidedBy, request.id(), request.kind());
         applyPlacement(session.id(), request, decidedBy);
         return requests.save(request.approved(session.id(), decidedBy,
                 OffsetDateTime.now(ZoneOffset.UTC), roomId, startsAt, endsAt,

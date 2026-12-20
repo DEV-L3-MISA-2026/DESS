@@ -62,22 +62,16 @@ class RetakeRulesTest
     {
         sessions.save(ExamSession.create(original.id(), UUID.randomUUID(), NINE,
                 NINE.plusHours(2), "prof"));
-
-        Assessment retake = service.createRetake(command(original.id()));
-
-        assertTrue(retake.isRetake());
-        assertEquals(original.id(), retake.retakeOf());
-        // The retake keeps the course and the class group of the original.
-        assertEquals(original.courseId(), retake.courseId());
-        assertEquals(original.studentGroupId(), retake.studentGroupId());
-        assertEquals("Rattrapage - Algorithmique", retake.title());
-        assertEquals(2, assessments.findAll().size());
+        var error = assertThrows(IllegalArgumentException.class,
+                () -> service.createRetake(command(original.id())));
+        assertTrue(error.getMessage().contains("session du même examen"));
+        assertEquals(1, assessments.findAll().size());
     }
 
     @Test
     void retakeIsRefusedWithoutANormalSession()
     {
-        assertThrows(RetakeWithoutNormalSessionException.class,
+        assertThrows(IllegalArgumentException.class,
                 () -> service.createRetake(command(original.id())));
         assertEquals(1, assessments.findAll().size());
     }
@@ -88,7 +82,7 @@ class RetakeRulesTest
         sessions.save(ExamSession.create(original.id(), UUID.randomUUID(), NINE,
                 NINE.plusHours(2), "prof").cancelled("prof", NINE.minusDays(1)));
 
-        assertThrows(RetakeWithoutNormalSessionException.class,
+        assertThrows(IllegalArgumentException.class,
                 () -> service.createRetake(command(original.id())));
     }
 
@@ -98,54 +92,39 @@ class RetakeRulesTest
         sessions.save(ExamSession.create(UUID.randomUUID(), UUID.randomUUID(), NINE,
                 NINE.plusHours(2), "prof"));
 
-        assertThrows(RetakeWithoutNormalSessionException.class,
+        assertThrows(IllegalArgumentException.class,
                 () -> service.createRetake(command(original.id())));
     }
 
     @Test
     void secondActiveRetakeIsRefused()
     {
-        sessions.save(ExamSession.create(original.id(), UUID.randomUUID(), NINE,
-                NINE.plusHours(2), "prof"));
-        service.createRetake(command(original.id()));
-
-        assertThrows(DuplicateRetakeException.class,
+        assertThrows(IllegalArgumentException.class,
                 () -> service.createRetake(command(original.id())));
-        assertEquals(2, assessments.findAll().size());
+        assertEquals(1, assessments.findAll().size());
     }
 
     @Test
     void deactivatedRetakeAllowsAReplacement()
     {
-        sessions.save(ExamSession.create(original.id(), UUID.randomUUID(), NINE,
-                NINE.plusHours(2), "prof"));
-        Assessment retake = service.createRetake(command(original.id()));
-        service.deactivate(retake.id());
-
-        Assessment replacement = service.createRetake(command(original.id()));
-
-        assertTrue(replacement.active());
-        assertEquals(original.id(), replacement.retakeOf());
-        assertEquals(3, assessments.findAll().size());
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createRetake(command(original.id())));
+        assertEquals(1, assessments.findAll().size());
     }
 
     @Test
     void aRetakeCannotBeRetaken()
     {
-        sessions.save(ExamSession.create(original.id(), UUID.randomUUID(), NINE,
-                NINE.plusHours(2), "prof"));
-        Assessment retake = service.createRetake(command(original.id()));
-        sessions.save(ExamSession.create(retake.id(), UUID.randomUUID(), NINE.plusDays(7),
-                NINE.plusDays(7).plusHours(2), "prof"));
-
-        assertThrows(RetakeOfRetakeException.class,
-                () -> service.createRetake(command(retake.id())));
+        Assessment legacy = assessments.save(Assessment.createRetake(original,
+                "Legacy", AssessmentType.EXAM, new BigDecimal("20"), 120));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.createRetake(command(legacy.id())));
     }
 
     @Test
     void unknownOriginalIsReported()
     {
-        assertThrows(AssessmentNotFoundException.class,
+        assertThrows(IllegalArgumentException.class,
                 () -> service.createRetake(command(UUID.randomUUID())));
     }
 
@@ -158,7 +137,7 @@ class RetakeRulesTest
         sessions.save(ExamSession.create(original.id(), UUID.randomUUID(), NINE,
                 NINE.plusHours(2), "prof"));
 
-        assertThrows(RetakeWithoutNormalSessionException.class,
+        assertThrows(IllegalArgumentException.class,
                 () -> withoutSessions.createRetake(command(original.id())));
     }
 
@@ -175,15 +154,11 @@ class RetakeRulesTest
     @Test
     void deactivationKeepsTheRetakeLink()
     {
-        sessions.save(ExamSession.create(original.id(), UUID.randomUUID(), NINE,
-                NINE.plusHours(2), "prof"));
-        Assessment retake = service.createRetake(command(original.id()));
-
-        Assessment deactivated = service.deactivate(retake.id());
-
+        Assessment legacy = assessments.save(Assessment.createRetake(original,
+                "Legacy", AssessmentType.EXAM, new BigDecimal("20"), 120));
+        Assessment deactivated = service.deactivate(legacy.id());
         assertFalse(deactivated.active());
         assertEquals(original.id(), deactivated.retakeOf());
-        assertEquals(original.id(), service.reactivate(retake.id()).retakeOf());
     }
 
     private static CreateRetakeCommand command(UUID originalId)
