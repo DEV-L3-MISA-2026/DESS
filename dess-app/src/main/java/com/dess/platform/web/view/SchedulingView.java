@@ -219,4 +219,28 @@ public final class SchedulingView implements PageView {
     public String getSelectedTimetableRoom() {
         return selectedTimetableRoom;
     }
+
+    private String timetableInitials = "";
+    private int timetableCourseCount;
+    private String timetableHours = "";
+
+    public SchedulingView withTimetableHeader(String initials, int courseCount,
+            String hours) {
+        this.timetableInitials = initials == null ? "" : initials;
+        this.timetableCourseCount = courseCount;
+        this.timetableHours = hours == null ? "" : hours;
+        return this;
+    }
+
+    public String getTimetableInitials() {
+        return timetableInitials;
+    }
+
+    public int getTimetableCourseCount() {
+        return timetableCourseCount;
+    }
+
+    public String getTimetableHours() {
+        return timetableHours;
+    }
 }

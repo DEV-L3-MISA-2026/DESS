@@ -2356,3 +2356,312 @@ img, svg { max-width: 100%; }
     font-size: 1.25rem;
     line-height: 1;
 }
+
+
+/* ---------- Weekly timetable plan, like the mockup ---------- */
+.plan-layout {
+    display: grid;
+    grid-template-columns: minmax(320px, 420px) minmax(0, 1fr);
+    gap: var(--dess-space-4);
+    align-items: start;
+}
+.plan-form {
+    display: grid;
+    gap: var(--dess-space-3);
+}
+.segmented {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--dess-space-1);
+    padding: var(--dess-space-1);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-md);
+    background: var(--dess-background);
+}
+.segmented-option input,
+.day-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.segmented-option span,
+.day-option span {
+    display: block;
+    padding: var(--dess-space-2);
+    border-radius: var(--dess-radius-sm);
+    text-align: center;
+    font-weight: var(--dess-font-weight-semibold);
+    cursor: pointer;
+}
+.segmented-option input:checked + span,
+.day-option input:checked + span {
+    background: var(--dess-primary);
+    color: #fff;
+}
+.segmented-option input:focus-visible + span,
+.day-option input:focus-visible + span {
+    outline: 2px solid var(--dess-primary);
+    outline-offset: 2px;
+}
+.plan-summary {
+    margin: 0;
+    padding: var(--dess-space-3);
+    border-radius: var(--dess-radius-md);
+    background: var(--dess-blue-soft);
+    font-weight: var(--dess-font-weight-semibold);
+}
+.plan-teacher {
+    margin: 0;
+    padding: var(--dess-space-2) var(--dess-space-3);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: var(--dess-radius-sm);
+    background: var(--dess-background);
+}
+.day-picker {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    gap: var(--dess-space-1);
+}
+.day-option span {
+    border: var(--dess-border-width) solid var(--dess-border);
+    background: var(--dess-surface);
+}
+.plan-submit {
+    width: 100%;
+}
+.plan-preview-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+@media (max-width: 900px) {
+    .plan-layout {
+        grid-template-columns: 1fr;
+    }
+}
+@media (max-width: 560px) {
+    .plan-preview-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .day-picker {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+
+/* ---------- Weekly timetable, slot grid ---------- */
+.weekly-head {
+    display: flex;
+    align-items: center;
+    gap: var(--dess-space-3);
+    flex-wrap: wrap;
+}
+.weekly-avatar {
+    display: grid;
+    place-items: center;
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+    background: var(--dess-primary);
+    color: #fff;
+    font-weight: var(--dess-font-weight-bold);
+    font-size: 1.05rem;
+    flex: 0 0 auto;
+}
+.weekly-head-main {
+    flex: 1 1 auto;
+    min-width: 200px;
+}
+.weekly-badges {
+    display: flex;
+    gap: var(--dess-space-2);
+    flex-wrap: wrap;
+}
+.weekly-badge {
+    padding: var(--dess-space-1) var(--dess-space-3);
+    border: var(--dess-border-width) solid var(--dess-border);
+    border-radius: 999px;
+    background: #faf7f4;
+    font-size: var(--dess-font-size-label);
+    font-weight: var(--dess-font-weight-semibold);
+}
+.weekly-slot-scroll {
+    overflow-x: auto;
+    margin-top: var(--dess-space-3);
+    padding: var(--dess-space-3);
+    border: var(--dess-border-width) solid #e4deda;
+    border-radius: 16px;
+    background: #faf7f4;
+}
+.weekly-slot-grid {
+    display: grid;
+    grid-template-columns: 72px repeat(6, minmax(150px, 1fr));
+    grid-template-rows: auto 912px;
+    gap: 10px;
+    min-width: 980px;
+}
+.weekly-slot-corner,
+.weekly-slot-day-head {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: var(--dess-space-2);
+    font-weight: var(--dess-font-weight-bold);
+    text-align: center;
+}
+.weekly-slot-corner {
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+}
+.weekly-today-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #3f9e4d;
+}
+.weekly-slot-hours {
+    display: grid;
+    grid-template-rows: repeat(12, 1fr);
+}
+.weekly-slot-hours span {
+    padding-top: 4px;
+    color: var(--dess-text-muted);
+    font-size: var(--dess-font-size-label);
+    text-align: left;
+}
+.weekly-slot-day {
+    position: relative;
+    border-radius: 10px;
+    background-color: rgba(255, 255, 255, 0.55);
+    background-image:
+        repeating-linear-gradient(to bottom,
+            transparent 0, transparent 75px,
+            #e4deda 75px, #e4deda 76px);
+}
+.weekly-slot-day.weekly-today {
+    background-color: rgba(66, 162, 247, 0.10);
+}
+.weekly-course {
+    position: absolute;
+    left: 6px;
+    right: 6px;
+    overflow: hidden;
+    padding: 8px 10px;
+    border-radius: 8px;
+    color: #2a2722;
+}
+.weekly-course p {
+    margin: 0;
+}
+.weekly-course-time {
+    font-size: 0.72rem;
+    font-weight: var(--dess-font-weight-semibold);
+    opacity: 0.75;
+}
+.weekly-course-title {
+    margin-top: 2px;
+    font-size: 0.86rem;
+    font-weight: var(--dess-font-weight-bold);
+    line-height: 1.25;
+}
+.weekly-course-detail,
+.weekly-course-room {
+    margin-top: 2px;
+    font-size: 0.74rem;
+    opacity: 0.85;
+}
+.course-color-0 { background: #bff06a; }
+.course-color-1 { background: #fbe14b; }
+.course-color-2 { background: #f9a9a4; }
+.course-color-3 { background: #c6a6f7; }
+.course-color-4 { background: #71dcea; }
+.course-color-5 { background: #93c9f8; }
+.plan-preview-grid {
+    grid-template-columns: 72px repeat(6, minmax(130px, 1fr));
+}
+
+
+/* Compact weekly timetable */
+.weekly-slot-grid {
+    grid-template-rows: auto 648px;
+    gap: 8px;
+}
+.weekly-slot-day {
+    background-image:
+        repeating-linear-gradient(to bottom,
+            transparent 0, transparent 53px,
+            #e4deda 53px, #e4deda 54px);
+}
+.weekly-course {
+    padding: 6px 8px;
+}
+.weekly-course-title {
+    font-size: 0.8rem;
+}
+.plan-layout .weekly-slot-grid {
+    grid-template-rows: auto 552px;
+}
+.plan-layout .weekly-slot-day {
+    background-image:
+        repeating-linear-gradient(to bottom,
+            transparent 0, transparent 45px,
+            #e4deda 45px, #e4deda 46px);
+}
+
+
+/* Preview never overflows its panel */
+.plan-layout .weekly-slot-scroll {
+    overflow-x: hidden;
+}
+.plan-layout .weekly-slot-grid {
+    grid-template-columns: 44px repeat(6, minmax(0, 1fr));
+    min-width: 0;
+    gap: 6px;
+}
+.plan-layout .weekly-course {
+    left: 3px;
+    right: 3px;
+    padding: 5px 6px;
+}
+.plan-layout .weekly-course-title {
+    font-size: 0.74rem;
+}
+.plan-layout .weekly-course-detail,
+.plan-layout .weekly-course-room {
+    font-size: 0.68rem;
+}
+
+
+/* Plan columns can shrink, page never overflows */
+.plan-layout > * {
+    min-width: 0;
+}
+.plan-layout .panel {
+    overflow: hidden;
+}
+
+
+/* No useless horizontal page bar */
+html, body {
+    overflow-x: clip;
+}
+
+
+/* Even more compact weekly timetable */
+.weekly-slot-grid {
+    grid-template-rows: auto 504px;
+}
+.weekly-slot-day {
+    background-image:
+        repeating-linear-gradient(to bottom,
+            transparent 0, transparent 41px,
+            #e4deda 41px, #e4deda 42px);
+}
+.plan-layout .weekly-slot-grid {
+    grid-template-rows: auto 480px;
+}
+.plan-layout .weekly-slot-day {
+    background-image:
+        repeating-linear-gradient(to bottom,
+            transparent 0, transparent 39px,
+            #e4deda 39px, #e4deda 40px);
+}
