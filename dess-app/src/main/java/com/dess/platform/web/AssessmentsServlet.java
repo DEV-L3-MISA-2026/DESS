@@ -31,6 +31,7 @@ import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.InvalidAssessmentException;
+import com.dess.assessment.exception.DuplicateRetakeException;
 import com.dess.assessment.exception.RetakeWithoutNormalSessionException;
 import com.dess.shared.i18n.Messages;
 import com.dess.platform.web.view.AssessmentRow;
@@ -307,6 +308,11 @@ public class AssessmentsServlet extends HttpServlet
         catch (RetakeWithoutNormalSessionException exception)
         {
             Web.flash(request, "error", Messages.get("assessments.retakeNeedsSession",
+                    assessmentService.get(originalId).title()));
+        }
+        catch (DuplicateRetakeException exception)
+        {
+            Web.flash(request, "error", Messages.get("assessments.retakeDuplicate",
                     assessmentService.get(originalId).title()));
         }
         catch (IllegalArgumentException exception)

@@ -116,7 +116,8 @@ class AcademicJpaRepositoryIntegrationTest {
             assertEquals(ProgramVersionStatus.ACTIVE, active.status());
 
             assertThrows(AcademicException.class,
-                    () -> programs.create(new CreateProgramCommand("L3-INF", "Doublon")));
+                    () -> programs.create(new CreateProgramCommand("L3-INF", "Doublon",
+                            List.of(period.id()))));
             assertThrows(AcademicException.class,
                     () -> versions.create(new CreateProgramVersionCommand(
                             program.id(), "2026-L3", LocalDate.of(2026, 9, 1), null)));
@@ -139,7 +140,8 @@ class AcademicJpaRepositoryIntegrationTest {
             JpaProgramRepository programs = new JpaProgramRepository(entityManager);
             JpaProgramVersionRepository versions = new JpaProgramVersionRepository(entityManager);
             AcademicPeriod period = periods.create(new CreatePeriodCommand("2031-2032", 1));
-            AcademicProgram program = programs.create(new CreateProgramCommand("M1-PER", "Master periode"));
+            AcademicProgram program = programs.create(new CreateProgramCommand("M1-PER",
+                    "Master periode", List.of(period.id())));
 
             ProgramVersion draft = versions.create(new CreateProgramVersionCommand(
                     program.id(), "2031-M1", LocalDate.of(2031, 9, 1), null, period.id()));

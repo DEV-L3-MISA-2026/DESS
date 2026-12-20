@@ -24,6 +24,7 @@ import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.exception.AssessmentNotFoundException;
+import com.dess.assessment.exception.DuplicateRetakeException;
 import com.dess.assessment.exception.RetakeOfRetakeException;
 import com.dess.assessment.exception.RetakeWithoutNormalSessionException;
 
@@ -99,6 +100,33 @@ class RetakeRulesTest
 
         assertThrows(RetakeWithoutNormalSessionException.class,
                 () -> service.createRetake(command(original.id())));
+    }
+
+    @Test
+    void secondActiveRetakeIsRefused()
+    {
+        sessions.save(ExamSession.create(original.id(), UUID.randomUUID(), NINE,
+                NINE.plusHours(2), "prof"));
+        service.createRetake(command(original.id()));
+
+        assertThrows(DuplicateRetakeException.class,
+                () -> service.createRetake(command(original.id())));
+        assertEquals(2, assessments.findAll().size());
+    }
+
+    @Test
+    void deactivatedRetakeAllowsAReplacement()
+    {
+        sessions.save(ExamSession.create(original.id(), UUID.randomUUID(), NINE,
+                NINE.plusHours(2), "prof"));
+        Assessment retake = service.createRetake(command(original.id()));
+        service.deactivate(retake.id());
+
+        Assessment replacement = service.createRetake(command(original.id()));
+
+        assertTrue(replacement.active());
+        assertEquals(original.id(), replacement.retakeOf());
+        assertEquals(3, assessments.findAll().size());
     }
 
     @Test

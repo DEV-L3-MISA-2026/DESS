@@ -21,10 +21,10 @@ VALUES
     (9210014, 'ELEVAGE', 'Mention Élevage', 'ACTIVE')
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO program_version (id, program_id, code, effective_from, effective_to, status, min_credits, max_credits)
+INSERT INTO program_version (id, program_id, code, status, min_credits, max_credits)
 VALUES
-    (9220001, 9210001, 'V2026', '2026-09-01', NULL, 'ACTIVE', 0, NULL),
-    (9220002, 9210002, 'V2026', '2026-09-01', NULL, 'ACTIVE', 0, NULL),
+    (9220001, 9210001, 'V2026', 'ACTIVE', 0, NULL),
+    (9220002, 9210002, 'V2026', 'ACTIVE', 0, NULL),
     (9220003, 9210003, 'V2026', '2026-09-01', NULL, 'ACTIVE', 0, NULL),
     (9220004, 9210004, 'V2026', '2026-09-01', NULL, 'ACTIVE', 0, NULL),
     (9220005, 9210005, 'V2026', '2026-09-01', NULL, 'ACTIVE', 0, NULL),
