@@ -402,7 +402,7 @@
     position: relative;
     min-height: 100vh;
     margin: 0;
-    background-color: var(--dess-text-on-accent);
+    background-color: var(--dess-surface);
     background-image: radial-gradient(var(--dess-dot-color) 1px, transparent 1px);
     background-size: 20px 20px;
 }
@@ -1513,7 +1513,7 @@
     height: 480px;
     border: var(--dess-border-width) solid var(--dess-border);
     border-radius: var(--dess-radius-sm);
-    background-color: var(--dess-text-on-accent);
+    background-color: var(--dess-surface);
     background-image: repeating-linear-gradient(to bottom,
             var(--dess-border) 0, var(--dess-border) 1px,
             transparent 1px, transparent 40px);
@@ -2284,6 +2284,7 @@ img, svg { max-width: 100%; }
     .professor-course-card { padding: var(--dess-space-4); }
     .professor-course-meta { grid-template-columns: minmax(0, 1fr); }
     .professor-course-exam-actions .btn, .professor-course-card-actions .btn, .professor-request-card .btn { width: 100%; justify-content: center; }
+}
 /* Teacher timetable list (issue 213) */
 .teacher-list {
     list-style: none;
