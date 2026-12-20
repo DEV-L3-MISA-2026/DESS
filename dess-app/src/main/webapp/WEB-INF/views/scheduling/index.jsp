@@ -526,7 +526,7 @@
                             <span><fmt:message key="scheduling.datedMode"/></span>
                         </label>
                     </div>
-                    <p class="plan-summary" id="planSummary"></p>
+                    <div class="plan-summary" id="planSummary"><p class="plan-summary-title" id="planSummaryTitle"></p><p class="plan-summary-detail" id="planSummaryDetail"></p></div>
                     <div class="field">
                         <label for="planOffering"><fmt:message key="scheduling.offering"/> <span class="req" aria-hidden="true">*</span></label>
                         <select id="planOffering" name="offeringId" required>
@@ -594,6 +594,7 @@
                             </c:forEach>
                         </select>
                     </div>
+                    <div id="planFlashSlot"></div>
                     <div class="form-actions">
                         <button class="btn plan-submit" type="submit" id="planSubmit"><fmt:message key="scheduling.weeklyAdd"/></button>
                     </div>
@@ -602,6 +603,9 @@
                 (function () {
                     var form = document.getElementById('planForm');
                     if (!form) return;
+                    var flash = document.querySelector('.flash');
+                    var slot = document.getElementById('planFlashSlot');
+                    if (flash && slot) slot.appendChild(flash);
                     var offering = document.getElementById('planOffering');
                     var room = document.getElementById('planRoom');
                     var starts = document.getElementById('planStarts');
@@ -626,16 +630,19 @@
                         teacherAuto.textContent = teacher || '—';
                         var day = form.querySelector('input[name="dayOfWeek"]:checked');
                         var dayLabel = day ? day.parentElement.textContent.trim() : '';
+                        var label = (opt && opt.value) ? opt.textContent.trim() : '';
+                        var segments = label.split('·').map(function (x) { return x.trim(); });
                         var parts = [];
-                        if (opt && opt.value) parts.push(opt.textContent.trim());
+                        if (segments.length > 1) parts.push(segments[1]);
                         if (teacher) parts.push(teacher);
                         if (weekly && dayLabel) parts.push(dayLabel);
                         if (!weekly && date.value) parts.push(date.value);
                         if (starts.value && ends.value) parts.push(starts.value + ' - ' + ends.value);
                         var roomOpt = room.options[room.selectedIndex];
                         if (roomOpt && roomOpt.value) parts.push(roomOpt.textContent.trim());
-                        summary.textContent = parts.join(', ');
-                        summary.hidden = parts.length === 0;
+                        document.getElementById('planSummaryTitle').textContent = segments[0] || '';
+                        document.getElementById('planSummaryDetail').textContent = parts.join(' · ');
+                        summary.hidden = !label;
                     }
                     form.addEventListener('change', refresh);
                     form.addEventListener('input', refresh);
@@ -677,6 +684,16 @@
                                         <p class="weekly-course-detail"><c:out value="${block.detailLabel}" /></p>
                                     </c:if>
                                     <p class="weekly-course-room"><fmt:message key="scheduling.room"/> <c:out value="${block.roomLabel}"/></p>
+                                    <c:if test="${canWrite and not empty block.patternId}">
+                                        <form method="post" action="${pageContext.request.contextPath}/app/scheduling" class="weekly-course-delete"
+                                              onsubmit="return confirm('<fmt:message key="scheduling.weeklyDeleteConfirm"/>')">
+                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                            <input type="hidden" name="action" value="deleteWeekly">
+                                            <input type="hidden" name="patternId" value="${block.patternId}">
+                                            <input type="hidden" name="back" value="${page.section}">
+                                            <button type="submit" aria-label="<fmt:message key="scheduling.weeklyDelete"/>" title="<fmt:message key="scheduling.weeklyDelete"/>">&times;</button>
+                                        </form>
+                                    </c:if>
                                 </article>
                             </c:forEach>
                         </div>
@@ -752,6 +769,16 @@
                                         <p class="weekly-course-detail"><c:out value="${block.detailLabel}" /></p>
                                     </c:if>
                                     <p class="weekly-course-room"><fmt:message key="scheduling.room"/> <c:out value="${block.roomLabel}"/></p>
+                                    <c:if test="${canWrite and not empty block.patternId}">
+                                        <form method="post" action="${pageContext.request.contextPath}/app/scheduling" class="weekly-course-delete"
+                                              onsubmit="return confirm('<fmt:message key="scheduling.weeklyDeleteConfirm"/>')">
+                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                            <input type="hidden" name="action" value="deleteWeekly">
+                                            <input type="hidden" name="patternId" value="${block.patternId}">
+                                            <input type="hidden" name="back" value="${page.section}">
+                                            <button type="submit" aria-label="<fmt:message key="scheduling.weeklyDelete"/>" title="<fmt:message key="scheduling.weeklyDelete"/>">&times;</button>
+                                        </form>
+                                    </c:if>
                                 </article>
                             </c:forEach>
                         </div>

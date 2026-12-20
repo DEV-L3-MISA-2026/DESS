@@ -71,6 +71,16 @@ public class JpaTeachingPatternRepository implements TeachingPatternRepository
                 .getResultStream().map(this::toDomain).toList();
     }
 
+    @Override
+    public void delete(UUID id)
+    {
+        TeachingPatternEntity entity = entityManager.find(TeachingPatternEntity.class, id);
+        if (entity != null)
+        {
+            entityManager.remove(entity);
+        }
+    }
+
     private TeachingPattern toDomain(TeachingPatternEntity entity)
     {
         return new TeachingPattern(entity.getId(), entity.getCourseOfferingId(),

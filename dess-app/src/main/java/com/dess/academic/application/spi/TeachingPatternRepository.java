@@ -36,4 +36,9 @@ public interface TeachingPatternRepository
      * @return every weekly pattern, oldest first
      */
     List<TeachingPattern> findAll();
+
+    /**
+     * @param id pattern id to remove
+     */
+    void delete(UUID id);
 }
