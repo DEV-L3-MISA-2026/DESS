@@ -2,15 +2,18 @@ package com.dess.platform.web;
 
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.CourseService;
+import com.dess.academic.application.CreateTeachingPatternCommand;
 import com.dess.academic.application.CreateTeachingSessionCommand;
 import com.dess.academic.application.PeriodService;
 import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.academic.exception.DuplicateTeachingAssignmentException;
 import com.dess.academic.exception.OfferingAlreadyHasTeacherException;
 import com.dess.academic.application.RescheduleTeachingSessionCommand;
+import com.dess.academic.application.TeachingPatternService;
 import com.dess.academic.application.TeachingSessionService;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.TeachingPattern;
 import com.dess.academic.domain.TeachingSession;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.infrastructure.StudentGroupRepository;
@@ -109,6 +112,9 @@ public class SchedulingServlet extends HttpServlet {
     private TeachingSessionService teachingSessionService;
 
     @Inject
+    private TeachingPatternService teachingPatternService;
+
+    @Inject
     private CourseOfferingService courseOfferingService;
 
     @Inject
@@ -119,7 +125,7 @@ public class SchedulingServlet extends HttpServlet {
 
     /** Fields of the plan form, sent back after a refused plan. */
     private static final List<String> PLAN_FIELDS =
-            List.of("offeringId", "roomId", "date", "startsAt", "endsAt");
+            List.of("offeringId", "roomId", "date", "startsAt", "endsAt", "mode", "dayOfWeek", "teacherId");
 
     @Inject
     private UnitTypeService unitTypeService;
@@ -255,6 +261,7 @@ public class SchedulingServlet extends HttpServlet {
                 long available = roomService.findAll().stream()
                         .filter(Room::active)
                         .filter(room -> bookingService.isAvailable("ROOM", room.id(), startsAt, endsAt))
+                        .filter(room -> !weeklyOccupiesRoom(room.id(), startsAt, endsAt))
                         .count();
                 Web.flash(request, available > 0 ? "success" : "error",
                         Messages.count((int) available, "scheduling.available.one",
@@ -270,6 +277,10 @@ public class SchedulingServlet extends HttpServlet {
         }
 
         if ("planSession".equals(action)) {
+            if ("weekly".equals(Web.param(request, "mode"))) {
+                planWeekly(request, response);
+                return;
+            }
             try {
                 UUID offeringId = UUID.fromString(Web.param(request, "offeringId"));
                 UUID roomId = UUID.fromString(Web.param(request, "roomId"));
@@ -290,6 +301,18 @@ public class SchedulingServlet extends HttpServlet {
                         }
                     }
                 }
+                long effectiveTeacherId = teacherId;
+                if (effectiveTeacherId == 0 && teachingAssignmentService != null) {
+                    var existing = teachingAssignmentService.findByOffering(offeringId);
+                    if (!existing.isEmpty()) {
+                        effectiveTeacherId = existing.get(0).teacherPersonId();
+                    }
+                }
+                String weeklyClash = weeklyConflict(offeringId, roomId,
+                        effectiveTeacherId, day.getDayOfWeek(), startTime, endTime);
+                if (weeklyClash != null) {
+                    throw new IllegalArgumentException(weeklyClash);
+                }
                 teachingSessionService.create(new CreateTeachingSessionCommand(
                         offeringId, roomId, startsAt, endsAt,
                         Web.currentUser(request).getUsername()));
@@ -308,8 +331,11 @@ public class SchedulingServlet extends HttpServlet {
                 // Send the entered values back so the form shows them again.
                 StringBuilder back = new StringBuilder(LIST_PATH + "?section=plan");
                 for (String field : PLAN_FIELDS) {
-                    back.append('&').append(field).append('=').append(URLEncoder.encode(
-                            Web.param(request, field), StandardCharsets.UTF_8));
+                    String value = Web.param(request, field);
+                    if (value != null && !value.isBlank()) {
+                        back.append('&').append(field).append('=').append(
+                                URLEncoder.encode(value, StandardCharsets.UTF_8));
+                    }
                 }
                 Web.redirect(request, response, back.toString());
             }
@@ -414,6 +440,108 @@ public class SchedulingServlet extends HttpServlet {
                 RoomLayout.parseRowLengths(Web.param(request, "rowLengths")),
                 RoomLayout.parseNumberSet(Web.param(request, "aisleAfterColumns")),
                 RoomLayout.parseNumberSet(Web.param(request, "blockedSeats")));
+    }
+
+    /** Adds one course to the timetable that repeats every week. */
+    private void planWeekly(HttpServletRequest request, HttpServletResponse response)
+            throws IOException {
+        try {
+            UUID offeringId = UUID.fromString(Web.param(request, "offeringId"));
+            UUID roomId = UUID.fromString(Web.param(request, "roomId"));
+            DayOfWeek dayOfWeek = DayOfWeek.valueOf(Web.param(request, "dayOfWeek"));
+            java.time.LocalTime startTime = java.time.LocalTime.parse(Web.param(request, "startsAt"));
+            java.time.LocalTime endTime = java.time.LocalTime.parse(Web.param(request, "endsAt"));
+            if (!endTime.isAfter(startTime)) {
+                throw new IllegalArgumentException("end must be after start");
+            }
+            var assignments = teachingAssignmentService.findByOffering(offeringId);
+            if (assignments.isEmpty()) {
+                Web.flash(request, "error", Messages.get("scheduling.weeklyNoTeacher"));
+                redirectBackToPlan(request, response);
+                return;
+            }
+            long teacherId = assignments.get(0).teacherPersonId();
+            String conflict = weeklyConflict(offeringId, roomId, teacherId, dayOfWeek,
+                    startTime, endTime);
+            if (conflict != null) {
+                Web.flash(request, "error", conflict);
+                redirectBackToPlan(request, response);
+                return;
+            }
+            teachingPatternService.create(new CreateTeachingPatternCommand(
+                    offeringId, roomId, dayOfWeek, startTime, endTime,
+                    Web.currentUser(request).getUsername()));
+            Web.flash(request, "success", Messages.get("scheduling.weeklyPlanned"));
+            Web.redirect(request, response, LIST_PATH + "?section=plan");
+        } catch (RuntimeException exception) {
+            Web.flash(request, "error", Messages.get("scheduling.cannotPlan",
+                    refusalReason(exception)));
+            redirectBackToPlan(request, response);
+        }
+    }
+
+    private void redirectBackToPlan(HttpServletRequest request,
+            HttpServletResponse response) throws IOException {
+        StringBuilder back = new StringBuilder(LIST_PATH + "?section=plan");
+        for (String field : PLAN_FIELDS) {
+            String value = Web.param(request, field);
+            if (value != null && !value.isBlank()) {
+                back.append('&').append(field).append('=').append(
+                        URLEncoder.encode(value, StandardCharsets.UTF_8));
+            }
+        }
+        Web.redirect(request, response, back.toString());
+    }
+
+    /** Simple refusal sentence when the weekly slot is already taken, else null. */
+    private String weeklyConflict(UUID offeringId, UUID roomId, long teacherId,
+            DayOfWeek dayOfWeek, java.time.LocalTime startTime,
+            java.time.LocalTime endTime) {
+        if (teachingPatternService == null || periodService == null
+                || courseOfferingService == null) {
+            return null;
+        }
+        boolean anyOverlap = teachingPatternService.findAll().stream()
+                .anyMatch(pattern -> pattern.dayOfWeek() == dayOfWeek
+                        && pattern.startTime().isBefore(endTime)
+                        && startTime.isBefore(pattern.endTime()));
+        if (!anyOverlap) {
+            return null;
+        }
+        Map<UUID, CourseOffering> offerings = new HashMap<>();
+        for (var period : periodService.listAll()) {
+            for (var offering : courseOfferingService.findByPeriod(period.id())) {
+                offerings.put(offering.id(), offering);
+            }
+        }
+        CourseOffering wanted = offerings.get(offeringId);
+        for (TeachingPattern pattern : teachingPatternService.findAll()) {
+            if (pattern.dayOfWeek() != dayOfWeek
+                    || !pattern.startTime().isBefore(endTime)
+                    || !startTime.isBefore(pattern.endTime())) {
+                continue;
+            }
+            CourseOffering other = offerings.get(pattern.courseOfferingId());
+            if (other == null) {
+                continue;
+            }
+            String otherCourse = courseService.get(other.courseId()).title();
+            if (pattern.roomId().equals(roomId)) {
+                return Messages.get("scheduling.weeklyRoomConflict", otherCourse);
+            }
+            if (wanted != null && other.groupIds().stream()
+                    .anyMatch(wanted.groupIds()::contains)) {
+                return Messages.get("scheduling.weeklyClassConflict", otherCourse);
+            }
+            boolean sameTeacher = teachingAssignmentService != null
+                    && teachingAssignmentService
+                    .findByOffering(other.id()).stream()
+                    .anyMatch(a -> a.teacherPersonId() == teacherId);
+            if (sameTeacher) {
+                return Messages.get("scheduling.weeklyTeacherConflict", otherCourse);
+            }
+        }
+        return null;
     }
 
     private void render(HttpServletRequest request, HttpServletResponse response,
@@ -626,10 +754,16 @@ public class SchedulingServlet extends HttpServlet {
                     byDay.put(day, blocks);
                 }
 
+                List<TimetableDay> weeklyDays = weeklyTimetableDays(selectedGroupIds,
+                        selectedTeacherId, selectedTimetableRoomUuid, allRooms);
                 for (int i = 0; i < 6; i++) {
                     LocalDate day = monday.plusDays(i);
-                    timetableDays.add(new TimetableDay(day.format(dayFormat),
-                            byDay.getOrDefault(day, List.of())));
+                    List<TimetableBlock> blocks = new ArrayList<>(
+                            byDay.getOrDefault(day, List.of()));
+                    if (i < weeklyDays.size()) {
+                        blocks.addAll(weeklyDays.get(i).getBlocks());
+                    }
+                    timetableDays.add(new TimetableDay(day.format(dayFormat), blocks));
                 }
             }
         }
@@ -760,6 +894,8 @@ public class SchedulingServlet extends HttpServlet {
                                 day.toString()));
             }
 
+            weeklyBlocksInAvailability(byDay, monday, visibleRooms, roomCodes);
+
             for (int i = 0; i < 6; i++) {
                 LocalDate day = monday.plusDays(i);
                 roomCalendar.add(new RoomCalendarDay(day.format(dayFormat),
@@ -803,10 +939,17 @@ public class SchedulingServlet extends HttpServlet {
             teachers = teacherRows();
             for (var period : periodService.listAll()) {
                 for (var offering : courseOfferingService.findByPeriod(period.id())) {
+                    String teacherName = teachingAssignmentService == null ? ""
+                            : teachingAssignmentService
+                            .findByOffering(offering.id()).stream().findFirst()
+                            .flatMap(a -> peopleService.findById(a.teacherPersonId()))
+                            .map(person -> person.firstName() + " " + person.lastName())
+                            .orElse("");
                     offerings.add(new OfferingRow(offering.id().toString(),
-                            offeringLabel(offering, periodLabels)));
+                            offeringLabel(offering, periodLabels), teacherName));
                 }
             }
+            timetableDays = weeklyTimetableDays(Set.of(), 0, null, allRooms);
         }
 
         SchedulingView view = new SchedulingView(rooms, bookings,
@@ -835,8 +978,169 @@ public class SchedulingServlet extends HttpServlet {
             view.withPlanForm(planForm, offeringLabel, roomLabel);
         }
 
+        String headerName = !selectedTeacher.isBlank() ? selectedTeacher
+                : !selectedTimetableRoom.isBlank() ? selectedTimetableRoom
+                : selectedGroup;
+        String initials = java.util.Arrays.stream(headerName.split("\\s+"))
+                .filter(word -> !word.isBlank())
+                .limit(2)
+                .map(word -> word.substring(0, 1).toUpperCase(Locale.ROOT))
+                .collect(Collectors.joining());
+        int courseCount = timetableDays.stream()
+                .mapToInt(day -> day.getBlocks().size()).sum();
+        int totalMinutes = timetableDays.stream()
+                .flatMap(day -> day.getBlocks().stream())
+                .mapToInt(block -> {
+                    String[] parts = block.getTimeLabel().split(" - ");
+                    if (parts.length != 2) {
+                        return 0;
+                    }
+                    return (int) java.time.Duration.between(
+                            java.time.LocalTime.parse(parts[0]),
+                            java.time.LocalTime.parse(parts[1])).toMinutes();
+                }).sum();
+        String hoursLabel = totalMinutes % 60 == 0
+                ? (totalMinutes / 60) + " h"
+                : (totalMinutes / 60) + " h " + (totalMinutes % 60);
+        view.withTimetableHeader(initials, courseCount, hoursLabel);
+
         Views.render(request, response, view);
 
+    }
+
+    /** Six columns, Monday to Saturday, the same timetable every week. */
+    private List<TimetableDay> weeklyTimetableDays(Set<UUID> groupIds,
+            long teacherId, UUID roomId, List<Room> allRooms) {
+        Map<UUID, CourseOffering> offerings = new HashMap<>();
+        for (var period : periodService.listAll()) {
+            for (var offering : courseOfferingService.findByPeriod(period.id())) {
+                offerings.put(offering.id(), offering);
+            }
+        }
+        Map<UUID, Course> courses = courseService.list().stream()
+                .collect(Collectors.toMap(Course::id, course -> course));
+        Map<UUID, Room> roomsById = allRooms.stream()
+                .collect(Collectors.toMap(Room::id, room -> room));
+        Map<UUID, Set<Long>> teacherIdsByOffering = new HashMap<>();
+        if (teacherId > 0) {
+            for (UUID offeringId : offerings.keySet()) {
+                teacherIdsByOffering.put(offeringId,
+                        teachingAssignmentService.findByOffering(offeringId).stream()
+                                .map(assignment -> assignment.teacherPersonId())
+                                .collect(Collectors.toSet()));
+            }
+        }
+        List<TeachingPattern> patterns = teachingPatternService == null
+                ? List.of() : teachingPatternService.findAll();
+        Map<UUID, String> detailByOffering = new HashMap<>();
+        for (CourseOffering offering : offerings.values()) {
+            List<String> groups = new ArrayList<>();
+            for (UUID gid : offering.groupIds()) {
+                studentGroupRepository.findById(gid)
+                        .ifPresent(group -> groups.add(group.name()));
+            }
+            String teacherName = teachingAssignmentService == null ? ""
+                    : teachingAssignmentService.findByOffering(offering.id()).stream()
+                            .findFirst()
+                            .flatMap(a -> peopleService.findById(a.teacherPersonId()))
+                            .map(person -> person.firstName() + " " + person.lastName())
+                            .orElse("");
+            String detail = teacherId > 0 ? String.join(", ", groups)
+                    : roomId != null
+                            ? (teacherName + " · " + String.join(", ", groups)).trim()
+                            : teacherName;
+            detailByOffering.put(offering.id(), detail);
+        }
+        DateTimeFormatter dayFormat =
+                DateTimeFormatter.ofPattern("EEEE", Messages.current());
+        List<TimetableDay> days = new ArrayList<>();
+        for (int i = 0; i < 6; i++) {
+            DayOfWeek dayOfWeek = DayOfWeek.MONDAY.plus(i);
+            List<TeachingPattern> dayPatterns = patterns.stream()
+                    .filter(pattern -> pattern.dayOfWeek() == dayOfWeek)
+                    .toList();
+            List<TimetableBlock> blocks = teacherId > 0
+                    ? TimetablePresentation.patternsForTeacher(dayPatterns, teacherId,
+                            teacherIdsByOffering, offerings, courses, roomsById, detailByOffering)
+                    : roomId != null
+                            ? TimetablePresentation.patternsForRoom(dayPatterns, roomId,
+                                    offerings, courses, roomsById, detailByOffering)
+                            : groupIds.isEmpty()
+                                    ? TimetablePresentation.patternsAll(dayPatterns,
+                                            offerings, courses, roomsById, detailByOffering)
+                                    : TimetablePresentation.patternsForGroups(dayPatterns,
+                                            groupIds, offerings, courses, roomsById, detailByOffering);
+            String label = dayFormat.format(dayOfWeek);
+            days.add(new TimetableDay(
+                    Character.toUpperCase(label.charAt(0)) + label.substring(1), blocks,
+                    dayOfWeek == LocalDate.now(ZoneOffset.UTC).getDayOfWeek()));
+        }
+        return days;
+    }
+
+    /** Weekly courses occupy their room every week, so availability shows them. */
+    private void weeklyBlocksInAvailability(
+            Map<LocalDate, List<RoomCalendarBlock>> byDay, LocalDate monday,
+            Set<UUID> visibleRooms, Map<UUID, String> roomCodes) {
+        if (teachingPatternService == null) {
+            return;
+        }
+        Map<UUID, CourseOffering> offerings = new HashMap<>();
+        for (var period : periodService.listAll()) {
+            for (var offering : courseOfferingService.findByPeriod(period.id())) {
+                offerings.put(offering.id(), offering);
+            }
+        }
+        for (TeachingPattern pattern : teachingPatternService.findAll()) {
+            if (!visibleRooms.contains(pattern.roomId())) {
+                continue;
+            }
+            CourseOffering offering = offerings.get(pattern.courseOfferingId());
+            if (offering == null) {
+                continue;
+            }
+            int startMinutes = pattern.startTime().getHour() * 60
+                    + pattern.startTime().getMinute();
+            int endMinutes = pattern.endTime().getHour() * 60
+                    + pattern.endTime().getMinute();
+            if (endMinutes <= 7 * 60 || startMinutes >= 19 * 60) {
+                continue;
+            }
+            startMinutes = Math.max(startMinutes, 7 * 60);
+            endMinutes = Math.min(endMinutes, 19 * 60);
+            String top = String.format(Locale.US, "%.1f",
+                    (startMinutes - 7 * 60) * 100.0 / 720);
+            String height = String.format(Locale.US, "%.1f",
+                    (endMinutes - startMinutes) * 100.0 / 720);
+            List<String> groupNames = new ArrayList<>();
+            for (UUID gid : offering.groupIds()) {
+                studentGroupRepository.findById(gid)
+                        .ifPresent(group -> groupNames.add(group.name()));
+            }
+            LocalDate day = monday.plusDays(pattern.dayOfWeek().getValue() - 1L);
+            byDay.computeIfAbsent(day, key -> new ArrayList<>())
+                    .add(new RoomCalendarBlock(roomCodes.get(pattern.roomId()),
+                            String.join(", ", groupNames),
+                            pattern.startTime() + " - " + pattern.endTime(),
+                            top, height,
+                            courseService.get(offering.courseId()).title(),
+                            "WEEKLY", pattern.id().toString(),
+                            pattern.id().toString(), pattern.roomId().toString(),
+                            day.toString()));
+        }
+    }
+
+    /** True when a weekly course already occupies this room at that moment. */
+    private boolean weeklyOccupiesRoom(UUID roomId, OffsetDateTime startsAt,
+            OffsetDateTime endsAt) {
+        if (teachingPatternService == null) {
+            return false;
+        }
+        return teachingPatternService.findAll().stream()
+                .anyMatch(pattern -> pattern.roomId().equals(roomId)
+                        && pattern.dayOfWeek() == startsAt.getDayOfWeek()
+                        && pattern.startTime().isBefore(endsAt.toLocalTime())
+                        && startsAt.toLocalTime().isBefore(pattern.endTime()));
     }
 
     static String availabilityUrl(String roomId, LocalDate day) {

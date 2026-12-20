@@ -43,6 +43,11 @@ public interface TeachingPatternService
     List<TeachingPattern> findByOffering(UUID courseOfferingId);
 
     /**
+     * @return every weekly pattern, oldest first
+     */
+    List<TeachingPattern> findAll();
+
+    /**
      * @brief Unfolds the pattern into dated sessions over a term range.
      *
      * <p>Every date in {@code [from, to]} whose weekday matches the pattern is

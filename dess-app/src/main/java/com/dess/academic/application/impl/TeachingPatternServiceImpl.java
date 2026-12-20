@@ -100,6 +100,12 @@ public class TeachingPatternServiceImpl implements TeachingPatternService
     }
 
     @Override
+    public List<TeachingPattern> findAll()
+    {
+        return patterns.findAll();
+    }
+
+    @Override
     public TeachingPatternGenerationResult generate(GenerateTeachingPatternCommand command)
     {
         if (command == null)

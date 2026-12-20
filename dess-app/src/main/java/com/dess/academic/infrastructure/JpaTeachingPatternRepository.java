@@ -62,6 +62,15 @@ public class JpaTeachingPatternRepository implements TeachingPatternRepository
                 .getResultStream().map(this::toDomain).toList();
     }
 
+    @Override
+    public List<TeachingPattern> findAll()
+    {
+        return entityManager.createQuery(
+                        "select p from TeachingPatternEntity p order by p.createdAt asc",
+                        TeachingPatternEntity.class)
+                .getResultStream().map(this::toDomain).toList();
+    }
+
     private TeachingPattern toDomain(TeachingPatternEntity entity)
     {
         return new TeachingPattern(entity.getId(), entity.getCourseOfferingId(),

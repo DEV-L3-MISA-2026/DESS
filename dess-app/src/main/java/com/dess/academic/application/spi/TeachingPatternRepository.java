@@ -31,4 +31,9 @@ public interface TeachingPatternRepository
      * @return the patterns of the offering, oldest first
      */
     List<TeachingPattern> findByOffering(UUID courseOfferingId);
+
+    /**
+     * @return every weekly pattern, oldest first
+     */
+    List<TeachingPattern> findAll();
 }
