@@ -63,7 +63,7 @@
         </c:otherwise>
     </c:choose>
 
-    <p class="hint"><a href="${ctx}/app/academic/groups?action=offers"><fmt:message key="academic.backToGroupPrograms"/></a></p>
+    <p class="hint"><a href="${ctx}/app/academic/offerings"><fmt:message key="academic.backToOfferings"/></a></p>
 </section>
 
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>
