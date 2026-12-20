@@ -1,14 +1,23 @@
 <%@ page pageEncoding="UTF-8" %>
 <%-- Ranked room tiles: square tiles, search, one detail block.
-     Expects availabilityPanel, availabilityCheckAction,
-     availabilityProposeAction and availabilityProposalAction, and sits
+     Expects availabilityPanel, availabilityProposalAction, and sits
      inside the enclosing form whose roomId radios these tiles are.
-     Every room is rendered, exam hierarchy first; the
-     search, status and capacity filters work on those tiles, six per
-     page, and never drop a still valid selection. The day timeline and
+     One server page is rendered, exam hierarchy first; search, status,
+     capacity, page and date changes fetch the next page with GET from
+     /api/search/rooms-available, six per page, selection kept. Slot
+     proposals show only when no room fits, no check or propose button. The day timeline and
      the full detail show for the chosen room, or for the room whose
      info button was pressed, never repeated on every tile. --%>
 <div class="room-availability span-2" data-room-availability
+     data-room-endpoint="${ctx}/api/search/rooms-available"
+     data-room-total="${availabilityPanel.roomCount}"
+     data-room-page="${availabilityPanel.page}"
+     data-room-page-count="${availabilityPanel.pageCount}"
+     data-room-page-size="${availabilityPanel.pageSize}"
+     data-room-candidate-count="${availabilityPanel.candidateCount}"
+     data-room-only-hierarchy="${availabilityPanel.onlyHierarchy}"
+     data-room-selected-id="${availabilityPanel.selectedRoom.roomId}"
+     data-room-selected-code="<c:out value='${availabilityPanel.selectedRoom.code}'/>"
      data-results-template="<fmt:message key='roomAvailability.resultsCount'/>"
      data-selected-hidden-template="<fmt:message key='roomAvailability.selectedHidden'/>">
     <h3 class="section-subtitle"><fmt:message key="roomAvailability.title"/></h3>
@@ -34,11 +43,10 @@
     <c:if test="${not empty availabilityPanel.notice}">
         <div class="flash info" role="status"><c:out value="${availabilityPanel.notice}"/></div>
     </c:if>
-    <c:choose>
-        <c:when test="${not availabilityPanel.checked}">
-            <p class="flash info" role="status"><fmt:message key="roomAvailability.waitingDate"/></p>
-        </c:when>
-        <c:otherwise>
+    <c:if test="${not availabilityPanel.checked}">
+        <p class="flash info" role="status" data-room-waiting><fmt:message key="roomAvailability.waitingDate"/></p>
+    </c:if>
+    <c:if test="${availabilityPanel.checked}">
             <p class="hint"><c:out value="${availabilityPanel.desiredLabel}"/>
                 <c:choose>
                     <c:when test="${availabilityPanel.candidateKnown}">
@@ -65,11 +73,11 @@
             <c:if test="${availabilityPanel.noLinkedRooms and not availabilityPanel.onlyHierarchy}">
                 <div class="flash warning" role="status"><fmt:message key="roomAvailability.noLinked"/></div>
             </c:if>
-            <c:if test="${not empty availabilityPanel.rooms and not availabilityPanel.anySelectable}">
+            <c:if test="${availabilityPanel.checked and not availabilityPanel.anySelectable}">
                 <div class="flash warning" role="status"><fmt:message key="roomAvailability.noSuitable"/></div>
             </c:if>
-            <c:if test="${not empty availabilityPanel.rooms}">
-                <div class="room-tools" data-room-tools hidden>
+    </c:if>
+            <div class="room-tools" data-room-tools hidden>
                     <div class="field room-tools-search">
                         <label for="roomSearch"><fmt:message key="roomAvailability.searchLabel"/></label>
                         <input id="roomSearch" type="search" data-room-search
@@ -95,8 +103,9 @@
                     </div>
                 </div>
                 <p class="hint room-results-count" data-room-results role="status" aria-live="polite"></p>
+                <p class="flash error" data-room-error hidden role="alert"></p>
+                <p class="hint" data-room-loading hidden role="status">Chargement des salles…</p>
                 <p class="hint" data-room-empty hidden><fmt:message key="roomAvailability.noSearchResult"/></p>
-            </c:if>
             <fieldset class="room-choice-fieldset">
                 <legend class="visually-hidden"><fmt:message key="roomAvailability.title"/></legend>
                 <ul class="room-choice-list" data-room-list data-page-size="6">
@@ -199,7 +208,7 @@
                 <span class="room-pagination-selected" data-room-selected hidden></span>
             </nav>
             <p class="hint" data-room-choice-hint><fmt:message key="roomAvailability.chooseFirst"/></p>
-            <c:if test="${availabilityPanel.proposalsShown}">
+            <c:if test="${availabilityPanel.checked and not availabilityPanel.anySelectable}"><div data-room-proposals>
                 <h4 class="section-subtitle"><fmt:message key="roomAvailability.proposalsTitle"/></h4>
                 <c:choose>
                     <c:when test="${empty availabilityPanel.proposals}">
@@ -230,17 +239,5 @@
                         </ul>
                     </c:otherwise>
                 </c:choose>
-            </c:if>
-        </c:otherwise>
-    </c:choose>
-    <div class="form-actions">
-        <button class="btn btn-ghost" type="submit" name="action"
-                value="${availabilityCheckAction}" formnovalidate>
-            <fmt:message key="roomAvailability.check"/>
-        </button>
-        <button class="btn btn-ghost" type="submit" name="action"
-                value="${availabilityProposeAction}" formnovalidate>
-            <fmt:message key="roomAvailability.propose"/>
-        </button>
-    </div>
+            </div></c:if>
 </div>

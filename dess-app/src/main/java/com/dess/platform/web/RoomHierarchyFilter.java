@@ -28,10 +28,10 @@ import jakarta.servlet.http.HttpServletRequest;
  * stays inside its own branch. The room already chosen for an existing
  * session stays visible so a reschedule never loses it.</p>
  */
-final class RoomHierarchyFilter
+public final class RoomHierarchyFilter
 {
     /** Rooms to show, plus how the scope was decided. */
-    record Scope(List<Room> rooms, boolean onlyHierarchy, boolean anyLinked,
+    public record Scope(List<Room> rooms, boolean onlyHierarchy, boolean anyLinked,
                  String branchLabel, Set<UUID> linkedRoomIds)
     {
     }
@@ -65,7 +65,7 @@ final class RoomHierarchyFilter
                 .anyMatch(room -> room.id().toString().equals(roomId));
     }
 
-    static Scope visible(List<Room> allRooms,
+    public static Scope visible(List<Room> allRooms,
                          List<AssessmentHierarchyService.Path> paths,
                          HierarchyService hierarchy, String scopeUnitId,
                          boolean onlyHierarchyRequested,
@@ -159,7 +159,7 @@ final class RoomHierarchyFilter
     }
 
     /** Owning unit display name per room, empty when unattached. */
-    static Map<UUID, String> unitLabels(List<Room> rooms,
+    public static Map<UUID, String> unitLabels(List<Room> rooms,
                                         HierarchyService hierarchy)
     {
         if (hierarchy == null)

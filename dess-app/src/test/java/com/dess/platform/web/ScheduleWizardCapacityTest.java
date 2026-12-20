@@ -79,6 +79,8 @@ class ScheduleWizardCapacityTest
         Map<String, String> errors = new HashMap<>();
         assertTrue(draft.setAssessment(assessmentId.toString(), Set.of(assessmentId.toString()),
                 errors));
+        draft.chooseSessionKind(
+                "NORMAL");
         assertTrue(draft.setSlot(room.id().toString(), "2027-01-15T09:00", "2027-01-15T11:00",
                 Set.of(room.id().toString()), errors), errors.toString());
         session.put(ScheduleWizardServlet.DRAFT_ATTRIBUTE, draft);
@@ -93,14 +95,14 @@ class ScheduleWizardCapacityTest
     @Test
     void tooManyCandidatesForTheRoomStayOnTheRoomStep() throws Exception
     {
-        // Wizard order: candidates are step 2, room and time step 3, so the
+        // Wizard order: type step 2, candidates step 3, room step 4, so the
         // exact candidate count is known when the room is chosen.
         draft().setCandidates(List.of("21", "22", "23"), Set.of(21L, 22L, 23L),
                 new HashMap<>());
 
         ScheduleWizardView view = postRoom();
 
-        assertEquals(3, view.getStep());
+        assertEquals(4, view.getStep());
         assertEquals("Trop de candidats pour cette salle : 2 places utiles, "
                         + "0 déjà utilisées, 3 candidats demandés.",
                 view.getErrors().get("form"));
@@ -113,7 +115,7 @@ class ScheduleWizardCapacityTest
 
         ScheduleWizardView view = postRoom();
 
-        assertEquals(4, view.getStep());
+        assertEquals(5, view.getStep());
         assertTrue(view.getErrors().isEmpty(), view.getErrors().toString());
     }
 
@@ -144,7 +146,7 @@ class ScheduleWizardCapacityTest
 
         assertEquals(List.of(), cancelled);
         assertNull(redirect);
-        assertEquals(3, view.getStep());
+        assertEquals(4, view.getStep());
         assertTrue(view.getErrors().get("form").startsWith("La salle A101 est trop petite"),
                 view.getErrors().toString());
     }
@@ -157,7 +159,7 @@ class ScheduleWizardCapacityTest
     private ScheduleWizardView postRoom() throws Exception
     {
         Map<String, Object> attributes = new HashMap<>();
-        servlet.doPost(request(Map.of("action", "next3", "roomId", room.id().toString(),
+        servlet.doPost(request(Map.of("action", "next4", "roomId", room.id().toString(),
                 "startsAt", "2027-01-15T09:00", "endsAt", "2027-01-15T11:00"),
                 new String[0], attributes), response());
         return (ScheduleWizardView) attributes.get("page");

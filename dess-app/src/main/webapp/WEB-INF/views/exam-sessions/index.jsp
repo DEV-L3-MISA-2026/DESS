@@ -27,6 +27,16 @@
                     <span class="menu-card-title"><fmt:message key="examSessions.cardCreateTitle"/></span>
                     <span class="menu-card-note"><fmt:message key="examSessions.cardCreateNote"/></span>
                 </a>
+                <a class="menu-card" href="${ctx}/app/assessments/create">
+                    <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                         stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 20h9"/>
+                        <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                    </svg>
+                    <span class="menu-card-title"><fmt:message key="examSessions.cardCreateExamTitle"/></span>
+                    <span class="menu-card-note"><fmt:message key="examSessions.cardCreateExamNote"/></span>
+                </a>
                 <a class="menu-card" href="${ctx}/app/exam-sessions/schedule">
                     <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none"
                          stroke="currentColor" stroke-width="1.7" stroke-linecap="round"

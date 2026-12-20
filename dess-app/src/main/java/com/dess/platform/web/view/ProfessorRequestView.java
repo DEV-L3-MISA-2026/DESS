@@ -21,6 +21,8 @@ public final class ProfessorRequestView implements PageView
     private final RoomAvailabilityPanel roomAvailability;
     private final String error;
     private final String sessionKind;
+    private String retakeBlockedReason = "";
+    private String retakeCandidateIds = "";
 
     public ProfessorRequestView(String offeringId, String assessmentId, String assessment,
                                 String course, String hierarchy, int durationMinutes,
@@ -78,4 +80,13 @@ public final class ProfessorRequestView implements PageView
     public String getError() { return error; }
     public String getSessionKind() { return sessionKind; }
     public boolean isRetake() { return "RETAKE".equals(sessionKind); }
+    public ProfessorRequestView withRetakeGate(String blockedReason,
+                                              String candidateIds)
+    {
+        this.retakeBlockedReason = blockedReason == null ? "" : blockedReason;
+        this.retakeCandidateIds = candidateIds == null ? "" : candidateIds;
+        return this;
+    }
+    public String getRetakeBlockedReason() { return retakeBlockedReason; }
+    public String getRetakeCandidateIds() { return retakeCandidateIds; }
 }

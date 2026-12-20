@@ -32,6 +32,7 @@ public final class ScheduleDraft
     private String endsAt;
     private final Set<Long> candidateIds = new LinkedHashSet<>();
     private final Set<Long> invigilatorIds = new LinkedHashSet<>();
+    private boolean sessionKindChosen;
     private boolean candidatesChosen;
     private boolean invigilatorsChosen;
     private boolean placementChosen;
@@ -60,6 +61,14 @@ public final class ScheduleDraft
     public void setSessionKind(String value) {
         sessionKind = "RETAKE".equals(value) ? "RETAKE" : "NORMAL";
     }
+    /** Step 2 submitted: the session type was explicitly chosen. */
+    public void chooseSessionKind(String value) {
+        setSessionKind(value);
+        sessionKindChosen = true;
+        candidatesChosen = false;
+        candidateIds.clear();
+    }
+    public boolean hasSessionKindChoice() { return sessionKindChosen; }
     public String getRoomId()
     {
         return roomId;
@@ -313,6 +322,8 @@ public final class ScheduleDraft
             candidateIds.clear();
             invigilatorIds.clear();
             candidatesChosen = false;
+            sessionKindChosen = false;
+            sessionKind = "NORMAL";
             invigilatorsChosen = false;
             slotChosen = false;
             endManuallyChanged = false;

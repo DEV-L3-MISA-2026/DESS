@@ -68,14 +68,29 @@ class RoomPaginationMarkupTest
     }
 
     @Test
-    void withoutJavaScriptEveryRoomStaysVisible() throws IOException
+    void serverRendersOnePageAndFetchLoadsTheRest() throws IOException
     {
         String component = read(COMPONENT);
+        String script = read(SCRIPT);
 
         assertTrue(component.contains("data-room-pagination hidden"),
                 "nav stays hidden until the script shows it");
-        assertFalse(component.contains("<li hidden"),
-                "no room is hidden server side, the script pages them");
+        assertTrue(component.contains("/api/search/rooms-available"),
+                "the component points at the server paginated endpoint");
+        assertTrue(component.contains("availabilityPanel.pageCount"),
+                "server page count is rendered");
+        assertTrue(script.contains("method: 'GET'"),
+                "pages load with fetch GET, no step reload");
+        assertTrue(script.contains("data-room-hidden-selection"),
+                "selection survives leaving its page");
+        assertTrue(script.contains("data-room-retry"),
+                "a load error offers a retry");
+        assertFalse(component.contains("availabilityCheckAction"),
+                "no check button, rooms are already shown");
+        assertFalse(component.contains("availabilityProposeAction"),
+                "no propose button, proposals only when no room fits");
+        assertTrue(component.contains("not availabilityPanel.anySelectable"),
+                "proposals render only when no room fits");
     }
 
     @Test
@@ -83,15 +98,13 @@ class RoomPaginationMarkupTest
     {
         String script = read(SCRIPT);
 
-        assertTrue(script.contains("radio.checked"),
-                "the script looks for the chosen room");
-        assertTrue(script.contains("Math.floor(chosen / pageSize)"),
-                "the page holding the chosen room opens first, also after "
-                        + "a criteria change re-renders the panel");
-        assertTrue(script.contains("chosen >= 0 ?"),
-                "no valid selection falls back to the first page");
-        assertTrue(script.contains("dess:content"),
-                "soft form swaps re-initialise the pagination");
+        assertTrue(script.contains("selectedRoomId"),
+                "the chosen room is sent to the server page request");
+        assertTrue(read(Path.of(
+                        "src/main/java/com/dess/platform/web/"
+                                + "RoomAvailabilityPresentation.java"))
+                        .contains("page = index / size + 1"),
+                "the server opens the page holding the chosen room");
         assertTrue(script.contains("selectedOtherPage")
                         || script.contains("data-selected-template"),
                 "a chosen room on another page is named in words");

@@ -24,6 +24,7 @@ import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.domain.StudentGroup;
 import com.dess.academic.domain.Course;
 import com.dess.assessment.application.AssessmentHierarchyService;
+import com.dess.assessment.application.CreateAssessmentCommand;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.UpdateAssessmentCommand;
 import com.dess.assessment.domain.Assessment;
@@ -41,19 +42,17 @@ import com.dess.security.domain.RoleCatalog;
 /**
  * @brief Assessment definitions: list, detail links and essential corrections.
  *
- * <p>Creation of an assessment or a retake belongs to the professor
- * assigned to the course, in My courses. This administration page never
- * creates one: the old creation actions are refused on the server for an
- * administrator alone, for an assessment editor who is not the assigned
- * professor, and for an administrator who is also a professor. That last
- * account creates only through My courses, for its own taught courses.</p>
+ * <p>An exam is created here by an administrator, or by the assigned
+ * professor in My courses. A retake is never a new exam: it is a retake
+ * session of the same exam, so the old retake creation action stays
+ * refused on the server.</p>
  *
  * <p>Reading needs {@code assessment:read}. Essential corrections keep
  * needing {@code assessment:write}: edit, deactivate and reactivate. An
  * assessment is never deleted: deactivation keeps existing results and
  * stops new ones.</p>
  */
-@WebServlet("/app/assessments")
+@WebServlet({"/app/assessments", "/app/assessments/create"})
 public class AssessmentsServlet extends HttpServlet
 {
     private static final String LIST_PATH = "/app/assessments";
@@ -88,6 +87,17 @@ public class AssessmentsServlet extends HttpServlet
         }
 
         Web.exposeFlash(request);
+        if (request.getServletPath() != null
+                && request.getServletPath().endsWith("/create"))
+        {
+            if (!Web.requirePermission(request, response, authorizationService,
+                    RoleCatalog.ASSESSMENT_WRITE))
+            {
+                return;
+            }
+            showCreateForm(request, response, Web.form(), Map.of());
+            return;
+        }
         showPage(request, response, Web.form(), Map.of(),
                 Web.param(request, "type"), Web.param(request, "course"),
                 Web.param(request, "group"));
@@ -100,8 +110,9 @@ public class AssessmentsServlet extends HttpServlet
         request.setCharacterEncoding("UTF-8");
 
         String action = Web.param(request, "action");
-        if ("createAssessment".equals(action) || "createRetake".equals(action))
+        if ("createRetake".equals(action))
         {
+            // One exam only: a retake is a session, never a duplicate exam.
             response.sendError(HttpServletResponse.SC_FORBIDDEN,
                     Messages.get("assessments.creationForbidden"));
             return;
@@ -115,6 +126,7 @@ public class AssessmentsServlet extends HttpServlet
 
         switch (action)
         {
+            case "createAssessment" -> createAssessment(request, response);
             case "updateAssessment" -> updateAssessment(request, response);
             case "deactivateAssessment" -> changeActive(request, response, false);
             case "reactivateAssessment" -> changeActive(request, response, true);
@@ -138,7 +150,7 @@ public class AssessmentsServlet extends HttpServlet
             return;
         }
 
-        ParsedDefinition parsed = parseDefinition(form, errors);
+        ParsedDefinition parsed = parseDefinition(form, errors, "edit");
 
         if (!errors.isEmpty())
         {
@@ -235,27 +247,158 @@ public class AssessmentsServlet extends HttpServlet
      * field in the edit dialog.
      */
     private static ParsedDefinition parseDefinition(Map<String, String> form,
-                                                    Map<String, String> errors)
+                                                    Map<String, String> errors,
+                                                    String prefix)
     {
-        UUID courseId = parseCourseId(form.get("courseId"), errors, "editCourseId");
-        UUID studentGroupId = parseStudentGroupId(form.get("studentGroupId"), errors,
-                "editStudentGroupId");
+        UUID courseId = parseCourseId(form.get("courseId"), errors,
+                prefix + "CourseId");
+        UUID studentGroupId = parseStudentGroupId(form.get("studentGroupId"),
+                errors, prefix + "StudentGroupId");
         String title = form.get("title");
         if (title.isBlank())
         {
-            errors.put("editTitle", Messages.get("assessments.enterTitle"));
+            errors.put(prefix + "Title", Messages.get("assessments.enterTitle"));
         }
         else if (title.length() > 200)
         {
-            errors.put("editTitle", Messages.get("assessments.titleTooLong", 200));
+            errors.put(prefix + "Title",
+                    Messages.get("assessments.titleTooLong", 200));
         }
-        AssessmentType type = parseType(form.get("type"), errors, "editType");
-        BigDecimal maximumScore = parseMaximumScore(form.get("maximumScore"), errors,
-                "editMaximumScore");
-        Integer durationMinutes = parseDuration(form.get("durationMinutes"), errors,
-                "editDurationMinutes");
+        AssessmentType type = parseType(form.get("type"), errors,
+                prefix + "Type");
+        BigDecimal maximumScore = parseMaximumScore(form.get("maximumScore"),
+                errors, prefix + "MaximumScore");
+        Integer durationMinutes = parseDuration(form.get("durationMinutes"),
+                errors, prefix + "DurationMinutes");
         return new ParsedDefinition(courseId, studentGroupId, type, maximumScore,
                 durationMinutes);
+    }
+
+    /** Admin exam creation: one exam per ECUE evaluation, no session here. */
+    private void createAssessment(HttpServletRequest request,
+                                  HttpServletResponse response)
+            throws ServletException, IOException
+    {
+        Map<String, String> form = Web.form(request, "courseId",
+                "studentGroupId", "title", "type", "maximumScore",
+                "durationMinutes");
+        Map<String, String> errors = Web.errors();
+        ParsedDefinition parsed = parseDefinition(form, errors, "");
+        // Field ids of the create form have no prefix, except the title.
+        if (errors.containsKey("Title"))
+        {
+            errors.put("title", errors.remove("Title"));
+        }
+        if (errors.containsKey("Type"))
+        {
+            errors.put("type", errors.remove("Type"));
+        }
+        if (errors.containsKey("MaximumScore"))
+        {
+            errors.put("maximumScore", errors.remove("MaximumScore"));
+        }
+        if (errors.containsKey("DurationMinutes"))
+        {
+            errors.put("durationMinutes", errors.remove("DurationMinutes"));
+        }
+        if (errors.containsKey("CourseId"))
+        {
+            errors.put("courseId", errors.remove("CourseId"));
+        }
+        if (errors.containsKey("StudentGroupId"))
+        {
+            errors.put("studentGroupId", errors.remove("StudentGroupId"));
+        }
+
+        if (!errors.isEmpty())
+        {
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            showCreateForm(request, response, form, errors);
+            return;
+        }
+
+        try
+        {
+            Assessment assessment = assessmentService.create(
+                    new CreateAssessmentCommand(parsed.courseId(),
+                            parsed.studentGroupId(), form.get("title"),
+                            parsed.type(), parsed.maximumScore(),
+                            parsed.durationMinutes()));
+            Web.flash(request, "success",
+                    Messages.get("assessments.createdMessage", assessment.title()));
+            Web.redirect(request, response,
+                    "/app/exam-sessions/exam?assessmentId=" + assessment.id());
+        }
+        catch (InvalidAssessmentException | IllegalArgumentException exception)
+        {
+            if (hasReason(exception, "assessment hierarchy link required"))
+            {
+                errors.put("courseId", Messages.get("assessments.hierarchyMissing"));
+            }
+            else if (hasReason(exception, "course not found"))
+            {
+                errors.put("courseId", Messages.get("assessments.courseMissing"));
+            }
+            else if (hasReason(exception, "student group not found"))
+            {
+                errors.put("studentGroupId", Messages.get("assessments.groupMissing"));
+            }
+            else
+            {
+                errors.putIfAbsent("form", ErrorMessages.of(exception));
+            }
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
+            showCreateForm(request, response, form, errors);
+        }
+    }
+
+    private void showCreateForm(HttpServletRequest request,
+                                HttpServletResponse response,
+                                Map<String, String> form,
+                                Map<String, String> errors)
+            throws ServletException, IOException
+    {
+        Map<UUID, String> courseLabels = new LinkedHashMap<>();
+        for (Course course : courseService.list())
+        {
+            String label = courseLabel(course);
+            if (hierarchyService != null)
+            {
+                List<AssessmentHierarchyService.Path> paths =
+                        hierarchyService.pathsForCourse(course.id(), null);
+                if (!paths.isEmpty())
+                {
+                    label = label + " - " + paths.get(0).label();
+                }
+            }
+            courseLabels.put(course.id(), label);
+        }
+        Map<UUID, String> groupLabels = new LinkedHashMap<>();
+        if (studentGroupService != null)
+        {
+            Map<Long, String> periodLabels = periodService == null
+                    ? Map.of() : CatalogLabels.periodLabels(periodService.listAll());
+            for (StudentGroup group : studentGroupService.listAll())
+            {
+                groupLabels.put(group.id(),
+                        CatalogLabels.group(group, periodLabels));
+            }
+        }
+        List<Option> typeOptions = new ArrayList<>();
+        for (AssessmentType type : AssessmentType.values())
+        {
+            typeOptions.add(Option.of(type.name(),
+                    AssessmentPresentation.typeLabel(type),
+                    type.name().equals(form.get("type"))));
+        }
+        request.setAttribute("form", form);
+        request.setAttribute("errors", errors);
+        request.setAttribute("typeOptions", typeOptions);
+        request.setAttribute("courseLabel", labelFor(courseLabels, form.get("courseId")));
+        request.setAttribute("groupLabel",
+                labelFor(groupLabels, form.get("studentGroupId")));
+        request.getRequestDispatcher("/WEB-INF/views/assessments/create.jsp")
+                .forward(request, response);
     }
 
     /**

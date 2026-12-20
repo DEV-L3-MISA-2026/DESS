@@ -24,6 +24,12 @@ public final class RoomAvailabilityPanel
     private final String allRoomsHref;
     private final boolean onlyHierarchy;
     private final boolean noLinkedRooms;
+    private int totalRooms = -1;
+    private RoomChoice selectedOverride;
+    private int page = 1;
+    private int pageCount = 1;
+    private int pageSize = 6;
+    private boolean anySelectableOverall;
 
     public RoomAvailabilityPanel(boolean checked, boolean candidateKnown,
                                  int candidateCount, String desiredLabel,
@@ -105,7 +111,23 @@ public final class RoomAvailabilityPanel
     public String getDesiredLabel() { return desiredLabel; }
     public String getWindowLabel() { return windowLabel; }
     public List<RoomChoice> getRooms() { return rooms; }
-    public int getRoomCount() { return rooms.size(); }
+    /** Total matching rooms on the server, before page slicing. */
+    public int getRoomCount() { return totalRooms >= 0 ? totalRooms : rooms.size(); }
+    public int getPageRoomCount() { return rooms.size(); }
+
+    /** One server page of rooms, total and chosen room kept. */
+    public RoomAvailabilityPanel withPage(java.util.List<RoomChoice> pageRooms,
+                                          int total)
+    {
+        RoomAvailabilityPanel copy = new RoomAvailabilityPanel(checked,
+                candidateKnown, candidateCount, desiredLabel, windowLabel,
+                java.util.List.copyOf(pageRooms), proposals, proposalsShown,
+                notice, scopeNotice, onlyHierarchyHref, allRoomsHref,
+                onlyHierarchy, noLinkedRooms);
+        copy.totalRooms = total;
+        copy.selectedOverride = getSelectedRoom();
+        return copy;
+    }
     public List<SlotProposal> getProposals() { return proposals; }
     public boolean isProposalsShown() { return proposalsShown; }
     public String getNotice() { return notice; }
@@ -119,13 +141,27 @@ public final class RoomAvailabilityPanel
     public RoomChoice getSelectedRoom()
     {
         return rooms.stream().filter(RoomChoice::isSelected).findFirst()
-                .orElse(null);
+                .orElse(selectedOverride);
     }
 
     public boolean isAnySelectable()
     {
-        return rooms.stream().anyMatch(RoomChoice::isSelectable);
+        return anySelectableOverall
+                || rooms.stream().anyMatch(RoomChoice::isSelectable);
     }
+    public RoomAvailabilityPanel withPageInfo(int page, int pageCount,
+                                              int pageSize,
+                                              boolean anySelectable)
+    {
+        this.page = page;
+        this.pageCount = pageCount;
+        this.pageSize = pageSize;
+        this.anySelectableOverall = anySelectable;
+        return this;
+    }
+    public int getPage() { return page; }
+    public int getPageCount() { return pageCount; }
+    public int getPageSize() { return pageSize; }
 
     /** One room card, selectable by click or keyboard when it fits. */
     public static final class RoomChoice

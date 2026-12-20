@@ -94,6 +94,10 @@ public class ProfessorExamServlet extends HttpServlet
     private PeopleService peopleService;
 
     @Inject
+    private com.dess.assessment.application.impl.RetakeSessionValidator
+            retakeValidator;
+
+    @Inject
     private ExamSessionService examSessionService;
 
     @Inject
@@ -1153,11 +1157,30 @@ public class ProfessorExamServlet extends HttpServlet
         {
             panel = RoomAvailabilityPanel.waiting(true, selectedCandidates.size());
         }
+        String retakeBlocked = "";
+        String retakeCandidateIds = "";
+        if (retakeValidator != null)
+        {
+            try
+            {
+                retakeValidator.validateGate(assessmentId,
+                        OffsetDateTime.now(java.time.ZoneOffset.UTC));
+            }
+            catch (IllegalArgumentException exception)
+            {
+                retakeBlocked = exception.getMessage();
+            }
+            retakeCandidateIds = retakeValidator
+                    .eligibleRetakeCandidates(assessmentId).stream()
+                    .map(String::valueOf)
+                    .collect(Collectors.joining(","));
+        }
         Views.render(request, response, new ProfessorRequestView(offeringId.toString(),
                 assessmentId.toString(), assessment.title(),
                 course == null ? "" : SessionRequestPresentation.courseLabel(course),
                 hierarchy, assessment.durationMinutes(), startsAt, endsAt, candidates,
-                invigilators, panel, error, Web.param(request, "sessionKind")));
+                invigilators, panel, error, Web.param(request, "sessionKind"))
+                .withRetakeGate(retakeBlocked, retakeCandidateIds));
     }
 
     /**

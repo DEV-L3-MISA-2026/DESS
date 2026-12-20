@@ -64,9 +64,9 @@ public final class ScheduleWizardView implements PageView
                               List<InvigilatorChoice> invigilatorChoices,
                               String contextLine)
     {
-        if (step < 1 || step > 6)
+        if (step < 1 || step > 7)
         {
-            throw new IllegalArgumentException("step is required between 1 and 6");
+            throw new IllegalArgumentException("step is required between 1 and 7");
         }
 
         this.chrome = PageChrome.builder(Messages.get("examSessions.wizardTitle"),
@@ -94,7 +94,8 @@ public final class ScheduleWizardView implements PageView
         this.stepLabels = List.of(Messages.get("examSessions.step1"),
                 Messages.get("examSessions.step2"), Messages.get("examSessions.step3"),
                 Messages.get("examSessions.step4"), Messages.get("examSessions.step5"),
-                Messages.get("examSessions.step6"));
+                Messages.get("examSessions.step6"),
+                Messages.get("examSessions.step7"));
         this.roomCapacity = roomCapacity;
         this.roomUsedCapacity = roomUsedCapacity;
         this.durationMinutes = durationMinutes;
