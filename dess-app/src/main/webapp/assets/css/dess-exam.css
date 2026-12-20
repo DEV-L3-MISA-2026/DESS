@@ -337,3 +337,14 @@
   .___placement-counters { margin-left: 0; }
   .___room-front { gap: 1rem; }
 }
+
+/* Shared session date/time picker, admin and professor. */
+.dess-exam [data-session-date-time] .field { min-width: 0; }
+.dess-exam [data-session-date-time] .date-picker { flex-wrap: wrap; }
+.dess-exam [data-session-date-time] .date-picker > input[type="text"] { flex: 1 1 180px; min-width: 0; }
+.dess-exam [data-session-date-time] .date-picker .btn { min-height: var(--dess-touch-target); white-space: nowrap; }
+.dess-exam [data-session-date-time] .time-row > select { flex: 1 1 0; min-width: 0; min-height: var(--dess-touch-target); }
+@media (max-width: 480px) {
+    .dess-exam [data-session-date-time] .date-picker > input[type="text"] { flex-basis: 100%; }
+    .dess-exam [data-session-date-time] .calendar-pop { width: min(300px, calc(100vw - 48px)); }
+}

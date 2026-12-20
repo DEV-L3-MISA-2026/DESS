@@ -147,17 +147,16 @@
 
         <section class="span-2" data-request-step="4">
             <h3>4. Salle et heure</h3>
-            <div class="field">
-                <label for="requestStart"><fmt:message key="examSessions.newStart"/></label>
-                <input id="requestStart" name="startsAt" type="datetime-local" step="900" required value="${page.startsAtInput}">
-            </div>
-            <div class="field">
-                <label for="requestEnd"><fmt:message key="examSessions.newEnd"/></label>
-                <input id="requestEnd" name="endsAt" type="datetime-local" step="900" required value="${page.endsAtInput}">
-                <p class="hint"><fmt:message key="professor.request.durationHint">
-                    <fmt:param value="${page.durationMinutes}"/>
-                </fmt:message></p>
-            </div>
+            <c:set var="slotStartsAt" value="${page.startsAtInput}"/>
+            <c:set var="slotEndsAt" value="${page.endsAtInput}"/>
+            <c:set var="slotEndManual" value=""/>
+            <c:set var="slotDurationMinutes" value="${page.durationMinutes}"/>
+            <c:set var="slotStartsError" value=""/>
+            <c:set var="slotEndsError" value=""/>
+            <%@ include file="/WEB-INF/views/components/session-date-time.jspf" %>
+            <p class="hint span-2"><fmt:message key="professor.request.durationHint">
+                <fmt:param value="${page.durationMinutes}"/>
+            </fmt:message></p>
             <c:set var="availabilityPanel" value="${page.roomAvailability}"/>
             <c:set var="availabilityCheckAction" value="checkRequest"/>
             <c:set var="availabilityProposeAction" value="proposeRequest"/>
@@ -199,6 +198,8 @@
     </form>
     </c:if>
 </section>
+<script src="${ctx}/assets/js/time-range.js?v=${applicationScope.assetVersion}"></script>
+<script src="${ctx}/assets/js/session-date-time.js?v=${applicationScope.assetVersion}"></script>
 <script>
 (function () {
     var form = document.querySelector('[data-request-wizard]');

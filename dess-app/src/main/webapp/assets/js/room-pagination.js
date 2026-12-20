@@ -262,6 +262,8 @@
                     var ends = form.querySelector('[name="endsAt"]');
                     if (starts && parts[0]) { starts.value = parts[1].slice(0, 16); }
                     if (ends && parts[1]) { ends.value = parts[2].slice(0, 16); }
+                    if (starts) { starts.dispatchEvent(new Event('change', {bubbles: true})); }
+                    if (ends) { ends.dispatchEvent(new Event('change', {bubbles: true})); }
                     selectedId = parts[0] || '';
                     page = 1;
                     fetchPage();
