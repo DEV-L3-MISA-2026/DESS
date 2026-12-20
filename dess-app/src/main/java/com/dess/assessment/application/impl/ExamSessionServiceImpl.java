@@ -22,6 +22,7 @@ import com.dess.assessment.application.spi.AssessmentRepository;
 import com.dess.assessment.application.spi.ExamSessionRepository;
 import com.dess.assessment.application.spi.SeatAssignmentRepository;
 import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.domain.ExamSessionKind;
 import com.dess.assessment.domain.ExamSessionConflictException;
 import com.dess.assessment.domain.SeatAssignment;
 import com.dess.assessment.exception.IneligibleCandidateException;
@@ -58,6 +59,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
     private final EligibilityService eligibility;
     private final AssessmentHierarchyService hierarchy;
     private final AssessmentRepository assessments;
+    private final RetakeSessionValidator retakeValidator;
     private final boolean enforceCandidates;
 
     @Inject
@@ -68,7 +70,8 @@ public class ExamSessionServiceImpl implements ExamSessionService
                                   SeatAssignmentRepository seats,
                                   EligibilityService eligibility,
                                   AssessmentHierarchyService hierarchy,
-                                  AssessmentRepository assessments)
+                                  AssessmentRepository assessments,
+                                  RetakeSessionValidator retakeValidator)
     {
         this.repository = repository;
         this.bookingService = bookingService;
@@ -78,7 +81,21 @@ public class ExamSessionServiceImpl implements ExamSessionService
         this.eligibility = eligibility;
         this.hierarchy = hierarchy;
         this.assessments = assessments;
+        this.retakeValidator = retakeValidator;
         this.enforceCandidates = true;
+    }
+
+    public ExamSessionServiceImpl(ExamSessionRepository repository,
+                                  BookingService bookingService,
+                                  RoomService roomService,
+                                  PeopleService peopleService,
+                                  SeatAssignmentRepository seats,
+                                  EligibilityService eligibility,
+                                  AssessmentHierarchyService hierarchy,
+                                  AssessmentRepository assessments)
+    {
+        this(repository, bookingService, roomService, peopleService, seats,
+                eligibility, hierarchy, assessments, null);
     }
 
     /** Legacy manual constructor for isolated booking tests. Production uses CDI. */
@@ -96,6 +113,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
         this.eligibility = null;
         this.hierarchy = null;
         this.assessments = null;
+        this.retakeValidator = null;
         this.enforceCandidates = false;
     }
 
@@ -122,6 +140,19 @@ public class ExamSessionServiceImpl implements ExamSessionService
                                             List<Long> invigilatorPersonIds,
                                             String createdBy, UUID clientRequestId)
     {
+        return createWithCandidates(assessmentId, roomId, startsAt, endsAt,
+                candidatePersonIds, invigilatorPersonIds, createdBy, clientRequestId,
+                ExamSessionKind.NORMAL);
+    }
+
+    @Override
+    public ExamSession createWithCandidates(UUID assessmentId, UUID roomId,
+                                            OffsetDateTime startsAt, OffsetDateTime endsAt,
+                                            List<Long> candidatePersonIds,
+                                            List<Long> invigilatorPersonIds,
+                                            String createdBy, UUID clientRequestId,
+                                            ExamSessionKind kind)
+    {
         if (clientRequestId != null)
         {
             var existing = repository.findByClientRequestId(clientRequestId);
@@ -134,9 +165,20 @@ public class ExamSessionServiceImpl implements ExamSessionService
                         createdBy)
                 .withCandidates(candidatePersonIds == null ? List.of() : candidatePersonIds)
                 .withInvigilators(invigilatorPersonIds == null ? List.of() : invigilatorPersonIds)
-                .withClientRequestId(clientRequestId);
+                .withClientRequestId(clientRequestId)
+                .withKind(kind == null ? ExamSessionKind.NORMAL : kind);
         requireEligibleCandidates(session.assessmentId(),
                 session.candidatePersonIds());
+        if (session.kind() == ExamSessionKind.RETAKE)
+        {
+            if (retakeValidator == null)
+            {
+                throw new IllegalArgumentException("retake session unsupported");
+            }
+            retakeValidator.validate(session.assessmentId(),
+                    session.candidatePersonIds(), session.startsAt(),
+                    OffsetDateTime.now(ZoneOffset.UTC));
+        }
         requireProfessors(session.invigilatorPersonIds());
         requireCombinedCapacity(session, session.candidatePersonIds().size());
         reserve(session, session.invigilatorPersonIds());
@@ -346,6 +388,20 @@ public class ExamSessionServiceImpl implements ExamSessionService
     public List<SeatAssignment> sharedSeatingList(UUID sessionId)
     {
         return sharedRoomSessions(sessionId).stream()
+                .flatMap(session -> seats.findBySessionId(session.id()).stream())
+                .sorted(Comparator.comparingInt(SeatAssignment::seatNumber))
+                .toList();
+    }
+
+    @Override
+    public List<SeatAssignment> occupiedSeats(UUID roomId,
+            java.time.OffsetDateTime startsAt, java.time.OffsetDateTime endsAt)
+    {
+        return repository.findAll().stream()
+                .filter(other -> !other.isCancelled())
+                .filter(other -> other.roomId().equals(roomId))
+                .filter(other -> other.startsAt().isBefore(endsAt)
+                        && other.endsAt().isAfter(startsAt))
                 .flatMap(session -> seats.findBySessionId(session.id()).stream())
                 .sorted(Comparator.comparingInt(SeatAssignment::seatNumber))
                 .toList();

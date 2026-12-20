@@ -20,16 +20,35 @@ public final class ProfessorRequestView implements PageView
     private final List<PersonChoice> invigilators;
     private final RoomAvailabilityPanel roomAvailability;
     private final String error;
+    private final String sessionKind;
+    private String retakeBlockedReason = "";
+    private String retakeCandidateIds = "";
+    private List<Option> courseOptions = List.of();
+    private List<Option> examOptions = List.of();
+    private boolean selectionOnly;
+    private String selectedCourseLabel = "";
 
     public ProfessorRequestView(String offeringId, String assessmentId, String assessment,
                                 String course, String hierarchy, int durationMinutes,
                                 String startsAtInput, String endsAtInput,
                                 List<PersonChoice> candidates,
                                 List<PersonChoice> invigilators,
-                                RoomAvailabilityPanel roomAvailability, String error)
+                                RoomAvailabilityPanel roomAvailability, String error) {
+        this(offeringId, assessmentId, assessment, course, hierarchy, durationMinutes,
+                startsAtInput, endsAtInput, candidates, invigilators,
+                roomAvailability, error, "NORMAL");
+    }
+
+    public ProfessorRequestView(String offeringId, String assessmentId, String assessment,
+                                String course, String hierarchy, int durationMinutes,
+                                String startsAtInput, String endsAtInput,
+                                List<PersonChoice> candidates,
+                                List<PersonChoice> invigilators,
+                                RoomAvailabilityPanel roomAvailability, String error,
+                                String sessionKind)
     {
         this.chrome = PageChrome.builder(Messages.get("professor.request.title"),
-                        Messages.get("professor.context"), "professor-courses",
+                        Messages.get("professor.context"), "professor-request-session",
                         "/WEB-INF/views/professor/request.jsp")
                 .description(Messages.get("professor.request.description"))
                 .breadcrumb(Messages.get("professor.courses.title"), "/app/professor/courses")
@@ -46,6 +65,7 @@ public final class ProfessorRequestView implements PageView
         this.invigilators = List.copyOf(invigilators);
         this.roomAvailability = roomAvailability;
         this.error = error == null ? "" : error;
+        this.sessionKind = "RETAKE".equals(sessionKind) ? "RETAKE" : "NORMAL";
     }
 
     @Override
@@ -62,4 +82,30 @@ public final class ProfessorRequestView implements PageView
     public List<PersonChoice> getInvigilators() { return invigilators; }
     public RoomAvailabilityPanel getRoomAvailability() { return roomAvailability; }
     public String getError() { return error; }
+    public String getSessionKind() { return sessionKind; }
+    public boolean isRetake() { return "RETAKE".equals(sessionKind); }
+    public ProfessorRequestView withRetakeGate(String blockedReason,
+                                              String candidateIds)
+    {
+        this.retakeBlockedReason = blockedReason == null ? "" : blockedReason;
+        this.retakeCandidateIds = candidateIds == null ? "" : candidateIds;
+        return this;
+    }
+    public String getRetakeBlockedReason() { return retakeBlockedReason; }
+    public String getRetakeCandidateIds() { return retakeCandidateIds; }
+    public List<Option> getCourseOptions() { return courseOptions; }
+    public List<Option> getExamOptions() { return examOptions; }
+    public boolean isSelectionOnly() { return selectionOnly; }
+    public ProfessorRequestView withSelection(List<Option> courses,
+                                              List<Option> exams)
+    {
+        this.courseOptions = courses == null ? List.of() : List.copyOf(courses);
+        this.examOptions = exams == null ? List.of() : List.copyOf(exams);
+        this.selectionOnly = true;
+        this.selectedCourseLabel = this.courseOptions.stream()
+                .filter(Option::isSelected).map(Option::getLabel)
+                .findFirst().orElse("");
+        return this;
+    }
+    public String getSelectedCourseLabel() { return selectedCourseLabel; }
 }

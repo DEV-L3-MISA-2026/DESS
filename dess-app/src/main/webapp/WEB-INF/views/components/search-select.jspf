@@ -84,9 +84,11 @@
         var current = null;
         var rows = [];
         var active = -1;
+        var wasSelected = !!value.value;
 
         function syncClear() {
             clear.hidden = !value.value;
+            root.classList.toggle("has-selection", !!value.value);
         }
 
         function close() {
@@ -114,6 +116,22 @@
             });
         }
 
+        function announceChoice(action) {
+            // Filter forms listen for this to apply themselves at once;
+            // creation forms simply ignore it. The hidden field also
+            // fires a plain change, like a native select would.
+            value.dispatchEvent(new Event("change", { bubbles: true }));
+            root.dispatchEvent(new CustomEvent("dess:search-select-change", {
+                bubbles: true,
+                detail: {
+                    action: action,
+                    name: value.name,
+                    value: value.value,
+                    label: input.value
+                }
+            }));
+        }
+
         function choose(row) {
             if (!row) {
                 return;
@@ -121,10 +139,12 @@
 
             value.value = row.getAttribute("data-search-id");
             input.value = row.textContent;
+            wasSelected = true;
             syncClear();
             close();
             announce("");
             input.focus();
+            announceChoice("choose");
         }
 
         function render(items) {
@@ -218,6 +238,10 @@
             if (text.length < min) {
                 close();
                 announce(input.getAttribute("data-search-text-typemore"));
+                if (wasSelected && text.length === 0) {
+                    wasSelected = false;
+                    announceChoice("clear");
+                }
                 return;
             }
 
@@ -257,10 +281,12 @@
         clear.addEventListener("click", function () {
             value.value = "";
             input.value = "";
+            wasSelected = false;
             syncClear();
             close();
             announce(input.getAttribute("data-search-text-typemore"));
             input.focus();
+            announceChoice("clear");
         });
 
         document.addEventListener("click", function (event) {

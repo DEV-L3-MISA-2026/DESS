@@ -39,6 +39,24 @@ class ScheduleDraftTest
     }
 
     @Test
+    void examOfAnotherCourseIsRefusedCourseFirst()
+    {
+        ScheduleDraft draft = new ScheduleDraft();
+        Map<String, String> errors = new HashMap<>();
+        Map<String, String> examCourses = Map.of(
+                "exam-info-l1", "INFO-L1-11",
+                "exam-info-l2", "INFO-L2-11");
+        assertFalse(draft.setCourseAssessment("INFO-L1-11", "exam-info-l2",
+                Set.of("INFO-L1-11", "INFO-L2-11"), examCourses, errors));
+        assertTrue(errors.get("assessmentId").contains("rattaché au cours"));
+        assertFalse(draft.hasAssessment());
+        assertTrue(draft.setCourseAssessment("INFO-L1-11", "exam-info-l1",
+                Set.of("INFO-L1-11", "INFO-L2-11"), examCourses,
+                new HashMap<>()));
+        assertEquals("INFO-L1-11", draft.getCourseId());
+    }
+
+    @Test
     void validSlotIsStored()
     {
         ScheduleDraft draft = new ScheduleDraft()

@@ -15,7 +15,6 @@ import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.ExamSessionRequestService;
 import com.dess.assessment.domain.ExamSessionRequestStatus;
-import com.dess.institution.application.HierarchyService;
 import com.dess.people.application.PeopleService;
 import com.dess.platform.web.view.PendingSessionRequestsView;
 import com.dess.platform.web.view.SessionRequestRow;
@@ -58,9 +57,6 @@ public class ExamSessionRequestsServlet extends HttpServlet
     @Inject
     private RoomService roomService;
 
-    @Inject
-    private HierarchyService unitHierarchyService;
-
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -81,14 +77,30 @@ public class ExamSessionRequestsServlet extends HttpServlet
         Web.exposeFlash(request);
         SessionUser user = Web.currentUser(request);
         String scope = user == null ? null : user.getScopeUnitId();
-        String context = ExamContext.resolve(request, unitHierarchyService);
         List<SessionRequestRow> pending = requestService == null ? List.of()
                 : requestService.findAll().stream()
                         .filter(item -> item.status()
                                 == ExamSessionRequestStatus.PENDING)
                         .filter(item -> requestService.inScope(item, scope))
-                        .filter(item -> context == null
-                                || requestService.inScope(item, context))
+                        .filter(item -> {
+                            var assessment = assessmentService.get(item.assessmentId());
+                            if (!Web.param(request, "course").isBlank()
+                                    && !assessment.courseId().toString()
+                                            .equals(Web.param(request, "course")))
+                            {
+                                return false;
+                            }
+                            var course = courseService.list().stream()
+                                    .filter(c -> c.id().equals(assessment.courseId()))
+                                    .findFirst().orElse(null);
+                            return ExamListFilters.matches(assessment, course,
+                                    courseService.teachingUnitsById(),
+                                    hierarchyService.pathsForAssessment(assessment),
+                                    Web.param(request, "level"),
+                                    Web.param(request, "semester"),
+                                    Web.param(request, "teachingUnit"),
+                                    Web.param(request, "unit"));
+                        })
                         .map(item -> SessionRequestPresentation.row(item,
                                 peopleService, assessmentService, courseService,
                                 hierarchyService, roomService))

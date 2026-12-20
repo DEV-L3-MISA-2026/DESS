@@ -15,6 +15,27 @@
             <a class="btn btn-ghost" href="${ctx}/app/student/exams"><fmt:message key="student.exams.title"/></a>
         </div>
     </div>
+    <section aria-labelledby="student-seat-plan-title">
+        <h3 class="section-title" id="student-seat-plan-title">Ma place dans la salle</h3>
+        <c:choose>
+            <c:when test="${page.freePlacement}">
+                <p class="hint">Placement libre : asseyez-vous où vous voulez dans la salle. Aucune place ne vous est imposée.</p>
+            </c:when>
+            <c:otherwise>
+                <p class="hint">Votre place est surlignée. Les autres places sont anonymes, sans nom ni niveau.</p>
+            </c:otherwise>
+        </c:choose>
+        <div class="dess-room-board"><span>Tableau</span><span class="dess-room-door">Porte</span></div>
+        <div class="student-seat-plan" aria-label="Plan de salle anonymisé">
+            <c:forEach var="seat" items="${page.seats}">
+                <span class="student-seat ${seat.mine ? 'is-mine' : ''} ${seat.blocked ? 'is-blocked' : ''}"
+                      style="grid-row:${seat.row};grid-column:${seat.displayColumn}"
+                      ${seat.mine ? 'aria-current="true"' : ''}>
+                    ${seat.number}<c:if test="${seat.mine}"><small>Vous</small></c:if>
+                </span>
+            </c:forEach>
+        </div>
+    </section>
     <p class="hint"><fmt:message key="attendance.student.hint"/></p>
     ${page.qrSvg}
     <p class="hint" style="text-align:center"><fmt:message key="attendance.student.code"/></p>

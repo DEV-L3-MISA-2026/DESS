@@ -13,10 +13,38 @@ public interface RoomService
 
     Room update(UUID id, String name, int capacity);
 
+    /**
+     * Creates a room attached to one institution unit (faculty, mention,
+     * school level, any branch). A null unit keeps the room unattached:
+     * exam room pickers never fetch it by default.
+     */
+    default Room create(String code, String name, int capacity, String owningUnitId)
+    {
+        throw new UnsupportedOperationException("room unit attachment is not supported");
+    }
+
+    /** Same as {@link #create(String, String, int, String)} with a layout. */
+    default Room create(String code, String name, RoomLayout layout, String owningUnitId)
+    {
+        throw new UnsupportedOperationException("room unit attachment is not supported");
+    }
+
+    /** Updates name, capacity and the owning unit; null detaches the room. */
+    default Room update(UUID id, String name, int capacity, String owningUnitId)
+    {
+        throw new UnsupportedOperationException("room unit attachment is not supported");
+    }
+
     /** Creates a room with a known seat architecture; capacity follows the layout. */
     default Room create(String code, String name, RoomLayout layout)
     {
         throw new UnsupportedOperationException("room layout is not supported");
+    }
+
+    /** Updates name, unit and architecture together; capacity follows usable seats. */
+    default Room update(UUID id, String name, RoomLayout layout, String owningUnitId)
+    {
+        throw new UnsupportedOperationException("room layout update is not supported");
     }
 
     /** Sets or replaces the seat architecture; capacity follows usable seats. */

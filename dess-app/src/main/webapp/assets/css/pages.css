@@ -2732,3 +2732,25 @@ html, body {
             transparent 0, transparent 39px,
             #e4deda 39px, #e4deda 40px);
 }
+
+.weekly-course-delete {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    margin: 0;
+}
+.weekly-course-delete button {
+    width: 20px;
+    height: 20px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: rgb(255 255 255 / 55%);
+    color: #2a2722;
+    font-size: 0.9rem;
+    line-height: 1;
+    cursor: pointer;
+}
+.weekly-course-delete button:hover {
+    background: #fff;
+}

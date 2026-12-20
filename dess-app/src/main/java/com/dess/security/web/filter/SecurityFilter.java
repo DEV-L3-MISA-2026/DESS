@@ -263,6 +263,8 @@ public class SecurityFilter implements Filter
                     || path.equals("/app/index.jsp")
                     || matchesArea(path, PROFESSOR_AREA)
                     || path.equals("/app/results/entry");
+                    || path.equals("/api/search/rooms-available")
+                    || matchesArea(path, PROFESSOR_AREA);
         }
 
         // Professor writes are narrow: attendance for a session they

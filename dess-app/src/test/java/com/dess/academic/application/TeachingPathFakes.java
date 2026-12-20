@@ -209,6 +209,12 @@ final class TeachingPathFakes
                             .thenComparing(TeachingPattern::id))
                     .toList();
         }
+
+        @Override
+        public void delete(UUID id)
+        {
+            values.remove(id);
+        }
     }
 
     static final class InMemoryTeachingAssignmentRepository

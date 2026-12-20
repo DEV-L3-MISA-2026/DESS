@@ -25,6 +25,13 @@ class BadgeTest
     }
 
     @Test
+    void assessmentLabelsAvailableAndArchived()
+    {
+        assertEquals("Available", Badge.assessment(true).getLabel());
+        assertEquals("Archived", Badge.assessment(false).getLabel());
+    }
+
+    @Test
     void bookingLabelsACancelledBooking()
     {
         Badge badge = Badge.booking(false);

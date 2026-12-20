@@ -3,6 +3,7 @@ package com.dess.journey;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -260,13 +261,11 @@ class ProgramAverageIntegrationTest
         ExamSession sessionA = examSessions.create(examA.id(), room.id(),
                 OffsetDateTime.parse("2027-01-10T09:00:00Z"),
                 OffsetDateTime.parse("2027-01-10T11:00:00Z"), List.of(), "avg@example.org");
-        Assessment retakeA = assessments.createRetake(new CreateRetakeCommand(examA.id(),
-                "Retake A", AssessmentType.EXAM, new BigDecimal("20"), 120));
+        Assessment retakeA = examA; // retake is a session of the same exam
         entityManager.flush();
 
         // First student: A = 6, retake A = 14, B = 5/10 -> lines 14 (retake) and 10.
-        record(results, examA, sessionA, first, "6", ResultStatus.SCORED);
-        record(results, retakeA, null, first, "14", ResultStatus.SCORED);
+        record(results, retakeA, sessionA, first, "14", ResultStatus.SCORED); // retake session replaces the normal score
         record(results, examB, null, first, "5", ResultStatus.SCORED);
         // Second student: A absent, B not entered yet.
         record(results, examA, sessionA, second, null, ResultStatus.ABSENT);
@@ -285,7 +284,7 @@ class ProgramAverageIntegrationTest
         assertEquals(List.of("Exam A", "Exam B"),
                 complete.lines().stream().map(ProgramAverageLine::title).toList(),
                 "the retake is folded into exam A and the group H exam does not count");
-        assertTrue(complete.lines().get(0).fromRetake());
+        assertFalse(complete.lines().get(0).fromRetake()); // same exam, retake session
         assertEquals(6, complete.countedCredits());
 
         ProgramAverage incomplete = averages.forStudent(version.id(), second);

@@ -35,6 +35,7 @@ import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.RoomAvailabilityPanel;
 import com.dess.platform.web.view.ScheduleWizardView;
 import com.dess.platform.web.view.Views;
+import com.dess.academic.application.CourseService;
 import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.scheduling.application.BookingService;
@@ -47,14 +48,15 @@ import com.dess.scheduling.domain.ResourceRef;
 import com.dess.scheduling.domain.Room;
 import com.dess.security.application.AuthorizationService;
 import com.dess.security.domain.RoleCatalog;
+import com.dess.security.web.SessionUser;
 import com.dess.shared.i18n.Messages;
 
 /**
  * @brief Step-by-step exam session scheduling wizard.
  *
- * <p>Five steps, no id to paste: assessment, candidates, room and time
- * once the exact candidate count is known, invigilators ranked for that
- * room and time, then review. The draft lives in the HTTP session and is
+ * <p>Seven steps, no id to paste: exam, session type, candidates, room
+ * and time once the exact candidate count is known, seats, invigilators
+ * ranked for that room and time, then summary and review. The draft lives in the HTTP session and is
  * cleared on creation or cancellation. No summary block repeats on each
  * step; the full recap appears only at review.</p>
  */
@@ -67,6 +69,9 @@ public class ScheduleWizardServlet extends HttpServlet
     private AssessmentService assessmentService;
 
     @Inject
+    private CourseService courseService;
+
+    @Inject
     private RoomService roomService;
 
     @Inject
@@ -74,6 +79,9 @@ public class ScheduleWizardServlet extends HttpServlet
 
     @Inject
     private ExamSessionService examSessionService;
+
+    @jakarta.inject.Inject
+    private com.dess.assessment.application.AttendanceService attendanceService;
 
     @Inject
     private BookingService bookingService;
@@ -91,10 +99,14 @@ public class ScheduleWizardServlet extends HttpServlet
     private AuthorizationService authorizationService;
 
     @Inject
+    private AssessmentHierarchyService hierarchyService;
+
+    @Inject
     private HierarchyService unitHierarchyService;
 
     @Inject
-    private AssessmentHierarchyService assessmentHierarchyService;
+    private com.dess.assessment.application.impl.RetakeSessionValidator
+            retakeValidator;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -108,18 +120,41 @@ public class ScheduleWizardServlet extends HttpServlet
 
         ScheduleDraft draft = draft(request);
         String assessmentId = Web.param(request, "assessmentId");
+        String courseId = Web.param(request, "courseId");
+        if (!Web.param(request, "sessionKind").isBlank()) { draft.setSessionKind(Web.param(request, "sessionKind")); }
         if (!assessmentId.isBlank())
         {
             Map<String, String> errors = Web.errors();
-            if (draft.setAssessment(assessmentId, assessmentIds(request), errors))
+            Assessment assessment = activeAssessments().stream()
+                    .filter(item -> item.id().toString().equals(assessmentId))
+                    .findFirst().orElse(null);
+            String derivedCourse = assessment == null ? ""
+                    : assessment.courseId().toString();
+            boolean accepted = assessment != null
+                    && (courseId.isBlank() || courseId.equals(derivedCourse))
+                    && draft.setCourseAssessment(derivedCourse, assessmentId,
+                            courseIds(), assessmentCourseIds(), errors);
+            if (accepted)
             {
                 render(request, response, 2, Web.form(), Map.of());
             }
             else
             {
+                if (errors.isEmpty())
+                {
+                    errors.put("assessmentId",
+                            "Choisissez un examen rattaché au cours sélectionné.");
+                }
                 render(request, response, 1,
-                        Map.of("assessmentId", assessmentId), errors);
+                        Map.of("courseId", courseId,
+                                "assessmentId", assessmentId), errors);
             }
+            return;
+        }
+        if (!courseId.isBlank())
+        {
+            render(request, response, 1, Map.of("courseId", courseId),
+                    Map.of());
             return;
         }
         render(request, response, step(request, draft), Web.form(), Map.of());
@@ -139,16 +174,19 @@ public class ScheduleWizardServlet extends HttpServlet
 
         ScheduleDraft draft = draft(request);
         String action = Web.param(request, "action");
-        Map<String, String> form = Web.form(request, "assessmentId", "roomId",
+        Map<String, String> form = Web.form(request, "courseId", "assessmentId", "sessionKind", "roomId",
                 "startsAt", "endsAt", "endManual");
         Map<String, String> errors = Web.errors();
+        if (!Web.param(request, "sessionKind").isBlank()) { draft.setSessionKind(Web.param(request, "sessionKind")); }
 
         String verb = action == null ? "" : action.split(":", 2)[0];
         switch (verb)
         {
             case "next1" ->
             {
-                if (draft.setAssessment(form.get("assessmentId"), assessmentIds(request), errors))
+                if (draft.setCourseAssessment(form.get("courseId"),
+                        form.get("assessmentId"), courseIds(),
+                        assessmentCourseIds(), errors))
                 {
                     render(request, response, 2, Web.form(), Map.of());
                 }
@@ -159,12 +197,13 @@ public class ScheduleWizardServlet extends HttpServlet
             }
             case "next2" ->
             {
+                // Type step: the exam is known first, then the retake
+                // gate checks the finished normal session and its grades.
                 if (!draft.hasAssessment())
                 {
                     render(request, response, 1, Web.form(), Map.of());
                 }
-                else if (draft.setCandidates(checked(request, "candidateId"),
-                        eligibleIds(draft), errors))
+                else if (validateSessionKind(draft, form, errors))
                 {
                     render(request, response, 3, Web.form(), Map.of());
                 }
@@ -180,20 +219,13 @@ public class ScheduleWizardServlet extends HttpServlet
                 {
                     render(request, response, missing, Web.form(), Map.of());
                 }
-                else if (draft.setSlot(form.get("roomId"), form.get("startsAt"),
-                        form.get("endsAt"), roomIds(), errors,
-                        endManual(draft, form))
-                        && roomFreeForSlot(draft, errors)
-                        && capacityFits(draft, errors))
+                else if (draft.setCandidates(checked(request, "candidateId"),
+                        eligibleIds(draft), errors))
                 {
                     render(request, response, 4, Web.form(), Map.of());
                 }
                 else
                 {
-                    draft.rememberSlotCriteria(form.get("roomId"),
-                            form.get("startsAt"), form.get("endsAt"),
-                            endManual(draft, form));
-                    draft.markSlotUnconfirmed();
                     render(request, response, 3, form, errors);
                 }
             }
@@ -204,21 +236,63 @@ public class ScheduleWizardServlet extends HttpServlet
                 {
                     render(request, response, missing, Web.form(), Map.of());
                 }
-                else if (draft.setInvigilators(checked(request, "invigilatorId"),
-                        teacherIds(), errors)
-                        && invigilatorsFree(draft, errors))
+                else if (draft.setSlot(form.get("roomId"), form.get("startsAt"),
+                        form.get("endsAt"), roomIds(request, draft), errors,
+                        endManual(draft, form))
+                        && roomFreeForSlot(draft, errors)
+                        && capacityFits(draft, errors))
                 {
                     render(request, response, 5, Web.form(), Map.of());
                 }
                 else
                 {
+                    draft.rememberSlotCriteria(form.get("roomId"),
+                            form.get("startsAt"), form.get("endsAt"),
+                            endManual(draft, form));
+                    draft.markSlotUnconfirmed();
                     render(request, response, 4, form, errors);
+                }
+            }
+            case "next5" ->
+            {
+                int missing = firstMissingStep(draft);
+                if (missing < 5)
+                {
+                    render(request, response, missing, Web.form(), Map.of());
+                }
+                else if (draft.setPlacement(PlacementForm.parse(request,
+                        draft.getCandidateIds(), occupiedSeatNumbers(draft)),
+                        occupiedSeatNumbers(draft), errors))
+                {
+                    render(request, response, 6, Web.form(), Map.of());
+                }
+                else
+                {
+                    render(request, response, 5, form, errors);
+                }
+            }
+            case "next6" ->
+            {
+                int missing = firstMissingStep(draft);
+                if (missing < 6)
+                {
+                    render(request, response, missing, Web.form(), Map.of());
+                }
+                else if (draft.setInvigilators(checked(request, "invigilatorId"),
+                        teacherIds(), errors)
+                        && invigilatorsFree(draft, errors))
+                {
+                    render(request, response, 7, Web.form(), Map.of());
+                }
+                else
+                {
+                    render(request, response, 6, form, errors);
                 }
             }
             case "checkRooms", "proposeSlots" ->
             {
                 int missing = firstMissingStep(draft);
-                if (missing < 3)
+                if (missing < 4)
                 {
                     render(request, response, missing, Web.form(), Map.of());
                 }
@@ -228,31 +302,31 @@ public class ScheduleWizardServlet extends HttpServlet
                             form.get("startsAt"), form.get("endsAt"),
                             endManual(draft, form));
                     validateRange(form, errors);
-                    render(request, response, 3, form, errors,
+                    render(request, response, 4, form, errors,
                             "proposeSlots".equals(verb), "");
                 }
             }
             case "applyProposal" ->
             {
                 int missing = firstMissingStep(draft);
-                if (missing < 3)
+                if (missing < 4)
                 {
                     render(request, response, missing, Web.form(), Map.of());
                 }
                 else
                 {
-                    Map<String, String> filled = proposalForm(action, form);
+                    Map<String, String> filled = proposalForm(request, draft, action, form);
                     // An applied proposal is a chosen slot: its start
                     // and end are kept exactly, duration included.
                     draft.rememberSlotCriteria(filled.get("roomId"),
                             filled.get("startsAt"), filled.get("endsAt"),
                             true);
                     filled.put("endManual", "1");
-                    render(request, response, 3, filled, Map.of(), false,
+                    render(request, response, 4, filled, Map.of(), false,
                             Messages.get("roomAvailability.applied"));
                 }
             }
-            case "back2", "back3", "back4" ->
+            case "back2", "back3", "back4", "back5", "back6", "back7" ->
             {
                 int current = Integer.parseInt(verb.substring(4));
                 if (saveCurrentStep(request, draft, current, form, errors))
@@ -303,24 +377,60 @@ public class ScheduleWizardServlet extends HttpServlet
     {
         return switch (current)
         {
-            case 1 -> draft.hasAssessment()
-                    || draft.setAssessment(form.get("assessmentId"),
-                            assessmentIds(request), errors);
+            case 1 -> (blank(form.get("courseId"))
+                    && blank(form.get("assessmentId")) && draft.hasAssessment())
+                    || draft.setCourseAssessment(form.get("courseId"),
+                            form.get("assessmentId"), courseIds(),
+                            assessmentCourseIds(), errors);
             case 2 -> !draft.hasAssessment()
+                    || validateSessionKind(draft, form, errors);
+            case 3 -> !draft.hasSessionKindChoice()
                     || draft.setCandidates(checked(request, "candidateId"),
                             eligibleIds(draft), errors);
-            case 3 ->
+            case 4 ->
             {
                 draft.rememberSlotCriteria(form.get("roomId"),
                         form.get("startsAt"), form.get("endsAt"),
                         endManual(draft, form));
                 yield true;
             }
-            case 4 -> !draft.hasSlot()
+            case 5 -> !draft.hasSlot() || draft.setPlacement(
+                    PlacementForm.parse(request, draft.getCandidateIds(),
+                            occupiedSeatNumbers(draft)),
+                    occupiedSeatNumbers(draft), errors);
+            case 6 -> !draft.hasPlacementChoice()
                     || draft.setInvigilators(checked(request, "invigilatorId"),
                             teacherIds(), errors);
             default -> true;
         };
+    }
+
+    /**
+     * Type step gate. Normal always passes. Retake passes only when the
+     * normal session of the same exam is finished and every grade is in.
+     */
+    private boolean validateSessionKind(ScheduleDraft draft,
+                                        Map<String, String> form,
+                                        Map<String, String> errors)
+    {
+        String kind = form.get("sessionKind");
+        if ("RETAKE".equals(kind) && retakeValidator != null)
+        {
+            try
+            {
+                retakeValidator.validateGate(
+                        UUID.fromString(draft.getAssessmentId()),
+                        OffsetDateTime.now(java.time.ZoneOffset.UTC));
+            }
+            catch (IllegalArgumentException exception)
+            {
+                errors.put("form", exception.getMessage());
+                draft.setSessionKind(kind);
+                return false;
+            }
+        }
+        draft.chooseSessionKind(kind);
+        return true;
     }
 
     private static int currentStep(HttpServletRequest request)
@@ -328,7 +438,7 @@ public class ScheduleWizardServlet extends HttpServlet
         try
         {
             int step = Integer.parseInt(Web.param(request, "currentStep"));
-            return Math.min(5, Math.max(1, step));
+            return Math.min(7, Math.max(1, step));
         }
         catch (NumberFormatException exception)
         {
@@ -341,7 +451,7 @@ public class ScheduleWizardServlet extends HttpServlet
         try
         {
             int step = Integer.parseInt(action.substring(action.indexOf(':') + 1));
-            return Math.min(5, Math.max(1, step));
+            return Math.min(7, Math.max(1, step));
         }
         catch (RuntimeException exception)
         {
@@ -354,7 +464,7 @@ public class ScheduleWizardServlet extends HttpServlet
             throws ServletException, IOException
     {
         int missing = firstMissingStep(draft);
-        if (missing < 5)
+        if (missing < 6)
         {
             render(request, response, missing, Web.form(), Map.of());
             return;
@@ -362,7 +472,11 @@ public class ScheduleWizardServlet extends HttpServlet
 
         try
         {
-            examSessionService.createWithCandidates(
+            var placement = new PlacementForm.Proposal(
+                    com.dess.assessment.domain.PlacementMode.valueOf(
+                            draft.getPlacementMode()),
+                    draft.getPlacementSeats(), draft.getBlockedSeats());
+            var created = examSessionService.createWithCandidates(
                     UUID.fromString(draft.getAssessmentId()),
                     UUID.fromString(draft.getRoomId()),
                     Web.parseLocal(draft.getStartsAt()),
@@ -370,7 +484,22 @@ public class ScheduleWizardServlet extends HttpServlet
                     draft.getCandidateIds(),
                     draft.getInvigilatorIds(),
                     Web.currentUser(request).getUsername(),
-                    draft.getClientRequestId());
+                    draft.getClientRequestId(),
+                    com.dess.assessment.domain.ExamSessionKind.valueOf(
+                            draft.getSessionKind()));
+            if (attendanceService != null)
+            {
+                attendanceService.setPlacementMode(created.id(),
+                        placement.mode(),
+                        Web.currentUser(request).getUsername());
+            }
+            if (placement.mode()
+                    == com.dess.assessment.domain.PlacementMode.ASSIGNED)
+            {
+                placement.seats().forEach((personId, seat) ->
+                        examSessionService.assignSeat(created.id(), personId,
+                                seat));
+            }
 
             String scheduled = Messages.get("scheduleWizard.created",
                     assessmentLabel(draft), slot(draft.getStartsAt()));
@@ -386,14 +515,14 @@ public class ScheduleWizardServlet extends HttpServlet
             Map<String, String> check = Web.errors();
             if (!invigilatorsFree(draft, check))
             {
-                render(request, response, 4, Web.form(),
+                render(request, response, 6, Web.form(),
                         Map.of("form", ErrorMessages.of(exception)), false,
                         Messages.get("scheduleWizard.finalInvigilatorConflictKept"));
             }
             else
             {
                 draft.markSlotUnconfirmed();
-                render(request, response, 3, Web.form(),
+                render(request, response, 4, Web.form(),
                         Map.of("form", ErrorMessages.of(exception)), true,
                         Messages.get("scheduleWizard.finalConflictKept"));
             }
@@ -401,22 +530,22 @@ public class ScheduleWizardServlet extends HttpServlet
         catch (RoomCapacityExceededException exception)
         {
             draft.markSlotUnconfirmed();
-            render(request, response, 3, Web.form(),
+            render(request, response, 4, Web.form(),
                     Map.of("form", ErrorMessages.of(exception)), true,
                     Messages.get("scheduleWizard.finalConflictKept"));
         }
         catch (IllegalArgumentException exception)
         {
             int errorStep = createErrorStep(exception);
-            if (errorStep == 3)
+            if (errorStep == 4)
             {
                 draft.markSlotUnconfirmed();
             }
             render(request, response, errorStep, Web.form(),
                     Map.of("form", ErrorMessages.of(exception)),
-                    errorStep == 3, errorStep == 3
+                    errorStep == 4, errorStep == 4
                             ? Messages.get("scheduleWizard.finalConflictKept")
-                            : errorStep == 4
+                            : errorStep == 6
                                     ? Messages.get(
                                             "scheduleWizard.finalInvigilatorConflictKept")
                                     : "");
@@ -436,8 +565,7 @@ public class ScheduleWizardServlet extends HttpServlet
             throws ServletException, IOException
     {
         ScheduleDraft draft = draft(request);
-        ExamContext.resolve(request, unitHierarchyService);
-        if (step == 3)
+        if (step == 4)
         {
             // Initial setting only: while the user has not changed the
             // end, it equals start plus the official exam duration.
@@ -446,18 +574,27 @@ public class ScheduleWizardServlet extends HttpServlet
             draft.applyInitialDuration(durationMinutes(draft));
         }
         Map<String, String> effectiveForm = new LinkedHashMap<>(form);
-        if (step == 3 && !blank(effectiveForm.get("endsAt"))
+        effectiveForm.putIfAbsent("sessionKind", draft.getSessionKind());
+        if (step == 1)
+        {
+            effectiveForm.putIfAbsent("courseId",
+                    draft.getCourseId() == null ? "" : draft.getCourseId());
+            effectiveForm.putIfAbsent("assessmentId",
+                    draft.getAssessmentId() == null
+                            ? "" : draft.getAssessmentId());
+        }
+        if (step == 4 && !blank(effectiveForm.get("endsAt"))
                 && draft.getEndsAt() != null
                 && !draft.isEndManuallyChanged())
         {
             effectiveForm.put("endsAt", draft.getEndsAt());
         }
-        if (step == 3)
+        if (step == 4)
         {
             effectiveForm.put("endManual",
                     draft.isEndManuallyChanged() ? "1" : "0");
         }
-        if (step == 3 && blank(effectiveForm.get("startsAt"))
+        if (step == 4 && blank(effectiveForm.get("startsAt"))
                 && draft.getStartsAt() != null)
         {
             if (draft.getRoomId() != null)
@@ -470,17 +607,17 @@ public class ScheduleWizardServlet extends HttpServlet
                 effectiveForm.put("endsAt", draft.getEndsAt());
             }
         }
-        if (step == 3 && blank(effectiveForm.get("roomId"))
+        if (step == 4 && blank(effectiveForm.get("roomId"))
                 && draft.getRoomId() != null)
         {
             effectiveForm.put("roomId", draft.getRoomId());
         }
         form = effectiveForm;
-        String effectiveRoomId = step == 3 && !blank(form.get("roomId"))
+        String effectiveRoomId = step == 4 && !blank(form.get("roomId"))
                 ? form.get("roomId") : draft.getRoomId();
-        String effectiveStarts = step == 3 && !blank(form.get("startsAt"))
+        String effectiveStarts = step == 4 && !blank(form.get("startsAt"))
                 ? form.get("startsAt") : draft.getStartsAt();
-        String effectiveEnds = step == 3 && !blank(form.get("endsAt"))
+        String effectiveEnds = step == 4 && !blank(form.get("endsAt"))
                 ? form.get("endsAt") : draft.getEndsAt();
         Room room = null;
         int used = 0;
@@ -507,14 +644,37 @@ public class ScheduleWizardServlet extends HttpServlet
                         + " (" + room.capacity() + ")",
                 room == null ? 0 : room.capacity(), used,
                 durationMinutes(draft), durationWarning(draft, step, form),
-                roomAvailabilityPanel(draft, step, form, forceProposals, notice),
+                roomAvailabilityPanel(request, draft, step, form, forceProposals, notice),
                 invigilatorChoices(draft, step),
                 contextLine(draft, step, room));
+        if (step == 5)
+        {
+            view.withPlacementCandidates(draft.getCandidateIds().stream()
+                    .map(id -> new com.dess.platform.web.view.PersonChoice(id,
+                            personName(id), "", true))
+                    .toList());
+            int capacity = room == null ? 0 : room.capacity();
+            int occupied = occupiedSeatNumbers(draft).size();
+            view.withPlacement(occupiedSeatLabels(draft),
+                    draft.getPlacementMode(),
+                    draft.getBlockedSeats().stream().map(String::valueOf)
+                            .collect(java.util.stream.Collectors.joining(", ")),
+                    draft.getPlacementSeats(),
+                    Math.max(0, capacity - occupied
+                            - draft.getCandidateIds().size()));
+        }
 
+        if (step == 1)
+        {
+            view.withCourseExamSelection(courseOptions(form.get("courseId")),
+                    examOptions(), selectedCourseLabel(form.get("courseId")),
+                    selectedExamOptionLabel(form.get("assessmentId")));
+        }
         Views.render(request, response, view);
     }
 
-    private RoomAvailabilityPanel roomAvailabilityPanel(ScheduleDraft draft, int step,
+    private RoomAvailabilityPanel roomAvailabilityPanel(HttpServletRequest request,
+                                                        ScheduleDraft draft, int step,
                                                         Map<String, String> form,
                                                         boolean forceProposals,
                                                         String notice)
@@ -522,7 +682,7 @@ public class ScheduleWizardServlet extends HttpServlet
         // Candidates are step 2, so by the room step the exact count is
         // always known, zero included.
         Integer candidateCount = draft.getCandidateIds().size();
-        if (step != 3)
+        if (step != 4)
         {
             return RoomAvailabilityPanel.waiting(draft.hasCandidatesChoice(),
                     candidateCount);
@@ -537,10 +697,17 @@ public class ScheduleWizardServlet extends HttpServlet
             }
             String selectedRoom = blank(form.get("roomId"))
                     ? draft.getRoomId() : form.get("roomId");
+            RoomHierarchyFilter.Scope scope = roomScope(request, draft);
             RoomAvailabilityPanel panel = RoomAvailabilityPresentation.panel(
-                    bookingService, roomService.findAll(), startsAt, endsAt,
+                    bookingService, scope.rooms(), startsAt, endsAt,
                     candidateCount, null, selectedRoom,
-                    draft.getInvigilatorIds(), this::personName, forceProposals);
+                    draft.getInvigilatorIds(), this::personName, forceProposals,
+                    RoomHierarchyFilter.unitLabels(scope.rooms(),
+                            unitHierarchyService), scope.linkedRoomIds())
+                    .withScope(RoomHierarchyFilter.scopeNotice(scope),
+                            "/app/exam-sessions/schedule?step=4&roomsScope=linked",
+                            "/app/exam-sessions/schedule?step=4",
+                            scope.onlyHierarchy(), !scope.anyLinked());
             String fullNotice = notice == null ? "" : notice;
             if (panel.isProposalsShown())
             {
@@ -589,11 +756,13 @@ public class ScheduleWizardServlet extends HttpServlet
     }
 
     /** A proposal click fills room, date and times, it saves nothing. */
-    private Map<String, String> proposalForm(String action, Map<String, String> form)
+    private Map<String, String> proposalForm(HttpServletRequest request,
+                                             ScheduleDraft draft, String action,
+                                             Map<String, String> form)
     {
         Map<String, String> filled = new LinkedHashMap<>(form);
         String[] parts = action.substring(action.indexOf(':') + 1).split("\\|", -1);
-        if (parts.length == 3 && roomIds().contains(parts[0]))
+        if (parts.length == 3 && roomIds(request, draft).contains(parts[0]))
         {
             filled.put("roomId", parts[0]);
             filled.put("startsAt", parts[1]);
@@ -611,9 +780,7 @@ public class ScheduleWizardServlet extends HttpServlet
     {
         return switch (step)
         {
-            case 1, 3 -> List.of();
-            case 2 -> candidateOptions(draft);
-            case 4 -> List.of();
+            case 3 -> candidateOptions(draft);
             default -> List.of();
         };
     }
@@ -634,8 +801,7 @@ public class ScheduleWizardServlet extends HttpServlet
                 .map(StudentProfile::personId)
                 .toList();
         List<Long> eligible = draft.hasAssessment()
-                ? eligibilityService.eligibleStudents(UUID.fromString(draft.getAssessmentId()),
-                        studentIds)
+                ? List.copyOf(eligibleIds(draft))
                 : List.of();
 
         return eligible.stream()
@@ -651,7 +817,7 @@ public class ScheduleWizardServlet extends HttpServlet
 
     private List<InvigilatorChoice> invigilatorChoices(ScheduleDraft draft, int step)
     {
-        if (step != 4 || !draft.hasSlot())
+        if (step != 6 || !draft.hasSlot())
         {
             return List.of();
         }
@@ -667,10 +833,10 @@ public class ScheduleWizardServlet extends HttpServlet
                 null);
     }
 
-    /** One short line at step 4, not a repeated summary block. */
+    /** One short line at step 6, not a repeated summary block. */
     private String contextLine(ScheduleDraft draft, int step, Room room)
     {
-        if (step != 4 || room == null || draft.getStartsAt() == null
+        if (step != 6 || room == null || draft.getStartsAt() == null
                 || draft.getEndsAt() == null)
         {
             return "";
@@ -682,16 +848,20 @@ public class ScheduleWizardServlet extends HttpServlet
                 draft.getCandidateIds().size());
     }
 
-    /** Full recap, shown only at step 5 review. */
+    /** Full summary, shown only at step 7 review. */
     private List<String> review(HttpServletRequest request, ScheduleDraft draft,
                                 int step, Room room, int used)
     {
-        if (step != 5)
+        if (step != 7)
         {
             return List.of();
         }
         List<String> lines = new ArrayList<>();
         lines.add(Messages.get("scheduleWizard.assessmentLine", assessmentLabel(draft)));
+        lines.add(Messages.get("scheduleWizard.kindLine",
+                "RETAKE".equals(draft.getSessionKind())
+                        ? Messages.get("scheduleWizard.kindRetake")
+                        : Messages.get("scheduleWizard.kindNormal")));
         lines.add(Messages.get("scheduleWizard.candidatesCountLine",
                 draft.getCandidateIds().size(), names(draft.getCandidateIds())));
         lines.add(Messages.get("scheduleWizard.invigilatorsLine",
@@ -723,6 +893,18 @@ public class ScheduleWizardServlet extends HttpServlet
         {
             // Review is only reached with a validated slot.
         }
+        lines.add(Messages.get("scheduleWizard.placesLine",
+                "FREE".equals(draft.getPlacementMode())
+                        ? Messages.get("placement.free")
+                        : draft.getPlacementSeats().size() + " / "
+                                + draft.getCandidateIds().size()));
+        Map<String, String> conflicts = Web.errors();
+        boolean roomOk = roomFreeForSlot(draft, conflicts) && capacityFits(draft, conflicts);
+        boolean invigilatorsOk = invigilatorsFree(draft, conflicts);
+        lines.add(roomOk && invigilatorsOk
+                ? Messages.get("scheduleWizard.noConflictLine")
+                : Messages.get("scheduleWizard.conflictLine",
+                        conflicts.getOrDefault("form", "")));
         int official = durationMinutes(draft);
         if (official > 0)
         {
@@ -791,28 +973,120 @@ public class ScheduleWizardServlet extends HttpServlet
                 .orElse(Messages.get("seating.candidate", personId));
     }
 
-    private Set<String> assessmentIds(HttpServletRequest request)
+    private List<Assessment> activeAssessments()
     {
-        String context = ExamContext.resolve(request, unitHierarchyService);
-        String scope = ExamContext.scopeOf(request);
         return assessmentService.list().stream()
                 .filter(Assessment::active)
-                .filter(assessment -> ExamContext.assessmentVisible(
-                        assessment, context, scope,
-                        assessmentHierarchyService))
+                .filter(assessment -> !assessment.isRetake())
+                .toList();
+    }
+
+    private Set<String> assessmentIds()
+    {
+        return activeAssessments().stream()
                 .map(assessment -> assessment.id().toString())
                 .collect(Collectors.toSet());
     }
 
-    private Set<String> roomIds()
+    private Set<String> courseIds()
     {
-        return roomService.findAll().stream()
+        return activeAssessments().stream()
+                .map(assessment -> assessment.courseId().toString())
+                .collect(Collectors.toSet());
+    }
+
+    private Map<String, String> assessmentCourseIds()
+    {
+        return activeAssessments().stream().collect(Collectors.toMap(
+                assessment -> assessment.id().toString(),
+                assessment -> assessment.courseId().toString(),
+                (first, second) -> first));
+    }
+
+    private List<Option> courseOptions(String selectedCourseId)
+    {
+        Set<String> withExams = courseIds();
+        return courseService.list().stream()
+                .filter(course -> withExams.contains(course.id().toString()))
+                .sorted(java.util.Comparator.comparing(
+                        course -> CatalogLabels.course(course),
+                        String.CASE_INSENSITIVE_ORDER))
+                .map(course -> Option.of(course.id().toString(),
+                        CatalogLabels.course(course),
+                        course.id().toString().equals(selectedCourseId)))
+                .toList();
+    }
+
+    private List<Option> examOptions()
+    {
+        return activeAssessments().stream()
+                .sorted(java.util.Comparator.comparing(Assessment::title,
+                        String.CASE_INSENSITIVE_ORDER))
+                .map(assessment -> Option.of(
+                        assessment.courseId() + "|" + assessment.id(),
+                        assessment.title() + " ("
+                                + assessment.durationMinutes() + " min)",
+                        false))
+                .toList();
+    }
+
+    private String selectedCourseLabel(String courseId)
+    {
+        return courseOptions(courseId).stream()
+                .filter(Option::isSelected).map(Option::getLabel)
+                .findFirst().orElse("");
+    }
+
+    private String selectedExamOptionLabel(String assessmentId)
+    {
+        return activeAssessments().stream()
+                .filter(item -> item.id().toString().equals(assessmentId))
+                .map(item -> item.title() + " (" + item.durationMinutes()
+                        + " min)")
+                .findFirst().orElse("");
+    }
+
+    /**
+     * Rooms fetched for this exam: its hierarchy branch only, unless the
+     * account explicitly widened. The wizard already requires write
+     * permission, so widening is allowed here; a scoped account stays
+     * inside its branch.
+     */
+    private RoomHierarchyFilter.Scope roomScope(HttpServletRequest request,
+                                                ScheduleDraft draft)
+    {
+        Assessment assessment = draft.hasAssessment()
+                ? assessmentService.list().stream()
+                        .filter(item -> item.id().toString()
+                                .equals(draft.getAssessmentId()))
+                        .findFirst().orElse(null)
+                : null;
+        List<AssessmentHierarchyService.Path> paths =
+                assessment == null || hierarchyService == null ? List.of()
+                        : hierarchyService.pathsForAssessment(assessment);
+        SessionUser user = Web.currentUser(request);
+        return RoomHierarchyFilter.visible(roomService.findAll(), paths,
+                unitHierarchyService,
+                user == null ? null : user.getScopeUnitId(),
+                RoomHierarchyFilter.onlyHierarchyRequested(request),
+                draft.getRoomId());
+    }
+
+    private Set<String> roomIds(HttpServletRequest request, ScheduleDraft draft)
+    {
+        return roomScope(request, draft).rooms().stream()
                 .map(room -> room.id().toString())
                 .collect(Collectors.toSet());
     }
 
     private Set<Long> eligibleIds(ScheduleDraft draft)
     {
+        if ("RETAKE".equals(draft.getSessionKind()) && retakeValidator != null
+                && draft.hasAssessment())
+        {
+            return Set.copyOf(retakeValidator.eligibleRetakeCandidates(
+                    UUID.fromString(draft.getAssessmentId())));
+        }
         List<Long> studentIds = peopleService.listStudents().stream()
                 .map(StudentProfile::personId)
                 .toList();
@@ -1038,9 +1312,9 @@ public class ScheduleWizardServlet extends HttpServlet
                                    Map<String, String> form)
     {
         int expected = durationMinutes(draft);
-        String startsAt = step == 3 && !blank(form.get("startsAt"))
+        String startsAt = step == 4 && !blank(form.get("startsAt"))
                 ? form.get("startsAt") : draft.getStartsAt();
-        String endsAt = step == 3 && !blank(form.get("endsAt"))
+        String endsAt = step == 4 && !blank(form.get("endsAt"))
                 ? form.get("endsAt") : draft.getEndsAt();
         if (expected <= 0 || startsAt == null || endsAt == null)
         {
@@ -1122,9 +1396,9 @@ public class ScheduleWizardServlet extends HttpServlet
     }
 
     /**
-     * First step still missing its required choice, or 5 when the draft is
-     * complete enough to review and create. Step order: exam, candidates,
-     * room and time, invigilators, review.
+     * First step still missing its required choice, or 7 when complete.
+     * Step order: exam, session type, candidates, room and time, seats,
+     * invigilators, summary and review.
      */
     static int firstMissingStep(ScheduleDraft draft)
     {
@@ -1132,19 +1406,27 @@ public class ScheduleWizardServlet extends HttpServlet
         {
             return 1;
         }
-        if (!draft.hasCandidatesChoice())
+        if (!draft.hasSessionKindChoice())
         {
             return 2;
         }
-        if (!draft.hasSlot())
+        if (!draft.hasCandidatesChoice())
         {
             return 3;
         }
-        if (!draft.hasInvigilatorsChoice())
+        if (!draft.hasSlot())
         {
             return 4;
         }
-        return 5;
+        if (!draft.hasPlacementChoice())
+        {
+            return 5;
+        }
+        if (!draft.hasInvigilatorsChoice())
+        {
+            return 6;
+        }
+        return 7;
     }
 
     /** Deepest step direct navigation may reach with the current draft. */
@@ -1162,22 +1444,67 @@ public class ScheduleWizardServlet extends HttpServlet
     {
         String message = exception.getMessage() == null ? ""
                 : exception.getMessage().toLowerCase(java.util.Locale.ROOT);
+        if (message.contains("rattrapage") || message.contains("retake"))
+        {
+            return 2;
+        }
         if (message.contains("candidate") || message.contains("eligible")
                 || message.contains("student"))
         {
-            return 2;
+            return 3;
+        }
+        if (message.contains("seat") || message.contains("placement"))
+        {
+            return 5;
         }
         if (message.contains("invigilator") || message.contains("not a teacher")
                 || message.contains("not a professor")
                 || message.contains("the person"))
         {
-            return 4;
+            return 6;
         }
         if (message.contains("assessment"))
         {
             return 1;
         }
-        return 3;
+        return 4;
+    }
+
+    /** Seats already taken in the same room at an overlapping time. */
+    private java.util.Set<Integer> occupiedSeatNumbers(ScheduleDraft draft)
+    {
+        return occupiedSeats(draft).stream()
+                .map(seat -> seat.seatNumber())
+                .collect(java.util.stream.Collectors.toSet());
+    }
+
+    private List<com.dess.assessment.domain.SeatAssignment> occupiedSeats(
+            ScheduleDraft draft)
+    {
+        if (draft.getRoomId() == null || draft.getStartsAt() == null
+                || draft.getEndsAt() == null)
+        {
+            return List.of();
+        }
+        try
+        {
+            return examSessionService.occupiedSeats(
+                    UUID.fromString(draft.getRoomId()),
+                    Web.parseLocal(draft.getStartsAt()),
+                    Web.parseLocal(draft.getEndsAt()));
+        }
+        catch (RuntimeException exception)
+        {
+            return List.of();
+        }
+    }
+
+    private List<String> occupiedSeatLabels(ScheduleDraft draft)
+    {
+        return occupiedSeats(draft).stream()
+                .map(seat -> Messages.get("placement.alreadySeated") + " : "
+                        + seat.seatNumber() + " - " + personName(seat.personId()))
+                .toList();
     }
 
     private static String title(int step)
@@ -1188,7 +1515,9 @@ public class ScheduleWizardServlet extends HttpServlet
             case 2 -> Messages.get("examSessions.step2");
             case 3 -> Messages.get("examSessions.step3");
             case 4 -> Messages.get("examSessions.step4");
-            default -> Messages.get("examSessions.step5");
+            case 5 -> Messages.get("examSessions.step5");
+            case 6 -> Messages.get("examSessions.step6");
+            default -> Messages.get("examSessions.step7");
         };
     }
 }

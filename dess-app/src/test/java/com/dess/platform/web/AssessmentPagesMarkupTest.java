@@ -118,14 +118,47 @@ class AssessmentPagesMarkupTest
         String requests = read("exam-sessions/requests.jsp");
         assertTrue(requests.contains("pending-request-card"));
         assertFalse(requests.contains("<table"), requests);
-        assertTrue(courses.contains("/app/professor/create-exam?offeringId="));
-        assertTrue(courses.contains("professor.createExam.action"));
-        assertTrue(courses.contains("professor.requests.title"));
+        assertFalse(courses.contains("/app/professor/create-exam"), courses);
+        assertFalse(courses.contains("/app/professor/request-session"), courses);
+        assertFalse(courses.contains("retakeOf="), courses);
+        String sidebar = read("components/sidebar.jsp");
+        assertTrue(sidebar.contains("/app/professor/create-exam"));
+        assertTrue(sidebar.contains("/app/professor/request-session"));
+        String sessionDetail = read("exam-sessions/session-detail.jsp");
+        assertFalse(sessionDetail.contains("section=summary"), sessionDetail);
+        assertTrue(sessionDetail.contains("data-session-summary"));
+        assertTrue(sessionDetail.contains("menu-card-icon"));
+        String attendance = read("professor/attendance.jsp");
+        assertTrue(attendance.contains("${page.started}"));
+        assertTrue(attendance.contains("page.notStartedLabel"));
+        assertFalse(courses.contains("professor-request-list"), courses);
+        assertTrue(courses.contains("/app/professor/requests"));
         assertFalse(courses.contains("<table"), courses);
         assertTrue(courses.contains("professor-course-grid"));
         assertTrue(courses.contains("data-course-group"));
         assertTrue(courses.contains("professor-course-search"));
-        assertTrue(courses.contains("professor-request-list"));
+        String professorRequests = read("professor/requests.jsp");
+        assertTrue(professorRequests.contains("professor.requests.title"));
+        assertTrue(professorRequests.contains("professor-request-list"));
+        assertTrue(professorRequests.contains("data-request-pagination"));
+    }
+
+    @Test
+    void professorRequestChoosesCourseBeforeItsExams() throws IOException
+    {
+        String request = read("professor/request.jsp");
+        assertTrue(request.indexOf("1. Cours") < request.indexOf("2. Examen"));
+        assertTrue(request.contains("data-request-exam-hint"));
+        assertTrue(request.contains("item.offeringId===offeringId"));
+        assertTrue(request.contains("exam.value='';"));
+        assertTrue(request.contains("assessment.value='';"));
+        assertTrue(request.contains("exam.disabled=!offeringId"));
+        assertTrue(request.contains("data-request-continue"));
+        String admin = read("schedule/index.jsp");
+        assertTrue(admin.indexOf("1. Cours") < admin.indexOf("2. Examen"));
+        assertTrue(admin.contains("item.courseId===id"));
+        assertTrue(admin.contains("exam.value='';"));
+        assertTrue(admin.contains("exam.disabled=!id"));
     }
 
     private static String read(String name) throws IOException

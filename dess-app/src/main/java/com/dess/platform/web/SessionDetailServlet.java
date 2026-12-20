@@ -30,6 +30,7 @@ import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSession;
 import com.dess.assessment.domain.ExamSessionRequest;
 import com.dess.assessment.domain.ExamSessionConflictException;
+import com.dess.institution.application.HierarchyService;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
@@ -72,6 +73,8 @@ public class SessionDetailServlet extends HttpServlet
     @Inject private AuthorizationService authorizationService;
     @Inject private ExamSessionRequestService requestService;
     @Inject private AssessmentHierarchyService hierarchyService;
+    @Inject private HierarchyService unitHierarchyService;
+    @Inject private com.dess.assessment.application.AttendanceService attendanceService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -149,6 +152,7 @@ public class SessionDetailServlet extends HttpServlet
                 }
                 case "reschedule" -> {
                     UUID roomId = UUID.fromString(Web.param(request, "roomId"));
+                    requireRoomInScope(request, requireSession(sessionId), roomId);
                     examSessionService.reschedule(sessionId, roomId,
                             Web.parseLocal(Web.param(request, "startsAt")),
                             Web.parseLocal(Web.param(request, "endsAt")));
@@ -215,11 +219,19 @@ public class SessionDetailServlet extends HttpServlet
                     UUID requestId = UUID.fromString(
                             Web.param(request, "requestId"));
                     UUID roomId = UUID.fromString(Web.param(request, "roomId"));
+                    ExamSessionRequest pending = requestService.findById(requestId)
+                            .orElseThrow(() -> new IllegalArgumentException(
+                                    Messages.get("error.requestOutsideScope")));
+                    requireRoomInScope(request, pending, roomId);
+                    var placement = PlacementForm.parse(request,
+                            pending.candidatePersonIds(), java.util.Set.of());
                     requestService.approve(requestId, roomId,
                             Web.parseLocal(Web.param(request, "startsAt")),
                             Web.parseLocal(Web.param(request, "endsAt")),
                             personIds(request, "invigilatorIds"),
-                            user.getUsername(), user.getScopeUnitId());
+                            user.getUsername(), user.getScopeUnitId(),
+                            placement.mode(), placement.seats(),
+                            placement.blockedSeats());
                     Web.flash(request, "success",
                             Messages.get("sessionRequests.approved"));
                     Web.redirect(request, response,
@@ -356,13 +368,23 @@ public class SessionDetailServlet extends HttpServlet
             OffsetDateTime ends = Web.parseLocal(endsAt);
             if (starts.isBefore(ends))
             {
+                RoomHierarchyFilter.Scope roomScope = roomScope(request,
+                        selected.assessmentId(), selected.roomId().toString());
                 panel = RoomAvailabilityPresentation.panel(bookingService,
-                        roomService.findAll(), starts, ends,
+                        roomScope.rooms(), starts, ends,
                         selected.candidatePersonIds().size(), null, roomId,
                         invigilatorIds,
                         id -> SessionRequestPresentation.personName(
                                 peopleService, id),
-                        forceProposals);
+                        forceProposals,
+                        RoomHierarchyFilter.unitLabels(roomScope.rooms(),
+                                unitHierarchyService), roomScope.linkedRoomIds())
+                        .withScope(RoomHierarchyFilter.scopeNotice(roomScope),
+                                "/app/exam-sessions/detail?requestId="
+                                        + selected.id() + "&roomsScope=linked",
+                                "/app/exam-sessions/detail?requestId="
+                                        + selected.id(),
+                                roomScope.onlyHierarchy(), !roomScope.anyLinked());
             }
         }
         catch (RuntimeException ignored)
@@ -372,7 +394,17 @@ public class SessionDetailServlet extends HttpServlet
         }
         Views.render(request, response, new RequestedSessionDetailView(row,
                 selected.assessmentId().toString(), startsAt, endsAt,
-                invigilators, panel, error, canWrite));
+                invigilators, panel, error, canWrite)
+                .withPlacement(selected.candidatePersonIds().stream()
+                        .map(id -> new PersonChoice(id,
+                                SessionRequestPresentation.personName(
+                                        peopleService, id), "", true))
+                        .toList(),
+                        selected.placementMode().name(),
+                        selected.blockedSeats().stream()
+                                .map(String::valueOf)
+                                .collect(java.util.stream.Collectors.joining(", ")),
+                        selected.proposedSeats()));
     }
 
     private void showPage(HttpServletRequest request, HttpServletResponse response,
@@ -420,7 +452,8 @@ public class SessionDetailServlet extends HttpServlet
                 this::personName,
                 Set.copyOf(session.invigilatorPersonIds()),
                 session.roomId(), session.startsAt(), session.endsAt(), session.id());
-        List<Option> rooms = roomService.findAll().stream()
+        List<Option> rooms = roomScope(request, session.assessmentId(),
+                session.roomId().toString()).rooms().stream()
                 .filter(room -> room.active())
                 .map(room -> Option.of(room.id().toString(),
                         room.code() + " - " + room.name() + " (" + room.capacity() + ")",
@@ -432,7 +465,7 @@ public class SessionDetailServlet extends HttpServlet
                 ? form.get("endsAt") : Web.localInput(session.endsAt());
         String selectedRoom = form != null && !form.getOrDefault("roomId", "").isBlank()
                 ? form.get("roomId") : session.roomId().toString();
-        RoomAvailabilityPanel panel = roomAvailabilityPanel(session, startsInput,
+        RoomAvailabilityPanel panel = roomAvailabilityPanel(request, session, startsInput,
                 endsInput, selectedRoom, forceProposals, notice);
         SessionDetailView view = new SessionDetailView(sessionId.toString(),
                 session.assessmentId().toString(),
@@ -446,10 +479,64 @@ public class SessionDetailServlet extends HttpServlet
                 candidates, invigilators, rooms,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
                 errors, panel);
+        String section = Web.param(request, "section");
+        if (section == null || !java.util.Set.of("hub", "summary", "candidates",
+                "places", "invigilators", "presences", "results",
+                "reschedule").contains(section))
+        {
+            section = "hub";
+        }
+        java.util.List<String> presenceRows = java.util.List.of();
+        String presenceCounters = "";
+        boolean presenceFinal = session.endsAt().isBefore(
+                java.time.OffsetDateTime.now(Web.INSTITUTION_ZONE));
+        if (attendanceService != null)
+        {
+            var counters = attendanceService.counters(sessionId);
+            presenceCounters = counters.expected() + " attendus, "
+                    + counters.present() + " présents, " + counters.late()
+                    + " retards, " + counters.absent() + " absents, "
+                    + counters.notCalled() + " pas encore appelés, "
+                    + counters.copies() + " copies à ramasser";
+            var records = attendanceService.recordsByPerson(sessionId);
+            var seats = examSessionService.seatingList(sessionId).stream()
+                    .collect(java.util.stream.Collectors.toMap(
+                            seat -> seat.personId(), seat -> seat.seatNumber(),
+                            (first, second) -> first));
+            String query = Web.param(request, "q");
+            String status = Web.param(request, "status");
+            presenceRows = session.candidatePersonIds().stream()
+                    .map(id -> {
+                        var record = records.get(id);
+                        String state = record == null ? "Pas encore appelé"
+                                : record.status().name();
+                        String arrival = record == null ? ""
+                                : Web.moment(record.markedAt());
+                        return personName(id) + " - " + state
+                                + (arrival.isBlank() ? "" : " - " + arrival)
+                                + (seats.containsKey(id)
+                                        ? " - place " + seats.get(id) : "");
+                    })
+                    .filter(row -> query == null || query.isBlank()
+                            || row.toLowerCase().contains(query.toLowerCase()))
+                    .filter(row -> status == null || status.isBlank()
+                            || row.contains(status))
+                    .toList();
+            try
+            {
+                presenceFinal = presenceFinal
+                        || attendanceService.state(sessionId).closedAt() != null;
+            }
+            catch (RuntimeException ignored)
+            {
+            }
+        }
+        view.withSection(section, presenceRows, presenceCounters, presenceFinal);
         Views.render(request, response, view);
     }
 
-    private RoomAvailabilityPanel roomAvailabilityPanel(ExamSession session,
+    private RoomAvailabilityPanel roomAvailabilityPanel(HttpServletRequest request,
+                                                        ExamSession session,
                                                         String startsInput,
                                                         String endsInput,
                                                         String selectedRoom,
@@ -465,14 +552,71 @@ public class SessionDetailServlet extends HttpServlet
             {
                 return RoomAvailabilityPanel.waiting(true, candidateCount);
             }
+            RoomHierarchyFilter.Scope scope = roomScope(request,
+                    session.assessmentId(), session.roomId().toString());
             return RoomAvailabilityPresentation.panel(bookingService,
-                    roomService.findAll(), startsAt, endsAt, candidateCount,
+                    scope.rooms(), startsAt, endsAt, candidateCount,
                     session.id(), selectedRoom, session.invigilatorPersonIds(),
-                    this::personName, forceProposals).withNotice(notice);
+                    this::personName, forceProposals,
+                    RoomHierarchyFilter.unitLabels(scope.rooms(),
+                            unitHierarchyService), scope.linkedRoomIds())
+                    .withScope(RoomHierarchyFilter.scopeNotice(scope),
+                            "/app/exam-sessions/detail?sessionId=" + session.id()
+                                    + "&roomsScope=linked",
+                            "/app/exam-sessions/detail?sessionId=" + session.id(),
+                            scope.onlyHierarchy(), !scope.anyLinked())
+                    .withNotice(notice);
         }
         catch (RuntimeException exception)
         {
             return RoomAvailabilityPanel.waiting(true, candidateCount);
+        }
+    }
+
+    /**
+     * Rooms fetched for this exam: its hierarchy branch only, unless an
+     * authorized account explicitly widened. The room already on the
+     * session or the request stays visible.
+     */
+    private RoomHierarchyFilter.Scope roomScope(HttpServletRequest request,
+                                                UUID assessmentId,
+                                                String existingRoomId)
+    {
+        Assessment assessment = assessmentService.list().stream()
+                .filter(item -> item.id().equals(assessmentId))
+                .findFirst().orElse(null);
+        List<AssessmentHierarchyService.Path> paths =
+                assessment == null || hierarchyService == null ? List.of()
+                        : hierarchyService.pathsForAssessment(assessment);
+        SessionUser user = Web.currentUser(request);
+        return RoomHierarchyFilter.visible(roomService.findAll(), paths,
+                unitHierarchyService,
+                user == null ? null : user.getScopeUnitId(),
+                RoomHierarchyFilter.onlyHierarchyRequested(request),
+                existingRoomId);
+    }
+
+    private void requireRoomInScope(HttpServletRequest request,
+                                    ExamSession session, UUID roomId)
+    {
+        RoomHierarchyFilter.Scope scope = roomScope(request,
+                session.assessmentId(), session.roomId().toString());
+        if (!RoomHierarchyFilter.contains(scope, roomId.toString()))
+        {
+            throw new IllegalArgumentException(
+                    Messages.get("roomAvailability.outsideHierarchy"));
+        }
+    }
+
+    private void requireRoomInScope(HttpServletRequest request,
+                                    ExamSessionRequest pending, UUID roomId)
+    {
+        RoomHierarchyFilter.Scope scope = roomScope(request,
+                pending.assessmentId(), pending.roomId().toString());
+        if (!RoomHierarchyFilter.contains(scope, roomId.toString()))
+        {
+            throw new IllegalArgumentException(
+                    Messages.get("roomAvailability.outsideHierarchy"));
         }
     }
 

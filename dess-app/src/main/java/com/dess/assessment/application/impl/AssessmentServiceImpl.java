@@ -106,29 +106,9 @@ public class AssessmentServiceImpl implements AssessmentService
     @Override
     public Assessment createRetake(CreateRetakeCommand command)
     {
-        if (command == null)
-        {
-            throw new IllegalArgumentException("command is required");
-        }
-        Assessment original = get(command.originalId());
-        if (original.isRetake())
-        {
-            throw new RetakeOfRetakeException(
-                    "assessment " + original.id() + " is already a retake");
-        }
-        requireHierarchy(original.courseId(), original.studentGroupId());
-        if (!hasKeptSession(original.id()))
-        {
-            throw new RetakeWithoutNormalSessionException(
-                    "assessment " + original.id() + " has no normal exam session");
-        }
-        if (hasActiveRetake(original.id()))
-        {
-            throw new DuplicateRetakeException(
-                    "assessment " + original.id() + " already has an active retake");
-        }
-        return repository.save(Assessment.createRetake(original, command.title(),
-                command.type(), command.maximumScore(), command.durationMinutes()));
+        throw new IllegalArgumentException(
+                "rattrapage refusé : le rattrapage est une session du même examen, "
+                        + "pas un nouvel examen");
     }
 
     /**

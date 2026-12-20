@@ -62,8 +62,8 @@ class AssessmentsViewTest
     @Test
     void theStatusFollowsTheActiveFlag()
     {
-        assertEquals("Active", row(true).getStatus().getLabel());
-        assertEquals("Inactive", row(false).getStatus().getLabel());
+        assertEquals("Available", row(true).getStatus().getLabel());
+        assertEquals("Archived", row(false).getStatus().getLabel());
     }
 
     @Test

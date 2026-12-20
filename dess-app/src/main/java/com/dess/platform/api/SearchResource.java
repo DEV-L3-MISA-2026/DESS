@@ -38,6 +38,8 @@ import com.dess.academic.domain.StudentGroup;
 import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.domain.Assessment;
+import com.dess.institution.application.HierarchyService;
+import com.dess.institution.domain.OrganizationalUnit;
 import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.StudentProfile;
@@ -92,6 +94,12 @@ public class SearchResource
 
     @Inject
     private AssessmentHierarchyService hierarchyService;
+
+    @Inject
+    private HierarchyService unitHierarchyService;
+
+    @Inject
+    private com.dess.scheduling.application.BookingService bookingService;
 
     @Context
     private HttpServletRequest httpRequest;
@@ -190,6 +198,147 @@ public class SearchResource
         return answer(searchAssessmentCourses(query, limit, currentUser()));
     }
 
+    /** One room tile of the server-paginated availability page. */
+    public record RoomTile(String id, String code, String name, int capacity,
+                           String layoutLabel, String stateLabel,
+                           String stateClass, String reason,
+                           int remainingPlaces, boolean selectable,
+                           boolean selected, String unitLabel,
+                           String placesLabel, java.util.List<String> dayList,
+                           java.util.List<String> timeline,
+                           String requestedLeft, String requestedWidth,
+                           boolean requestedInWindow)
+    {
+    }
+
+    /** One alternative slot, only when no room fits. */
+    public record RoomProposal(String value, String dateLabel,
+                               String timeLabel, String roomLabel,
+                               String placesLabel, String reason,
+                               boolean blocked, String blockedLabel)
+    {
+    }
+
+    /** Server page of available rooms: total, page and page count. */
+    public record RoomPage(int total, int page, int pageCount, int size,
+                           boolean anySelectable,
+                           java.util.List<RoomTile> rooms,
+                           java.util.List<RoomProposal> proposals)
+    {
+    }
+
+    /**
+     * Available rooms, filtered and paginated on the server. The page
+     * fetches this with GET when the search, a filter, the page or the
+     * date and times change, without reloading the wizard step.
+     */
+    @GET
+    @Path("/rooms-available")
+    public Response roomsAvailable(
+            @QueryParam("startsAt") @DefaultValue("") String startsAt,
+            @QueryParam("endsAt") @DefaultValue("") String endsAt,
+            @QueryParam("candidateCount") @DefaultValue("0") int candidateCount,
+            @QueryParam("assessmentId") @DefaultValue("") String assessmentId,
+            @QueryParam("q") @DefaultValue("") String query,
+            @QueryParam("status") @DefaultValue("all") String status,
+            @QueryParam("capacity") @DefaultValue("0") int capacity,
+            @QueryParam("page") @DefaultValue("1") int page,
+            @QueryParam("size") @DefaultValue("6") int size,
+            @QueryParam("selectedRoomId") @DefaultValue("") String selectedRoomId,
+            @QueryParam("onlyHierarchy") @DefaultValue("false") boolean onlyHierarchy,
+            @QueryParam("excludingSessionId") @DefaultValue("") String excluding)
+    {
+        SessionUser user = currentUser();
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.SCHEDULING_READ, RoleCatalog.ASSESSMENT_READ);
+        if (rejected != null)
+        {
+            return Response.status(rejected.status())
+                    .entity(rejected.error()).build();
+        }
+        try
+        {
+            java.time.OffsetDateTime starts =
+                    com.dess.platform.web.Web.parseLocal(startsAt);
+            java.time.OffsetDateTime ends =
+                    com.dess.platform.web.Web.parseLocal(endsAt);
+            if (!starts.isBefore(ends))
+            {
+                return Response.status(400).entity(new ApiError(
+                        "INVALID_RANGE", "endsAt must be after startsAt"))
+                        .build();
+            }
+            Assessment assessment = null;
+            if (!assessmentId.isBlank() && assessmentService != null)
+            {
+                assessment = assessmentService.list().stream()
+                        .filter(item -> item.id().toString().equals(assessmentId))
+                        .findFirst().orElse(null);
+            }
+            java.util.List<AssessmentHierarchyService.Path> paths =
+                    assessment == null || hierarchyService == null
+                            ? java.util.List.of()
+                            : hierarchyService.pathsForAssessment(assessment);
+            var scope = com.dess.platform.web.RoomHierarchyFilter.visible(
+                    roomService.findAll(), paths, unitHierarchyService,
+                    user.getScopeUnitId(), onlyHierarchy,
+                    selectedRoomId.isBlank() ? null : selectedRoomId);
+            java.util.UUID excludingId = excluding.isBlank() ? null
+                    : java.util.UUID.fromString(excluding);
+            var panel = com.dess.platform.web.RoomAvailabilityPresentation.panel(
+                    bookingService, scope.rooms(), starts, ends,
+                    candidateCount, excludingId,
+                    selectedRoomId.isBlank() ? null : selectedRoomId,
+                    java.util.List.of(), id -> "", false,
+                    com.dess.platform.web.RoomHierarchyFilter.unitLabels(
+                            scope.rooms(), unitHierarchyService),
+                    scope.linkedRoomIds(),
+                    new com.dess.platform.web.RoomAvailabilityPresentation
+                            .PageRequest(query, status, capacity, page, size));
+            java.util.List<RoomTile> tiles = panel.getRooms().stream()
+                    .map(choice -> new RoomTile(choice.getRoomId(),
+                            choice.getCode(), choice.getName(),
+                            choice.getCapacity(), choice.getLayoutLabel(),
+                            choice.getStateLabel(), choice.getStateClass(),
+                            choice.getReason(), choice.getRemainingPlaces(),
+                            choice.isSelectable(), choice.isSelected(),
+                            choice.getUnitLabel(), choice.getPlacesLabel(),
+                            choice.getDayList(),
+                            choice.getTimeline().stream()
+                                    .map(block -> block.getLeft() + ","
+                                            + block.getWidth() + ","
+                                            + block.getKindClass())
+                                    .toList(),
+                            choice.getRequestedLeft(),
+                            choice.getRequestedWidth(),
+                            choice.isRequestedInWindow()))
+                    .toList();
+            java.util.List<RoomProposal> proposals = panel.isAnySelectable()
+                    ? java.util.List.of()
+                    : panel.getProposals().stream()
+                            .map(proposal -> new RoomProposal(
+                                    proposal.getValue(),
+                                    proposal.getDateLabel(),
+                                    proposal.getTimeLabel(),
+                                    proposal.getRoomLabel(),
+                                    proposal.getPlacesLabel(),
+                                    proposal.getReason(),
+                                    proposal.isBlocked(),
+                                    proposal.getBlockedLabel()))
+                            .toList();
+            return Response.ok(new RoomPage(panel.getRoomCount(),
+                    panel.getPage(), panel.getPageCount(),
+                    panel.getPageSize(), panel.isAnySelectable(), tiles,
+                    proposals)).build();
+        }
+        catch (RuntimeException exception)
+        {
+            return Response.status(400).entity(new ApiError(
+                    "INVALID_REQUEST", String.valueOf(exception.getMessage())))
+                    .build();
+        }
+    }
+
     /**
      * @param query typed text, matched against the assessment title
      * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
@@ -261,6 +410,83 @@ public class SearchResource
      * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
      * @return up to {@code limit} active students, empty when nothing was typed
      */
+    /**
+     * @param query typed text, matched against the group code and name
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @return up to {@code limit} active class groups, empty when nothing
+     *         was typed, so filter pages never preload every group
+     */
+    /**
+     * @param query typed text, matched against the unit name and code
+     * @param limit wanted row count, clamped to {@value #MAX_LIMIT}
+     * @return up to {@code limit} institution units, empty when nothing
+     *         was typed, so room forms never preload the whole tree
+     */
+    @GET
+    @Path("/units")
+    @Operation(
+        summary = "Suggest institution units",
+        description = "Returns the units whose name or code contains the typed "
+                + "text, with their parent name. An empty query returns no row."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Matching units, at most the requested limit",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "No signed-in user",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "403",
+        description = "The account may neither read scheduling nor assessments",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    public Response units(@QueryParam("q") @DefaultValue("") String query,
+                          @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchUnits(query, limit, currentUser()));
+    }
+
+    @GET
+    @Path("/groups")
+    @Operation(
+        summary = "Suggest class groups",
+        description = "Returns the active class groups whose code or name contains "
+                + "the typed text. An empty query returns no row."
+    )
+    @APIResponse(
+        responseCode = "200",
+        description = "Matching class groups, at most the requested limit",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "401",
+        description = "No signed-in user",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    @APIResponse(
+        responseCode = "403",
+        description = "The account may neither read assessments nor academic data",
+        content = @Content(mediaType = MediaType.APPLICATION_JSON)
+    )
+    public Response groups(@QueryParam("q") @DefaultValue("") String query,
+                           @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchGroups(query, limit, currentUser()));
+    }
+
+    @GET
+    @Path("/teaching-units")
+    @Operation(summary = "Suggest teaching units, UE")
+    public Response teachingUnits(@QueryParam("q") @DefaultValue("") String query,
+                                  @QueryParam("limit") @DefaultValue("20") int limit)
+    {
+        return answer(searchTeachingUnits(query, limit, currentUser()));
+    }
+
     @GET
     @Path("/students")
     @Operation(
@@ -561,6 +787,119 @@ public class SearchResource
      * @param user signed-in user, or {@code null} without a session
      * @return the status, the matches and the error when rejected
      */
+    SearchOutcome searchUnits(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.SCHEDULING_READ, RoleCatalog.ASSESSMENT_READ,
+                RoleCatalog.ACADEMIC_READ);
+
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        String text = needle(query);
+
+        if (text == null || unitHierarchyService == null)
+        {
+            return ok();
+        }
+
+        List<OrganizationalUnit> units = new ArrayList<>();
+        try
+        {
+            for (OrganizationalUnit rootUnit : unitHierarchyService.getRoots())
+            {
+                units.addAll(unitHierarchyService.getSubtree(rootUnit.id()));
+            }
+        }
+        catch (RuntimeException exception)
+        {
+            return ok();
+        }
+
+        int capped = cap(limit);
+        List<Suggestion> matches = units.stream()
+                .filter(unit -> contains(unit.name(), text)
+                        || contains(unit.code(), text))
+                .sorted(Comparator.comparing(OrganizationalUnit::name,
+                        String.CASE_INSENSITIVE_ORDER))
+                .limit(capped)
+                .map(unit -> new Suggestion(unit.id(), unitLabel(unit)))
+                .toList();
+
+        return ok(matches);
+    }
+
+    private String unitLabel(OrganizationalUnit unit)
+    {
+        if (unit.parentId() == null)
+        {
+            return unit.name();
+        }
+        return unitHierarchyService.getById(unit.parentId())
+                .map(parent -> parent.name() + " / " + unit.name())
+                .orElse(unit.name());
+    }
+
+    SearchOutcome searchGroups(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.ASSESSMENT_READ, RoleCatalog.ACADEMIC_READ);
+
+        if (rejected != null)
+        {
+            return rejected;
+        }
+
+        String text = needle(query);
+
+        if (text == null || studentGroupService == null)
+        {
+            return ok();
+        }
+
+        int capped = cap(limit);
+        List<Suggestion> matches = studentGroupService.listAll().stream()
+                .filter(StudentGroup::active)
+                .filter(group -> contains(group.code(), text)
+                        || contains(group.name(), text))
+                .sorted(Comparator.comparing(StudentGroup::name,
+                        String.CASE_INSENSITIVE_ORDER))
+                .limit(capped)
+                .map(group -> new Suggestion(group.id().toString(),
+                        group.name()))
+                .toList();
+
+        return ok(matches);
+    }
+
+    SearchOutcome searchTeachingUnits(String query, int limit, SessionUser user)
+    {
+        SearchOutcome rejected = rejectUnless(user,
+                RoleCatalog.ASSESSMENT_READ, RoleCatalog.ACADEMIC_READ);
+        if (rejected != null)
+        {
+            return rejected;
+        }
+        String text = needle(query);
+        if (text == null || courseService == null)
+        {
+            return ok();
+        }
+        int capped = cap(limit);
+        return ok(courseService.listTeachingUnits().stream()
+                .filter(unit -> unit.active())
+                .filter(unit -> contains(unit.code(), text)
+                        || contains(unit.title(), text))
+                .sorted(Comparator.comparing(
+                        com.dess.academic.domain.TeachingUnit::code))
+                .limit(capped)
+                .map(unit -> new Suggestion(unit.id().toString(),
+                        unit.label()))
+                .toList());
+    }
+
     SearchOutcome searchStudents(String query, int limit, SessionUser user)
     {
         SearchOutcome rejected = rejectUnless(user,

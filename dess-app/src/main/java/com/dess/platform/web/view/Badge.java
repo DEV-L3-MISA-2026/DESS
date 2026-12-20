@@ -33,6 +33,17 @@ public final class Badge
     }
 
     /**
+     * @param active whether the assessment can still be used for new sessions
+     * @return {@code Available} or {@code Archived}
+     */
+    public static Badge assessment(boolean active)
+    {
+        return active
+                ? of("ok", Messages.get("assessments.available"))
+                : of("off", Messages.get("assessments.archived"));
+    }
+
+    /**
      * @param active whether the booking is still active
      * @return {@code Active} or {@code Cancelled}
      */

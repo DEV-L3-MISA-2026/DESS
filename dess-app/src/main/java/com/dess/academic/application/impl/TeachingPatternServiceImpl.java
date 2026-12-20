@@ -106,6 +106,16 @@ public class TeachingPatternServiceImpl implements TeachingPatternService
     }
 
     @Override
+    public void delete(UUID patternId)
+    {
+        if (patternId == null)
+        {
+            throw new IllegalArgumentException("patternId is required");
+        }
+        patterns.delete(patternId);
+    }
+
+    @Override
     public TeachingPatternGenerationResult generate(GenerateTeachingPatternCommand command)
     {
         if (command == null)

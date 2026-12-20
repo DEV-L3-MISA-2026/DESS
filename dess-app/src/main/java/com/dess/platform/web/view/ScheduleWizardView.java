@@ -27,6 +27,16 @@ public final class ScheduleWizardView implements PageView
     private final int durationMinutes;
     private final String durationWarning;
     private final RoomAvailabilityPanel roomAvailability;
+    private List<Option> courseOptions = List.of();
+    private List<Option> examOptions = List.of();
+    private String selectedCourseLabel = "";
+    private String selectedExamOptionLabel = "";
+    private List<PersonChoice> placementCandidates = List.of();
+    private List<String> placementOccupied = List.of();
+    private String placementMode = "ASSIGNED";
+    private String placementBlocked = "";
+    private java.util.Map<Long, Integer> placementSeats = java.util.Map.of();
+    private int placementRemaining;
 
     /**
      * @param step current step, 1 to 5
@@ -58,9 +68,9 @@ public final class ScheduleWizardView implements PageView
                               List<InvigilatorChoice> invigilatorChoices,
                               String contextLine)
     {
-        if (step < 1 || step > 5)
+        if (step < 1 || step > 7)
         {
-            throw new IllegalArgumentException("step is required between 1 and 5");
+            throw new IllegalArgumentException("step is required between 1 and 7");
         }
 
         this.chrome = PageChrome.builder(Messages.get("examSessions.wizardTitle"),
@@ -87,7 +97,9 @@ public final class ScheduleWizardView implements PageView
         this.countLabel = Messages.get("examSessions.stepOf", step);
         this.stepLabels = List.of(Messages.get("examSessions.step1"),
                 Messages.get("examSessions.step2"), Messages.get("examSessions.step3"),
-                Messages.get("examSessions.step4"), Messages.get("examSessions.step5"));
+                Messages.get("examSessions.step4"), Messages.get("examSessions.step5"),
+                Messages.get("examSessions.step6"),
+                Messages.get("examSessions.step7"));
         this.roomCapacity = roomCapacity;
         this.roomUsedCapacity = roomUsedCapacity;
         this.durationMinutes = durationMinutes;
@@ -130,6 +142,53 @@ public final class ScheduleWizardView implements PageView
     public List<String> getReview()
     {
         return review;
+    }
+
+    public List<PersonChoice> getPlacementCandidates()
+    {
+        return placementCandidates;
+    }
+
+    public List<String> getPlacementOccupied() { return placementOccupied; }
+    public String getPlacementMode() { return placementMode; }
+    public String getPlacementBlocked() { return placementBlocked; }
+    public java.util.Map<Long, Integer> getPlacementSeats() { return placementSeats; }
+    public int getPlacementRemaining() { return placementRemaining; }
+    public ScheduleWizardView withPlacement(List<String> occupied, String mode,
+            String blocked, java.util.Map<Long, Integer> seats, int remaining)
+    {
+        this.placementOccupied = occupied == null ? List.of() : List.copyOf(occupied);
+        this.placementMode = mode == null ? "ASSIGNED" : mode;
+        this.placementBlocked = blocked == null ? "" : blocked;
+        this.placementSeats = seats == null ? java.util.Map.of()
+                : java.util.Map.copyOf(seats);
+        this.placementRemaining = remaining;
+        return this;
+    }
+    public ScheduleWizardView withPlacementCandidates(
+            List<PersonChoice> candidates)
+    {
+        this.placementCandidates = candidates == null ? List.of()
+                : List.copyOf(candidates);
+        return this;
+    }
+
+    public ScheduleWizardView withCourseExamSelection(List<Option> courses,
+            List<Option> exams, String courseLabel, String examOptionLabel)
+    {
+        this.courseOptions = courses == null ? List.of() : List.copyOf(courses);
+        this.examOptions = exams == null ? List.of() : List.copyOf(exams);
+        this.selectedCourseLabel = courseLabel == null ? "" : courseLabel;
+        this.selectedExamOptionLabel = examOptionLabel == null
+                ? "" : examOptionLabel;
+        return this;
+    }
+    public List<Option> getCourseOptions() { return courseOptions; }
+    public List<Option> getExamOptions() { return examOptions; }
+    public String getSelectedCourseLabel() { return selectedCourseLabel; }
+    public String getSelectedExamOptionLabel()
+    {
+        return selectedExamOptionLabel;
     }
 
     public String getSelectedAssessmentLabel()
