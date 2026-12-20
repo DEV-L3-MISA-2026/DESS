@@ -35,6 +35,7 @@ import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.RoomAvailabilityPanel;
 import com.dess.platform.web.view.ScheduleWizardView;
 import com.dess.platform.web.view.Views;
+import com.dess.academic.application.CourseService;
 import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.scheduling.application.BookingService;
@@ -66,6 +67,9 @@ public class ScheduleWizardServlet extends HttpServlet
 
     @Inject
     private AssessmentService assessmentService;
+
+    @Inject
+    private CourseService courseService;
 
     @Inject
     private RoomService roomService;
@@ -116,19 +120,41 @@ public class ScheduleWizardServlet extends HttpServlet
 
         ScheduleDraft draft = draft(request);
         String assessmentId = Web.param(request, "assessmentId");
+        String courseId = Web.param(request, "courseId");
         if (!Web.param(request, "sessionKind").isBlank()) { draft.setSessionKind(Web.param(request, "sessionKind")); }
         if (!assessmentId.isBlank())
         {
             Map<String, String> errors = Web.errors();
-            if (draft.setAssessment(assessmentId, assessmentIds(), errors))
+            Assessment assessment = activeAssessments().stream()
+                    .filter(item -> item.id().toString().equals(assessmentId))
+                    .findFirst().orElse(null);
+            String derivedCourse = assessment == null ? ""
+                    : assessment.courseId().toString();
+            boolean accepted = assessment != null
+                    && (courseId.isBlank() || courseId.equals(derivedCourse))
+                    && draft.setCourseAssessment(derivedCourse, assessmentId,
+                            courseIds(), assessmentCourseIds(), errors);
+            if (accepted)
             {
                 render(request, response, 2, Web.form(), Map.of());
             }
             else
             {
+                if (errors.isEmpty())
+                {
+                    errors.put("assessmentId",
+                            "Choisissez un examen rattaché au cours sélectionné.");
+                }
                 render(request, response, 1,
-                        Map.of("assessmentId", assessmentId), errors);
+                        Map.of("courseId", courseId,
+                                "assessmentId", assessmentId), errors);
             }
+            return;
+        }
+        if (!courseId.isBlank())
+        {
+            render(request, response, 1, Map.of("courseId", courseId),
+                    Map.of());
             return;
         }
         render(request, response, step(request, draft), Web.form(), Map.of());
@@ -148,7 +174,7 @@ public class ScheduleWizardServlet extends HttpServlet
 
         ScheduleDraft draft = draft(request);
         String action = Web.param(request, "action");
-        Map<String, String> form = Web.form(request, "assessmentId", "sessionKind", "roomId",
+        Map<String, String> form = Web.form(request, "courseId", "assessmentId", "sessionKind", "roomId",
                 "startsAt", "endsAt", "endManual");
         Map<String, String> errors = Web.errors();
         if (!Web.param(request, "sessionKind").isBlank()) { draft.setSessionKind(Web.param(request, "sessionKind")); }
@@ -158,7 +184,9 @@ public class ScheduleWizardServlet extends HttpServlet
         {
             case "next1" ->
             {
-                if (draft.setAssessment(form.get("assessmentId"), assessmentIds(), errors))
+                if (draft.setCourseAssessment(form.get("courseId"),
+                        form.get("assessmentId"), courseIds(),
+                        assessmentCourseIds(), errors))
                 {
                     render(request, response, 2, Web.form(), Map.of());
                 }
@@ -349,9 +377,11 @@ public class ScheduleWizardServlet extends HttpServlet
     {
         return switch (current)
         {
-            case 1 -> draft.hasAssessment()
-                    || draft.setAssessment(form.get("assessmentId"),
-                            assessmentIds(), errors);
+            case 1 -> (blank(form.get("courseId"))
+                    && blank(form.get("assessmentId")) && draft.hasAssessment())
+                    || draft.setCourseAssessment(form.get("courseId"),
+                            form.get("assessmentId"), courseIds(),
+                            assessmentCourseIds(), errors);
             case 2 -> !draft.hasAssessment()
                     || validateSessionKind(draft, form, errors);
             case 3 -> !draft.hasSessionKindChoice()
@@ -545,6 +575,14 @@ public class ScheduleWizardServlet extends HttpServlet
         }
         Map<String, String> effectiveForm = new LinkedHashMap<>(form);
         effectiveForm.putIfAbsent("sessionKind", draft.getSessionKind());
+        if (step == 1)
+        {
+            effectiveForm.putIfAbsent("courseId",
+                    draft.getCourseId() == null ? "" : draft.getCourseId());
+            effectiveForm.putIfAbsent("assessmentId",
+                    draft.getAssessmentId() == null
+                            ? "" : draft.getAssessmentId());
+        }
         if (step == 4 && !blank(effectiveForm.get("endsAt"))
                 && draft.getEndsAt() != null
                 && !draft.isEndManuallyChanged())
@@ -626,6 +664,12 @@ public class ScheduleWizardServlet extends HttpServlet
                             - draft.getCandidateIds().size()));
         }
 
+        if (step == 1)
+        {
+            view.withCourseExamSelection(courseOptions(form.get("courseId")),
+                    examOptions(), selectedCourseLabel(form.get("courseId")),
+                    selectedExamOptionLabel(form.get("assessmentId")));
+        }
         Views.render(request, response, view);
     }
 
@@ -929,12 +973,77 @@ public class ScheduleWizardServlet extends HttpServlet
                 .orElse(Messages.get("seating.candidate", personId));
     }
 
-    private Set<String> assessmentIds()
+    private List<Assessment> activeAssessments()
     {
         return assessmentService.list().stream()
                 .filter(Assessment::active)
+                .filter(assessment -> !assessment.isRetake())
+                .toList();
+    }
+
+    private Set<String> assessmentIds()
+    {
+        return activeAssessments().stream()
                 .map(assessment -> assessment.id().toString())
                 .collect(Collectors.toSet());
+    }
+
+    private Set<String> courseIds()
+    {
+        return activeAssessments().stream()
+                .map(assessment -> assessment.courseId().toString())
+                .collect(Collectors.toSet());
+    }
+
+    private Map<String, String> assessmentCourseIds()
+    {
+        return activeAssessments().stream().collect(Collectors.toMap(
+                assessment -> assessment.id().toString(),
+                assessment -> assessment.courseId().toString(),
+                (first, second) -> first));
+    }
+
+    private List<Option> courseOptions(String selectedCourseId)
+    {
+        Set<String> withExams = courseIds();
+        return courseService.list().stream()
+                .filter(course -> withExams.contains(course.id().toString()))
+                .sorted(java.util.Comparator.comparing(
+                        course -> CatalogLabels.course(course),
+                        String.CASE_INSENSITIVE_ORDER))
+                .map(course -> Option.of(course.id().toString(),
+                        CatalogLabels.course(course),
+                        course.id().toString().equals(selectedCourseId)))
+                .toList();
+    }
+
+    private List<Option> examOptions()
+    {
+        return activeAssessments().stream()
+                .sorted(java.util.Comparator.comparing(Assessment::title,
+                        String.CASE_INSENSITIVE_ORDER))
+                .map(assessment -> Option.of(
+                        assessment.courseId() + "|" + assessment.id(),
+                        assessment.title() + " ("
+                                + assessment.durationMinutes() + " min)",
+                        false))
+                .toList();
+    }
+
+    private String selectedCourseLabel(String courseId)
+    {
+        return courseOptions(courseId).stream()
+                .filter(Option::isSelected).map(Option::getLabel)
+                .findFirst().orElse("");
+    }
+
+    private String selectedExamOptionLabel(String assessmentId)
+    {
+        return activeAssessments().stream()
+                .filter(item -> item.id().toString().equals(assessmentId))
+                .map(item -> item.title() + " (" + item.durationMinutes()
+                        + " min)")
+                .findFirst().orElse("");
     }
 
     /**

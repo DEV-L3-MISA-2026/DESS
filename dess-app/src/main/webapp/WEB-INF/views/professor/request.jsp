@@ -20,22 +20,84 @@
     <c:if test="${page.selectionOnly}">
         <form method="get" action="${ctx}/app/professor/request-session" class="grid" data-request-selection>
             <div class="field span-2">
-                <label for="requestCourseSearch">Cours enseign&eacute;</label>
-                <input id="requestCourseSearch" type="search" list="requestCourses" autocomplete="off" placeholder="Saisissez pour rechercher un cours enseign&eacute;">
+                <label for="requestCourseSearch">1. Cours enseign&eacute;</label>
+                <input id="requestCourseSearch" type="search" list="requestCourses" autocomplete="off"
+                       value="<c:out value='${page.selectedCourseLabel}'/>"
+                       placeholder="Saisissez pour rechercher un cours enseign&eacute;" required>
                 <datalist id="requestCourses"><c:forEach var="course" items="${page.courseOptions}"><option value="<c:out value='${course.label}'/>" data-offering-id="${course.value}"></option></c:forEach></datalist>
+                <p class="hint">Choisissez d&rsquo;abord le cours. Seuls les examens rattach&eacute;s &agrave; ce cours seront propos&eacute;s.</p>
             </div>
             <div class="field span-2">
-                <label for="requestExamSearch">Examen existant</label>
-                <input id="requestExamSearch" type="search" list="requestExams" autocomplete="off" placeholder="Saisissez pour rechercher un examen existant" required>
+                <label for="requestExamSearch">2. Examen de ce cours</label>
+                <input id="requestExamSearch" type="search" list="requestExams" autocomplete="off"
+                       placeholder="Choisissez d&rsquo;abord un cours" required disabled>
                 <datalist id="requestExams"><c:forEach var="exam" items="${page.examOptions}"><option value="<c:out value='${exam.label}'/>" data-value="${exam.value}"></option></c:forEach></datalist>
-                <p class="hint">Une session se demande seulement pour un examen d&eacute;j&agrave; cr&eacute;&eacute;. Si l’examen n’existe pas, créez-le d&rsquo;abord depuis Créer un examen dans la sidebar.</p>
+                <p class="hint" data-request-exam-hint>Une session se demande seulement pour un examen d&eacute;j&agrave; cr&eacute;&eacute; dans le cours choisi. Si l&rsquo;examen n&rsquo;existe pas, cr&eacute;ez-le d&rsquo;abord depuis Cr&eacute;er un examen dans la sidebar.</p>
             </div>
-            <input type="hidden" name="offeringId" id="requestOfferingId">
+            <input type="hidden" name="offeringId" id="requestOfferingId" value="${page.offeringId}">
             <input type="hidden" name="assessmentId" id="requestAssessmentId">
-            <div class="form-actions span-2"><button class="btn btn-primary" type="submit" ${empty page.examOptions ? 'disabled' : ''}>Continuer vers le type de session</button></div>
+            <div class="form-actions span-2"><button class="btn btn-primary" type="submit" data-request-continue disabled>Continuer vers le type de session</button></div>
         </form>
         <script>
-        (function(){var course=document.getElementById('requestCourseSearch');var exam=document.getElementById('requestExamSearch');var offering=document.getElementById('requestOfferingId');var assessment=document.getElementById('requestAssessmentId');function sync(){var c=Array.from(document.querySelectorAll('#requestCourses option')).find(function(o){return o.value===course.value;});offering.value=c?c.dataset.offeringId:'';var e=Array.from(document.querySelectorAll('#requestExams option')).find(function(o){return o.value===exam.value;});if(e){var parts=e.dataset.value.split('|');offering.value=parts[0];assessment.value=parts[1];if(!course.value){var match=Array.from(document.querySelectorAll('#requestCourses option')).find(function(o){return o.dataset.offeringId===parts[0];});if(match){course.value=match.value;}}}else{assessment.value='';}}course.addEventListener('input',sync);exam.addEventListener('input',sync);})();
+        (function(){
+          var course=document.getElementById('requestCourseSearch');
+          var exam=document.getElementById('requestExamSearch');
+          var offering=document.getElementById('requestOfferingId');
+          var assessment=document.getElementById('requestAssessmentId');
+          var examList=document.getElementById('requestExams');
+          var continueButton=document.querySelector('[data-request-continue]');
+          var hint=document.querySelector('[data-request-exam-hint]');
+          var allExams=Array.from(examList.querySelectorAll('option')).map(function(o){
+            var parts=o.dataset.value.split('|');
+            return {label:o.value, offeringId:parts[0], assessmentId:parts[1]};
+          });
+          var currentOfferingId=offering.value||'';
+          function selectedCourse(){
+            return Array.from(document.querySelectorAll('#requestCourses option'))
+              .find(function(o){return o.value===course.value;});
+          }
+          function refreshExams(clearExam){
+            var chosen=selectedCourse();
+            var offeringId=chosen?chosen.dataset.offeringId:'';
+            if(clearExam || offeringId!==currentOfferingId){
+              exam.value='';
+              assessment.value='';
+            }
+            currentOfferingId=offeringId;
+            offering.value=offeringId;
+            examList.innerHTML='';
+            var exams=allExams.filter(function(item){return item.offeringId===offeringId;});
+            exams.forEach(function(item){
+              var option=document.createElement('option');
+              option.value=item.label;
+              option.dataset.value=item.offeringId+'|'+item.assessmentId;
+              examList.appendChild(option);
+            });
+            exam.disabled=!offeringId || exams.length===0;
+            exam.placeholder=!offeringId
+              ? 'Choisissez d\u2019abord un cours'
+              : exams.length===0
+                ? 'Aucun examen pour ce cours'
+                : 'Saisissez pour rechercher un examen de ce cours';
+            hint.textContent=!offeringId
+              ? 'Choisissez d\u2019abord le cours, puis un examen rattach\u00e9 \u00e0 ce cours.'
+              : exams.length===0
+                ? 'Aucun examen existant pour ce cours. Cr\u00e9ez d\u2019abord un examen pour ce cours depuis Cr\u00e9er un examen dans la sidebar.'
+                : exams.length+' examen(s) rattach\u00e9(s) \u00e0 ce cours.';
+            syncExam();
+          }
+          function syncExam(){
+            var chosen=Array.from(examList.querySelectorAll('option'))
+              .find(function(o){return o.value===exam.value;});
+            assessment.value=chosen?chosen.dataset.value.split('|')[1]:'';
+            continueButton.disabled=!(offering.value && assessment.value);
+          }
+          course.addEventListener('input',function(){refreshExams(true);});
+          course.addEventListener('change',function(){refreshExams(true);});
+          exam.addEventListener('input',syncExam);
+          exam.addEventListener('change',syncExam);
+          refreshExams(false);
+        })();
         </script>
     </c:if>
     <c:if test="${not page.selectionOnly}">

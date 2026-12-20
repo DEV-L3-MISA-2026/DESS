@@ -596,9 +596,20 @@ public class ProfessorExamServlet extends HttpServlet
 
     private List<Option> taughtExamOptions(ProfessorIdentity identity)
     {
+        return taughtExamOptions(identity, null);
+    }
+
+    private List<Option> taughtExamOptions(ProfessorIdentity identity,
+                                           UUID selectedOfferingId)
+    {
         List<Option> options = new ArrayList<>();
         for (TaughtCourse taught : taughtCourses(identity))
         {
+            if (selectedOfferingId != null
+                    && !taught.offering().id().equals(selectedOfferingId))
+            {
+                continue;
+            }
             assessmentService.listByCourse(taught.course().id()).stream()
                     .filter(Assessment::active)
                     .filter(item -> !item.isRetake())
@@ -607,7 +618,7 @@ public class ProfessorExamServlet extends HttpServlet
                                     .contains(item.studentGroupId()))
                     .forEach(item -> options.add(Option.of(
                             taught.offering().id() + "|" + item.id(),
-                            ecueLabel(taught.course()) + " : " + item.title(),
+                            item.title() + " (" + item.durationMinutes() + " min)",
                             false)));
         }
         options.sort(java.util.Comparator.comparing(Option::getLabel,
@@ -1109,15 +1120,32 @@ public class ProfessorExamServlet extends HttpServlet
         UUID assessmentId = parseUuid(Web.param(request, "assessmentId"));
         if (offeringId == null || assessmentId == null)
         {
+            if (offeringId != null && taughtCourse(identity, offeringId) == null)
+            {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                        Messages.get("error.requestNotTaught"));
+                return;
+            }
+            if (offeringId == null && assessmentId != null)
+            {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                        Messages.get("error.requestWrongCourse"));
+                return;
+            }
             String startsAt = defaultStartInput();
-            Views.render(request, response, new ProfessorRequestView("", "",
+            List<Option> exams = taughtExamOptions(identity, offeringId);
+            String selectionError = taughtExamOptions(identity).isEmpty()
+                    ? "Aucun examen existant pour vos cours enseignés. Créez d’abord un examen depuis Créer un examen dans la sidebar, puis demandez sa session ici."
+                    : offeringId != null && exams.isEmpty()
+                            ? "Aucun examen existant pour ce cours. Créez d’abord un examen pour ce cours depuis Créer un examen dans la sidebar."
+                            : "";
+            Views.render(request, response, new ProfessorRequestView(
+                    offeringId == null ? "" : offeringId.toString(), "",
                     "", "", "", 0, startsAt, startsAt, List.of(), List.of(),
-                    RoomAvailabilityPanel.waiting(true, 0),
-                    taughtExamOptions(identity).isEmpty()
-                            ? "Aucun examen existant pour vos cours enseignés. Créez d’abord un examen depuis Créer un examen dans la sidebar, puis demandez sa session ici."
-                            : "", "NORMAL")
+                    RoomAvailabilityPanel.waiting(true, 0), selectionError,
+                    "NORMAL")
                     .withSelection(taughtCourseOptions(identity, offeringId),
-                            taughtExamOptions(identity)));
+                            exams));
             return;
         }
         boolean teaches = teachingAssignmentService.findByTeacher(identity.personId())

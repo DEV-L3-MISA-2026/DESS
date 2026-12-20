@@ -45,43 +45,94 @@
     <%@ include file="/WEB-INF/views/components/validation-summary.jspf" %>
 
     <c:choose>
-        <%-- Step 1: assessment --%>
+        <%-- Step 1: course first, then only exams attached to that course --%>
         <c:when test="${page.step == 1}">
-            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid" data-wizard-form>
+            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid" data-wizard-form data-course-exam-form>
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="currentStep" value="1">
                 <input type="hidden" name="action" value="next1">
-                <div class="field">
-                    <c:set var="searchId" value="wizardAssessmentId"/>
-                    <c:set var="searchName" value="assessmentId"/>
-                    <c:set var="searchScope" value="assessments"/>
-                    <c:set var="searchBase" value="${ctx}/api/search"/>
-                    <c:set var="searchLabel"><fmt:message key="examSessions.wizardAssessment"/></c:set>
-                    <c:set var="searchRequired" value="true"/>
-                    <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
-                    <c:set var="searchValue" value="${page.form.assessmentId}"/>
-                    <c:set var="searchValueLabel" value="${page.selectedAssessmentLabel}"/>
-                    <c:set var="searchError" value="${page.errors.assessmentId}"/>
-                    <c:set var="searchHint" value=""/>
-                    <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
-                    <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
-                    <c:remove var="searchId"/>
-                    <c:remove var="searchName"/>
-                    <c:remove var="searchScope"/>
-                    <c:remove var="searchBase"/>
-                    <c:remove var="searchLabel"/>
-                    <c:remove var="searchRequired"/>
-                    <c:remove var="searchPlaceholder"/>
-                    <c:remove var="searchValue"/>
-                    <c:remove var="searchValueLabel"/>
-                    <c:remove var="searchError"/>
-                    <c:remove var="searchHint"/>
-                    <c:remove var="searchClearLabel"/>
+                <div class="field span-2">
+                    <label for="wizardCourseSearch">1. Cours</label>
+                    <input id="wizardCourseSearch" type="search" list="wizardCourses" autocomplete="off"
+                           value="<c:out value='${page.selectedCourseLabel}'/>"
+                           placeholder="Saisissez pour rechercher un cours" required>
+                    <datalist id="wizardCourses"><c:forEach var="course" items="${page.courseOptions}"><option value="<c:out value='${course.label}'/>" data-course-id="${course.value}"></option></c:forEach></datalist>
+                    <p class="hint">Choisissez d&rsquo;abord le cours. Seuls les examens rattach&eacute;s &agrave; ce cours seront propos&eacute;s.</p>
+                    <c:if test="${not empty page.errors.courseId}"><p class="field-error"><c:out value="${page.errors.courseId}"/></p></c:if>
                 </div>
+                <div class="field span-2">
+                    <label for="wizardExamSearch">2. Examen de ce cours</label>
+                    <input id="wizardExamSearch" type="search" list="wizardExams" autocomplete="off"
+                           value="<c:out value='${page.selectedExamOptionLabel}'/>"
+                           placeholder="Choisissez d&rsquo;abord un cours" required disabled>
+                    <datalist id="wizardExams"><c:forEach var="exam" items="${page.examOptions}"><option value="<c:out value='${exam.label}'/>" data-value="${exam.value}"></option></c:forEach></datalist>
+                    <p class="hint" data-wizard-exam-hint>Choisissez d&rsquo;abord le cours, puis un examen rattach&eacute; &agrave; ce cours.</p>
+                    <c:if test="${not empty page.errors.assessmentId}"><p class="field-error"><c:out value="${page.errors.assessmentId}"/></p></c:if>
+                </div>
+                <input type="hidden" name="courseId" id="wizardCourseId" value="${page.form.courseId}">
+                <input type="hidden" name="assessmentId" id="wizardAssessmentId" value="${page.form.assessmentId}">
                 <div class="form-actions span-2">
-                    <button class="btn" type="submit">Continuer vers le type de session</button>
+                    <button class="btn" type="submit" data-wizard-continue disabled>Continuer vers le type de session</button>
                 </div>
             </form>
+            <script>
+            (function(){
+              var course=document.getElementById('wizardCourseSearch');
+              var exam=document.getElementById('wizardExamSearch');
+              var courseId=document.getElementById('wizardCourseId');
+              var assessmentId=document.getElementById('wizardAssessmentId');
+              var examList=document.getElementById('wizardExams');
+              var button=document.querySelector('[data-wizard-continue]');
+              var hint=document.querySelector('[data-wizard-exam-hint]');
+              var allExams=Array.from(examList.querySelectorAll('option')).map(function(o){
+                var parts=o.dataset.value.split('|');
+                return {label:o.value,courseId:parts[0],assessmentId:parts[1]};
+              });
+              var currentCourseId=courseId.value||'';
+              function selectedCourse(){
+                return Array.from(document.querySelectorAll('#wizardCourses option'))
+                  .find(function(o){return o.value===course.value;});
+              }
+              function syncExam(){
+                var chosen=Array.from(examList.querySelectorAll('option'))
+                  .find(function(o){return o.value===exam.value;});
+                assessmentId.value=chosen?chosen.dataset.value.split('|')[1]:'';
+                button.disabled=!(courseId.value && assessmentId.value);
+              }
+              function refreshExams(clearExam){
+                var chosen=selectedCourse();
+                var id=chosen?chosen.dataset.courseId:'';
+                if(clearExam || id!==currentCourseId){
+                  exam.value='';
+                  assessmentId.value='';
+                }
+                currentCourseId=id;
+                courseId.value=id;
+                examList.innerHTML='';
+                var exams=allExams.filter(function(item){return item.courseId===id;});
+                exams.forEach(function(item){
+                  var option=document.createElement('option');
+                  option.value=item.label;
+                  option.dataset.value=item.courseId+'|'+item.assessmentId;
+                  examList.appendChild(option);
+                });
+                exam.disabled=!id || exams.length===0;
+                exam.placeholder=!id?'Choisissez d\u2019abord un cours'
+                  :exams.length===0?'Aucun examen pour ce cours'
+                  :'Saisissez pour rechercher un examen de ce cours';
+                hint.textContent=!id
+                  ?'Choisissez d\u2019abord le cours, puis un examen rattach\u00e9 \u00e0 ce cours.'
+                  :exams.length===0?'Aucun examen existant pour ce cours.'
+                  :exams.length+' examen(s) rattach\u00e9(s) \u00e0 ce cours.';
+                syncExam();
+              }
+              course.addEventListener('input',function(){refreshExams(true);});
+              course.addEventListener('change',function(){refreshExams(true);});
+              exam.addEventListener('input',syncExam);
+              exam.addEventListener('change',syncExam);
+              refreshExams(false);
+            })();
+            </script>
         </c:when>
 
         <%-- Step 2: session type, exam known first, retake gate checked here --%>

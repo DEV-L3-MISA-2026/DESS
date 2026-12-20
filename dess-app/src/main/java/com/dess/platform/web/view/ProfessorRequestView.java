@@ -26,6 +26,7 @@ public final class ProfessorRequestView implements PageView
     private List<Option> courseOptions = List.of();
     private List<Option> examOptions = List.of();
     private boolean selectionOnly;
+    private String selectedCourseLabel = "";
 
     public ProfessorRequestView(String offeringId, String assessmentId, String assessment,
                                 String course, String hierarchy, int durationMinutes,
@@ -101,6 +102,10 @@ public final class ProfessorRequestView implements PageView
         this.courseOptions = courses == null ? List.of() : List.copyOf(courses);
         this.examOptions = exams == null ? List.of() : List.copyOf(exams);
         this.selectionOnly = true;
+        this.selectedCourseLabel = this.courseOptions.stream()
+                .filter(Option::isSelected).map(Option::getLabel)
+                .findFirst().orElse("");
         return this;
     }
+    public String getSelectedCourseLabel() { return selectedCourseLabel; }
 }

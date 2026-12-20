@@ -27,6 +27,10 @@ public final class ScheduleWizardView implements PageView
     private final int durationMinutes;
     private final String durationWarning;
     private final RoomAvailabilityPanel roomAvailability;
+    private List<Option> courseOptions = List.of();
+    private List<Option> examOptions = List.of();
+    private String selectedCourseLabel = "";
+    private String selectedExamOptionLabel = "";
     private List<PersonChoice> placementCandidates = List.of();
     private List<String> placementOccupied = List.of();
     private String placementMode = "ASSIGNED";
@@ -167,6 +171,24 @@ public final class ScheduleWizardView implements PageView
         this.placementCandidates = candidates == null ? List.of()
                 : List.copyOf(candidates);
         return this;
+    }
+
+    public ScheduleWizardView withCourseExamSelection(List<Option> courses,
+            List<Option> exams, String courseLabel, String examOptionLabel)
+    {
+        this.courseOptions = courses == null ? List.of() : List.copyOf(courses);
+        this.examOptions = exams == null ? List.of() : List.copyOf(exams);
+        this.selectedCourseLabel = courseLabel == null ? "" : courseLabel;
+        this.selectedExamOptionLabel = examOptionLabel == null
+                ? "" : examOptionLabel;
+        return this;
+    }
+    public List<Option> getCourseOptions() { return courseOptions; }
+    public List<Option> getExamOptions() { return examOptions; }
+    public String getSelectedCourseLabel() { return selectedCourseLabel; }
+    public String getSelectedExamOptionLabel()
+    {
+        return selectedExamOptionLabel;
     }
 
     public String getSelectedAssessmentLabel()
