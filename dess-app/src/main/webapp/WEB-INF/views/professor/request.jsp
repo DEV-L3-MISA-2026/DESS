@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>

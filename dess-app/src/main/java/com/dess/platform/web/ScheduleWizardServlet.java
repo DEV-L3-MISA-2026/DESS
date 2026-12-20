@@ -1231,7 +1231,7 @@ public class ScheduleWizardServlet extends HttpServlet
         }
         if (!draft.hasPlacementChoice())
         {
-            return 5;
+            return 4;
         }
         if (!draft.hasInvigilatorsChoice())
         {
@@ -1268,7 +1268,7 @@ public class ScheduleWizardServlet extends HttpServlet
                 || message.contains("not a professor")
                 || message.contains("the person"))
         {
-            return 4;
+            return 5;
         }
         if (message.contains("assessment"))
         {

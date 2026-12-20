@@ -107,7 +107,7 @@ class ScheduleWizardCapacityTest
     }
 
     @Test
-    void candidatesThatFitTheRoomGoOnToTheInvigilators() throws Exception
+    void candidatesThatFitTheRoomGoOnToPlaces() throws Exception
     {
         draft().setCandidates(List.of("21", "22"), Set.of(21L, 22L), new HashMap<>());
 
@@ -125,6 +125,9 @@ class ScheduleWizardCapacityTest
         draft().setCandidates(List.of("21", "22"), Set.of(21L, 22L), new HashMap<>());
         draft().setSlot(room.id().toString(), "2027-01-15T09:00", "2027-01-15T11:00",
                 Set.of(room.id().toString()), new HashMap<>());
+        draft().setPlacement(new PlacementForm.Proposal(
+                com.dess.assessment.domain.PlacementMode.FREE,
+                Map.of(), List.of()), Set.of(), new HashMap<>());
         draft().setInvigilators(List.of(), Set.of(), new HashMap<>());
         setField("examSessionService", fake(ExamSessionService.class, Map.of(
                 "createWithCandidates", args ->

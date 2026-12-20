@@ -74,6 +74,7 @@ public class SessionDetailServlet extends HttpServlet
     @Inject private ExamSessionRequestService requestService;
     @Inject private AssessmentHierarchyService hierarchyService;
     @Inject private HierarchyService unitHierarchyService;
+    @Inject private com.dess.assessment.application.AttendanceService attendanceService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -479,6 +480,58 @@ public class SessionDetailServlet extends HttpServlet
                 candidates, invigilators, rooms,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
                 errors, panel);
+        String section = Web.param(request, "section");
+        if (section == null || !java.util.Set.of("hub", "summary", "candidates",
+                "places", "invigilators", "presences", "results",
+                "reschedule").contains(section))
+        {
+            section = "hub";
+        }
+        java.util.List<String> presenceRows = java.util.List.of();
+        String presenceCounters = "";
+        boolean presenceFinal = session.endsAt().isBefore(
+                java.time.OffsetDateTime.now(Web.INSTITUTION_ZONE));
+        if ("presences".equals(section) && attendanceService != null)
+        {
+            var counters = attendanceService.counters(sessionId);
+            presenceCounters = counters.expected() + " attendus, "
+                    + counters.present() + " présents, " + counters.late()
+                    + " retards, " + counters.absent() + " absents, "
+                    + counters.notCalled() + " pas encore appelés, "
+                    + counters.copies() + " copies à ramasser";
+            var records = attendanceService.recordsByPerson(sessionId);
+            var seats = examSessionService.seatingList(sessionId).stream()
+                    .collect(java.util.stream.Collectors.toMap(
+                            seat -> seat.personId(), seat -> seat.seatNumber(),
+                            (first, second) -> first));
+            String query = Web.param(request, "q");
+            String status = Web.param(request, "status");
+            presenceRows = session.candidatePersonIds().stream()
+                    .map(id -> {
+                        var record = records.get(id);
+                        String state = record == null ? "Pas encore appelé"
+                                : record.status().name();
+                        String arrival = record == null ? ""
+                                : Web.moment(record.markedAt());
+                        return personName(id) + " - " + state
+                                + (arrival.isBlank() ? "" : " - " + arrival)
+                                + " - place " + seats.getOrDefault(id, 0);
+                    })
+                    .filter(row -> query == null || query.isBlank()
+                            || row.toLowerCase().contains(query.toLowerCase()))
+                    .filter(row -> status == null || status.isBlank()
+                            || row.contains(status))
+                    .toList();
+            try
+            {
+                presenceFinal = presenceFinal
+                        || attendanceService.state(sessionId).closedAt() != null;
+            }
+            catch (RuntimeException ignored)
+            {
+            }
+        }
+        view.withSection(section, presenceRows, presenceCounters, presenceFinal);
         Views.render(request, response, view);
     }
 

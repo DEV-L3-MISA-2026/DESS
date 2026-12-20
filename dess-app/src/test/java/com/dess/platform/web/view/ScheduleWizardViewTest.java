@@ -17,7 +17,7 @@ class ScheduleWizardViewTest
         ScheduleWizardView view = new ScheduleWizardView(3, "3. Room and time",
                 List.of(), Map.of(), Map.of(), List.of(), "", "");
 
-        assertEquals("Step 3 of 5.", view.getCountLabel());
+        assertEquals("Step 3 of 6.", view.getCountLabel());
         assertEquals(3, view.getStep());
     }
 
@@ -33,23 +33,23 @@ class ScheduleWizardViewTest
     }
 
     @Test
-    void stepOutsideOneToFiveIsRejected()
+    void stepOutsideOneToSixIsRejected()
     {
         assertThrows(IllegalArgumentException.class,
                 () -> new ScheduleWizardView(0, "0. Nowhere",
                         List.of(), Map.of(), Map.of(), List.of(), "", ""));
         assertThrows(IllegalArgumentException.class,
-                () -> new ScheduleWizardView(6, "6. Nowhere",
+                () -> new ScheduleWizardView(7, "6. Nowhere",
                         List.of(), Map.of(), Map.of(), List.of(), "", ""));
     }
 
     @Test
-    void stepLabelsPutInvigilatorsFourth()
+    void stepLabelsPutPlacesFourth()
     {
-        ScheduleWizardView view = new ScheduleWizardView(4, "4. Invigilators",
+        ScheduleWizardView view = new ScheduleWizardView(4, "4. Seats",
                 List.of(), Map.of(), Map.of(), List.of(), "", "");
 
         assertEquals(List.of("1. Exam", "2. Candidates", "3. Room and time",
-                "4. Invigilators", "5. Review"), view.getStepLabels());
+                "4. Seats", "5. Invigilators", "6. Review"), view.getStepLabels());
     }
 }

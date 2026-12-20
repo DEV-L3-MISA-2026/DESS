@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
@@ -22,6 +23,20 @@
     <c:if test="${page.cancelled}">
         <div class="flash warning" role="status"><fmt:message key="examSessions.readOnlyCancelled"/> <c:out value="${page.cancelledLabel}"/></div>
     </c:if>
+    <c:if test="${page.section == 'hub'}">
+    <nav class="dess-room-tiles" data-session-hub aria-label="Session">
+        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=summary"><strong>Résumé</strong></a>
+        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=candidates"><strong>Candidats</strong></a>
+        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/seating?sessionId=${page.sessionId}"><strong>Places</strong></a>
+        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=invigilators"><strong>Surveillants</strong></a>
+        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=presences"><strong>Présences</strong></a>
+        <a class="dess-room-tile" href="${ctx}/app/results/entry?sessionId=${page.sessionId}"><strong>Résultats</strong></a>
+        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=reschedule"><strong>Reprogrammer</strong></a>
+    </nav>
+    </c:if>
+    <c:if test="${page.section != 'hub'}">
+        <p><a href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}">Retour détail session</a></p>
+    </c:if>
     <dl class="detail-grid">
         <div><dt><fmt:message key="scheduling.rooms"/></dt><dd><c:out value="${page.roomLabel}"/></dd></div>
         <div><dt><fmt:message key="scheduling.starts"/></dt><dd class="mono"><c:out value="${page.startsAtLabel}"/></dd></div>
@@ -30,6 +45,7 @@
     </dl>
 </section>
 
+<c:if test="${page.section == 'candidates'}">
 <section class="panel" id="candidates" aria-labelledby="session-candidates-title">
     <h2 class="section-title" id="session-candidates-title"><fmt:message key="examSessions.candidatesTitle"/></h2>
     <p class="panel-note"><fmt:message key="examSessions.candidatesDescription"/></p>
@@ -69,7 +85,9 @@
         </c:otherwise>
     </c:choose>
 </section>
+</c:if>
 
+<c:if test="${page.section == 'invigilators'}">
 <section class="panel" aria-labelledby="session-invigilators-title">
     <h2 class="section-title" id="session-invigilators-title"><fmt:message key="examSessions.invigilators"/></h2>
     <form method="post" action="${ctx}/app/exam-sessions/detail">
@@ -105,8 +123,33 @@
         </c:if>
     </form>
 </section>
+</c:if>
 
-<c:if test="${canWrite}">
+<c:if test="${page.section == 'presences'}">
+<section class="panel" aria-labelledby="session-presences-title">
+    <h2 class="section-title" id="session-presences-title">Présences</h2>
+    <c:if test="${page.presenceFinal}"><p class="flash info">Bilan final</p></c:if>
+    <p role="status"><c:out value="${page.presenceCounters}"/></p>
+    <form method="get" action="${ctx}/app/exam-sessions/detail" class="dess-exam-filters">
+        <input type="hidden" name="sessionId" value="${page.sessionId}">
+        <input type="hidden" name="section" value="presences">
+        <div class="field"><label for="presence-q">Recherche</label>
+            <input id="presence-q" name="q" type="search"></div>
+        <div class="field"><label for="presence-status">Statut</label>
+            <select id="presence-status" name="status">
+                <option value="">Tous</option><option>PRESENT</option>
+                <option>LATE</option><option>ABSENT</option>
+            </select></div>
+        <button class="btn btn-sm" type="submit">Filtrer</button>
+    </form>
+    <ul class="checkbox-list">
+        <c:forEach var="row" items="${page.presenceRows}"><li><c:out value="${row}"/></li></c:forEach>
+    </ul>
+    <p><a class="btn btn-ghost" href="${ctx}/app/professor/attendance?sessionId=${page.sessionId}">Scan QR</a></p>
+</section>
+</c:if>
+
+<c:if test="${canWrite and page.section == 'reschedule'}">
 <section class="panel" aria-labelledby="session-reschedule-title">
     <h2 class="section-title" id="session-reschedule-title"><fmt:message key="examSessions.rescheduleTitle"/></h2>
     <form method="post" action="${ctx}/app/exam-sessions/detail" class="grid">
