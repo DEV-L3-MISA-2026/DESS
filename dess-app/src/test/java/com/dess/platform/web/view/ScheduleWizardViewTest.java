@@ -49,7 +49,7 @@ class ScheduleWizardViewTest
         ScheduleWizardView view = new ScheduleWizardView(5, "5. Seats",
                 List.of(), Map.of(), Map.of(), List.of(), "", "");
 
-        assertEquals(List.of("1. Exam", "2. Session type", "3. Candidates",
+        assertEquals(List.of("1. Course and exam", "2. Session type", "3. Candidates",
                 "4. Room and time", "5. Seats", "6. Invigilators",
                 "7. Summary and review"), view.getStepLabels());
     }
