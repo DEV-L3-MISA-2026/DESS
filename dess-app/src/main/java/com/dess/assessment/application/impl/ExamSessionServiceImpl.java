@@ -42,7 +42,6 @@ import com.dess.scheduling.domain.Room;
 import com.dess.scheduling.domain.RoomLayout;
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.PeriodService;
-import com.dess.academic.domain.AcademicPeriod;
 import com.dess.assessment.exception.ExamSessionOutsidePeriodException;
 
 /**
@@ -222,35 +221,28 @@ public class ExamSessionServiceImpl implements ExamSessionService
                             && offering.groupIds().contains(assessment.studentGroupId()))
                     .toList();
         }
-        java.util.Map<Long, AcademicPeriod> bounded = new java.util.LinkedHashMap<>();
-        for (var offering : courseOfferings)
-        {
-            periods.listAll().stream()
-                    .filter(period -> period.id() != null
-                            && period.id().equals(offering.academicPeriodId())
-                            && period.startsAt() != null)
-                    .forEach(period -> bounded.putIfAbsent(period.id(), period));
-        }
+        var bounded = courseOfferings.stream()
+                .flatMap(offering -> periods.listAll().stream()
+                        .filter(period -> period.id() != null
+                                && period.id().equals(offering.academicPeriodId())
+                                && period.startsAt() != null))
+                .distinct()
+                .toList();
         if (bounded.isEmpty())
         {
             return;
         }
         java.time.LocalDate startDay = session.startsAt().toLocalDate();
         java.time.LocalDate endDay = session.endsAt().toLocalDate();
-        boolean inside = bounded.values().stream().anyMatch(period ->
+        boolean inside = bounded.stream().anyMatch(period ->
                 !startDay.isBefore(period.startsAt()) && !endDay.isAfter(period.endsAt()));
         if (!inside)
         {
-            AcademicPeriod period = bounded.values().iterator().next();
-            throw new ExamSessionOutsidePeriodException(periodLabelOf(period),
-                    period.startsAt(), period.endsAt());
+            var period = bounded.get(0);
+            String label = period.label() != null ? period.label()
+                    : period.academicYear() + " term " + period.term();
+            throw new ExamSessionOutsidePeriodException(label, period.startsAt(), period.endsAt());
         }
-    }
-
-    private static String periodLabelOf(AcademicPeriod period)
-    {
-        return period.label() != null ? period.label()
-                : period.academicYear() + " term " + period.term();
     }
 
     /**
