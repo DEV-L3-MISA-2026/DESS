@@ -1,5 +1,15 @@
 package com.dess.assessment.application;
 
+import java.lang.reflect.Field;
+import java.lang.reflect.Proxy;
+import java.time.Instant;
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.PeriodService;
+import com.dess.academic.domain.AcademicPeriod;
+import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.PeriodType;
+import com.dess.assessment.application.spi.AssessmentRepository;
+import com.dess.assessment.exception.ExamSessionOutsidePeriodException;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
@@ -81,6 +91,52 @@ class ExamSessionServiceTest {
                 assertEquals(created, service.findById(created.id()).orElseThrow());
                 assertEquals(1, service.findAll().size());
                 assertEquals(ZoneOffset.UTC, created.startsAt().getOffset());
+        }
+
+        @Test
+        void refusesASessionOutsideItsPeriodDates() throws Exception
+        {
+                UUID courseId = UUID.randomUUID();
+                UUID assessmentId = UUID.randomUUID();
+                AcademicPeriod period = new AcademicPeriod(42L, "2026-2027", 1, PeriodType.TRIMESTER,
+                        3, null, "unit-1", LocalDate.of(2026, 9, 1), LocalDate.of(2026, 12, 31));
+                CourseOffering offering = new CourseOffering(UUID.randomUUID(), courseId, 42L,
+                        List.of(UUID.randomUUID()), Instant.now());
+                Assessment assessment = new Assessment(assessmentId, courseId, null, "Final",
+                        AssessmentType.EXAM, new BigDecimal("20"), 120, true,
+                        OffsetDateTime.now(ZoneOffset.UTC), null);
+                setServiceField("assessments", (AssessmentRepository) Proxy.newProxyInstance(
+                        AssessmentRepository.class.getClassLoader(),
+                        new Class<?>[]{AssessmentRepository.class},
+                        (proxy, method, args) -> "findById".equals(method.getName())
+                                ? Optional.of(assessment) : List.of()));
+                setServiceField("offerings", (CourseOfferingService) Proxy.newProxyInstance(
+                        CourseOfferingService.class.getClassLoader(),
+                        new Class<?>[]{CourseOfferingService.class},
+                        (proxy, method, args) -> "findByCourse".equals(method.getName())
+                                ? List.of(offering) : List.of()));
+                setServiceField("periods", (PeriodService) Proxy.newProxyInstance(
+                        PeriodService.class.getClassLoader(),
+                        new Class<?>[]{PeriodService.class},
+                        (proxy, method, args) -> "listAll".equals(method.getName())
+                                ? List.of(period) : List.of()));
+
+                assertThrows(ExamSessionOutsidePeriodException.class,
+                        () -> service.create(assessmentId, UUID.randomUUID(),
+                                date("2027-01-10T09:00:00Z"), date("2027-01-10T11:00:00Z"), CREATED_BY));
+                assertTrue(service.findAll().isEmpty());
+
+                ExamSession inside = service.create(assessmentId, UUID.randomUUID(),
+                        date("2026-10-05T09:00:00Z"), date("2026-10-05T11:00:00Z"), CREATED_BY);
+                assertEquals(inside, service.findById(inside.id()).orElseThrow());
+                assertEquals(1, service.findAll().size());
+        }
+
+        private void setServiceField(String name, Object value) throws Exception
+        {
+                Field field = ExamSessionServiceImpl.class.getDeclaredField(name);
+                field.setAccessible(true);
+                field.set(service, value);
         }
 
         @Test

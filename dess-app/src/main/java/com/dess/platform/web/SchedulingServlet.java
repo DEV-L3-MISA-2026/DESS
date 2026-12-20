@@ -12,6 +12,7 @@ import com.dess.academic.exception.OfferingAlreadyHasTeacherException;
 import com.dess.academic.application.RescheduleTeachingSessionCommand;
 import com.dess.academic.application.TeachingPatternService;
 import com.dess.academic.application.TeachingSessionService;
+import com.dess.academic.application.UnitScopeService;
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
 import com.dess.academic.domain.TeachingPattern;
@@ -117,6 +118,9 @@ public class SchedulingServlet extends HttpServlet {
 
     @Inject
     private CourseOfferingService courseOfferingService;
+
+    @Inject
+    private UnitScopeService unitScopeService;
 
     @Inject
     private CourseService courseService;
@@ -291,7 +295,7 @@ public class SchedulingServlet extends HttpServlet {
             try {
                 OffsetDateTime startsAt = Web.parseLocal(Web.param(request, "startsAt"));
                 OffsetDateTime endsAt = Web.parseLocal(Web.param(request, "endsAt"));
-                long available = roomService.findAll().stream()
+                long available = visibleRooms(request).stream()
                         .filter(Room::active)
                         .filter(room -> bookingService.isAvailable("ROOM", room.id(), startsAt, endsAt))
                         .filter(room -> !weeklyOccupiesRoom(room.id(), startsAt, endsAt))
@@ -657,12 +661,32 @@ public class SchedulingServlet extends HttpServlet {
         return null;
     }
 
+    /** Rooms visible to this account: a scoped account only sees its unit subtree (issue #314). */
+    private List<Room> visibleRooms(HttpServletRequest request)
+    {
+        String scope = Web.currentUser(request) == null ? null
+                : Web.currentUser(request).getScopeUnitId();
+        return scopedRooms(roomService.findAll(), scope, unitScopeService);
+    }
+
+    static List<Room> scopedRooms(List<Room> rooms, String scopeUnitId, UnitScopeService scopes)
+    {
+        if (scopeUnitId == null || scopes == null)
+        {
+            return rooms;
+        }
+        return rooms.stream()
+                .filter(room -> room.owningUnitId() == null
+                        || scopes.unitInScope(room.owningUnitId(), scopeUnitId))
+                .toList();
+    }
+
     private void render(HttpServletRequest request, HttpServletResponse response,
             Map<String, String> roomForm, Map<String, String> roomErrors,
             String section, String groupId, String unitId, String selectId, String roomId,
             String teacherId)
             throws ServletException, IOException {
-        var allRooms = roomService.findAll();
+        var allRooms = visibleRooms(request);
 
         Map<UUID, String> roomCodes = allRooms.stream()
                 .collect(Collectors.toMap(Room::id, Room::code));

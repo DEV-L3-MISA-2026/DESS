@@ -151,7 +151,7 @@ public class AcademicServlet extends HttpServlet
             throws ServletException, IOException
     {
         Map<String, String> form = Web.form(request, "academicYear", "term", "type",
-                "periodCount", "label");
+                "periodCount", "label", "startsAt", "endsAt");
         Map<String, String> errors = Web.errors();
 
         PeriodType type;
@@ -206,10 +206,31 @@ public class AcademicServlet extends HttpServlet
 
         String label = form.get("label");
 
+        java.time.LocalDate startsAt = null;
+        java.time.LocalDate endsAt = null;
+        if (!form.get("startsAt").isBlank() || !form.get("endsAt").isBlank())
+        {
+            try
+            {
+                startsAt = java.time.LocalDate.parse(form.get("startsAt"));
+                endsAt = java.time.LocalDate.parse(form.get("endsAt"));
+                if (endsAt.isBefore(startsAt))
+                {
+                    throw new java.time.DateTimeException("end before start");
+                }
+            }
+            catch (RuntimeException exception)
+            {
+                errors.put("startsAt", Messages.get("academic.periodDatesInvalid"));
+                renderError(request, response, "period", form, errors);
+                return;
+            }
+        }
+
         try
         {
             periodService.create(new CreatePeriodCommand(form.get("academicYear"), term, type,
-                    periodCount, label));
+                    periodCount, label, null, startsAt, endsAt));
             Web.flash(request, "success", Messages.get("academic.periodCreated",
                     form.get("academicYear"), PeriodRow.termLabel(type, term, label)));
             Web.redirect(request, response, LIST_PATH + "#periods");

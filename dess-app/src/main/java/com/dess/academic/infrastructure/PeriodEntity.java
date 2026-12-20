@@ -40,6 +40,12 @@ public class PeriodEntity
     @Column(name = "owning_unit_id", length = 100)
     private String owningUnitId;
 
+    @Column(name = "start_date")
+    private java.time.LocalDate startDate;
+
+    @Column(name = "end_date")
+    private java.time.LocalDate endDate;
+
     protected PeriodEntity()
     {
     }
@@ -104,5 +110,25 @@ public class PeriodEntity
     public String getOwningUnitId()
     {
         return owningUnitId;
+    }
+
+    public java.time.LocalDate getStartDate()
+    {
+        return startDate;
+    }
+
+    public void setStartDate(java.time.LocalDate startDate)
+    {
+        this.startDate = startDate;
+    }
+
+    public java.time.LocalDate getEndDate()
+    {
+        return endDate;
+    }
+
+    public void setEndDate(java.time.LocalDate endDate)
+    {
+        this.endDate = endDate;
     }
 }
