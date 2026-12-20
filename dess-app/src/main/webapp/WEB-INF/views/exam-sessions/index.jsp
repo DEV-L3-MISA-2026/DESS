@@ -11,6 +11,9 @@
             <h2 class="section-title" id="exam-hub-title"><fmt:message key="nav.examinations"/></h2>
         </div>
     </div>
+    <c:set var="contextSelector" value="true"/>
+    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
+    <c:remove var="contextSelector"/>
     <nav aria-label="${examHubLabel}">
         <div class="menu-grid">
             <c:if test="${canWrite}">

@@ -1,7 +1,7 @@
+<%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
-<fmt:message key="examSessions.listLabel" var="examSessionsLabel"/>
 
 <section class="panel" aria-labelledby="sessions-title">
     <div class="panel-head">
@@ -14,8 +14,10 @@
         </c:if>
     </div>
 
-    <form method="get" action="${ctx}/app/exam-sessions/sessions" class="grid" role="search">
-        <div class="field">
+    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
+
+    <form method="get" action="${ctx}/app/exam-sessions/sessions" class="compact-filters" role="search">
+        <div class="field field-search">
             <label for="sessionSearch"><fmt:message key="examSessions.searchHuman"/></label>
             <input id="sessionSearch" name="q" type="search" value="<c:out value='${page.query}'/>"
                    placeholder="<fmt:message key='examSessions.searchPlaceholder'/>">
@@ -69,60 +71,39 @@
             <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
         </c:when>
         <c:otherwise>
-            <div class="table-wrap" tabindex="0" role="region" aria-label="${examSessionsLabel}">
-                <table class="table-stack">
-                    <thead><tr>
-                        <th scope="col"><fmt:message key="examSessions.exam"/></th>
-                        <th scope="col"><fmt:message key="scheduling.starts"/></th>
-                        <th scope="col"><fmt:message key="scheduling.ends"/></th>
-                        <th scope="col"><fmt:message key="scheduling.rooms"/></th>
-                        <th scope="col"><fmt:message key="examSessions.candidates"/></th>
-                        <th scope="col"><fmt:message key="examSessions.invigilators"/></th>
-                        <th scope="col"><fmt:message key="examSessions.booking"/></th>
-                        <th scope="col"><fmt:message key="examSessions.audit"/></th>
-                        <th scope="col"><fmt:message key="examSessions.actions"/></th>
-                    </tr></thead>
-                    <tbody>
-                    <c:forEach var="session" items="${page.sessions}">
-                        <tr>
-                            <td data-label="<fmt:message key='examSessions.exam'/>">
-                                <a href="${ctx}/app/exam-sessions/exam?assessmentId=${session.assessmentId}"><strong><c:out value="${session.assessment}"/></strong></a>
-                                <c:if test="${not empty session.course}"><br><span class="muted"><c:out value="${session.course}"/></span></c:if>
-                            </td>
-                            <td class="mono" data-label="<fmt:message key='scheduling.starts'/>"><c:out value="${session.startsAt}"/></td>
-                            <td class="mono" data-label="<fmt:message key='scheduling.ends'/>"><c:out value="${session.endsAt}"/></td>
-                            <td data-label="<fmt:message key='scheduling.rooms'/>"><c:out value="${session.room}"/></td>
-                            <td data-label="<fmt:message key='examSessions.candidates'/>"><c:out value="${session.candidateCount}"/></td>
-                            <td data-label="<fmt:message key='examSessions.invigilators'/>"><c:out value="${session.invigilators}"/></td>
-                            <td data-label="<fmt:message key='examSessions.booking'/>">
-                                <c:set var="badge" value="${session.booking}"/>
-                                <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
-                                <c:if test="${session.cancelled}"><br><span class="muted"><c:out value="${session.cancelledLabel}"/></span></c:if>
-                            </td>
-                            <td data-label="<fmt:message key='examSessions.audit'/>">
-                                <fmt:message key="examSessions.createdBy"/> <c:out value="${session.createdBy}"/>
-                                <c:if test="${session.cancelled}">
-                                    <br><c:out value="${session.cancelledLabel}"/>
-                                </c:if>
-                            </td>
-                            <td data-label="<fmt:message key='examSessions.actions'/>" class="session-actions">
-                                <a class="btn btn-sm" href="${ctx}/app/exam-sessions/detail?sessionId=${session.id}"><fmt:message key="examSessions.detail"/></a>
-                                <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions/candidates?sessionId=${session.id}"><fmt:message key="examSessions.candidates"/></a>
-                                <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions/seating?sessionId=${session.id}"><fmt:message key="examSessions.seatingPlan"/></a>
-                                <a class="btn btn-ghost btn-sm" href="${ctx}/app/results/entry?sessionId=${session.id}"><fmt:message key="examSessions.results"/></a>
-                                <c:if test="${canWrite and not session.cancelled}">
-                                    <button type="button" class="btn btn-danger btn-sm"
-                                            data-cancel-session="<c:out value='${session.id}'/>"
-                                            data-cancel-label="<c:out value='${session.assessment}'/> &middot; <c:out value='${session.startsAt}'/> &middot; <c:out value='${session.room}'/>">
-                                        <fmt:message key="examSessions.cancelSession"/>
-                                    </button>
-                                </c:if>
-                            </td>
-                        </tr>
-                    </c:forEach>
-                    </tbody>
-                </table>
-            </div>
+            <%-- Consult, filter, open only. Candidats, plan de salle,
+                 résultats et annulation se font dans le détail. --%>
+            <ul class="session-card-list">
+                <c:forEach var="session" items="${page.sessions}">
+                    <li class="session-card">
+                        <div class="session-card-head">
+                            <h3 class="session-card-title">
+                                <a href="${ctx}/app/exam-sessions/detail?sessionId=${session.id}"
+                                   title="<c:out value='${session.assessment}'/>"
+                                   aria-label="<fmt:message key='examSessions.openSession'/> : <c:out value='${session.assessment}'/>">
+                                    <c:out value="${session.assessment}"/>
+                                </a>
+                            </h3>
+                            <c:set var="badge" value="${session.booking}"/>
+                            <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
+                        </div>
+                        <div class="session-card-meta">
+                            <c:if test="${not empty session.course}">
+                                <span><c:out value="${session.course}"/></span>
+                            </c:if>
+                            <span class="mono"><c:out value="${session.startsAt}"/> - <c:out value="${session.endsAt}"/></span>
+                            <span><c:out value="${session.room}"/></span>
+                            <span><fmt:message key="examSessions.candidates"/> : <c:out value="${session.candidateCount}"/></span>
+                            <c:if test="${not empty session.invigilators}">
+                                <span><fmt:message key="examSessions.invigilators"/> : <c:out value="${session.invigilators}"/></span>
+                            </c:if>
+                            <c:if test="${session.cancelled}">
+                                <span><c:out value="${session.cancelledLabel}"/></span>
+                            </c:if>
+                        </div>
+                    </li>
+                </c:forEach>
+            </ul>
             <nav class="pagination" aria-label="<fmt:message key='examSessions.listTitle'/>">
                 <c:if test="${page.hasPreviousPage}">
                     <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/sessions?q=${page.query}&amp;status=${page.status}&amp;period=${page.period}&amp;roomId=${page.roomId}&amp;assessmentId=${page.assessmentId}&amp;page=${page.pageNumber - 1}"><fmt:message key="examSessions.previousPage"/></a>
@@ -136,52 +117,4 @@
     </c:choose>
 </section>
 
-<c:if test="${canWrite}">
-    <dialog id="cancel-session-dialog" aria-labelledby="cancel-session-title">
-        <div class="dialog-form">
-            <div class="dialog-head">
-                <div>
-                    <h2 id="cancel-session-title"><fmt:message key="examSessions.cancelTitle"/></h2>
-                    <p><fmt:message key="examSessions.cancelDescription"/></p>
-                </div>
-            </div>
-            <div class="dialog-body">
-                <p><strong id="cancel-session-label"></strong></p>
-                <p class="hint"><fmt:message key="examSessions.cancelHint"/></p>
-            </div>
-            <div class="dialog-foot">
-                <button type="button" class="btn btn-ghost" data-close-dialog><fmt:message key="examSessions.keepSession"/></button>
-                <form method="post" action="${ctx}/app/exam-sessions/sessions">
-                    <input type="hidden" name="csrfToken" value="${csrfToken}">
-                    <input type="hidden" name="action" value="cancelSession">
-                    <input type="hidden" name="sessionId" id="cancel-session-id" value="">
-                    <button type="submit" class="btn btn-danger" data-disable-on-submit><fmt:message key="examSessions.cancelSession"/></button>
-                </form>
-            </div>
-        </div>
-    </dialog>
-</c:if>
-
-<script>
-(function () {
-    var dialog = document.getElementById('cancel-session-dialog');
-    if (!dialog) return;
-    var idField = document.getElementById('cancel-session-id');
-    var label = document.getElementById('cancel-session-label');
-    document.querySelectorAll('[data-cancel-session]').forEach(function (button) {
-        button.addEventListener('click', function () {
-            var id = button.getAttribute('data-cancel-session');
-            idField.value = id;
-            label.textContent = button.getAttribute('data-cancel-label');
-            dialog.showModal();
-        });
-    });
-    dialog.querySelectorAll('[data-close-dialog]').forEach(function (button) {
-        button.addEventListener('click', function () { dialog.close(); });
-    });
-    document.querySelectorAll('[data-disable-on-submit]').forEach(function (button) {
-        if (button.form) button.form.addEventListener('submit', function () { button.disabled = true; });
-    });
-})();
-</script>
 <%@ include file="/WEB-INF/views/components/foot.jspf" %>

@@ -26,6 +26,12 @@ public final class ExamDetailView implements PageView
     private final boolean showRequests;
     private final List<SessionRequestRow> pendingRequests;
     private final String pendingCountLabel;
+    private String courseId = "";
+    private String studentGroupId = "";
+    private String typeValue = "";
+    private String durationMinutes = "";
+    private List<Option> groupOptions = List.of();
+    private List<Option> typeOptions = List.of();
 
     public ExamDetailView(String assessmentId, String title, String courseLabel,
                           String groupLabel, String typeLabel, String durationLabel,
@@ -83,6 +89,29 @@ public final class ExamDetailView implements PageView
     {
         return pendingRequests;
     }
+    /** Edit form values, filled by the servlet for the detail page. */
+    public ExamDetailView withEdit(String courseId, String studentGroupId,
+                                   String typeValue, String durationMinutes,
+                                   List<Option> groupOptions,
+                                   List<Option> typeOptions)
+    {
+        this.courseId = courseId == null ? "" : courseId;
+        this.studentGroupId = studentGroupId == null ? "" : studentGroupId;
+        this.typeValue = typeValue == null ? "" : typeValue;
+        this.durationMinutes = durationMinutes == null ? "" : durationMinutes;
+        this.groupOptions = groupOptions == null ? List.of()
+                : List.copyOf(groupOptions);
+        this.typeOptions = typeOptions == null ? List.of()
+                : List.copyOf(typeOptions);
+        return this;
+    }
+
+    public String getCourseId() { return courseId; }
+    public String getStudentGroupId() { return studentGroupId; }
+    public String getTypeValue() { return typeValue; }
+    public String getDurationMinutes() { return durationMinutes; }
+    public List<Option> getGroupOptions() { return groupOptions; }
+    public List<Option> getTypeOptions() { return typeOptions; }
     public int getPendingCount() { return pendingRequests.size(); }
     public String getPendingCountLabel() { return pendingCountLabel; }
 }

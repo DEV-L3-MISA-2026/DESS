@@ -19,7 +19,9 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
+import com.dess.institution.application.HierarchyService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.academic.application.CourseService;
 import com.dess.assessment.domain.Assessment;
@@ -63,6 +65,12 @@ public class SessionListServlet extends HttpServlet
 
     @Inject
     private AuthorizationService authorizationService;
+
+    @Inject
+    private HierarchyService unitHierarchyService;
+
+    @Inject
+    private AssessmentHierarchyService assessmentHierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -143,7 +151,15 @@ public class SessionListServlet extends HttpServlet
         Map<UUID, String> roomLabels = allRooms.stream()
                 .collect(Collectors.toMap(room -> room.id(),
                         room -> room.code() + " - " + room.name()));
-        List<Assessment> assessments = assessmentService.list();
+        String context = ExamContext.resolve(request, unitHierarchyService);
+        String scope = ExamContext.scopeOf(request);
+        List<Assessment> assessments = assessmentService.list().stream()
+                .filter(assessment -> ExamContext.assessmentVisible(
+                        assessment, context, scope,
+                        assessmentHierarchyService))
+                .toList();
+        java.util.Set<UUID> visibleAssessments = assessments.stream()
+                .map(Assessment::id).collect(Collectors.toSet());
         Map<UUID, Assessment> assessmentById = assessments.stream()
                 .collect(Collectors.toMap(Assessment::id, a -> a));
         Map<UUID, String> assessmentLabels = AssessmentPresentation.labels(assessments);
@@ -166,6 +182,8 @@ public class SessionListServlet extends HttpServlet
         String needle = query.toLowerCase(Locale.ROOT);
 
         List<ExamSession> filtered = examSessionService.findAll().stream()
+                .filter(session -> visibleAssessments
+                        .contains(session.assessmentId()))
                 .filter(session -> switch (status)
                 {
                     case "cancelled" -> session.isCancelled();

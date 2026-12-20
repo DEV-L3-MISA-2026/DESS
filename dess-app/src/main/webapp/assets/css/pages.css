@@ -302,6 +302,8 @@
 .pending-request-card { display: grid; gap: var(--dess-space-4); min-width: 0; padding: var(--dess-space-6); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-lg); background: var(--dess-surface); box-shadow: var(--dess-shadow-panel); overflow-wrap: anywhere; }
 .pending-request-card-head { display: flex; flex-wrap: wrap; gap: var(--dess-space-3); align-items: flex-start; justify-content: space-between; }
 .pending-request-card-head h3 { margin: 0; font-size: 1.4rem; line-height: var(--dess-line-height-heading); }
+.pending-request-title a { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.pending-request-hierarchy, .pending-request-course { overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .pending-request-course { margin: var(--dess-space-1) 0 0; font-weight: var(--dess-font-weight-semibold); }
 .pending-request-hierarchy { margin: 0; color: var(--dess-text-muted); line-height: 1.6; }
 .pending-request-meta { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--dess-space-5); margin: 0; padding-top: var(--dess-space-4); border-top: 1px solid var(--dess-border); }
@@ -2134,6 +2136,17 @@ img, svg { max-width: 100%; }
 .slot-proposal.is-blocked { border-left-color: var(--dess-danger); background: var(--dess-background); }
 .slot-proposal-main { display: grid; gap: 2px; min-width: 0; }
 .slot-proposal .btn { min-height: var(--dess-touch-target); }
+.room-pagination-total { margin: var(--dess-space-2) 0 0; font-weight: var(--dess-font-weight-semibold); }
+.room-pagination { display: flex; flex-wrap: wrap; align-items: center; gap: var(--dess-space-2); margin: var(--dess-space-3) 0; min-width: 0; }
+.room-pagination[hidden] { display: none; }
+.room-pagination-btn, .room-pagination-page { min-height: var(--dess-touch-target); min-width: var(--dess-touch-target); justify-content: center; }
+.room-pagination-pages { display: flex; flex-wrap: wrap; gap: var(--dess-space-1); }
+.room-pagination-page.is-current { border-color: var(--dess-primary); background: var(--dess-blue-soft); color: var(--dess-primary); font-weight: var(--dess-font-weight-bold); }
+.room-pagination-btn:disabled, .room-pagination-page:disabled { opacity: .45; cursor: not-allowed; }
+.room-pagination-status { color: var(--dess-text-muted); font-size: var(--dess-font-size-label); font-weight: var(--dess-font-weight-semibold); }
+.room-pagination-selected { flex-basis: 100%; color: var(--dess-primary); font-weight: var(--dess-font-weight-semibold); }
+.room-pagination-selected[hidden] { display: none; }
+.room-choice-list > li[hidden] { display: none; }
 @media (max-width: 720px) {
     .room-timeline { display: none; }
     .slot-proposal { align-items: stretch; }
@@ -2358,6 +2371,46 @@ img, svg { max-width: 100%; }
     line-height: 1;
 }
 
+/* ---------- Hierarchy context, compact filters, exam and session cards ---------- */
+.hierarchy-context { display: flex; flex-wrap: wrap; align-items: end; gap: var(--dess-space-3); margin: var(--dess-space-4) 0; padding: var(--dess-space-4); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-lg); background: var(--dess-blue-soft); min-width: 0; }
+.hierarchy-context-selector .hierarchy-context-field { flex: 1 1 min(520px, 100%); min-width: 0; }
+.dess-content .hierarchy-context-selector select { width: 100%; min-width: 0; height: var(--dess-touch-target); min-height: var(--dess-touch-target); text-overflow: ellipsis; }
+.hierarchy-context-selector .btn { min-height: var(--dess-touch-target); }
+.hierarchy-context-hint { flex-basis: 100%; margin: 0; }
+.hierarchy-context-bar { align-items: center; padding: var(--dess-space-3) var(--dess-space-4); }
+.hierarchy-context-label { flex: 1 1 220px; min-width: 0; font-weight: var(--dess-font-weight-semibold); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hierarchy-context-bar .btn { min-height: var(--dess-touch-target); }
+
+.compact-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(170px, 100%), 230px)); gap: var(--dess-space-3); align-items: end; margin: var(--dess-space-4) 0 var(--dess-space-2); }
+.compact-filters .field-search { grid-column: span 2; }
+.compact-filters .field { gap: 2px; min-width: 0; }
+.compact-filters .field > label { font-size: var(--dess-font-size-meta); }
+.dess-content .compact-filters input, .dess-content .compact-filters select { width: 100%; min-width: 0; min-height: var(--dess-control-height); padding: var(--dess-space-1) var(--dess-space-2); font-size: var(--dess-font-size-table); text-overflow: ellipsis; }
+.compact-filters .search-select input { min-height: var(--dess-control-height); }
+.compact-filters .form-actions { display: flex; flex-wrap: wrap; gap: var(--dess-space-2); align-items: center; }
+.compact-filters .form-actions .btn { min-height: var(--dess-control-height); padding-inline: var(--dess-space-4); }
+@media (max-width: 720px) {
+    .compact-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .compact-filters .field-search { grid-column: 1 / -1; }
+    .dess-content .compact-filters input, .dess-content .compact-filters select, .compact-filters .form-actions .btn { min-height: var(--dess-touch-target); }
+    .compact-filters .form-actions { grid-column: 1 / -1; }
+    .compact-filters .form-actions .btn { flex: 1 1 130px; justify-content: center; }
+    .hierarchy-context-selector .btn { width: 100%; justify-content: center; }
+}
+
+.session-card-list, .exam-card-list { list-style: none; margin: var(--dess-space-4) 0; padding: 0; display: grid; gap: var(--dess-space-3); }
+.session-card, .exam-card { display: grid; gap: var(--dess-space-2); min-width: 0; padding: var(--dess-space-4) var(--dess-space-5); border: 1px solid var(--dess-border); border-radius: var(--dess-radius-lg); background: var(--dess-surface); box-shadow: var(--dess-shadow-panel); }
+.session-card-head, .exam-card-head { display: flex; flex-wrap: wrap; gap: var(--dess-space-2) var(--dess-space-3); align-items: flex-start; justify-content: space-between; min-width: 0; }
+.session-card-title, .exam-card-title { flex: 1 1 260px; min-width: 0; margin: 0; font-size: 1.1rem; line-height: 1.35; }
+.session-card-title a, .exam-card-title a { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.session-card-meta, .exam-card-meta { display: flex; flex-wrap: wrap; gap: var(--dess-space-1) var(--dess-space-4); color: var(--dess-text-muted); font-size: var(--dess-font-size-table); min-width: 0; }
+.session-card-meta span, .exam-card-meta span { overflow-wrap: anywhere; min-width: 0; }
+.exam-group-title { margin: var(--dess-space-5) 0 var(--dess-space-2); font-size: var(--dess-font-size-component-title); color: var(--dess-primary); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.exam-card-code { font-weight: var(--dess-font-weight-bold); color: var(--dess-primary); }
+@media (max-width: 720px) {
+    .session-card, .exam-card { padding: var(--dess-space-4); }
+    .session-card-title, .exam-card-title { flex-basis: 100%; }
+}
 
 /* ---------- Weekly timetable plan, like the mockup ---------- */
 .plan-layout {

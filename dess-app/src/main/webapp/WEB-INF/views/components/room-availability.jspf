@@ -2,7 +2,7 @@
      Expects availabilityPanel, availabilityCheckAction,
      availabilityProposeAction and availabilityProposalAction, and sits
      inside the enclosing form whose roomId radios these cards are. --%>
-<div class="room-availability span-2">
+<div class="room-availability span-2" data-room-availability>
     <h3 class="section-subtitle"><fmt:message key="roomAvailability.title"/></h3>
     <p class="hint"><fmt:message key="roomAvailability.process"/></p>
     <c:if test="${not empty availabilityPanel.notice}">
@@ -24,12 +24,24 @@
                 </c:choose>
             </p>
             <p class="hint"><c:out value="${availabilityPanel.windowLabel}"/></p>
+            <p class="hint room-pagination-total" role="status">
+                <c:choose>
+                    <c:when test="${availabilityPanel.roomCount == 1}">
+                        <fmt:message key="roomAvailability.totalOne"/>
+                    </c:when>
+                    <c:otherwise>
+                        <fmt:message key="roomAvailability.total">
+                            <fmt:param value="${availabilityPanel.roomCount}"/>
+                        </fmt:message>
+                    </c:otherwise>
+                </c:choose>
+            </p>
             <c:if test="${not availabilityPanel.anySelectable}">
                 <div class="flash warning" role="status"><fmt:message key="roomAvailability.noSuitable"/></div>
             </c:if>
             <fieldset class="room-choice-fieldset">
                 <legend class="visually-hidden"><fmt:message key="roomAvailability.title"/></legend>
-                <ul class="room-choice-list">
+                <ul class="room-choice-list" data-room-list data-page-size="6">
                     <c:forEach var="room" items="${availabilityPanel.rooms}">
                         <li>
                             <label class="room-choice state-${room.stateClass} ${room.selected ? 'is-selected' : ''} ${room.selectable ? '' : 'is-blocked'}">
@@ -80,6 +92,26 @@
                     </c:forEach>
                 </ul>
             </fieldset>
+            <%-- Pagination, six rooms per page, shown by room-pagination.js
+                 only when there is more than one page. Without JavaScript
+                 every room stays visible and this nav stays hidden. The
+                 buttons never submit: the chosen radio stays in the form
+                 even when its page is not the one on screen. --%>
+            <nav class="room-pagination" data-room-pagination hidden
+                 aria-label="<fmt:message key='roomAvailability.paginationLabel'/>"
+                 data-page-template="<fmt:message key='roomAvailability.pageOf'/>"
+                 data-go-to-template="<fmt:message key='roomAvailability.goToPage'/>"
+                 data-selected-template="<fmt:message key='roomAvailability.selectedOtherPage'/>">
+                <button class="btn btn-ghost room-pagination-btn" type="button" data-room-prev>
+                    <fmt:message key="common.pagination.previous"/>
+                </button>
+                <span class="room-pagination-pages" data-room-pages></span>
+                <button class="btn btn-ghost room-pagination-btn" type="button" data-room-next>
+                    <fmt:message key="common.pagination.next"/>
+                </button>
+                <span class="room-pagination-status" data-room-status role="status" aria-live="polite"></span>
+                <span class="room-pagination-selected" data-room-selected hidden></span>
+            </nav>
             <p class="hint" data-room-choice-hint><fmt:message key="roomAvailability.chooseFirst"/></p>
             <c:if test="${availabilityPanel.proposalsShown}">
                 <h4 class="section-subtitle"><fmt:message key="roomAvailability.proposalsTitle"/></h4>

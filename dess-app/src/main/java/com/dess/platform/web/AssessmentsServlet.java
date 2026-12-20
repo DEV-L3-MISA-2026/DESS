@@ -30,6 +30,7 @@ import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.AssessmentType;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.assessment.exception.InvalidAssessmentException;
+import com.dess.institution.application.HierarchyService;
 import com.dess.shared.i18n.Messages;
 import com.dess.platform.web.view.AssessmentRow;
 import com.dess.platform.web.view.AssessmentsView;
@@ -76,6 +77,9 @@ public class AssessmentsServlet extends HttpServlet
 
     @Inject
     private AssessmentHierarchyService hierarchyService;
+
+    @Inject
+    private HierarchyService unitHierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -287,6 +291,13 @@ public class AssessmentsServlet extends HttpServlet
     private void redirectToList(HttpServletRequest request,
                                 HttpServletResponse response) throws IOException
     {
+        if ("exam".equals(Web.param(request, "returnTo")))
+        {
+            Web.redirect(request, response,
+                    "/app/exam-sessions/exam?assessmentId="
+                            + Web.urlEncode(Web.param(request, "assessmentId")));
+            return;
+        }
         String filterType = Web.param(request, "returnType");
         String filterCourse = Web.param(request, "returnCourse");
         String filterGroup = Web.param(request, "returnGroup");
@@ -504,11 +515,17 @@ public class AssessmentsServlet extends HttpServlet
                 || (filtersActive && !filterGroup.isBlank()
                         && (groupFilter == null || !groupLabels.containsKey(groupFilter)));
 
+        String context = ExamContext.resolve(request, unitHierarchyService);
+        String scope = ExamContext.scopeOf(request);
         List<Assessment> all = assessmentService.list();
         Map<UUID, String> titles = all.stream()
                 .collect(Collectors.toMap(Assessment::id, Assessment::title,
                         (first, second) -> first));
-        List<AssessmentRow> assessments = all.stream()
+        Map<UUID, Course> courseById = courses.stream()
+                .collect(Collectors.toMap(Course::id, course -> course));
+        List<AssessmentRow> filtered = all.stream()
+                .filter(assessment -> ExamContext.assessmentVisible(
+                        assessment, context, scope, hierarchyService))
                 .filter(assessment -> !unknownFilter)
                 .filter(assessment -> typeFilter == null || assessment.type() == typeFilter)
                 .filter(assessment -> courseFilter == null
@@ -519,8 +536,10 @@ public class AssessmentsServlet extends HttpServlet
                         assessment.id().toString(),
                         assessment.title(),
                         assessment.courseId().toString(),
-                        courseLabels.getOrDefault(assessment.courseId(),
-                                Messages.get("assessments.unknownCourse")),
+                        courseById.containsKey(assessment.courseId())
+                                ? CatalogLabels.course(
+                                        courseById.get(assessment.courseId()))
+                                : Messages.get("assessments.unknownCourse"),
                         assessment.studentGroupId() == null
                                 ? "" : assessment.studentGroupId().toString(),
                         assessment.studentGroupId() == null
@@ -538,8 +557,32 @@ public class AssessmentsServlet extends HttpServlet
                         assessment.isRetake()
                                 ? titles.getOrDefault(assessment.retakeOf(),
                                         Messages.get("assessments.unknown"))
-                                : ""))
+                                : "",
+                        courseById.containsKey(assessment.courseId())
+                                ? courseById.get(assessment.courseId()).code()
+                                : "",
+                        hierarchyLabel(assessment, context)))
+                .sorted(java.util.Comparator
+                        .comparing(AssessmentRow::getHierarchyLabel)
+                        .thenComparing(AssessmentRow::getTitle,
+                                String.CASE_INSENSITIVE_ORDER))
                 .toList();
+        int pageSize = 12;
+        int pageCount = Math.max(1,
+                (filtered.size() + pageSize - 1) / pageSize);
+        int pageNumber = 1;
+        try
+        {
+            pageNumber = Math.min(pageCount, Math.max(1,
+                    Integer.parseInt(Web.param(request, "page"))));
+        }
+        catch (NumberFormatException ignored)
+        {
+            pageNumber = 1;
+        }
+        int from = (pageNumber - 1) * pageSize;
+        int to = Math.min(filtered.size(), from + pageSize);
+        List<AssessmentRow> assessments = filtered.subList(from, to);
 
         AssessmentsView view = new AssessmentsView(assessments, hasCourses,
                 filterCourseLabel, selectedEditCourseLabel,
@@ -547,7 +590,8 @@ public class AssessmentsServlet extends HttpServlet
                 filterCourse, filterGroup,
                 editForm, editErrors,
                 Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
-                filtersActive);
+                filtersActive)
+                .withPagination(pageNumber, pageCount, filtered.size());
 
         Views.render(request, response, view);
     }
@@ -629,6 +673,54 @@ public class AssessmentsServlet extends HttpServlet
     private static String courseLabel(Course course)
     {
         return CatalogLabels.course(course);
+    }
+
+    /**
+     * Group heading of the card list: the hierarchy path once per group,
+     * shortened so long trees stay readable. The chosen context prefix
+     * and a lone root are dropped, the full path stays in the title.
+     */
+    private String hierarchyLabel(Assessment assessment, String context)
+    {
+        if (hierarchyService == null)
+        {
+            return "";
+        }
+        List<AssessmentHierarchyService.Path> paths =
+                hierarchyService.pathsForAssessment(assessment);
+        if (paths.isEmpty())
+        {
+            return "";
+        }
+        AssessmentHierarchyService.Path path = paths.get(0);
+        List<com.dess.institution.domain.OrganizationalUnit> units =
+                new java.util.ArrayList<>(path.units());
+        if (context != null)
+        {
+            int index = -1;
+            for (int i = 0; i < units.size(); i++)
+            {
+                if (units.get(i).id().equals(context))
+                {
+                    index = i;
+                }
+            }
+            if (index >= 0 && index + 1 < units.size())
+            {
+                units = units.subList(index + 1, units.size());
+            }
+        }
+        else if (units.size() > 4)
+        {
+            units = units.subList(units.size() - 4, units.size());
+        }
+        List<String> names = new java.util.ArrayList<>();
+        units.forEach(unit -> names.add(unit.name()));
+        if (path.groupCode() != null && !path.groupCode().isBlank())
+        {
+            names.add(path.groupCode());
+        }
+        return String.join(" / ", names);
     }
 
     private void renderEditError(HttpServletRequest request,

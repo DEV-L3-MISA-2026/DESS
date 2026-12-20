@@ -22,7 +22,9 @@ import com.dess.assessment.application.ExamSessionRequestService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.Assessment;
 import com.dess.assessment.domain.ExamSessionRequestStatus;
+import com.dess.institution.application.HierarchyService;
 import com.dess.people.application.PeopleService;
+import com.dess.platform.web.view.Option;
 import com.dess.platform.web.view.ExamDetailView;
 import com.dess.platform.web.view.ManagedSessionRow;
 import com.dess.platform.web.view.SessionRequestRow;
@@ -52,6 +54,7 @@ public class ExamDetailServlet extends HttpServlet
     @Inject private AuthorizationService authorizationService;
     @Inject private ExamSessionRequestService requestService;
     @Inject private AssessmentHierarchyService hierarchyService;
+    @Inject private HierarchyService unitHierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -120,12 +123,32 @@ public class ExamDetailServlet extends HttpServlet
                                 peopleService, assessmentService, courseService,
                                 hierarchyService, roomService))
                         .toList();
+        ExamContext.resolve(request, unitHierarchyService);
+        List<Option> groupOptions = studentGroupService == null ? List.of()
+                : studentGroupService.listAll().stream()
+                        .map(group -> Option.of(group.id().toString(),
+                                group.code() + " - " + group.name(),
+                                group.id().equals(
+                                        assessment.studentGroupId())))
+                        .toList();
+        List<Option> typeOptions = java.util.Arrays.stream(
+                        com.dess.assessment.domain.AssessmentType.values())
+                .map(type -> Option.of(type.name(),
+                        AssessmentPresentation.typeLabel(type),
+                        type == assessment.type()))
+                .toList();
         ExamDetailView view = new ExamDetailView(assessmentId.toString(), assessment.title(),
                 courseLabel(assessment), groupLabel,
                 AssessmentPresentation.typeLabel(assessment.type()),
                 Messages.get("examSessions.minutes", assessment.durationMinutes()),
                 assessment.maximumScore().toPlainString(), assessment.active(), sessions,
-                canWrite, canWrite, pending);
+                canWrite, canWrite, pending)
+                .withEdit(assessment.courseId().toString(),
+                        assessment.studentGroupId() == null ? ""
+                                : assessment.studentGroupId().toString(),
+                        assessment.type().name(),
+                        Integer.toString(assessment.durationMinutes()),
+                        groupOptions, typeOptions);
         Views.render(request, response, view);
     }
 

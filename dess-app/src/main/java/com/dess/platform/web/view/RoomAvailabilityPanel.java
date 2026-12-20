@@ -72,6 +72,7 @@ public final class RoomAvailabilityPanel
     public String getDesiredLabel() { return desiredLabel; }
     public String getWindowLabel() { return windowLabel; }
     public List<RoomChoice> getRooms() { return rooms; }
+    public int getRoomCount() { return rooms.size(); }
     public List<SlotProposal> getProposals() { return proposals; }
     public boolean isProposalsShown() { return proposalsShown; }
     public String getNotice() { return notice; }
