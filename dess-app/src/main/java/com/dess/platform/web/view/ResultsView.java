@@ -13,6 +13,7 @@ public final class ResultsView implements PageView
     private final EmptyState sessionsEmpty;
     private final List<PublicationRow> publications;
     private final boolean canWrite;
+    private final boolean canEnterGrades;
 
     /**
      * @param sessions exam sessions with result progress
@@ -20,7 +21,7 @@ public final class ResultsView implements PageView
      * @param canWrite whether the viewer may publish results
      */
     public ResultsView(List<ResultRow> sessions, List<PublicationRow> publications,
-                       boolean canWrite)
+                       boolean canWrite, boolean canEnterGrades)
     {
         this.chrome = PageChrome.builder(Messages.get("results.title"),
                         Messages.get("results.context"), "results",
@@ -39,6 +40,7 @@ public final class ResultsView implements PageView
                 Messages.get("results.openExaminations"), "/app/examinations");
         this.publications = List.copyOf(publications);
         this.canWrite = canWrite;
+        this.canEnterGrades = canEnterGrades;
     }
 
     @Override
@@ -70,5 +72,10 @@ public final class ResultsView implements PageView
     public boolean isCanWrite()
     {
         return canWrite;
+    }
+
+    public boolean isCanEnterGrades()
+    {
+        return canEnterGrades;
     }
 }

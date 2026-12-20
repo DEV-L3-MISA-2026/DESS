@@ -215,7 +215,8 @@ public class ResultsServlet extends HttpServlet
                 .toList();
 
         ResultsView view = new ResultsView(sessions, publications,
-                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE));
+                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
+                Web.currentUser(request).hasRole(RoleCatalog.PROFESSOR));
 
         Views.render(request, response, view);
     }

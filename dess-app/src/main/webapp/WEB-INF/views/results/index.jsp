@@ -22,6 +22,7 @@
         <div>
             <h2 class="section-title" id="sessions-title"><fmt:message key="examSessions.listTitle"/></h2>
             <p class="panel-note"><c:out value="${page.countLabel}"/></p>
+        <c:if test="${not page.canEnterGrades}"><p class="panel-note"><fmt:message key="results.responsibleProfessorOnly"/></p></c:if>
         </div>
     </div>
 
@@ -43,7 +44,7 @@
                         <th scope="col"><fmt:message key="scheduling.rooms"/></th>
                         <th scope="col"><fmt:message key="examSessions.candidates"/></th>
                         <th scope="col"><fmt:message key="results.results"/></th>
-                        <c:if test="${page.canWrite}">
+                        <c:if test="${page.canEnterGrades}">
                             <th scope="col"><fmt:message key="results.resultEntry"/></th>
                         </c:if>
                     </tr>
@@ -60,7 +61,7 @@
                                 <c:set var="badge" value="${session.result}"/>
                                 <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
                             </td>
-                            <c:if test="${page.canWrite}">
+                            <c:if test="${page.canEnterGrades}">
                                 <td data-label="${colEntry}">
                                     <c:choose>
                                         <c:when test="${session.enterable}">

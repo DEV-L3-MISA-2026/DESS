@@ -10,6 +10,7 @@ public final class StudentResultRow
     private final String type;
     private final String score;
     private final Badge status;
+    private final String validity;
     private final String updatedAt;
 
     /**
@@ -21,13 +22,14 @@ public final class StudentResultRow
      * @param updatedAt formatted UTC update time
      */
     public StudentResultRow(String assessment, String course, String type, String score,
-                            Badge status, String updatedAt)
+                            Badge status, String validity, String updatedAt)
     {
         this.assessment = Objects.requireNonNull(assessment, "assessment is required");
         this.course = Objects.requireNonNull(course, "course is required");
         this.type = Objects.requireNonNull(type, "type is required");
         this.score = Objects.requireNonNull(score, "score is required");
         this.status = Objects.requireNonNull(status, "status is required");
+        this.validity = Objects.requireNonNull(validity, "validity is required");
         this.updatedAt = Objects.requireNonNull(updatedAt, "updatedAt is required");
     }
 
@@ -54,6 +56,11 @@ public final class StudentResultRow
     public Badge getStatus()
     {
         return status;
+    }
+
+    public String getValidity()
+    {
+        return validity;
     }
 
     public String getUpdatedAt()

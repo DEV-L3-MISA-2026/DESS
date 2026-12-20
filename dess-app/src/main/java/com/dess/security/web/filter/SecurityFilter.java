@@ -261,7 +261,8 @@ public class SecurityFilter implements Filter
         {
             return path.equals("/app") || path.equals("/app/")
                     || path.equals("/app/index.jsp")
-                    || matchesArea(path, PROFESSOR_AREA);
+                    || matchesArea(path, PROFESSOR_AREA)
+                    || path.equals("/app/results/entry");
         }
 
         // Professor writes are narrow: attendance for a session they
@@ -273,7 +274,8 @@ public class SecurityFilter implements Filter
                 || path.equals("/api/auth/password")
                 || path.equals("/app/professor/attendance")
                 || path.equals("/app/professor/request-session")
-                || path.equals("/app/professor/create-exam");
+                || path.equals("/app/professor/create-exam")
+                || path.equals("/app/results/entry");
     }
 
     /**
