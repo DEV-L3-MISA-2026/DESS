@@ -96,7 +96,7 @@
                     <span class="dess-room-tile-name"><c:out value="${room.name}"/></span>
                     <span>${room.capacity} <fmt:message key="scheduling.usefulSeats"/></span>
                     <span><c:out value="${room.unitLabel}"/></span>
-                    <span class="badge ${room.active ? 'ok' : 'off'}">${room.active ? 'OK' : 'KO'}</span>
+                    <span class="badge ${room.active ? 'ok' : 'off'}"><fmt:message key="${room.active ? 'scheduling.active' : 'scheduling.inactive'}"/></span>
                 </a>
             </c:forEach>
         </div>
@@ -113,7 +113,7 @@
     <section class="panel" aria-labelledby="room-detail-title">
         <p><a href="${ctx}/app/scheduling?section=rooms"><fmt:message key="scheduling.allRooms"/></a></p>
         <h2 class="section-title" id="room-detail-title"><c:out value="${room.code}"/> - <c:out value="${room.name}"/></h2>
-        <p>${room.capacity} <fmt:message key="scheduling.usefulSeats"/> · <c:out value="${room.unitLabel}"/> · ${room.active ? 'OK' : 'KO'}</p>
+        <p>${room.capacity} <fmt:message key="scheduling.usefulSeats"/> · <c:out value="${room.unitLabel}"/> · <fmt:message key="${room.active ? 'scheduling.active' : 'scheduling.inactive'}"/></p>
         <h3><fmt:message key="scheduling.upcoming"/></h3>
         <ul><c:forEach var="next" items="${room.upcoming}">
             <li><c:out value="${next.timeLabel}"/> <c:out value="${next.detailLabel}"/></li>
@@ -242,30 +242,12 @@
                             <c:remove var="searchHint"/><c:remove var="searchClearLabel"/>
                             <c:remove var="searchClass"/>
                     </div>
-                    <details class="room-layout-details span-2">
-                        <summary><fmt:message key="scheduling.layoutTitle"/></summary>
-                        <p class="hint"><fmt:message key="scheduling.layoutHint"/></p>
-                        <div class="grid">
-                            <div class="field">
-                                <label for="newRowLengths"><fmt:message key="scheduling.rowLengths"/></label>
-                                <input id="newRowLengths" name="rowLengths" type="text"
-                                       value="<c:out value='${page.roomForm.rowLengths}'/>"
-                                       placeholder="<fmt:message key='scheduling.rowLengthsPlaceholder'/>">
-                            </div>
-                            <div class="field">
-                                <label for="newAisleAfter"><fmt:message key="scheduling.aisleAfter"/></label>
-                                <input id="newAisleAfter" name="aisleAfterColumns" type="text"
-                                       value="<c:out value='${page.roomForm.aisleAfterColumns}'/>"
-                                       placeholder="<fmt:message key='scheduling.aislePlaceholder'/>">
-                            </div>
-                            <div class="field">
-                                <label for="newBlockedSeats"><fmt:message key="scheduling.blockedSeats"/></label>
-                                <input id="newBlockedSeats" name="blockedSeats" type="text"
-                                       value="<c:out value='${page.roomForm.blockedSeats}'/>"
-                                       placeholder="<fmt:message key='scheduling.blockedPlaceholder'/>">
-                            </div>
-                        </div>
-                    </details>
+                    <div class="span-2">
+                        <c:set var="editorRowLengths" value="${page.roomForm.rowLengths}"/>
+                        <c:set var="editorAisles" value="${page.roomForm.aisleAfterColumns}"/>
+                        <c:set var="editorBlocked" value="${page.roomForm.blockedSeats}"/>
+                        <%@ include file="/WEB-INF/views/components/room-layout-editor.jspf" %>
+                    </div>
                     <div class="form-actions compact">
                         <button class="btn" type="submit"><fmt:message key="scheduling.addRoomAction"/></button>
                     </div>
@@ -619,10 +601,6 @@
                             </c:forEach>
                         </select>
                     </div>
-                    <c:set var="editorRowLengths" value="${page.roomForm.rowLengths}"/>
-                    <c:set var="editorAisles" value="${page.roomForm.aisleAfterColumns}"/>
-                    <c:set var="editorBlocked" value="${page.roomForm.blockedSeats}"/>
-                    <%@ include file="/WEB-INF/views/components/room-layout-editor.jspf" %>
                     <div class="form-actions">
                         <button class="btn plan-submit" type="submit" id="planSubmit"><fmt:message key="scheduling.weeklyAdd"/></button>
                     </div>

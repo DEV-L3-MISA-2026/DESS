@@ -515,7 +515,8 @@ public class SessionDetailServlet extends HttpServlet
                                 : Web.moment(record.markedAt());
                         return personName(id) + " - " + state
                                 + (arrival.isBlank() ? "" : " - " + arrival)
-                                + " - place " + seats.getOrDefault(id, 0);
+                                + (seats.containsKey(id)
+                                        ? " - place " + seats.get(id) : "");
                     })
                     .filter(row -> query == null || query.isBlank()
                             || row.toLowerCase().contains(query.toLowerCase()))
