@@ -11,6 +11,8 @@
         <p class="pending-requests-count" id="pending-requests-title"><c:out value="${page.pendingCountLabel}"/></p>
     </div>
 
+    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
+
     <c:choose>
         <c:when test="${empty page.pendingRequests}">
             <p class="flash info pending-requests-empty" role="status"><fmt:message key="sessionRequests.pendingEmpty"/></p>
@@ -22,7 +24,7 @@
                         <article class="pending-request-card">
                             <header class="pending-request-card-head">
                                 <div>
-                                    <h3><c:out value="${item.assessment}"/></h3>
+                                    <h3 class="pending-request-title"><a href="${ctx}/app/exam-sessions/detail?requestId=${item.id}" title="<c:out value='${item.assessment}'/>"><c:out value="${item.assessment}"/></a></h3>
                                     <p class="pending-request-course"><c:out value="${item.course}"/></p>
                                 </div>
                                 <c:set var="badge" value="${item.status}"/>

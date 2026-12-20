@@ -1,0 +1,52 @@
+<%-- Chosen hierarchy context of the exam section. The hub sets
+     contextSelector to show the tree selector, other exam pages show the
+     compact bar. The tree is the configured institution tree, whatever
+     its shape and depth, labels carry the real unit types. --%>
+<c:if test="${not empty examContext and examContext.hasOptions}">
+    <c:choose>
+        <c:when test="${contextSelector}">
+            <form method="get" action="${ctx}/app/exam-sessions"
+                  class="hierarchy-context hierarchy-context-selector">
+                <div class="field hierarchy-context-field">
+                    <label for="examContextUnit"><fmt:message key="examContext.choose"/></label>
+                    <select id="examContextUnit" name="unit">
+                        <option value="all" ${examContext.active ? '' : 'selected'}>
+                            <fmt:message key="examContext.all"/>
+                        </option>
+                        <c:forEach var="option" items="${examContext.options}">
+                            <option value="${option.value}" ${option.selectedAttribute}>
+                                <c:out value="${option.label}"/>
+                            </option>
+                        </c:forEach>
+                    </select>
+                </div>
+                <button class="btn" type="submit"><fmt:message key="examContext.apply"/></button>
+                <p class="hint hierarchy-context-hint"><fmt:message key="examContext.hint"/></p>
+            </form>
+        </c:when>
+        <c:otherwise>
+            <div class="hierarchy-context hierarchy-context-bar" role="status">
+                <span class="hierarchy-context-label"
+                      title="<c:out value='${examContext.label}'/>">
+                    <c:choose>
+                        <c:when test="${examContext.active}">
+                            <fmt:message key="examContext.current">
+                                <fmt:param><c:out value="${examContext.label}"/></fmt:param>
+                            </fmt:message>
+                        </c:when>
+                        <c:otherwise><fmt:message key="examContext.whole"/></c:otherwise>
+                    </c:choose>
+                </span>
+                <a class="btn btn-ghost btn-sm" href="${ctx}/app/exam-sessions">
+                    <fmt:message key="examContext.change"/>
+                </a>
+                <c:if test="${examContext.active}">
+                    <a class="btn btn-ghost btn-sm"
+                       href="?unit=all">
+                        <fmt:message key="examContext.all"/>
+                    </a>
+                </c:if>
+            </div>
+        </c:otherwise>
+    </c:choose>
+</c:if>

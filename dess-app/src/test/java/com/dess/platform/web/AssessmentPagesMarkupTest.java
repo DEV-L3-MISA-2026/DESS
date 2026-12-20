@@ -87,14 +87,15 @@ class AssessmentPagesMarkupTest
     @Test
     void theEditButtonFillsTheSearchSelectCourseField() throws IOException
     {
+        // Editing moved to the exam detail: the list only opens the detail,
+        // the detail form posts the correction with the course kept.
         String assessments = read("assessments/index.jsp");
+        String detail = read("exam-sessions/exam-detail.jsp");
 
-        // The course field is a search-select: its visible input is "<id>-input" and its
-        // value is a hidden input without an id. Writing to "editCourseId" threw an error
-        // and the edit dialog never opened.
-        assertFalse(assessments.contains("getElementById('editCourseId')"));
-        assertTrue(assessments.contains("data-course-label="));
-        assertTrue(assessments.contains("getElementById('editCourseId-input')"));
+        assertFalse(assessments.contains("data-open-edit-dialog"));
+        assertTrue(detail.contains("value=\"updateAssessment\""));
+        assertTrue(detail.contains("name=\"courseId\""));
+        assertTrue(detail.contains("value=\"exam\""));
     }
 
     @Test
@@ -109,7 +110,7 @@ class AssessmentPagesMarkupTest
         assertFalse(assessments.contains("create-assessment-dialog"), assessments);
         assertFalse(assessments.contains("retake-assessment-dialog"), assessments);
         assertTrue(assessments.contains("assessments.professorCreationNote"));
-        assertTrue(assessments.contains("updateAssessment"));
+        assertFalse(assessments.contains("updateAssessment"));
         assertTrue(hub.contains("sessionRequests.pendingTitle"));
         assertTrue(hub.contains("/app/exam-sessions/requests"));
         assertFalse(hub.contains("page.pendingRequests"), hub);

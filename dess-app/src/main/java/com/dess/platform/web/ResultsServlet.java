@@ -13,7 +13,9 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
+import com.dess.institution.application.HierarchyService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.ResultService;
 import com.dess.assessment.domain.ExamSession;
@@ -66,6 +68,12 @@ public class ResultsServlet extends HttpServlet
 
     @Inject
     private PeopleService peopleService;
+
+    @Inject
+    private HierarchyService unitHierarchyService;
+
+    @Inject
+    private AssessmentHierarchyService assessmentHierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -142,7 +150,19 @@ public class ResultsServlet extends HttpServlet
     private void showPage(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        List<ExamSession> allSessions = examSessionService.findAll();
+        String context = ExamContext.resolve(request, unitHierarchyService);
+        String scope = ExamContext.scopeOf(request);
+        java.util.Set<UUID> visibleAssessments = assessmentService.list()
+                .stream()
+                .filter(assessment -> ExamContext.assessmentVisible(
+                        assessment, context, scope,
+                        assessmentHierarchyService))
+                .map(assessment -> assessment.id())
+                .collect(Collectors.toSet());
+        List<ExamSession> allSessions = examSessionService.findAll().stream()
+                .filter(session -> visibleAssessments
+                        .contains(session.assessmentId()))
+                .toList();
 
         Map<UUID, String> roomLabels = roomService.findAll().stream()
                 .collect(Collectors.toMap(room -> room.id(),

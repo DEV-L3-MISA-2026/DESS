@@ -20,7 +20,9 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
+import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
+import com.dess.institution.application.HierarchyService;
 import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.domain.Assessment;
@@ -88,6 +90,12 @@ public class ScheduleWizardServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    @Inject
+    private HierarchyService unitHierarchyService;
+
+    @Inject
+    private AssessmentHierarchyService assessmentHierarchyService;
+
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -103,7 +111,7 @@ public class ScheduleWizardServlet extends HttpServlet
         if (!assessmentId.isBlank())
         {
             Map<String, String> errors = Web.errors();
-            if (draft.setAssessment(assessmentId, assessmentIds(), errors))
+            if (draft.setAssessment(assessmentId, assessmentIds(request), errors))
             {
                 render(request, response, 2, Web.form(), Map.of());
             }
@@ -140,7 +148,7 @@ public class ScheduleWizardServlet extends HttpServlet
         {
             case "next1" ->
             {
-                if (draft.setAssessment(form.get("assessmentId"), assessmentIds(), errors))
+                if (draft.setAssessment(form.get("assessmentId"), assessmentIds(request), errors))
                 {
                     render(request, response, 2, Web.form(), Map.of());
                 }
@@ -297,7 +305,7 @@ public class ScheduleWizardServlet extends HttpServlet
         {
             case 1 -> draft.hasAssessment()
                     || draft.setAssessment(form.get("assessmentId"),
-                            assessmentIds(), errors);
+                            assessmentIds(request), errors);
             case 2 -> !draft.hasAssessment()
                     || draft.setCandidates(checked(request, "candidateId"),
                             eligibleIds(draft), errors);
@@ -428,6 +436,7 @@ public class ScheduleWizardServlet extends HttpServlet
             throws ServletException, IOException
     {
         ScheduleDraft draft = draft(request);
+        ExamContext.resolve(request, unitHierarchyService);
         if (step == 3)
         {
             // Initial setting only: while the user has not changed the
@@ -782,10 +791,15 @@ public class ScheduleWizardServlet extends HttpServlet
                 .orElse(Messages.get("seating.candidate", personId));
     }
 
-    private Set<String> assessmentIds()
+    private Set<String> assessmentIds(HttpServletRequest request)
     {
+        String context = ExamContext.resolve(request, unitHierarchyService);
+        String scope = ExamContext.scopeOf(request);
         return assessmentService.list().stream()
                 .filter(Assessment::active)
+                .filter(assessment -> ExamContext.assessmentVisible(
+                        assessment, context, scope,
+                        assessmentHierarchyService))
                 .map(assessment -> assessment.id().toString())
                 .collect(Collectors.toSet());
     }

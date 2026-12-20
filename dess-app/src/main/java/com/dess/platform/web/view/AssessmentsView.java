@@ -31,7 +31,10 @@ public final class AssessmentsView implements PageView
     private final String filterType;
     private final String filterCourse;
     private final String filterGroup;
-    private final String countLabel;
+    private String countLabel;
+    private int pageNumber = 1;
+    private int pageCount = 1;
+    private int totalCount;
     private final EmptyState assessmentsEmpty;
     private final boolean canWrite;
     private final boolean filtersActive;
@@ -215,4 +218,26 @@ public final class AssessmentsView implements PageView
     {
         return editDialogOpen;
     }
+
+    /** Server pagination of the card list, twelve exams per page. */
+    public AssessmentsView withPagination(int pageNumber, int pageCount,
+                                          int totalCount)
+    {
+        this.pageNumber = Math.max(1, pageNumber);
+        this.pageCount = Math.max(1, pageCount);
+        this.totalCount = Math.max(0, totalCount);
+        this.countLabel = filtersActive
+                ? Messages.count(this.totalCount,
+                        "assessments.countFilters.one",
+                        "assessments.countFilters.many")
+                : Messages.count(this.totalCount,
+                        "assessments.count.one", "assessments.count.many");
+        return this;
+    }
+
+    public int getPageNumber() { return pageNumber; }
+    public int getPageCount() { return pageCount; }
+    public int getTotalCount() { return totalCount; }
+    public boolean isHasPreviousPage() { return pageNumber > 1; }
+    public boolean isHasNextPage() { return pageNumber < pageCount; }
 }
