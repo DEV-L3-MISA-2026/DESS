@@ -23,6 +23,9 @@ public final class ProfessorRequestView implements PageView
     private final String sessionKind;
     private String retakeBlockedReason = "";
     private String retakeCandidateIds = "";
+    private List<Option> courseOptions = List.of();
+    private List<Option> examOptions = List.of();
+    private boolean selectionOnly;
 
     public ProfessorRequestView(String offeringId, String assessmentId, String assessment,
                                 String course, String hierarchy, int durationMinutes,
@@ -44,7 +47,7 @@ public final class ProfessorRequestView implements PageView
                                 String sessionKind)
     {
         this.chrome = PageChrome.builder(Messages.get("professor.request.title"),
-                        Messages.get("professor.context"), "professor-courses",
+                        Messages.get("professor.context"), "professor-request-session",
                         "/WEB-INF/views/professor/request.jsp")
                 .description(Messages.get("professor.request.description"))
                 .breadcrumb(Messages.get("professor.courses.title"), "/app/professor/courses")
@@ -89,4 +92,15 @@ public final class ProfessorRequestView implements PageView
     }
     public String getRetakeBlockedReason() { return retakeBlockedReason; }
     public String getRetakeCandidateIds() { return retakeCandidateIds; }
+    public List<Option> getCourseOptions() { return courseOptions; }
+    public List<Option> getExamOptions() { return examOptions; }
+    public boolean isSelectionOnly() { return selectionOnly; }
+    public ProfessorRequestView withSelection(List<Option> courses,
+                                              List<Option> exams)
+    {
+        this.courseOptions = courses == null ? List.of() : List.copyOf(courses);
+        this.examOptions = exams == null ? List.of() : List.copyOf(exams);
+        this.selectionOnly = true;
+        return this;
+    }
 }

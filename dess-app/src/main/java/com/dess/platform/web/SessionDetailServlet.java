@@ -490,7 +490,7 @@ public class SessionDetailServlet extends HttpServlet
         String presenceCounters = "";
         boolean presenceFinal = session.endsAt().isBefore(
                 java.time.OffsetDateTime.now(Web.INSTITUTION_ZONE));
-        if ("presences".equals(section) && attendanceService != null)
+        if (attendanceService != null)
         {
             var counters = attendanceService.counters(sessionId);
             presenceCounters = counters.expected() + " attendus, "

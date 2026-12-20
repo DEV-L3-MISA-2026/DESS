@@ -172,10 +172,21 @@ public class AttendanceServiceImpl implements AttendanceService
         return MarkOutcome.of(MarkOutcome.Kind.INVALID, null);
     }
 
+    private static void requireStarted(ExamSession session, OffsetDateTime now)
+    {
+        if (now == null || now.isBefore(session.startsAt()))
+        {
+            throw new IllegalArgumentException(
+                    "attendance not started: session starts at "
+                            + session.startsAt());
+        }
+    }
+
     private MarkOutcome accept(ExamSession target, long personId,
                                AttendanceRecord.Method method, String actor,
                                OffsetDateTime now)
     {
+        requireStarted(target, now);
         if (!target.candidatePersonIds().contains(personId))
         {
             return MarkOutcome.of(MarkOutcome.Kind.INVALID, null, target.id());
@@ -209,6 +220,7 @@ public class AttendanceServiceImpl implements AttendanceService
                                        OffsetDateTime now, String reason)
     {
         ExamSession session = requireActive(find(sessionId));
+        requireStarted(session, now);
         requireCandidate(session, personId);
         boolean closed = state(sessionId).isClosed();
         if (closed && (reason == null || reason.isBlank()))
@@ -230,7 +242,8 @@ public class AttendanceServiceImpl implements AttendanceService
     @Override
     public void close(UUID sessionId, String actor, OffsetDateTime now)
     {
-        requireActive(find(sessionId));
+        ExamSession session = requireActive(find(sessionId));
+        requireStarted(session, now);
         AttendanceSessionState current = state(sessionId);
         if (current.isClosed())
         {

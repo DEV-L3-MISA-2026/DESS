@@ -58,7 +58,7 @@ import com.dess.shared.i18n.Messages;
  * answer names that exam and level. Manual search, printable list
  * and code entry always stay available when the camera is blocked.</p>
  */
-@WebServlet("/app/professor/attendance")
+@WebServlet({"/app/professor/attendance", "/app/exam-sessions/attendance"})
 public class AttendanceServlet extends HttpServlet
 {
     @Inject
@@ -84,6 +84,9 @@ public class AttendanceServlet extends HttpServlet
 
     @Inject
     private StudentGroupService studentGroupService;
+
+    @Inject
+    private com.dess.assessment.application.AssessmentHierarchyService hierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -159,7 +162,13 @@ public class AttendanceServlet extends HttpServlet
         catch (IllegalArgumentException exception)
         {
             String message = exception.getMessage() == null ? "" : exception.getMessage();
-            if (message.contains("reason is required"))
+            if (message.contains("attendance not started"))
+            {
+                Web.flash(request, "error", Messages.get(
+                        "attendance.error.notStarted",
+                        Web.moment(session.startsAt())));
+            }
+            else if (message.contains("reason is required"))
             {
                 Web.flash(request, "error", Messages.get("attendance.error.reason"));
             }
@@ -176,7 +185,9 @@ public class AttendanceServlet extends HttpServlet
         if (!response.isCommitted())
         {
             response.sendRedirect(request.getContextPath()
-                    + "/app/professor/attendance?sessionId=" + session.id());
+                    + (context.admin() ? "/app/exam-sessions/attendance?sessionId="
+                            : "/app/professor/attendance?sessionId=")
+                    + session.id());
         }
     }
 
@@ -353,7 +364,12 @@ public class AttendanceServlet extends HttpServlet
                 state.placementMode().name(), state.isClosed(), closedLabel,
                 counters.expected(), counters.present(), counters.late(),
                 counters.absent(), counters.notCalled(), counters.copies(),
-                candidates, seats, history, sharedLabel));
+                candidates, seats, history, sharedLabel)
+                .withAccess(context.admin(),
+                        !OffsetDateTime.now(ZoneOffset.UTC)
+                                .isBefore(session.startsAt()),
+                        Messages.get("attendance.error.notStarted",
+                                Web.moment(session.startsAt()))));
     }
 
     private List<AttendanceView.SeatCell> seatCells(ExamSession session,
@@ -453,32 +469,13 @@ public class AttendanceServlet extends HttpServlet
         return line.toString();
     }
 
-    private Context authorize(HttpServletRequest request, HttpServletResponse response)
-            throws IOException
+    private Context authorize(HttpServletRequest request,
+                              HttpServletResponse response) throws IOException
     {
         SessionUser user = Web.currentUser(request);
         if (user == null)
         {
             response.sendError(HttpServletResponse.SC_UNAUTHORIZED);
-            return null;
-        }
-        if (!user.hasRole(RoleCatalog.PROFESSOR))
-        {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
-            return null;
-        }
-        Optional<Person> person;
-        try
-        {
-            person = peopleService.findByEmail(user.getUsername());
-        }
-        catch (IllegalArgumentException exception)
-        {
-            person = Optional.empty();
-        }
-        if (person.isEmpty() || !peopleService.teacherExists(person.get().id()))
-        {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return null;
         }
         UUID sessionId;
@@ -502,12 +499,65 @@ public class AttendanceServlet extends HttpServlet
             response.sendError(HttpServletResponse.SC_NOT_FOUND);
             return null;
         }
-        if (!session.invigilatorPersonIds().contains(person.get().id()))
+        boolean adminRoute = request.getRequestURI() != null
+                && request.getRequestURI().contains("/app/exam-sessions/attendance");
+        if (adminRoute || user.hasRole(RoleCatalog.ADMIN))
+        {
+            if (!user.hasRole(RoleCatalog.ADMIN)
+                    && !user.isPermitted(RoleCatalog.ASSESSMENT_WRITE))
+            {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return null;
+            }
+            if (!adminInScope(user, session))
+            {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN);
+                return null;
+            }
+            Long personId = peopleService.findByEmail(user.getUsername())
+                    .map(Person::id).orElse(null);
+            return new Context(user, personId, session, true);
+        }
+        if (!user.hasRole(RoleCatalog.PROFESSOR))
         {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return null;
         }
-        return new Context(user, person.get().id(), session);
+        Optional<Person> person;
+        try
+        {
+            person = peopleService.findByEmail(user.getUsername());
+        }
+        catch (IllegalArgumentException exception)
+        {
+            person = Optional.empty();
+        }
+        if (person.isEmpty() || !peopleService.teacherExists(person.get().id())
+                || !session.invigilatorPersonIds().contains(person.get().id()))
+        {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return null;
+        }
+        return new Context(user, person.get().id(), session, false);
+    }
+
+    private boolean adminInScope(SessionUser user, ExamSession session)
+    {
+        String scope = user.getScopeUnitId();
+        if (scope == null || scope.isBlank() || hierarchyService == null)
+        {
+            return true;
+        }
+        Assessment assessment = assessmentService.list().stream()
+                .filter(item -> item.id().equals(session.assessmentId()))
+                .findFirst().orElse(null);
+        if (assessment == null)
+        {
+            return false;
+        }
+        return hierarchyService.pathsForAssessment(assessment).stream()
+                .flatMap(path -> path.units().stream())
+                .anyMatch(unit -> scope.equals(unit.id()));
     }
 
     private String personName(long personId)
@@ -591,7 +641,7 @@ public class AttendanceServlet extends HttpServlet
                 .format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"));
     }
 
-    private record Context(SessionUser user, long professorPersonId, ExamSession session)
+    private record Context(SessionUser user, Long professorPersonId, ExamSession session, boolean admin)
     {
     }
 }

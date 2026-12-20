@@ -160,23 +160,10 @@
                                                 <div class="professor-course-exam-main">
                                                     <strong><c:out value="${assessment.title}"/></strong>
                                                     <span>
-                                                        <c:choose>
-                                                            <c:when test="${assessment.retake}"><fmt:message key="professor.courses.retakeExam"/></c:when>
-                                                            <c:otherwise><fmt:message key="professor.courses.activeExam"/></c:otherwise>
-                                                        </c:choose>
+<fmt:message key="professor.courses.activeExam"/>
                                                         <span aria-hidden="true">·</span>
                                                         <fmt:message key="professor.courses.duration"><fmt:param value="${assessment.durationMinutes}"/></fmt:message>
                                                     </span>
-                                                </div>
-                                                <div class="professor-course-exam-actions">
-                                                    <a class="btn" href="${ctx}/app/professor/request-session?offeringId=${course.offeringId}&amp;assessmentId=${assessment.id}">
-                                                        <fmt:message key="professor.request.action"/>
-                                                    </a>
-                                                    <c:if test="${not assessment.retake}">
-                                                        <a class="btn btn-ghost" href="${ctx}/app/professor/create-exam?offeringId=${course.offeringId}&amp;retakeOf=${assessment.id}">
-                                                            <fmt:message key="assessments.createRetake"/>
-                                                        </a>
-                                                    </c:if>
                                                 </div>
                                             </li>
                                         </c:forEach>
@@ -185,11 +172,6 @@
                                 </c:choose>
                             </div>
 
-                            <footer class="professor-course-card-actions">
-                                <a class="btn btn-ghost" href="${ctx}/app/professor/create-exam?offeringId=${course.offeringId}">
-                                    <fmt:message key="professor.createExam.action"/>
-                                </a>
-                            </footer>
                         </article>
                     </c:forEach>
                     </div>

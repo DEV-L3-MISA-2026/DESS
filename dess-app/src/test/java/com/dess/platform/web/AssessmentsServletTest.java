@@ -130,25 +130,38 @@ class AssessmentsServletTest
     }
 
     @Test
-    void adminCanCreateAnExamFromTheAdminHub() throws Exception
+    void creationIsRefusedForAdminEditorProfessorAndAdminProfessor()
+            throws Exception
     {
-        FakeResponse response = new FakeResponse();
-        servlet.doPost(request(admin(), validForm(), new HashMap<>(),
-                new HashMap<>(), new AtomicReference<>()), response.proxy());
+        SessionUser editor = SessionUser.from(new UserAccount(
+                "u-editor", "editor", "Editor", "hash", true,
+                Set.of(RoleCatalog.forModule("assessment", true))));
+        SessionUser adminProfessor = SessionUser.from(new UserAccount(
+                "u-admin-professor", "admin-professor", "Admin Professor",
+                "hash", true,
+                Set.of(RoleCatalog.admin(), RoleCatalog.professor())));
+        for (SessionUser user : List.of(admin(), editor, teacher(),
+                adminProfessor))
+        {
+            FakeResponse response = new FakeResponse();
+            servlet.doPost(request(user, validForm(), new HashMap<>(),
+                    new HashMap<>(), new AtomicReference<>()), response.proxy());
 
-        assertEquals(1, assessmentService.createCalls);
-        assertTrue(response.redirect != null
-                && response.redirect.contains("/app/exam-sessions/exam?assessmentId="),
-                String.valueOf(response.redirect));
+            assertEquals(403, response.status);
+            assertTrue(response.error.contains("Create an exam in their sidebar"), response.error);
+            assertNull(response.redirect);
+        }
+        assertEquals(0, assessmentService.createCalls);
     }
 
     @Test
     void studentCannotCreateAnAssessment() throws Exception
     {
+        AtomicReference<String> forward = new AtomicReference<>();
         FakeResponse response = new FakeResponse();
 
         servlet.doPost(request(student(), validForm(), new HashMap<>(), new HashMap<>(),
-                new AtomicReference<>()), response.proxy());
+                forward), response.proxy());
 
         assertEquals(403, response.status);
         assertEquals(0, assessmentService.createCalls);
@@ -166,7 +179,7 @@ class AssessmentsServletTest
         servlet.doPost(request(admin(), form, new HashMap<>(), new HashMap<>(),
                 new AtomicReference<>()), response.proxy());
 
-        assertEquals(400, response.status);
+        assertEquals(403, response.status);
         assertEquals(0, assessmentService.createCalls);
     }
 
@@ -396,7 +409,7 @@ class AssessmentsServletTest
                     response.proxy());
 
             assertEquals(403, response.status);
-            assertTrue(response.error.contains("retake session"), response.error);
+            assertTrue(response.error.contains("Create an exam in their sidebar"), response.error);
         }
         assertEquals(1, getView(Map.of()).getAssessments().size());
     }

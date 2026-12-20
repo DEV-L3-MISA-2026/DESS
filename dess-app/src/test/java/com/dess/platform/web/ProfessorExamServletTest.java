@@ -346,7 +346,7 @@ class ProfessorExamServletTest
     }
 
     @Test
-    void professorCreatesRetakeForTaughtCourse() throws Exception
+    void professorRetakeNeverDuplicatesExamAndOpensRetakeSessionRequest() throws Exception
     {
         CreateFixture fixture = installCreateServices();
 
@@ -357,12 +357,11 @@ class ProfessorExamServletTest
                 "maximumScore", "20",
                 "durationMinutes", "90"));
 
-        assertEquals("/dess-app/app/professor/courses", created.redirect);
-        assertEquals(1, fixture.retakeCommands.size());
-        assertEquals(fixture.original.id(),
-                fixture.retakeCommands.get(0).originalId());
+        assertTrue(created.redirect.contains("/app/professor/request-session"));
+        assertTrue(created.redirect.contains("sessionKind=RETAKE"));
+        assertEquals(0, fixture.retakeCommands.size());
         assertTrue(fixture.assessments.stream()
-                .anyMatch(item -> item.isRetake()
+                .noneMatch(item -> item.isRetake()
                         && item.title().equals("Retake - Web exam")));
     }
 

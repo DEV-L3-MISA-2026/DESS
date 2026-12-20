@@ -19,10 +19,13 @@
         </div>
         <div class="form-actions compact no-print">
             <button type="button" class="btn btn-ghost" onclick="window.print()"><fmt:message key="attendance.manual.print"/></button>
-            <a class="btn btn-ghost" href="${ctx}/app/professor/session?sessionId=${page.sessionId}"><fmt:message key="attendance.backToSession"/></a>
+            <a class="btn btn-ghost" href="${ctx}${page.backUrl}"><fmt:message key="attendance.backToSession"/></a>
         </div>
     </div>
 
+    <c:if test="${not page.started}">
+        <p class="flash warning" role="alert"><c:out value="${page.notStartedLabel}"/></p>
+    </c:if>
     <div class="attendance-counters" role="status" aria-live="polite">
         <div><strong data-counter="expected">${page.expected}</strong><span><fmt:message key="attendance.counters.expected"/></span></div>
         <div><strong data-counter="present">${page.present}</strong><span><fmt:message key="attendance.counters.present"/></span></div>
@@ -33,12 +36,15 @@
     </div>
 
 
+    <c:if test="${page.started}">
     <nav class="attendance-hub no-print" aria-label="Présences">
         <button type="button" class="btn" data-attendance-nav="scan">Scan</button>
         <button type="button" class="btn btn-ghost" data-attendance-nav="appel">Appel</button>
         <button type="button" class="btn btn-ghost" data-attendance-nav="historique">Historique</button>
         <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=places">Places, plan de salle</a>
     </nav>
+    </c:if>
+    <c:if test="${page.started}">
     <div class="attendance-grid no-print" data-attendance-section="scan">
         <section class="attendance-card" aria-labelledby="attendance-scan-title">
             <h3 class="section-title" id="attendance-scan-title"><fmt:message key="attendance.scan.title"/></h3>
@@ -46,14 +52,14 @@
             <video id="attendance-video" class="attendance-video" playsinline muted hidden></video>
             <p class="hint" id="attendance-camera-note" role="status"></p>
             <button type="button" class="btn" id="attendance-camera"><fmt:message key="attendance.scan.camera"/></button>
-            <form method="post" action="${ctx}/app/professor/attendance?sessionId=${page.sessionId}" id="attendance-scan-form">
+            <form method="post" action="${ctx}${page.formAction}" id="attendance-scan-form">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="action" value="scan">
                 <label for="attendance-token"><fmt:message key="attendance.scan.tokenLabel"/></label>
                 <input id="attendance-token" name="token" type="text" autocomplete="off">
                 <button class="btn" type="submit"><fmt:message key="attendance.scan.submit"/></button>
             </form>
-            <form method="post" action="${ctx}/app/professor/attendance?sessionId=${page.sessionId}">
+            <form method="post" action="${ctx}${page.formAction}">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                 <input type="hidden" name="action" value="code">
                 <label for="attendance-code"><fmt:message key="attendance.scan.codeLabel"/></label>
@@ -71,7 +77,7 @@
                     <p><strong><c:out value="${page.closedLabel}"/></strong></p>
                 </c:when>
                 <c:otherwise>
-                    <form method="post" action="${ctx}/app/professor/attendance?sessionId=${page.sessionId}"
+                    <form method="post" action="${ctx}${page.formAction}"
                           onsubmit="return confirm('<fmt:message key="attendance.close.button"/> ?');">
                         <input type="hidden" name="csrfToken" value="${csrfToken}">
                         <input type="hidden" name="action" value="close">
@@ -86,6 +92,8 @@
         </section>
     </div>
 
+    </c:if>
+    <c:if test="${page.started}">
     <section aria-labelledby="attendance-manual-title" data-attendance-section="appel" hidden>
         <h3 class="section-title" id="attendance-manual-title"><fmt:message key="attendance.manual.title"/></h3>
         <div class="field no-print">
@@ -120,7 +128,7 @@
                         <td data-label="<fmt:message key='attendance.column.proposedSeat'/>"><c:out value="${candidate.proposedSeat}"/></td>
                         <td data-label="<fmt:message key='attendance.column.actualSeat'/>"><c:out value="${candidate.actualSeat}"/></td>
                         <td class="no-print" data-label="<fmt:message key='attendance.column.actions'/>">
-                            <form method="post" action="${ctx}/app/professor/attendance?sessionId=${page.sessionId}" class="attendance-manual-form">
+                            <form method="post" action="${ctx}${page.formAction}" class="attendance-manual-form">
                                 <input type="hidden" name="csrfToken" value="${csrfToken}">
                                 <input type="hidden" name="action" value="manual">
                                 <input type="hidden" name="personId" value="${candidate.personId}">
@@ -147,6 +155,7 @@
         <p class="hint">Place affichée en lecture seule. Changement de place dans Places, plan de salle du détail session.</p>
     </section>
 
+    </c:if>
     <section aria-labelledby="attendance-history-title" data-attendance-section="historique" hidden>
         <h3 class="section-title" id="attendance-history-title"><fmt:message key="attendance.history.title"/></h3>
         <c:choose>

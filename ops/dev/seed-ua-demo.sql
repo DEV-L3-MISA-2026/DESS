@@ -5,9 +5,9 @@ BEGIN;
 
 -- Anciens groupes démo rattachés à la vraie feuille du template de test.
 UPDATE student_group SET owning_unit_id = 'ua-sciences-info-l1'
-WHERE code = 'L1' AND owning_unit_id = 'demo';
+WHERE code = 'L1' AND owning_unit_id IN ('demo', 'ua-sciences-info-gl-l1');
 UPDATE student_group SET owning_unit_id = 'ua-sciences-info-l2'
-WHERE code = 'L2' AND owning_unit_id = 'demo';
+WHERE code = 'L2' AND owning_unit_id IN ('demo', 'ua-sciences-info-gl-l2');
 UPDATE academic_program SET name = 'Mention Informatique (démo)'
 WHERE code = 'DEMO-L';
 

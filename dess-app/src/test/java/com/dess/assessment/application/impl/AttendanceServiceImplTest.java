@@ -75,14 +75,25 @@ class AttendanceServiceImplTest
     }
 
     @Test
-    void scanBeforeStartMarksPresentWithHour()
+    void scanBeforeStartIsRefusedAndScanAtStartMarksPresent()
     {
+        IllegalArgumentException refused = assertThrows(
+                IllegalArgumentException.class, () -> service.scan(session.id(),
+                        token(session, 9201L), "prof", START.minusMinutes(10)));
+        assertTrue(refused.getMessage().contains("attendance not started"));
+        assertTrue(refused.getMessage().contains(START.toString()));
+        assertThrows(IllegalArgumentException.class, () ->
+                service.markManual(session.id(), 9201L, AttendanceStatus.PRESENT,
+                        "prof", START.minusMinutes(1), ""));
+        assertThrows(IllegalArgumentException.class, () ->
+                service.close(session.id(), "prof", START.minusMinutes(1)));
+
         var outcome = service.scan(session.id(), token(session, 9201L), "prof",
-                START.minusMinutes(10));
+                START);
 
         assertEquals(AttendanceService.MarkOutcome.Kind.ACCEPTED, outcome.kind());
         assertEquals(AttendanceStatus.PRESENT, outcome.record().status());
-        assertEquals(START.minusMinutes(10), outcome.record().markedAt());
+        assertEquals(START, outcome.record().markedAt());
         assertEquals(new AttendanceService.Counters(3, 1, 0, 0, 2),
                 service.counters(session.id()));
         assertEquals(1, service.counters(session.id()).copies());
@@ -101,13 +112,12 @@ class AttendanceServiceImplTest
     @Test
     void duplicateScanSaysAlreadyPresentWithFirstHour()
     {
-        service.scan(session.id(), token(session, 9201L), "prof",
-                START.minusMinutes(5));
+        service.scan(session.id(), token(session, 9201L), "prof", START);
         var outcome = service.scan(session.id(), token(session, 9201L), "prof",
                 START.plusMinutes(20));
 
         assertEquals(AttendanceService.MarkOutcome.Kind.ALREADY_PRESENT, outcome.kind());
-        assertEquals(START.minusMinutes(5), outcome.record().markedAt());
+        assertEquals(START, outcome.record().markedAt());
         assertEquals(AttendanceStatus.PRESENT, outcome.record().status());
         assertEquals(1, service.counters(session.id()).present());
     }
@@ -139,7 +149,7 @@ class AttendanceServiceImplTest
     {
         String code = tokens.manualCode(session.id(), 9202L);
         var byCode = service.markByCode(session.id(), code, "prof",
-                START.minusMinutes(2));
+                START);
         assertEquals(AttendanceService.MarkOutcome.Kind.ACCEPTED, byCode.kind());
         assertEquals(AttendanceRecord.Method.CODE, byCode.record().method());
 
@@ -155,7 +165,7 @@ class AttendanceServiceImplTest
     {
         service.setPlacementMode(session.id(), PlacementMode.FREE, "prof");
         var outcome = service.scan(session.id(), token(session, 9201L), "prof",
-                START.minusMinutes(5));
+                START);
 
         assertEquals(AttendanceService.MarkOutcome.Kind.ACCEPTED, outcome.kind());
         assertTrue(service.actualSeats(session.id()).isEmpty());
@@ -210,8 +220,7 @@ class AttendanceServiceImplTest
     @Test
     void scanAfterClosureIsRefusedButDuplicateStaysInformative()
     {
-        service.scan(session.id(), token(session, 9201L), "prof",
-                START.minusMinutes(5));
+        service.scan(session.id(), token(session, 9201L), "prof", START);
         service.close(session.id(), "prof", START.plusMinutes(20));
 
         assertEquals(AttendanceService.MarkOutcome.Kind.ALREADY_PRESENT,

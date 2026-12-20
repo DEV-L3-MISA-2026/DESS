@@ -567,6 +567,54 @@ public class ProfessorExamServlet extends HttpServlet
         return course == null ? null : new TaughtCourse(offering, course);
     }
 
+    private List<TaughtCourse> taughtCourses(ProfessorIdentity identity)
+    {
+        List<TaughtCourse> taught = new ArrayList<>();
+        for (var assignment : teachingAssignmentService.findByTeacher(identity.personId()))
+        {
+            TaughtCourse item = taughtCourse(identity, assignment.courseOfferingId());
+            if (item != null && taught.stream().noneMatch(existing ->
+                    existing.offering().id().equals(item.offering().id())))
+            {
+                taught.add(item);
+            }
+        }
+        taught.sort(java.util.Comparator.comparing(item ->
+                ecueLabel(item.course()), String.CASE_INSENSITIVE_ORDER));
+        return taught;
+    }
+
+    private List<Option> taughtCourseOptions(ProfessorIdentity identity,
+                                             UUID selectedOfferingId)
+    {
+        return taughtCourses(identity).stream()
+                .map(item -> Option.of(item.offering().id().toString(),
+                        ecueLabel(item.course()),
+                        item.offering().id().equals(selectedOfferingId)))
+                .toList();
+    }
+
+    private List<Option> taughtExamOptions(ProfessorIdentity identity)
+    {
+        List<Option> options = new ArrayList<>();
+        for (TaughtCourse taught : taughtCourses(identity))
+        {
+            assessmentService.listByCourse(taught.course().id()).stream()
+                    .filter(Assessment::active)
+                    .filter(item -> !item.isRetake())
+                    .filter(item -> item.studentGroupId() == null
+                            || taught.offering().groupIds()
+                                    .contains(item.studentGroupId()))
+                    .forEach(item -> options.add(Option.of(
+                            taught.offering().id() + "|" + item.id(),
+                            ecueLabel(taught.course()) + " : " + item.title(),
+                            false)));
+        }
+        options.sort(java.util.Comparator.comparing(Option::getLabel,
+                String.CASE_INSENSITIVE_ORDER));
+        return options;
+    }
+
     private Assessment retakeOriginal(TaughtCourse taught, String retakeOf)
     {
         if (retakeOf == null || retakeOf.isBlank())
@@ -612,26 +660,17 @@ public class ProfessorExamServlet extends HttpServlet
                                   Map<String, String> submittedErrors)
             throws ServletException, IOException
     {
-        UUID offeringId;
-        try
-        {
-            offeringId = UUID.fromString(Web.param(request, "offeringId"));
-        }
-        catch (RuntimeException exception)
-        {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    Messages.get("error.createExamNotTaught"));
-            return;
-        }
-        TaughtCourse taught = taughtCourse(identity, offeringId);
-        if (taught == null)
+        UUID offeringId = parseUuid(Web.param(request, "offeringId"));
+        TaughtCourse taught = offeringId == null
+                ? null : taughtCourse(identity, offeringId);
+        if (offeringId != null && taught == null)
         {
             response.sendError(HttpServletResponse.SC_FORBIDDEN,
                     Messages.get("error.createExamNotTaught"));
             return;
         }
         String retakeOf = Web.param(request, "retakeOf");
-        Assessment original = retakeOriginal(taught, retakeOf);
+        Assessment original = taught == null ? null : retakeOriginal(taught, retakeOf);
         if (!retakeOf.isBlank() && original == null)
         {
             response.sendError(HttpServletResponse.SC_FORBIDDEN,
@@ -667,7 +706,8 @@ public class ProfessorExamServlet extends HttpServlet
                 form.put("type", AssessmentType.EXAM.name());
                 form.put("maximumScore", "20");
                 form.put("durationMinutes", "60");
-                form.put("studentGroupId", taught.offering().groupIds().size() == 1
+                form.put("studentGroupId", taught != null
+                        && taught.offering().groupIds().size() == 1
                         ? taught.offering().groupIds().get(0).toString() : "");
             }
         }
@@ -682,24 +722,25 @@ public class ProfessorExamServlet extends HttpServlet
         UUID selectedGroup = parseUuid(form.get("studentGroupId"));
         UUID hierarchyGroup = original != null
                 ? original.studentGroupId() : selectedGroup;
-        List<AssessmentHierarchyService.Path> paths =
-                taughtPaths(taught, hierarchyGroup);
+        List<AssessmentHierarchyService.Path> paths = taught == null
+                ? List.of() : taughtPaths(taught, hierarchyGroup);
         if (paths.isEmpty() && hierarchyGroup != null)
         {
             // Keep the full taught path visible while the field error or the
             // hierarchy error explains why this choice cannot be saved.
-            paths = taughtPaths(taught, null);
+            paths = taught == null ? List.of() : taughtPaths(taught, null);
         }
         String hierarchy = paths.stream()
                 .map(AssessmentHierarchyService.Path::label)
                 .distinct().collect(Collectors.joining(" ; "));
-        if (hierarchy.isBlank())
+        if (taught != null && hierarchy.isBlank())
         {
             errors.putIfAbsent("form",
                     Messages.get("professor.createExam.hierarchyMissing"));
         }
 
-        List<Option> groupOptions = taught.offering().groupIds().stream()
+        List<Option> groupOptions = taught == null ? List.of()
+                : taught.offering().groupIds().stream()
                 .map(groupId -> Option.of(groupId.toString(),
                         groupLabel(taught, groupId),
                         groupId.toString().equals(form.get("studentGroupId"))))
@@ -716,10 +757,12 @@ public class ProfessorExamServlet extends HttpServlet
                         AssessmentType.PRACTICAL.name().equals(form.get("type"))));
 
         Views.render(request, response, new ProfessorCreateExamView(
-                offeringId.toString(), original == null ? "" : original.id().toString(),
+                offeringId == null ? "" : offeringId.toString(),
+                original == null ? "" : original.id().toString(),
                 original == null ? "" : original.title(),
-                ecueLabel(taught.course()),
-                hierarchy, groupOptions, typeOptions, form, errors));
+                taught == null ? "" : ecueLabel(taught.course()),
+                hierarchy, groupOptions, typeOptions, form, errors)
+                .withCourseOptions(taughtCourseOptions(identity, offeringId)));
     }
 
     /** ECUE label with its UE parent, exam creation is on the ECUE only. */
@@ -783,10 +826,17 @@ public class ProfessorExamServlet extends HttpServlet
         }
         String retakeOf = Web.param(request, "retakeOf");
         Assessment original = retakeOriginal(taught, retakeOf);
-        if (!retakeOf.isBlank() && original == null)
+        if (!retakeOf.isBlank())
         {
-            response.sendError(HttpServletResponse.SC_FORBIDDEN,
-                    Messages.get("error.requestWrongCourse"));
+            if (original == null)
+            {
+                response.sendError(HttpServletResponse.SC_FORBIDDEN,
+                        Messages.get("error.requestWrongCourse"));
+                return;
+            }
+            Web.redirect(request, response, "/app/professor/request-session?offeringId="
+                    + offeringId + "&assessmentId=" + original.id()
+                    + "&sessionKind=RETAKE");
             return;
         }
 
@@ -856,15 +906,11 @@ public class ProfessorExamServlet extends HttpServlet
 
         try
         {
-            Assessment created = original == null
-                    ? assessmentService.create(new CreateAssessmentCommand(
-                            taught.course().id(), groupId, title, type,
-                            maximumScore, duration))
-                    : assessmentService.createRetake(new CreateRetakeCommand(
-                            original.id(), title, type, maximumScore, duration));
-            Web.flash(request, "success", Messages.get(original == null
-                    ? "professor.createExam.created"
-                    : "assessments.retakeCreated", created.title()));
+            Assessment created = assessmentService.create(
+                    new CreateAssessmentCommand(taught.course().id(), groupId,
+                            title, type, maximumScore, duration));
+            Web.flash(request, "success", Messages.get(
+                    "professor.createExam.created", created.title()));
             Web.redirect(request, response, "/app/professor/courses");
         }
         catch (RuntimeException exception)
@@ -1059,17 +1105,19 @@ public class ProfessorExamServlet extends HttpServlet
                                boolean forceProposals)
             throws ServletException, IOException
     {
-        UUID offeringId;
-        UUID assessmentId;
-        try
+        UUID offeringId = parseUuid(Web.param(request, "offeringId"));
+        UUID assessmentId = parseUuid(Web.param(request, "assessmentId"));
+        if (offeringId == null || assessmentId == null)
         {
-            offeringId = UUID.fromString(Web.param(request, "offeringId"));
-            assessmentId = UUID.fromString(Web.param(request, "assessmentId"));
-        }
-        catch (RuntimeException exception)
-        {
-            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    Messages.get("error.requestWrongCourse"));
+            String startsAt = defaultStartInput();
+            Views.render(request, response, new ProfessorRequestView("", "",
+                    "", "", "", 0, startsAt, startsAt, List.of(), List.of(),
+                    RoomAvailabilityPanel.waiting(true, 0),
+                    taughtExamOptions(identity).isEmpty()
+                            ? "Aucun examen existant pour vos cours enseignés. Créez d’abord un examen depuis Créer un examen dans la sidebar, puis demandez sa session ici."
+                            : "", "NORMAL")
+                    .withSelection(taughtCourseOptions(identity, offeringId),
+                            taughtExamOptions(identity)));
             return;
         }
         boolean teaches = teachingAssignmentService.findByTeacher(identity.personId())

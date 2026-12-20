@@ -11,12 +11,34 @@
     <c:if test="${not empty page.error}">
         <div class="flash error" role="alert"><c:out value="${page.error}"/></div>
     </c:if>
-    <ol class="dess-wizard-steps" data-request-steps>
-        <li data-step-label="1">1. Examen</li><li data-step-label="2">2. Type de session</li>
-        <li data-step-label="3">3. Candidats</li><li data-step-label="4">4. Salle et heure</li>
-        <li data-step-label="5">5. Places</li><li data-step-label="6">6. Surveillants</li>
-        <li data-step-label="7">7. Résumé et vérification</li>
+    <ol class="setup-steps" data-request-steps>
+        <li data-step-label="1"><span class="setup-step-number">1</span> Examen</li><li data-step-label="2"><span class="setup-step-number">2</span> Type de session</li>
+        <li data-step-label="3"><span class="setup-step-number">3</span> Candidats</li><li data-step-label="4"><span class="setup-step-number">4</span> Salle et heure</li>
+        <li data-step-label="5"><span class="setup-step-number">5</span> Places</li><li data-step-label="6"><span class="setup-step-number">6</span> Surveillants</li>
+        <li data-step-label="7"><span class="setup-step-number">7</span> Résumé et vérification</li>
     </ol>
+    <c:if test="${page.selectionOnly}">
+        <form method="get" action="${ctx}/app/professor/request-session" class="grid" data-request-selection>
+            <div class="field span-2">
+                <label for="requestCourseSearch">Cours enseign&eacute;</label>
+                <input id="requestCourseSearch" type="search" list="requestCourses" autocomplete="off" placeholder="Saisissez pour rechercher un cours enseign&eacute;">
+                <datalist id="requestCourses"><c:forEach var="course" items="${page.courseOptions}"><option value="<c:out value='${course.label}'/>" data-offering-id="${course.value}"></option></c:forEach></datalist>
+            </div>
+            <div class="field span-2">
+                <label for="requestExamSearch">Examen existant</label>
+                <input id="requestExamSearch" type="search" list="requestExams" autocomplete="off" placeholder="Saisissez pour rechercher un examen existant" required>
+                <datalist id="requestExams"><c:forEach var="exam" items="${page.examOptions}"><option value="<c:out value='${exam.label}'/>" data-value="${exam.value}"></option></c:forEach></datalist>
+                <p class="hint">Une session se demande seulement pour un examen d&eacute;j&agrave; cr&eacute;&eacute;. Si l’examen n’existe pas, créez-le d&rsquo;abord depuis Créer un examen dans la sidebar.</p>
+            </div>
+            <input type="hidden" name="offeringId" id="requestOfferingId">
+            <input type="hidden" name="assessmentId" id="requestAssessmentId">
+            <div class="form-actions span-2"><button class="btn btn-primary" type="submit" ${empty page.examOptions ? 'disabled' : ''}>Continuer vers le type de session</button></div>
+        </form>
+        <script>
+        (function(){var course=document.getElementById('requestCourseSearch');var exam=document.getElementById('requestExamSearch');var offering=document.getElementById('requestOfferingId');var assessment=document.getElementById('requestAssessmentId');function sync(){var c=Array.from(document.querySelectorAll('#requestCourses option')).find(function(o){return o.value===course.value;});offering.value=c?c.dataset.offeringId:'';var e=Array.from(document.querySelectorAll('#requestExams option')).find(function(o){return o.value===exam.value;});if(e){var parts=e.dataset.value.split('|');offering.value=parts[0];assessment.value=parts[1];if(!course.value){var match=Array.from(document.querySelectorAll('#requestCourses option')).find(function(o){return o.dataset.offeringId===parts[0];});if(match){course.value=match.value;}}}else{assessment.value='';}}course.addEventListener('input',sync);exam.addEventListener('input',sync);})();
+        </script>
+    </c:if>
+    <c:if test="${not page.selectionOnly}">
     <form method="post" action="${ctx}/app/professor/request-session" class="grid" data-request-wizard
           data-retake-blocked="<c:out value='${page.retakeBlockedReason}'/>"
           data-retake-candidates="${page.retakeCandidateIds}">
@@ -113,6 +135,7 @@
             <a class="btn btn-ghost" href="${ctx}/app/professor/courses"><fmt:message key="common.cancel"/></a>
         </div>
     </form>
+    </c:if>
 </section>
 <script>
 (function () {

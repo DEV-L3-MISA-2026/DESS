@@ -21,6 +21,7 @@ public final class ProfessorCreateExamView implements PageView
     private final String originalTitle;
     private final String course;
     private final String hierarchy;
+    private List<Option> courseOptions = List.of();
     private final List<Option> groupOptions;
     private final List<Option> typeOptions;
     private final Map<String, String> form;
@@ -39,7 +40,7 @@ public final class ProfessorCreateExamView implements PageView
                         Messages.get(retake
                                 ? "professor.createRetake.title"
                                 : "professor.createExam.title"),
-                        Messages.get("professor.context"), "professor-courses",
+                        Messages.get("professor.context"), "professor-create-exam",
                         "/WEB-INF/views/professor/create-exam.jsp")
                 .description(Messages.get(retake
                         ? "professor.createRetake.description"
@@ -65,6 +66,11 @@ public final class ProfessorCreateExamView implements PageView
     public String getOriginalTitle() { return originalTitle; }
     public String getCourse() { return course; }
     public String getHierarchy() { return hierarchy; }
+    public List<Option> getCourseOptions() { return courseOptions; }
+    public ProfessorCreateExamView withCourseOptions(List<Option> options) {
+        this.courseOptions = options == null ? List.of() : List.copyOf(options);
+        return this;
+    }
     public List<Option> getGroupOptions() { return groupOptions; }
     public List<Option> getTypeOptions() { return typeOptions; }
     public Map<String, String> getForm() { return form; }

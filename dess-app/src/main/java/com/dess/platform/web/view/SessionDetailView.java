@@ -119,4 +119,9 @@ public final class SessionDetailView implements PageView
     {
         return (int) candidateOptions.stream().filter(Option::isSelected).count();
     }
+    public int getInvigilatorCount()
+    {
+        return (int) invigilatorOptions.stream()
+                .filter(InvigilatorChoice::isSelected).count();
+    }
 }

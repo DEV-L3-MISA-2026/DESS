@@ -9,7 +9,7 @@
             <c:otherwise><fmt:message key="professor.createExam.title"/></c:otherwise>
         </c:choose>
     </h2>
-    <p class="panel-note"><strong><c:out value="${page.course}"/></strong></p>
+    <c:if test="${not empty page.course}"><p class="panel-note"><strong><c:out value="${page.course}"/></strong></p></c:if>
     <p class="panel-note"><c:out value="${page.hierarchy}"/></p>
     <c:if test="${page.retake}">
         <p class="panel-note"><fmt:message key="professor.createRetake.original"/> : <c:out value="${page.originalTitle}"/></p>
@@ -26,7 +26,19 @@
 
     <form method="post" action="${ctx}/app/professor/create-exam" class="grid">
         <input type="hidden" name="csrfToken" value="${csrfToken}">
-        <input type="hidden" name="offeringId" value="${page.offeringId}">
+        <input type="hidden" name="offeringId" id="offeringId" value="${page.offeringId}">
+        <div class="field span-2">
+            <label for="taughtCourseSearch">Cours enseign&eacute; <span class="req" aria-hidden="true">*</span></label>
+            <input id="taughtCourseSearch" type="search" list="taughtCourses" autocomplete="off"
+                   placeholder="Saisissez pour rechercher un cours enseign&eacute;"
+                   value="<c:out value='${page.course}'/>" required>
+            <datalist id="taughtCourses">
+                <c:forEach var="course" items="${page.courseOptions}">
+                    <option value="<c:out value='${course.label}'/>" data-offering-id="${course.value}"></option>
+                </c:forEach>
+            </datalist>
+            <p class="hint">Seuls les cours que vous enseignez sont propos&eacute;s.</p>
+        </div>
         <c:if test="${page.retake}">
             <input type="hidden" name="retakeOf" value="${page.retakeOfId}">
         </c:if>
@@ -114,6 +126,9 @@
                 </c:choose>
             </button>
             <a class="btn btn-ghost" href="${ctx}/app/professor/courses"><fmt:message key="common.cancel"/></a>
+            <script>
+            (function(){var input=document.getElementById('taughtCourseSearch');var hidden=document.getElementById('offeringId');var options=Array.from(document.querySelectorAll('#taughtCourses option'));function sync(){var match=options.find(function(o){return o.value===input.value;});hidden.value=match?match.dataset.offeringId:'';if(match&&match.dataset.offeringId!=='${page.offeringId}'){window.location.href='${ctx}/app/professor/create-exam?offeringId='+encodeURIComponent(match.dataset.offeringId);}}input.addEventListener('change',sync);input.addEventListener('input',function(){var match=options.find(function(o){return o.value===input.value;});hidden.value=match?match.dataset.offeringId:'';});})();
+            </script>
         </div>
     </form>
 </section>

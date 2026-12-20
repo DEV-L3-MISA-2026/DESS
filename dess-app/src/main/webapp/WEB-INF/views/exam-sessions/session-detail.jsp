@@ -13,8 +13,6 @@
         <div class="form-actions compact">
             <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/exam?assessmentId=${page.assessmentId}"><fmt:message key="examSessions.backToExam"/></a>
             <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/sessions"><fmt:message key="examSessions.backToSessions"/></a>
-            <a class="btn" href="${ctx}/app/exam-sessions/seating?sessionId=${page.sessionId}"><fmt:message key="examSessions.seatingPlan"/></a>
-            <a class="btn btn-ghost" href="${ctx}/app/results/entry?sessionId=${page.sessionId}"><fmt:message key="examSessions.results"/></a>
         </div>
     </div>
     <c:if test="${not empty page.errors.form}">
@@ -23,26 +21,51 @@
     <c:if test="${page.cancelled}">
         <div class="flash warning" role="status"><fmt:message key="examSessions.readOnlyCancelled"/> <c:out value="${page.cancelledLabel}"/></div>
     </c:if>
-    <c:if test="${page.section == 'hub'}">
-    <nav class="dess-room-tiles" data-session-hub aria-label="Session">
-        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=summary"><strong>Résumé</strong></a>
-        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=candidates"><strong>Candidats</strong></a>
-        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/seating?sessionId=${page.sessionId}"><strong>Places</strong></a>
-        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=invigilators"><strong>Surveillants</strong></a>
-        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=presences"><strong>Présences</strong></a>
-        <a class="dess-room-tile" href="${ctx}/app/results/entry?sessionId=${page.sessionId}"><strong>Résultats</strong></a>
-        <a class="dess-room-tile" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=reschedule"><strong>Reprogrammer</strong></a>
-    </nav>
-    </c:if>
-    <c:if test="${page.section != 'hub'}">
-        <p><a href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}">Retour détail session</a></p>
-    </c:if>
-    <dl class="detail-grid">
+    <dl class="detail-grid" data-session-summary>
         <div><dt><fmt:message key="scheduling.rooms"/></dt><dd><c:out value="${page.roomLabel}"/></dd></div>
         <div><dt><fmt:message key="scheduling.starts"/></dt><dd class="mono"><c:out value="${page.startsAtLabel}"/></dd></div>
         <div><dt><fmt:message key="scheduling.ends"/></dt><dd class="mono"><c:out value="${page.endsAtLabel}"/></dd></div>
         <div><dt><fmt:message key="examSessions.candidates"/></dt><dd><c:out value="${page.candidateCount}"/></dd></div>
+        <div><dt>Surveillants</dt><dd><c:out value="${page.invigilatorCount}"/></dd></div>
+        <div><dt>Pr&eacute;sences</dt><dd><c:out value="${page.presenceCounters}"/></dd></div>
     </dl>
+    <c:if test="${page.section == 'hub'}">
+    <nav class="menu-grid" data-session-hub aria-label="Session">
+        <a class="menu-card" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=candidates">
+            <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c.8-3.2 3-5 6-5s5.2 1.8 6 5"/><path d="M16 5.5a3.5 3.5 0 0 1 0 6.5M18.5 15.5c1.4.7 2.3 2.2 2.7 4.5"/></svg>
+            <span class="menu-card-title">Candidats</span>
+            <span class="menu-card-note"><c:out value="${page.candidateCount}"/> candidats &eacute;ligibles rattach&eacute;s &agrave; cette session.</span>
+        </a>
+        <a class="menu-card" href="${ctx}/app/exam-sessions/seating?sessionId=${page.sessionId}">
+            <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16M4 8h16"/><rect x="5" y="12" width="5" height="5" rx="1"/><rect x="14" y="12" width="5" height="5" rx="1"/><path d="M7.5 17v3M16.5 17v3"/></svg>
+            <span class="menu-card-title">Places</span>
+            <span class="menu-card-note">Plan de salle en ic&ocirc;nes, <c:out value="${page.candidateCount}"/> candidats, <c:out value="${page.roomLabel}"/>.</span>
+        </a>
+        <a class="menu-card" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=invigilators">
+            <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6Z"/><path d="m9 12 2 2 4-4"/></svg>
+            <span class="menu-card-title">Surveillants</span>
+            <span class="menu-card-note"><c:out value="${page.invigilatorCount}"/> surveillants confirm&eacute;s pour cette session.</span>
+        </a>
+        <a class="menu-card" href="${ctx}/app/exam-sessions/attendance?sessionId=${page.sessionId}">
+            <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3.5h6M9 12l2 2 4-4"/></svg>
+            <span class="menu-card-title">Pr&eacute;sences</span>
+            <span class="menu-card-note">Scan, appel et compteurs. <c:out value="${page.presenceCounters}"/></span>
+        </a>
+        <a class="menu-card" href="${ctx}/app/results/entry?sessionId=${page.sessionId}">
+            <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18"/><path d="m7 14 4-4 4 4 5-6"/></svg>
+            <span class="menu-card-title">R&eacute;sultats</span>
+            <span class="menu-card-note">Saisie et publication pour <c:out value="${page.candidateCount}"/> candidats.</span>
+        </a>
+        <a class="menu-card" href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}&amp;section=reschedule">
+            <svg class="menu-card-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18"/><path d="M12 12v4l3 2"/></svg>
+            <span class="menu-card-title">Reprogrammer</span>
+            <span class="menu-card-note">Date, heure et salle. D&eacute;but actuel : <c:out value="${page.startsAtLabel}"/>.</span>
+        </a>
+    </nav>
+    </c:if>
+    <c:if test="${page.section != 'hub'}">
+        <p><a href="${ctx}/app/exam-sessions/detail?sessionId=${page.sessionId}">Retour d&eacute;tail session</a></p>
+    </c:if>
 </section>
 
 <c:if test="${page.section == 'candidates'}">
@@ -145,7 +168,7 @@
     <ul class="checkbox-list">
         <c:forEach var="row" items="${page.presenceRows}"><li><c:out value="${row}"/></li></c:forEach>
     </ul>
-    <p><a class="btn btn-ghost" href="${ctx}/app/professor/attendance?sessionId=${page.sessionId}">Scan QR</a></p>
+    <p><a class="btn btn-ghost" href="${ctx}/app/exam-sessions/attendance?sessionId=${page.sessionId}">Scan, appel et compteurs</a></p>
 </section>
 </c:if>
 
