@@ -2,6 +2,7 @@ package com.dess.platform.web;
 
 import com.dess.academic.domain.Course;
 import com.dess.academic.domain.CourseOffering;
+import com.dess.academic.domain.TeachingPattern;
 import com.dess.academic.domain.TeachingSession;
 import com.dess.platform.web.view.TimetableBlock;
 import com.dess.scheduling.domain.Room;
@@ -86,6 +87,89 @@ final class TimetablePresentation
                 .sorted(Comparator.comparing(TeachingSession::startsAt))
                 .map(session -> toBlock(session, offerings, courses, rooms))
                 .toList();
+    }
+
+    static List<TimetableBlock> patternsForGroups(List<TeachingPattern> patterns,
+            Set<UUID> groupIds, Map<UUID, CourseOffering> offerings,
+            Map<UUID, Course> courses, Map<UUID, Room> rooms,
+            Map<UUID, String> detailByOffering)
+    {
+        return patterns.stream()
+                .filter(pattern -> {
+                    CourseOffering offering = offerings.get(pattern.courseOfferingId());
+                    return offering != null && offering.groupIds().stream().anyMatch(groupIds::contains);
+                })
+                .sorted(Comparator.comparing(TeachingPattern::startTime))
+                .map(pattern -> toBlock(pattern, offerings, courses, rooms, detailByOffering))
+                .toList();
+    }
+
+    static List<TimetableBlock> patternsForTeacher(List<TeachingPattern> patterns,
+            long teacherPersonId, Map<UUID, Set<Long>> teacherIdsByOffering,
+            Map<UUID, CourseOffering> offerings, Map<UUID, Course> courses,
+            Map<UUID, Room> rooms, Map<UUID, String> detailByOffering)
+    {
+        return patterns.stream()
+                .filter(pattern -> {
+                    Set<Long> teacherIds = teacherIdsByOffering.get(pattern.courseOfferingId());
+                    return offerings.get(pattern.courseOfferingId()) != null
+                            && teacherIds != null && teacherIds.contains(teacherPersonId);
+                })
+                .sorted(Comparator.comparing(TeachingPattern::startTime))
+                .map(pattern -> toBlock(pattern, offerings, courses, rooms, detailByOffering))
+                .toList();
+    }
+
+    static List<TimetableBlock> patternsForRoom(List<TeachingPattern> patterns,
+            UUID roomId, Map<UUID, CourseOffering> offerings,
+            Map<UUID, Course> courses, Map<UUID, Room> rooms,
+            Map<UUID, String> detailByOffering)
+    {
+        return patterns.stream()
+                .filter(pattern -> roomId.equals(pattern.roomId())
+                        && offerings.get(pattern.courseOfferingId()) != null)
+                .sorted(Comparator.comparing(TeachingPattern::startTime))
+                .map(pattern -> toBlock(pattern, offerings, courses, rooms, detailByOffering))
+                .toList();
+    }
+
+    static List<TimetableBlock> patternsAll(List<TeachingPattern> patterns,
+            Map<UUID, CourseOffering> offerings, Map<UUID, Course> courses,
+            Map<UUID, Room> rooms, Map<UUID, String> detailByOffering)
+    {
+        return patterns.stream()
+                .filter(pattern -> offerings.get(pattern.courseOfferingId()) != null)
+                .sorted(Comparator.comparing(TeachingPattern::startTime))
+                .map(pattern -> toBlock(pattern, offerings, courses, rooms, detailByOffering))
+                .toList();
+    }
+
+    private static TimetableBlock toBlock(TeachingPattern pattern,
+            Map<UUID, CourseOffering> offerings, Map<UUID, Course> courses,
+            Map<UUID, Room> rooms, Map<UUID, String> detailByOffering)
+    {
+        CourseOffering offering = offerings.get(pattern.courseOfferingId());
+        Course course = courses.get(offering.courseId());
+        Room room = rooms.get(pattern.roomId());
+        String courseLabel = course == null
+                ? Messages.get("assessments.unknownCourse")
+                : course.title();
+        String roomLabel = room == null ? Messages.get("results.unknownRoom") : room.code();
+        int start = Math.max(pattern.startTime().getHour() * 60
+                + pattern.startTime().getMinute(), 7 * 60);
+        int end = Math.min(pattern.endTime().getHour() * 60
+                + pattern.endTime().getMinute(), 19 * 60);
+        String top = String.format(java.util.Locale.US, "%.2f",
+                (start - 7 * 60) * 100.0 / 720);
+        String height = String.format(java.util.Locale.US, "%.2f",
+                Math.max(end - start, 30) * 100.0 / 720);
+        String color = "course-color-"
+                + Math.floorMod(courseLabel.hashCode(), 6);
+        String detail = detailByOffering == null ? ""
+                : detailByOffering.getOrDefault(offering.id(), "");
+        return new TimetableBlock(
+                pattern.startTime().format(TIME) + " - " + pattern.endTime().format(TIME),
+                courseLabel, roomLabel, detail, top, height, color);
     }
 
     private static TimetableBlock toBlock(TeachingSession session,

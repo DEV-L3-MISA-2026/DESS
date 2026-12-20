@@ -1,5 +1,6 @@
 <%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
+<%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
 
 <%@ include file="/WEB-INF/views/components/page-header.jspf" %>
@@ -333,7 +334,7 @@
                             <c:forEach var="block" items="${day.blocks}">
                                 <div class="cal-block"
                                     style="top:${block.topPercent}%;height:${block.heightPercent}%"
-                                    <c:if test="${canWrite}">draggable="true"</c:if>
+                                    <c:if test="${canWrite and block.ownerType != 'WEEKLY'}">draggable="true"</c:if>
                                     data-owner-type="${block.ownerType}"
                                     data-owner-id="${block.ownerId}"
                                     data-booking-id="${block.bookingId}"
@@ -494,11 +495,12 @@
 </c:if>
 
 <c:if test="${page.section == 'plan'}">
+    <div class="plan-layout">
     <section class="panel" aria-labelledby="plan-title">
         <div class="panel-head">
             <div>
                 <h2 class="section-title" id="plan-title"><fmt:message key="scheduling.planSession"/></h2>
-                <p class="panel-note"><fmt:message key="scheduling.planNote"/></p>
+                <p class="panel-note"><fmt:message key="scheduling.weeklySame"/></p>
             </div>
         </div>
         <c:choose>
@@ -509,73 +511,186 @@
                 <p class="empty"><fmt:message key="scheduling.noOffering"/></p>
             </c:when>
             <c:otherwise>
-                <form method="post" action="${ctx}/app/scheduling" class="form-row">
+                <form method="post" action="${ctx}/app/scheduling" class="plan-form" id="planForm">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="planSession">
-                    <div class="field grow">
-                        <label for="planOffering"><fmt:message key="scheduling.offering"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
+                    <div class="segmented" role="radiogroup">
+                        <label class="segmented-option">
+                            <input type="radio" name="mode" value="weekly"<c:if test="${empty page.planForm.mode or page.planForm.mode == 'weekly'}"> checked</c:if>>
+                            <span><fmt:message key="scheduling.weeklyMode"/></span>
+                        </label>
+                        <label class="segmented-option">
+                            <input type="radio" name="mode" value="dated"<c:if test="${page.planForm.mode == 'dated'}"> checked</c:if>>
+                            <span><fmt:message key="scheduling.datedMode"/></span>
+                        </label>
+                    </div>
+                    <p class="plan-summary" id="planSummary"></p>
+                    <div class="field">
+                        <label for="planOffering"><fmt:message key="scheduling.offering"/> <span class="req" aria-hidden="true">*</span></label>
                         <select id="planOffering" name="offeringId" required>
                             <option value=""></option>
                             <c:forEach var="offering" items="${page.offerings}">
-                                <option value="${offering.id}"<c:if test="${offering.id == page.planForm.offeringId}"> selected</c:if>>
+                                <option value="${offering.id}" data-teacher="<c:out value='${offering.teacherName}'/>"<c:if test="${offering.id == page.planForm.offeringId}"> selected</c:if>>
                                     <c:out value="${offering.label}" />
                                 </option>
                             </c:forEach>
                         </select>
                     </div>
-                    <div class="field grow">
-                        <label for="planRoom"><fmt:message key="scheduling.room"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <select id="planRoom" name="roomId" required>
-                            <option value=""></option>
-                            <c:forEach var="room" items="${page.rooms}">
-                                <c:if test="${room.active}">
-                                    <option value="${room.id}"<c:if test="${room.id == page.planForm.roomId}"> selected</c:if>>
-                                        <c:out value="${room.code}" /> - <c:out value="${room.name}" />
-                                    </option>
-                                </c:if>
-                            </c:forEach>
-                        </select>
+                    <div class="field" id="weeklyTeacherField">
+                        <label><fmt:message key="scheduling.weeklyTeacherAuto"/></label>
+                        <p class="plan-teacher" id="planTeacherAuto"></p>
                     </div>
-                    <div class="field">
+                    <div class="field" id="datedTeacherField" hidden>
                         <label for="planTeacher"><fmt:message key="scheduling.planTeacher"/></label>
                         <select id="planTeacher" name="teacherId">
                             <option value=""><fmt:message key="scheduling.planNoTeacher"/></option>
                             <c:forEach var="teacher" items="${page.teachers}">
-                                <option value="${teacher.id}">
+                                <option value="${teacher.id}"<c:if test="${teacher.id == page.planForm.teacherId}"> selected</c:if>>
                                     <c:out value="${teacher.name}" />
                                 </option>
                             </c:forEach>
                         </select>
                     </div>
-                    <div class="field">
-                        <label for="planDate"><fmt:message key="scheduling.date"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <input id="planDate" name="date" type="date" required
+                    <div class="field" id="weeklyDayField">
+                        <label><fmt:message key="scheduling.weeklyDay"/></label>
+                        <div class="day-picker">
+                            <c:forEach var="d" items="${['MONDAY:dayMon','TUESDAY:dayTue','WEDNESDAY:dayWed','THURSDAY:dayThu','FRIDAY:dayFri','SATURDAY:daySat']}">
+                                <label class="day-option">
+                                    <input type="radio" name="dayOfWeek" value="${fn:substringBefore(d, ':')}"<c:if test="${fn:substringBefore(d, ':') == page.planForm.dayOfWeek or (empty page.planForm.dayOfWeek and fn:substringBefore(d, ':') == 'MONDAY')}"> checked</c:if>>
+                                    <span><fmt:message key="scheduling.${fn:substringAfter(d, ':')}"/></span>
+                                </label>
+                            </c:forEach>
+                        </div>
+                    </div>
+                    <div class="field" id="datedDateField" hidden>
+                        <label for="planDate"><fmt:message key="scheduling.date"/> <span class="req" aria-hidden="true">*</span></label>
+                        <input id="planDate" name="date" type="date"
                                value="<c:out value='${page.planForm.date}'/>">
                     </div>
-                    <div class="field field-small">
-                        <label for="planStarts"><fmt:message key="scheduling.planStarts"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <input id="planStarts" name="startsAt" type="time" required
-                               value="<c:out value='${page.planForm.startsAt}'/>">
+                    <div class="form-row">
+                        <div class="field field-small">
+                            <label for="planStarts"><fmt:message key="scheduling.planStarts"/> <span class="req" aria-hidden="true">*</span></label>
+                            <input id="planStarts" name="startsAt" type="time" required
+                                   value="<c:out value='${page.planForm.startsAt}'/>">
+                        </div>
+                        <div class="field field-small">
+                            <label for="planEnds"><fmt:message key="scheduling.planEnds"/> <span class="req" aria-hidden="true">*</span></label>
+                            <input id="planEnds" name="endsAt" type="time" required
+                                   value="<c:out value='${page.planForm.endsAt}'/>">
+                        </div>
                     </div>
-                    <div class="field field-small">
-                        <label for="planEnds"><fmt:message key="scheduling.planEnds"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <input id="planEnds" name="endsAt" type="time" required
-                               value="<c:out value='${page.planForm.endsAt}'/>">
+                    <div class="field">
+                        <label for="planRoom"><fmt:message key="scheduling.room"/> <span class="req" aria-hidden="true">*</span></label>
+                        <select id="planRoom" name="roomId" required>
+                            <option value=""></option>
+                            <c:forEach var="room" items="${page.rooms}">
+                                <c:if test="${room.active}">
+                                    <option value="${room.id}"<c:if test="${room.id == page.planForm.roomId}"> selected</c:if>>
+                                        <c:out value="${room.code}" /> - <c:out value="${room.name}" /> (<c:out value="${room.capacity}" />)
+                                    </option>
+                                </c:if>
+                            </c:forEach>
+                        </select>
                     </div>
-                    <div class="form-actions compact">
-                        <button class="btn" type="submit"><fmt:message key="scheduling.planAction"/></button>
+                    <div class="form-actions">
+                        <button class="btn plan-submit" type="submit" id="planSubmit"><fmt:message key="scheduling.weeklyAdd"/></button>
                     </div>
                 </form>
+                <script>
+                (function () {
+                    var form = document.getElementById('planForm');
+                    if (!form) return;
+                    var offering = document.getElementById('planOffering');
+                    var room = document.getElementById('planRoom');
+                    var starts = document.getElementById('planStarts');
+                    var ends = document.getElementById('planEnds');
+                    var date = document.getElementById('planDate');
+                    var summary = document.getElementById('planSummary');
+                    var teacherAuto = document.getElementById('planTeacherAuto');
+                    var submit = document.getElementById('planSubmit');
+                    function mode() {
+                        var checked = form.querySelector('input[name="mode"]:checked');
+                        return checked ? checked.value : 'weekly';
+                    }
+                    function refresh() {
+                        var weekly = mode() === 'weekly';
+                        document.getElementById('weeklyDayField').hidden = !weekly;
+                        document.getElementById('weeklyTeacherField').hidden = !weekly;
+                        document.getElementById('datedDateField').hidden = weekly;
+                        document.getElementById('datedTeacherField').hidden = weekly;
+                        date.required = !weekly;
+                        var opt = offering.options[offering.selectedIndex];
+                        var teacher = opt ? (opt.getAttribute('data-teacher') || '') : '';
+                        teacherAuto.textContent = teacher || '—';
+                        var day = form.querySelector('input[name="dayOfWeek"]:checked');
+                        var dayLabel = day ? day.parentElement.textContent.trim() : '';
+                        var parts = [];
+                        if (opt && opt.value) parts.push(opt.textContent.trim());
+                        if (teacher) parts.push(teacher);
+                        if (weekly && dayLabel) parts.push(dayLabel);
+                        if (!weekly && date.value) parts.push(date.value);
+                        if (starts.value && ends.value) parts.push(starts.value + ' - ' + ends.value);
+                        var roomOpt = room.options[room.selectedIndex];
+                        if (roomOpt && roomOpt.value) parts.push(roomOpt.textContent.trim());
+                        summary.textContent = parts.join(', ');
+                        summary.hidden = parts.length === 0;
+                    }
+                    form.addEventListener('change', refresh);
+                    form.addEventListener('input', refresh);
+                    refresh();
+                })();
+                </script>
             </c:otherwise>
         </c:choose>
     </section>
+    <section class="panel" aria-labelledby="weekly-preview-title">
+        <div class="panel-head">
+            <div>
+                <h2 class="section-title" id="weekly-preview-title"><fmt:message key="scheduling.weeklyPreview"/></h2>
+                <p class="panel-note"><fmt:message key="scheduling.weeklySame"/></p>
+            </div>
+        </div>
+        <div class="weekly-slot-scroll">
+                <div class="weekly-slot-grid">
+                    <div class="weekly-slot-corner"><fmt:message key="scheduling.hoursLabel"/></div>
+                    <c:forEach var="day" items="${page.timetableDays}">
+                        <div class="weekly-slot-day-head${day.today ? ' weekly-today' : ''}">
+                            <span><c:out value="${day.label}" /></span>
+                            <c:if test="${day.today}"><span class="weekly-today-dot" title="<fmt:message key='scheduling.today'/>"></span></c:if>
+                        </div>
+                    </c:forEach>
+                    <div class="weekly-slot-hours" aria-hidden="true">
+                        <c:forEach var="h" begin="7" end="18">
+                            <span>${h}:00</span>
+                        </c:forEach>
+                    </div>
+                    <c:forEach var="day" items="${page.timetableDays}">
+                        <div class="weekly-slot-day${day.today ? ' weekly-today' : ''}">
+                            <c:forEach var="block" items="${day.blocks}">
+                                <article class="weekly-course ${block.colorClass}"
+                                         style="top:${block.topPercent}%;height:${block.heightPercent}%">
+                                    <p class="weekly-course-time"><c:out value="${block.timeLabel}" /></p>
+                                    <p class="weekly-course-title"><c:out value="${block.courseLabel}" /></p>
+                                    <c:if test="${not empty block.detailLabel}">
+                                        <p class="weekly-course-detail"><c:out value="${block.detailLabel}" /></p>
+                                    </c:if>
+                                    <p class="weekly-course-room"><fmt:message key="scheduling.room"/> <c:out value="${block.roomLabel}"/></p>
+                                </article>
+                            </c:forEach>
+                        </div>
+                    </c:forEach>
+                </div>
+            </div>
+    </section>
+    </div>
 </c:if>
 
 <c:if test="${page.section == 'timetable' or page.section == 'teachers' or page.section == 'roomTimetable'}">
     <c:if test="${not empty page.selectedGroup or not empty page.selectedTeacher or not empty page.selectedTimetableRoom}">
         <section class="panel" aria-labelledby="timetable-title">
-            <div class="panel-head">
-                <div>
+            <div class="panel-head weekly-head">
+                <div class="weekly-avatar" aria-hidden="true"><c:out value="${page.timetableInitials}" /></div>
+                <div class="weekly-head-main">
                     <h2 class="section-title" id="timetable-title">
                         <fmt:message key="scheduling.timetableTitle"/> &ndash;
                         <c:choose>
@@ -590,7 +705,11 @@
                             </c:otherwise>
                         </c:choose>
                     </h2>
-                    <p class="panel-note"><fmt:message key="scheduling.currentWeek"/></p>
+                    <p class="panel-note"><fmt:message key="scheduling.weeklySame"/></p>
+                </div>
+                <div class="weekly-badges">
+                    <span class="weekly-badge"><c:out value="${page.timetableCourseCount}"/> <fmt:message key="scheduling.weeklyCourseCount"/></span>
+                    <span class="weekly-badge"><c:out value="${page.timetableHours}"/> <fmt:message key="scheduling.weeklyHoursCount"/></span>
                 </div>
             </div>
             <p>
@@ -606,37 +725,36 @@
                     </c:otherwise>
                 </c:choose>
             </p>
-            <div class="timetable-grid">
-                <c:forEach var="day" items="${page.timetableDays}">
-                    <div class="timetable-day">
-                        <h3 class="timetable-day-title">
-                            <c:out value="${day.label}" />
-                        </h3>
-                        <c:choose>
-                            <c:when test="${empty day.blocks}">
-                                <p class="timetable-empty"><fmt:message key="scheduling.noSession"/></p>
-                            </c:when>
-                            <c:otherwise>
-                                <c:forEach var="block" items="${day.blocks}">
-                                    <div class="timetable-block">
-                                        <p class="timetable-time">
-                                            <c:out value="${block.timeLabel}" />
-                                        </p>
-                                        <p class="timetable-label">
-                                            <c:out value="${block.courseLabel}" />
-                                        </p>
-                                        <c:if test="${not empty block.roomLabel}">
-                                            <p class="timetable-room"><fmt:message key="scheduling.room"/> <c:out value="${block.roomLabel}"/></p>
-                                        </c:if>
-                                        <c:if test="${not block.active}">
-                                            <p class="timetable-cancelled"><fmt:message key="scheduling.cancelled"/></p>
-                                        </c:if>
-                                    </div>
-                                </c:forEach>
-                            </c:otherwise>
-                        </c:choose>
+            <div class="weekly-slot-scroll">
+                <div class="weekly-slot-grid">
+                    <div class="weekly-slot-corner"><fmt:message key="scheduling.hoursLabel"/></div>
+                    <c:forEach var="day" items="${page.timetableDays}">
+                        <div class="weekly-slot-day-head${day.today ? ' weekly-today' : ''}">
+                            <span><c:out value="${day.label}" /></span>
+                            <c:if test="${day.today}"><span class="weekly-today-dot" title="<fmt:message key='scheduling.today'/>"></span></c:if>
+                        </div>
+                    </c:forEach>
+                    <div class="weekly-slot-hours" aria-hidden="true">
+                        <c:forEach var="h" begin="7" end="18">
+                            <span>${h}:00</span>
+                        </c:forEach>
                     </div>
-                </c:forEach>
+                    <c:forEach var="day" items="${page.timetableDays}">
+                        <div class="weekly-slot-day${day.today ? ' weekly-today' : ''}">
+                            <c:forEach var="block" items="${day.blocks}">
+                                <article class="weekly-course ${block.colorClass}"
+                                         style="top:${block.topPercent}%;height:${block.heightPercent}%">
+                                    <p class="weekly-course-time"><c:out value="${block.timeLabel}" /></p>
+                                    <p class="weekly-course-title"><c:out value="${block.courseLabel}" /></p>
+                                    <c:if test="${not empty block.detailLabel}">
+                                        <p class="weekly-course-detail"><c:out value="${block.detailLabel}" /></p>
+                                    </c:if>
+                                    <p class="weekly-course-room"><fmt:message key="scheduling.room"/> <c:out value="${block.roomLabel}"/></p>
+                                </article>
+                            </c:forEach>
+                        </div>
+                    </c:forEach>
+                </div>
             </div>
         </section>
     </c:if>
