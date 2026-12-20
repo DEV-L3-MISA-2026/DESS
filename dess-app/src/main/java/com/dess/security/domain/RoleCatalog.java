@@ -33,6 +33,8 @@ public final class RoleCatalog
     public static final String SCHEDULING_WRITE = "scheduling:write";
     public static final String ASSESSMENT_READ = "assessment:read";
     public static final String ASSESSMENT_WRITE = "assessment:write";
+    public static final String REPPORT_READ = "repport:read";
+    public static final String REPPORT_WRITE = "repport:write";
     public static final String SECURITY_MANAGE = "security:manage";
 
     private RoleCatalog()
@@ -58,6 +60,8 @@ public final class RoleCatalog
                 new Permission(PEOPLE_READ, "View people"),
                 new Permission(ACADEMIC_READ, "View academic data"),
                 new Permission(SCHEDULING_READ, "View the timetable"),
+                new Permission(REPPORT_READ, "Read the repport api"),
+                new Permission(REPPORT_WRITE, "Write some repport"),
                 new Permission(ASSESSMENT_READ, "View assessments and results"),
                 new Permission(ASSESSMENT_WRITE, "Create assessments and exam sessions")));
     }
@@ -72,7 +76,9 @@ public final class RoleCatalog
                 new Permission(INSTITUTION_READ, "View the institution structure"),
                 new Permission(ACADEMIC_READ, "View academic data"),
                 new Permission(SCHEDULING_READ, "View the timetable"),
-                new Permission(ASSESSMENT_READ, "View assessments and results")));
+                new Permission(ASSESSMENT_READ, "View assessments and results"),
+                new Permission(REPPORT_READ, "Read the repport api"),
+                new Permission(REPPORT_WRITE, "Write some repport")));
     }
 
     /**
@@ -114,6 +120,10 @@ public final class RoleCatalog
                     new Permission(ASSESSMENT_WRITE, "Manage assessments and results"))
                     : Set.of(new Permission(ASSESSMENT_READ, "View assessments and results"));
             case "security" -> Set.of(new Permission(SECURITY_MANAGE, "Manage security and accounts"));
+            case "repport" -> canWrite ?
+                Set.of(new Permission(REPPORT_READ, "View reports"),
+                new Permission(REPPORT_WRITE, "Create reports"))
+                : Set.of(new Permission(REPPORT_READ, "View reports"));
             default -> throw new IllegalArgumentException("Unknown module: " + module);
         };
 
@@ -159,6 +169,7 @@ public final class RoleCatalog
                 forModule("academic", false), forModule("academic", true),
                 forModule("scheduling", false), forModule("scheduling", true),
                 forModule("assessment", false), forModule("assessment", true),
+                forModule("repport", false), forModule("repport", true),
                 forModule("security", true));
     }
 

@@ -284,6 +284,8 @@ class SecurityFilterTest
         assertEquals(RoleCatalog.ASSESSMENT_READ, filter.requiredPermission("/app/examinations", "GET"));
         assertEquals(RoleCatalog.ASSESSMENT_READ, filter.requiredPermission("/app/results/detail", "GET"));
         assertEquals(RoleCatalog.ASSESSMENT_WRITE, filter.requiredPermission("/app/results/entry", "POST"));
+        assertEquals(RoleCatalog.REPPORT_READ, filter.requiredPermission("/app/repport", "GET"));
+        assertEquals(RoleCatalog.REPPORT_WRITE, filter.requiredPermission("/app/repport", "POST"));
 
         assertEquals(RoleCatalog.INSTITUTION_READ, filter.requiredPermission("/", "GET"));
         assertEquals(RoleCatalog.INSTITUTION_READ, filter.requiredPermission("/index.jsp", "GET"));
@@ -311,6 +313,19 @@ class SecurityFilterTest
         assertForbidden(scheduler, "/dess-app/app/security", "/dess-app", "GET");
         assertForbidden(scheduler, "/dess-app/", "/dess-app", "GET");
         assertForbidden(scheduler, "/dess-app/", "/dess-app", "POST");
+    }
+
+    @Test
+    void reportEditorCanAccessReportButNotOtherProtectedModules() throws Exception
+    {
+        SessionUser reportEditor = SessionUser.from(new UserAccount(
+                "u-report", "report.editor", "Report editor", "hash", true,
+                Set.of(RoleCatalog.forModule("repport", true))));
+
+        assertAllowed(reportEditor, "/dess-app/app/repport", "/dess-app", "GET");
+        assertAllowed(reportEditor, "/dess-app/app/repport", "/dess-app", "POST");
+        assertForbidden(reportEditor, "/dess-app/app/people", "/dess-app", "GET");
+        assertForbidden(reportEditor, "/dess-app/app/security", "/dess-app", "GET");
     }
 
     @Test

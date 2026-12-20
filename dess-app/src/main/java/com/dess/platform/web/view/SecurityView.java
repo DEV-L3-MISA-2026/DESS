@@ -127,6 +127,8 @@ public final class SecurityView implements PageView
             case "ASSESSMENT_READER" -> Messages.get("role.assessmentReader");
             case "ASSESSMENT_EDITOR" -> Messages.get("role.assessmentEditor");
             case "SECURITY_MANAGER" -> Messages.get("role.securityManager");
+                         case "REPPORT_READER" -> Messages.get("role.repportReader");
+                        case "REPPORT_EDITOR" -> Messages.get("role.repportEditor");
             default -> code;
         };
     }

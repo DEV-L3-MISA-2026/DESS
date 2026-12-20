@@ -47,14 +47,13 @@ public class SecurityFilter implements Filter
     private UserManagementService userManagementService;
 
     @Override
-    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain)
-            throws IOException, ServletException
+    public void doFilter(ServletRequest req, ServletResponse res, FilterChain chain) throws IOException, ServletException
     {
         HttpServletRequest request = (HttpServletRequest) req;
         HttpServletResponse response = (HttpServletResponse) res;
         String path = RequestPaths.path(request);
 
-        addSecurityHeaders(response);
+        addSecurityHeaders(response);//mi-ajouter anle entete
 
         // Les pages authentifiées ne doivent pas être récupérées depuis le cache du navigateur
         // après une déconnexion. Les ressources statiques conservent leur mise en cache normale.
@@ -171,6 +170,10 @@ public class SecurityFilter implements Filter
                 || matchesArea(path, "/app/results"))
         {
             return readOnly ? RoleCatalog.ASSESSMENT_READ : RoleCatalog.ASSESSMENT_WRITE;
+        }
+        if (matchesArea(path, "/app/repport"))
+        {
+            return readOnly ? RoleCatalog.REPPORT_READ : RoleCatalog.REPPORT_WRITE;
         }
         if (estEcritureInstitution(path, method))
         {

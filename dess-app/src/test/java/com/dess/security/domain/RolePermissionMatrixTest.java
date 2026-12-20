@@ -333,6 +333,27 @@ class RolePermissionMatrixTest
     }
 
     @Test
+    @DisplayName("Les rôles repport séparent lecture et création")
+    void roles_repport_separent_lecture_et_creation()
+    {
+        Role reader = RoleCatalog.forModule("repport", false);
+        Role editor = RoleCatalog.forModule("repport", true);
+        UserAccount readOnlyAccount = new UserAccount(
+                "u-report-reader", "report.reader", "Lecteur", "hash", true, Set.of(reader));
+        UserAccount editorAccount = new UserAccount(
+                "u-report-editor", "report.editor", "Éditeur", "hash", true, Set.of(editor));
+
+        assertTrue(authzService.isPermitted(readOnlyAccount, RoleCatalog.REPPORT_READ));
+        assertFalse(authzService.isPermitted(readOnlyAccount, RoleCatalog.REPPORT_WRITE));
+        assertTrue(authzService.isPermitted(editorAccount, RoleCatalog.REPPORT_READ));
+        assertTrue(authzService.isPermitted(editorAccount, RoleCatalog.REPPORT_WRITE));
+        assertTrue(RoleCatalog.assignableRoles().stream()
+                .anyMatch(role -> "REPPORT_READER".equals(role.code())));
+        assertTrue(RoleCatalog.assignableRoles().stream()
+                .anyMatch(role -> "REPPORT_EDITOR".equals(role.code())));
+    }
+
+    @Test
     @DisplayName("forModule rejette un nom de module inconnu ou vide")
     void for_module_rejette_module_invalide()
     {
@@ -364,6 +385,6 @@ class RolePermissionMatrixTest
         assertTrue(codes.contains("ACADEMIC_READER"));
         assertTrue(codes.contains("ASSESSMENT_EDITOR"));
         assertTrue(codes.contains("SECURITY_MANAGER"));
-        assertEquals(14, codes.size());
+        assertEquals(16, codes.size());
     }
 }
