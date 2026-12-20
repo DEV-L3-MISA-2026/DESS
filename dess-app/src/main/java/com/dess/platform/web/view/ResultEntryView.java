@@ -217,6 +217,6 @@ public final class ResultEntryView implements PageView
         String attention = Messages.count(errorCount, "results.entry.attention.one",
                 "results.entry.attention.many");
 
-        return saved + attention;
+        return saved + " " + attention;
     }
 }

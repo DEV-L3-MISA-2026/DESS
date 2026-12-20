@@ -17,7 +17,7 @@ class AssessmentsViewTest
         AssessmentsView view = view(List.of(row(true)), true,
                 Map.of(), true);
 
-        assertEquals("1 assessment. Times are in Madagascar local time.", view.getCountLabel());
+        assertEquals("1 assessment", view.getCountLabel());
     }
 
     @Test
@@ -74,7 +74,7 @@ class AssessmentsViewTest
 
         assertFalse(view.getChrome().writable());
         assertFalse(view.isCanWrite());
-        assertTrue(view.getChrome().description().contains("professors"));
+        assertTrue(view.getChrome().description().isEmpty());
     }
 
     private static AssessmentsView view(List<AssessmentRow> rows, boolean hasCourses,
@@ -98,7 +98,7 @@ class AssessmentsViewTest
                 view.getAssessmentsEmpty().getTitle());
         assertEquals("Clear filters", view.getAssessmentsEmpty().getActionLabel());
         assertEquals("/app/assessments", view.getAssessmentsEmpty().getActionHref());
-        assertEquals("0 assessments matching the filters. Times are in Madagascar local time.",
+        assertEquals("0 assessments matching the filters",
                 view.getCountLabel());
         assertEquals("TEST", view.getTypeFilterOptions().stream()
                 .filter(option -> "selected".equals(option.getSelectedAttribute()))
