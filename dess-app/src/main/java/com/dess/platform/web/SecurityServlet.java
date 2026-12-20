@@ -152,6 +152,22 @@ public class SecurityServlet extends HttpServlet
             return;
         }
 
+        // One role for the whole batch, as in the individual invite form.
+        // A missing role keeps the previous behaviour: STUDENT.
+        String role = Web.param(request, "role").trim();
+        if (role.isBlank())
+        {
+            role = RoleCatalog.STUDENT;
+        }
+        else if (!RoleCatalog.assignableCodes().contains(
+                role.toUpperCase(java.util.Locale.ROOT)))
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    "The selected role is invalid.");
+            return;
+        }
+        String roleCode = selectedRoleCode(request, role);
+
         StudentGroup group = studentGroupService.findById(groupId)
                 .orElse(null);
 
@@ -185,7 +201,7 @@ public class SecurityServlet extends HttpServlet
             {
                 AccountInvitation invitation = invitationService.invite(
                         person.email(),
-                        selectedRoleCode(request, RoleCatalog.STUDENT),
+                        roleCode,
                         Web.currentUser(request).getUsername());
 
                 invitationCount++;
