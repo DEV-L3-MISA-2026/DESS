@@ -102,6 +102,7 @@
         <c:if test="${not empty page.sheetError}">
             <div class="flash error" role="alert"><c:out value="${page.sheetError}"/></div>
         </c:if>
+        <p><a class="btn btn-ghost" href="${ctx}/app/results/entry?sessionId=${page.sessionId}&amp;action=template"><fmt:message key="resultSheet.template"/></a></p>
         <form method="post" action="${ctx}/app/results/entry" enctype="multipart/form-data" class="stack">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="sessionId" value="${page.sessionId}">

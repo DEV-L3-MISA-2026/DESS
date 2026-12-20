@@ -32,5 +32,8 @@ public enum EligibilityReason
     NO_GROUP_ASSIGNED,
 
     /** The student is not a current member of the assigned class group. */
-    NOT_IN_ASSIGNED_GROUP
+    NOT_IN_ASSIGNED_GROUP,
+
+    /** The student validated the original assessment, so no retake. */
+    NOT_RETAKE_CANDIDATE
 }

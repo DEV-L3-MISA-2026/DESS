@@ -206,7 +206,8 @@ class ProgramAverageIntegrationTest
                 new JpaResultRepository(entityManager), courses, id -> java.util.Optional.empty(),
                 examSessionRepository);
         var eligibility = new EligibilityServiceImpl(assessmentRepository, people,
-                groupEnrollments, new CoursePrerequisiteServiceImpl(
+                groupEnrollments, new JpaResultRepository(entityManager),
+                new CoursePrerequisiteServiceImpl(
                         new JpaCoursePrerequisiteRepository(entityManager), courseRepository));
         var results = new ResultServiceImpl(new JpaResultRepository(entityManager),
                 assessmentRepository, eligibility, new JpaResultCorrectionRepository(entityManager),

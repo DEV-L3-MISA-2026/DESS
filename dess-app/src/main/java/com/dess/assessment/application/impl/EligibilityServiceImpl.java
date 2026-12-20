@@ -14,7 +14,9 @@ import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.assessment.application.EligibilityReason;
 import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.spi.AssessmentRepository;
+import com.dess.assessment.application.spi.ResultRepository;
 import com.dess.assessment.domain.Assessment;
+import com.dess.assessment.domain.ResultStatus;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.people.application.PeopleService;
 
@@ -36,16 +38,19 @@ public class EligibilityServiceImpl implements EligibilityService
     private final AssessmentRepository assessments;
     private final PeopleService peopleService;
     private final GroupEnrollmentService groupEnrollments;
+    private final ResultRepository results;
     private final CoursePrerequisiteService prerequisites;
 
     @Inject
     public EligibilityServiceImpl(AssessmentRepository assessments, PeopleService peopleService,
                                   GroupEnrollmentService groupEnrollments,
+                                  ResultRepository results,
                                   CoursePrerequisiteService prerequisites)
     {
         this.assessments = assessments;
         this.peopleService = peopleService;
         this.groupEnrollments = groupEnrollments;
+        this.results = results;
         this.prerequisites = prerequisites;
     }
 
@@ -80,8 +85,26 @@ public class EligibilityServiceImpl implements EligibilityService
             {
                 reasons.add(EligibilityReason.NOT_IN_ASSIGNED_GROUP);
             }
+            else if (assessment.isRetake() && !isRetakeCandidate(assessment, studentPersonId))
+            {
+                reasons.add(EligibilityReason.NOT_RETAKE_CANDIDATE);
+            }
         }
         return new Eligibility(reasons.isEmpty(), List.copyOf(reasons));
+    }
+
+    private boolean isRetakeCandidate(Assessment retake, long studentPersonId)
+    {
+        Assessment original = assessments.findById(retake.retakeOf()).orElse(null);
+        if (original == null)
+        {
+            return false;
+        }
+        return results.findByAssessmentAndStudent(original.id(), studentPersonId)
+                .map(result -> result.status() != ResultStatus.SCORED
+                        || result.score().multiply(java.math.BigDecimal.valueOf(2))
+                                .compareTo(original.maximumScore()) < 0)
+                .orElse(false);
     }
 
     @Override

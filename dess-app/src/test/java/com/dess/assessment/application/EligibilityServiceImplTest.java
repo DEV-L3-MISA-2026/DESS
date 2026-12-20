@@ -53,7 +53,8 @@ class EligibilityServiceImplTest
                 AssessmentType.EXAM, new BigDecimal("20"), 90);
         assessments.save(assessment);
         service = new EligibilityServiceImpl(assessments, new StubPeopleService(),
-                new StubGroupEnrollmentService(), new StubCoursePrerequisiteService());
+                new StubGroupEnrollmentService(), new StubResultRepository(),
+                new StubCoursePrerequisiteService());
     }
 
     @Test
@@ -131,7 +132,7 @@ class EligibilityServiceImplTest
                 assessment.courseId(), UUID.randomUUID(), "INF101", "Algorithmique",
                 new BigDecimal("10.00"));
         EligibilityServiceImpl withPrerequisites = new EligibilityServiceImpl(assessments,
-                new StubPeopleService(), new StubGroupEnrollmentService(),
+                new StubPeopleService(), new StubGroupEnrollmentService(), new StubResultRepository(),
                 new StubCoursePrerequisiteService(List.of(prerequisite)));
 
         assertEquals(List.of(prerequisite), withPrerequisites.prerequisitesOf(assessment.id()));
@@ -298,4 +299,45 @@ class EligibilityServiceImplTest
             return values;
         }
     }
+    private static class StubResultRepository
+            implements com.dess.assessment.application.spi.ResultRepository
+    {
+        @Override
+        public com.dess.assessment.domain.Result save(com.dess.assessment.domain.Result result)
+        {
+            return result;
+        }
+
+        @Override
+        public Optional<com.dess.assessment.domain.Result> findById(UUID id)
+        {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<com.dess.assessment.domain.Result> findByAssessmentAndStudent(
+                UUID assessmentId, long studentPersonId)
+        {
+            return Optional.empty();
+        }
+
+        @Override
+        public List<com.dess.assessment.domain.Result> findByAssessment(UUID assessmentId)
+        {
+            return List.of();
+        }
+
+        @Override
+        public List<com.dess.assessment.domain.Result> findByStudent(long studentPersonId)
+        {
+            return List.of();
+        }
+
+        @Override
+        public boolean existsByAssessmentAndStudent(UUID assessmentId, long studentPersonId)
+        {
+            return false;
+        }
+    }
+
 }

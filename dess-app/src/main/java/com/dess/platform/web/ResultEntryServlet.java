@@ -22,6 +22,7 @@ import jakarta.servlet.http.Part;
 import com.dess.academic.application.CourseOfferingService;
 import com.dess.academic.application.TeachingAssignmentService;
 import com.dess.assessment.application.AssessmentService;
+import com.dess.assessment.application.CreateRetakeCommand;
 import com.dess.assessment.application.AttendanceService;
 import com.dess.assessment.application.EligibilityService;
 import com.dess.assessment.application.ExamSessionService;
@@ -126,6 +127,11 @@ public class ResultEntryServlet extends HttpServlet
                     Messages.get("results.entry.responsibleOnly"));
             return;
         }
+        if ("template".equals(Web.param(request, "action")))
+        {
+            downloadTemplate(response, context);
+            return;
+        }
 
         renderPage(request, response, context, Map.of(), Map.of(), null, null, null);
     }
@@ -181,6 +187,7 @@ public class ResultEntryServlet extends HttpServlet
 
         if (outcome.errors().isEmpty())
         {
+            createAutomaticRetake(context);
             Web.flash(request, "success", savedMessage(outcome));
             response.sendRedirect(request.getContextPath() + ENTRY_PATH
                     + "?sessionId=" + context.session().id());
@@ -226,6 +233,10 @@ public class ResultEntryServlet extends HttpServlet
                     ? sheetImportService.check(context.session().id(), content)
                     : sheetImportService.importSheet(context.session().id(), content,
                             Web.currentUser(request).getUsername());
+            if (report.valid() && !checkOnly)
+            {
+                createAutomaticRetake(context);
+            }
             response.setStatus(report.valid() ? HttpServletResponse.SC_OK
                     : HttpServletResponse.SC_BAD_REQUEST);
             renderPage(request, response, context, Map.of(), Map.of(), null, report, null);
@@ -290,6 +301,65 @@ public class ResultEntryServlet extends HttpServlet
                 .anyMatch(offering -> teachingAssignmentService.findByOffering(offering.id())
                         .stream()
                         .anyMatch(assignment -> assignment.teacherPersonId() == person.id()));
+    }
+
+    /**
+     * Once every candidate has a result and at least one did not validate
+     * (below half, absent or excused), create the single retake assessment.
+     * Its candidates are filtered by eligibility to the non-validated.
+     */
+    private void createAutomaticRetake(EntryContext context)
+    {
+        Assessment assessment = context.assessment();
+        if (assessment.isRetake())
+        {
+            return;
+        }
+        Map<Long, Result> byStudent = resultService.listByAssessment(assessment.id()).stream()
+                .collect(Collectors.toMap(Result::studentPersonId, Function.identity()));
+        boolean complete = context.session().candidatePersonIds().stream()
+                .allMatch(byStudent::containsKey);
+        boolean hasNonValidated = context.session().candidatePersonIds().stream()
+                .map(byStudent::get)
+                .anyMatch(result -> result != null
+                        && (result.status() != ResultStatus.SCORED
+                                || result.score().multiply(java.math.BigDecimal.valueOf(2))
+                                        .compareTo(assessment.maximumScore()) < 0));
+        boolean retakeExists = assessmentService.list().stream()
+                .anyMatch(other -> assessment.id().equals(other.retakeOf()));
+        if (complete && hasNonValidated && !retakeExists)
+        {
+            assessmentService.createRetake(new CreateRetakeCommand(assessment.id(),
+                    "Rattrapage " + assessment.title(), assessment.type(),
+                    assessment.maximumScore(), assessment.durationMinutes()));
+        }
+    }
+
+    private void downloadTemplate(HttpServletResponse response, EntryContext context)
+            throws IOException
+    {
+        Map<Long, Result> existing = resultService.listByAssessment(context.assessment().id())
+                .stream()
+                .collect(Collectors.toMap(Result::studentPersonId, Function.identity()));
+        Map<Long, String> registrations = registrationNumbers();
+        StringBuilder csv = new StringBuilder("matricule;nom;note\n");
+        for (long studentPersonId : context.session().candidatePersonIds())
+        {
+            Result result = existing.get(studentPersonId);
+            String note = result == null ? ""
+                    : result.status() == ResultStatus.ABSENT ? "ABS"
+                    : result.status() == ResultStatus.EXCUSED ? "EXC"
+                    : result.score().toPlainString();
+            csv.append(registrations.getOrDefault(studentPersonId, "")).append(';')
+                    .append(studentName(studentPersonId).replace(';', ',')).append(';')
+                    .append(note).append('\n');
+        }
+        byte[] content = csv.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        response.setContentType("text/csv; charset=UTF-8");
+        response.setHeader("Content-Disposition",
+                "attachment; filename=\"notes-modele.csv\"");
+        response.setContentLength(content.length);
+        response.getOutputStream().write(content);
     }
 
     private EntryContext loadContext(HttpServletRequest request, HttpServletResponse response)

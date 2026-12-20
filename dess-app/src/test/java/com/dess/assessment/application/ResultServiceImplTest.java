@@ -69,7 +69,7 @@ class ResultServiceImplTest
         assessments.save(assessment);
         InMemoryResultRepository results = new InMemoryResultRepository();
         EligibilityService eligibilityService = new EligibilityServiceImpl(assessments,
-                new StubPeopleService(), new StubGroupEnrollmentService(),
+                new StubPeopleService(), new StubGroupEnrollmentService(), new StubResultRepository(),
                 new StubCoursePrerequisiteService());
         service = new ResultServiceImpl(results, assessments, eligibilityService,
                 new InMemoryResultCorrectionRepository(),
@@ -638,6 +638,47 @@ class ResultServiceImplTest
         public List<CoursePrerequisiteView> listForCourse(UUID courseId)
         {
             return List.of();
+        }
+    }
+
+    private static class StubResultRepository
+            implements com.dess.assessment.application.spi.ResultRepository
+    {
+        @Override
+        public com.dess.assessment.domain.Result save(com.dess.assessment.domain.Result result)
+        {
+            return result;
+        }
+
+        @Override
+        public Optional<com.dess.assessment.domain.Result> findById(UUID id)
+        {
+            return Optional.empty();
+        }
+
+        @Override
+        public Optional<com.dess.assessment.domain.Result> findByAssessmentAndStudent(
+                UUID assessmentId, long studentPersonId)
+        {
+            return Optional.empty();
+        }
+
+        @Override
+        public List<com.dess.assessment.domain.Result> findByAssessment(UUID assessmentId)
+        {
+            return List.of();
+        }
+
+        @Override
+        public List<com.dess.assessment.domain.Result> findByStudent(long studentPersonId)
+        {
+            return List.of();
+        }
+
+        @Override
+        public boolean existsByAssessmentAndStudent(UUID assessmentId, long studentPersonId)
+        {
+            return false;
         }
     }
 
