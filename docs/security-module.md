@@ -127,3 +127,7 @@ forwards, not by public URLs.
 
 Extend the security page to edit, deactivate and delete accounts, then add sign-in audit
 logging. Decide whether invitations should be sent by a mail server instead of a copied link.
+The permission extension tasks (per-module roles end to end, hiding write actions from
+read-only roles, security page role management) are assigned in
+`docs/task-distribution.md` (SEC tasks owned by Iavo; rule R3 applied by each
+module owner on their pages).

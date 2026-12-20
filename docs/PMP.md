@@ -408,6 +408,8 @@ These are follow-up work packages, not hidden MVP requirements.
 | Platform evolution | Analytics and dashboards; consider microservices or event sourcing only when scale or team boundaries justify them. |
 | Rule extension | Consider a constrained, typed rule model only after concrete use cases; do not execute arbitrary XML code. |
 | Frontend | Extend the JSP pages beyond the minimum admin screens. A richer frontend needs an explicit architecture decision first. |
+| Application shell refonte (all collaborators) | The merged shell refresh (PR #258) is audited against `docs/design/` and the remaining gaps are fixed; no sidebar during first configuration. Task breakdown: `docs/task-distribution.md` (SH tasks). |
+| Permission system extension (all collaborators) | Keep the existing roles and per-module read/write permissions; make the per-module roles usable (backend, Iavo) and hide write actions from read-only roles (frontend, module owners). Task breakdown: `docs/task-distribution.md` (SEC tasks, rule R3). |
 
 ## 13. Working rules and definition of done
 

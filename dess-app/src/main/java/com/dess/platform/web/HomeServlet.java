@@ -21,7 +21,6 @@ import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
-
 import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
@@ -36,9 +35,9 @@ import java.util.stream.Collectors;
  * <p>The numbers come from the module services, not from placeholder data. Each card
  * links to the list it summarises.</p>
  */
-@WebServlet({"/app", "/app/"})
-public class HomeServlet extends HttpServlet
-{
+@WebServlet({ "/app", "/app/" })
+public class HomeServlet extends HttpServlet {
+
     @Inject
     private PeopleService peopleService;
 
@@ -64,48 +63,71 @@ public class HomeServlet extends HttpServlet
     private InstitutionService institutionService;
 
     @Override
-    protected void doGet(HttpServletRequest request, HttpServletResponse response)
-            throws ServletException, IOException
-    {
+    protected void doGet(
+        HttpServletRequest request,
+        HttpServletResponse response
+    ) throws ServletException, IOException {
         Web.exposeFlash(request);
 
         var user = Web.currentUser(request);
 
-        // First run: an administrator who has not finished the institution setup
-        // lands there instead of an empty overview.
-        if (user != null && user.isPermitted(RoleCatalog.INSTITUTION_WRITE)
-                && institutionService.getStatus() != ConfigurationStatus.READY)
+        ConfigurationStatus status = institutionService.getStatus();
+
+        // First run: an administrator who has not finished the institution setup lands there
+        // instead of an empty overview. A failed load is a different problem: the file exists
+        // but is unreadable, so the institution page shows the reason and the recovery actions.
+        if (user != null && user.isPermitted(RoleCatalog.INSTITUTION_WRITE))
         {
-            Web.redirect(request, response, "/app/institution/setup");
-            return;
+            if (status == ConfigurationStatus.NOT_INITIALIZED)
+            {
+                Web.redirect(request, response, "/app/institution/setup");
+                return;
+            }
+            if (status == ConfigurationStatus.LOAD_FAILED)
+            {
+                Web.redirect(request, response, "/app/institution");
+                return;
+            }
         }
 
         var allBookings = bookingService.findAll();
-        Map<UUID, String> roomCodes = roomService.findAll().stream()
-                .collect(Collectors.toMap(room -> room.id(), room -> room.code()));
-        List<BookingRow> upcoming = BookingPresentation
-                .upcoming(allBookings, OffsetDateTime.now(ZoneOffset.UTC), 6)
-                .stream()
-                .map(booking -> new BookingRow(
-                        BookingPresentation.ownerLabel(booking.ownerType()),
-                        BookingPresentation.resources(
-                                bookingService.findSlotsByBookingId(booking.id()), roomCodes),
-                        Web.moment(booking.startsAt()),
-                        Web.moment(booking.endsAt()),
-                        booking.status() == BookingStatus.ACTIVE))
-                .toList();
+        Map<UUID, String> roomCodes = roomService
+            .findAll()
+            .stream()
+            .collect(Collectors.toMap(room -> room.id(), room -> room.code()));
+
+        List<BookingRow> upcoming = BookingPresentation.upcoming(
+            allBookings,
+            OffsetDateTime.now(ZoneOffset.UTC),
+            6
+        )
+            .stream()
+            .map(booking ->
+                new BookingRow(
+                    BookingPresentation.ownerLabel(booking.ownerType()),
+                    BookingPresentation.resources(
+                        bookingService.findSlotsByBookingId(booking.id()),
+                        roomCodes
+                    ),
+                    Web.moment(booking.startsAt()),
+                    Web.moment(booking.endsAt()),
+                    booking.status() == BookingStatus.ACTIVE
+                )
+            )
+            .toList();
 
         DashboardView view = new DashboardView(
-                user != null && user.isAdmin(),
-                peopleService.listStudents().size(),
-                courseService.list().size(),
-                periodService.listAll().size(),
-                programService.listAll().size(),
-                roomService.findAll().size(),
-                allBookings.size(),
-                userManagementService.findAll().size(),
-                upcoming,
-                institutionIdentity());
+            user != null && user.isAdmin(),
+            peopleService.listStudents().size(),
+            courseService.list().size(),
+            periodService.listAll().size(),
+            programService.listAll().size(),
+            roomService.findAll().size(),
+            allBookings.size(),
+            userManagementService.findAll().size(),
+            upcoming,
+            institutionIdentity()
+        );
 
         Views.render(request, response, view);
     }
@@ -118,20 +140,19 @@ public class HomeServlet extends HttpServlet
      *
      * @return identity, or {@code null} when no configuration is loaded
      */
-    private DashboardView.Identity institutionIdentity()
-    {
-        if (institutionService.getStatus() != ConfigurationStatus.READY)
-        {
+    private DashboardView.Identity institutionIdentity() {
+        if (institutionService.getStatus() != ConfigurationStatus.READY) {
             return null;
         }
 
-        try
-        {
+        try {
             InstitutionInfo info = institutionService.getInfo();
-            return new DashboardView.Identity(info.name(), info.code(), info.description());
-        }
-        catch (RuntimeException exception)
-        {
+            return new DashboardView.Identity(
+                info.name(),
+                info.code(),
+                info.description()
+            );
+        } catch (RuntimeException exception) {
             return null;
         }
     }

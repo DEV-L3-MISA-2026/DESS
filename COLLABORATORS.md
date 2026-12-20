@@ -8,16 +8,16 @@ It is based on the two-week MVP plan (`docs/PMP.md`) and the architecture summar
 
 | Person | Main area | What they own |
 | --- | --- | --- |
-| Sergio | Lead and architecture | Cross-module contracts, architecture decisions, integration and release. Reviews boundary changes. |
-| Ronhy | Institution | Institution model, unit types, hierarchy rules, XML/XSD import and hierarchy tests. |
-| Iavo | Platform | Jakarta EE skeleton, CDI and configuration, datasource, migrations, error format, auth and roles, web layer. |
-| Mikajy | DevOps | CI, local setup, WildFly and PostgreSQL scripts, logs, health checks, backup and restore. |
-| Tanjona | Academic core | People, academic periods, programs, program versions and program enrollment. |
-| Gilbert | Academic core | Student groups, group enrollment, courses, course offerings, teaching assignments and teaching sessions. |
-| Fabien | Assessment | Assessment definitions, eligibility and the result model. |
-| Christian | Assessment | Exam sessions, supervisors and booking integration. |
-| Miranto | Scheduling | Rooms, the booking service, availability and database conflict constraints. |
-| Vahatra | Scheduling and quality | Room capacity, booking pages, integration and concurrency tests. Also implements features. |
+| Sergio | Lead and architecture | Cross-module contracts, architecture decisions, integration and release. Reviews boundary changes. Owns the DEC decisions and the review load in `docs/task-distribution.md`. |
+| Ronhy | Institution | Institution model, unit types, hierarchy rules, XML/XSD import and hierarchy tests. New tasks: INST-1 to INST-4 (`docs/task-distribution.md`). |
+| Iavo | Platform | Jakarta EE skeleton, CDI and configuration, datasource, migrations, error format, auth and roles, web layer. New tasks: SEC-1 to SEC-5 (`docs/task-distribution.md`). |
+| Mikajy | DevOps | CI, local setup, WildFly and PostgreSQL scripts, logs, health checks, backup and restore. New tasks: SH-1, SH-3, SH-4 (`docs/task-distribution.md`). |
+| Tanjona | Academic core | People, academic periods, programs, program versions and program enrollment. New tasks: PPL-1 to PPL-6 (`docs/task-distribution.md`). |
+| Gilbert | Academic core | Student groups, group enrollment, courses, course offerings, teaching assignments and teaching sessions. New tasks: GRP-1 to GRP-3 (`docs/task-distribution.md`). |
+| Fabien | Assessment | Assessment definitions, eligibility and the result model. New tasks: ASM-1 to ASM-3 (`docs/task-distribution.md`). |
+| Christian | Assessment | Exam sessions, supervisors and booking integration. New tasks: EXM-1, EXM-2 (`docs/task-distribution.md`). |
+| Miranto | Scheduling | Rooms, the booking service, availability and database conflict constraints. New tasks: SCH-1, SCH-2 (`docs/task-distribution.md`). |
+| Vahatra | Scheduling and quality | Room capacity, booking pages, integration and concurrency tests. Also implements features, including SH-2 and QUA-1 to QUA-5 (`docs/task-distribution.md`). |
 
 One person owns each entity. Ask the owner before changing its rules or public API.
 

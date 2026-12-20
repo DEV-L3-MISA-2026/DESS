@@ -1,0 +1,104 @@
+# Diagramme de cas d'utilisation — DESS
+# Acteurs issus des rôles du code (security.domain.RoleCatalog) :
+#   ADMIN, PROFESSOR, STUDENT + rôles par module (<MODULE>_READER / _EDITOR).
+# Chaque cas d'utilisation correspond à un groupe de servlets/pages JSP.
+
+title: "DESS — Diagramme de cas d'utilisation" {
+  shape: text
+  near: top-center
+  style.font-size: 28
+}
+
+direction: right
+
+admin: "Administrateur" { shape: person }
+gestionnaire: "Gestionnaire\n( rôles par module )" { shape: person }
+enseignant: "Enseignant" { shape: person }
+etudiant: "Étudiant" { shape: person }
+
+systeme: "DESS — Department Exam and Schedule System" {
+  style: {
+    fill: "#EEF4FF"
+    stroke: "#3B6FD9"
+    stroke-width: 2
+    border-radius: 8
+  }
+
+  auth: "S'authentifier / quitter" { shape: oval }
+  institution: "Configurer l'institution\n(types, unités, hiérarchie)" { shape: oval }
+  personnes: "Gérer les personnes\n(étudiants, enseignants)" { shape: oval }
+  programmes: "Gérer programmes,\nversions et périodes" { shape: oval }
+  inscription: "Inscrire un étudiant\n(programme et groupe)" { shape: oval }
+  cours: "Gérer cours, offres\net affectations" { shape: oval }
+  planification: "Planifier séances\net réserver des salles" { shape: oval }
+  emploi_temps: "Consulter l'emploi du temps\n(groupe, salle, enseignant)" { shape: oval }
+  evaluations: "Créer évaluations\net sessions d'examen" { shape: oval }
+  eligibilite: "Vérifier l'éligibilité\naux examens" { shape: oval }
+  notes: "Saisir et corriger\nles résultats" { shape: oval }
+  publication: "Publier et consulter\nles résultats" { shape: oval }
+  comptes: "Gérer comptes, invitations\nrôles et permissions" { shape: oval }
+  import_export: "Importer / exporter\n(CSV, XLSX, XML)" { shape: oval }
+  premier_admin: "Créer le premier\nadministrateur (/setup)" { shape: oval }
+}
+
+# --- Administrateur : tout + sécurité ---
+admin -> systeme.auth
+admin -> systeme.premier_admin
+admin -> systeme.institution
+admin -> systeme.personnes
+admin -> systeme.programmes
+admin -> systeme.inscription
+admin -> systeme.cours
+admin -> systeme.planification
+admin -> systeme.emploi_temps
+admin -> systeme.evaluations
+admin -> systeme.eligibilite
+admin -> systeme.notes
+admin -> systeme.publication
+admin -> systeme.comptes
+admin -> systeme.import_export
+
+# --- Gestionnaire par module : selon permission read/write du module ---
+gestionnaire -> systeme.auth
+gestionnaire -> systeme.institution: "si institution:write"
+gestionnaire -> systeme.personnes: "si people:write"
+gestionnaire -> systeme.programmes: "si academic:write"
+gestionnaire -> systeme.inscription: "si academic:write"
+gestionnaire -> systeme.cours: "si academic:write"
+gestionnaire -> systeme.planification: "si scheduling:write"
+gestionnaire -> systeme.emploi_temps: "lecture"
+gestionnaire -> systeme.evaluations: "si assessment:read/write"
+gestionnaire -> systeme.publication: "lecture"
+
+# --- Enseignant ---
+enseignant -> systeme.auth
+enseignant -> systeme.cours
+enseignant -> systeme.planification
+enseignant -> systeme.emploi_temps
+enseignant -> systeme.evaluations
+enseignant -> systeme.eligibilite
+enseignant -> systeme.notes
+enseignant -> systeme.publication
+
+# --- Étudiant ---
+etudiant -> systeme.auth
+etudiant -> systeme.emploi_temps
+etudiant -> systeme.publication: "résultats publiés"
+etudiant -> systeme.evaluations: "voir ses sessions et sa place"
+
+# --- Relations include / extend (pointillés) ---
+systeme.evaluations -> systeme.eligibilite: "<<include>>" {
+  style.stroke-dash: 4
+}
+systeme.evaluations -> systeme.planification: "<<include>>\nréservation salle" {
+  style.stroke-dash: 4
+}
+systeme.notes -> systeme.publication: "<<extend>>" {
+  style.stroke-dash: 4
+}
+systeme.inscription -> systeme.personnes: "<<include>>" {
+  style.stroke-dash: 4
+}
+systeme.cours -> systeme.programmes: "<<include>>" {
+  style.stroke-dash: 4
+}

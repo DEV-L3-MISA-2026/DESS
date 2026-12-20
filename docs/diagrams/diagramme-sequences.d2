@@ -1,0 +1,59 @@
+# Diagramme de séquences — DESS
+# Scénario principal : création d'une session d'examen avec réservation de salle.
+# Acteurs et messages alignés sur le code :
+#   ExamSessionsServlet -> CsrfFilter / SecurityFilter -> AuthorizationService
+#   -> ExamSessionServiceImpl -> EligibilityServiceImpl + BookingServiceImpl
+#   -> repositories JPA -> PostgreSQL, puis forward vers la vue JSP.
+
+title: "DESS — Création d'une session d'examen" {
+  shape: text
+  near: top-center
+  style.font-size: 28
+}
+
+shape: sequence-diagram
+
+utilisateur: "Enseignant / Admin" { shape: person }
+page: "Page JSP\n(examens)"
+servlet: "ExamSessionsServlet"
+filtres: "CsrfFilter\nSecurityFilter"
+authz: "AuthorizationService"
+service: "ExamSessionServiceImpl"
+eligibilite: "EligibilityServiceImpl"
+reservation: "BookingServiceImpl"
+repo: "Repositories JPA"
+db: "PostgreSQL" { shape: cylinder }
+
+utilisateur -> page: "remplit le formulaire\n(session, salle, candidats)"
+page -> servlet: "POST /app/examens\n(formulaire + csrfToken)"
+servlet -> filtres: "vérifie jeton CSRF,\nsession et permission assessment:write"
+filtres -> authz: "permission requise ?"
+authz -> filtres: "autorisé"
+filtres -> servlet: "continue"
+servlet -> service: "create(assessmentId, roomId,\ndébut, fin, candidats, surveillants)"
+service -> eligibilite: "eligibleStudents(assessmentId, candidats)"
+eligibilite -> repo: "lit inscriptions,\nprérequis et notes"
+repo -> db: "SELECT (JPA)"
+db -> repo: "lignes"
+repo -> eligibilite: "candidats éligibles"
+service -> reservation: "create(owner=EXAM_SESSION,\ncréneaux salle + surveillants)"
+reservation -> repo: "vérifie chevauchements,\ncapacité de la salle"
+repo -> db: "SELECT booking_slot"
+db -> repo: "conflit ?"
+reservation -> service: "Booking confirmée"
+service -> repo: "save(ExamSession + Booking + BookingSlot)"
+repo -> db: "INSERT (transaction)"
+db -> repo: "ok"
+repo -> service: "session persistée"
+service -> servlet: "ExamSession créée"
+servlet -> page: "forward JSP\nmessage de confirmation"
+page -> utilisateur: "session visible\navec salle et candidats"
+
+conflit: "Cas d'erreur : conflit ou salle trop petite" {
+  shape: edge-group
+
+  reservation -> service: "BookingConflictException\n(salle ou surveillant occupé)"
+  service -> servlet: "rejet métier\n(transaction annulée)"
+  servlet -> page: "forward JSP\nmessage de conflit en texte"
+  page -> utilisateur: "choisit autre salle / horaire"
+}

@@ -56,6 +56,10 @@ public class TimetableConstraintsExporter
     private final AvailabilityService availability;
     private final Clock clock;
 
+    public TimetableConstraintsExporter() {
+        this(null, null, null, null, null, Clock.systemUTC());
+    }
+
     @Inject
     public TimetableConstraintsExporter(RoomService rooms, PeopleService people,
                                         StudentGroupService groups,

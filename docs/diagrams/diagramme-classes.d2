@@ -1,0 +1,324 @@
+# Diagramme de classes — DESS (modèle domaine, records Java du code)
+# Champs principaux repris des records dans com.dess.<module>.domain.
+# Les services (interfaces *Service + implémentations JPA) manipulent ces
+# classes via les repositories ; ils sont détaillés dans le diagramme de
+# séquences. Une classe = un record Java, sauf RoleCatalog (classe utilitaire).
+
+title: "DESS — Diagramme de classes (domaine)" {
+  shape: text
+  near: top-center
+  style.font-size: 28
+}
+
+direction: right
+
+vars: {
+  d2-config: {
+    layout-engine: elk
+  }
+}
+
+institution: "institution" {
+  InstitutionConfig: {
+    shape: class
+    -id: String
+    -code: String
+    -name: String
+    +validate(): List<String>
+  }
+  OrganizationalUnit: {
+    shape: class
+    -id: String
+    -code: String
+    -name: String
+    -typeCode: String
+    -parentId: String
+    -values: Map<String, AttributeValue>
+  }
+  UnitTypeDefinition: {
+    shape: class
+    -code: String
+    -label: String
+    -attributes: List<AttributeDefinition>
+  }
+  AttributeDefinition: {
+    shape: class
+    -key: String
+    -label: String
+    -type: AttributeType
+    -required: boolean
+  }
+}
+
+people: "people" {
+  Person: {
+    shape: class
+    -id: long
+    -email: String
+    -lastName: String
+    -firstName: String
+    -active: boolean
+  }
+  StudentProfile: {
+    shape: class
+    -personId: long
+    -registrationNumber: String
+  }
+  TeacherProfile: {
+    shape: class
+    -personId: long
+    -academicRank: String
+  }
+}
+
+academic: "academic" {
+  AcademicPeriod: {
+    shape: class
+    -id: Long
+    -academicYear: String
+    -term: int
+    -type: PeriodType
+    -label: String
+  }
+  AcademicProgram: {
+    shape: class
+    -id: Long
+    -code: String
+    -name: String
+    -status: AcademicProgramStatus
+  }
+  ProgramVersion: {
+    shape: class
+    -id: Long
+    -programId: long
+    -code: String
+    -effectiveFrom: LocalDate
+    -effectiveTo: LocalDate
+    -status: ProgramVersionStatus
+  }
+  ProgramVersionModule: {
+    shape: class
+    -programVersionId: long
+    -courseId: UUID
+    -credits: int
+  }
+  Course: {
+    shape: class
+    -id: UUID
+    -code: String
+    -title: String
+    -active: boolean
+    +renamed(newTitle): Course
+  }
+  StudentGroup: {
+    shape: class
+    -id: UUID
+    -code: String
+    -name: String
+    -owningUnitId: String
+    -academicPeriodId: long
+    -active: boolean
+  }
+  ProgramEnrollment: {
+    shape: class
+    -id: Long
+    -studentId: long
+    -programVersionId: long
+    -startDate: LocalDate
+    -endDate: LocalDate
+    -status: EnrollmentStatus
+  }
+  GroupEnrollment: {
+    shape: class
+    -id: UUID
+    -studentId: long
+    -groupId: UUID
+    -academicPeriodId: long
+    -leftAt: Instant
+  }
+  CourseOffering: {
+    shape: class
+    -id: UUID
+    -courseId: UUID
+    -academicPeriodId: long
+    -groupIds: List<UUID>
+  }
+  TeachingAssignment: {
+    shape: class
+    -id: UUID
+    -courseOfferingId: UUID
+    -teacherPersonId: long
+    -assignedAt: Instant
+  }
+  TeachingSession: {
+    shape: class
+    -id: UUID
+    -courseOfferingId: UUID
+    -roomId: UUID
+    -startsAt: OffsetDateTime
+    -endsAt: OffsetDateTime
+    -status: TeachingSessionStatus
+    +cancelled(): boolean
+  }
+}
+
+scheduling: "scheduling" {
+  Room: {
+    shape: class
+    -id: UUID
+    -code: String
+    -name: String
+    -capacity: int
+    -active: boolean
+    +deactivate(): Room
+  }
+  Booking: {
+    shape: class
+    -id: UUID
+    -ownerType: String
+    -ownerId: UUID
+    -startsAt: OffsetDateTime
+    -endsAt: OffsetDateTime
+    -status: BookingStatus
+  }
+  BookingSlot: {
+    shape: class
+    -id: UUID
+    -bookingId: UUID
+    -resourceType: String
+    -resourceId: UUID
+    -startsAt: OffsetDateTime
+    -endsAt: OffsetDateTime
+  }
+}
+
+assessment: "assessment" {
+  Assessment: {
+    shape: class
+    -id: UUID
+    -courseId: UUID
+    -studentGroupId: UUID
+    -title: String
+    -type: AssessmentType
+    -maximumScore: BigDecimal
+    -durationMinutes: int
+  }
+  ExamSession: {
+    shape: class
+    -id: UUID
+    -assessmentId: UUID
+    -roomId: UUID
+    -startsAt: OffsetDateTime
+    -endsAt: OffsetDateTime
+    -candidatePersonIds: List<Long>
+    -invigilatorPersonIds: List<Long>
+    -status: ExamSessionStatus
+  }
+  Result: {
+    shape: class
+    -id: UUID
+    -assessmentId: UUID
+    -examSessionId: UUID
+    -studentPersonId: long
+    -score: BigDecimal
+    -status: ResultStatus
+  }
+  SeatAssignment: {
+    shape: class
+    -sessionId: UUID
+    -personId: long
+    -seatNumber: int
+  }
+}
+
+security: "security" {
+  UserAccount: {
+    shape: class
+    -id: String
+    -username: String
+    -displayName: String
+    -passwordHash: String
+    -active: boolean
+    -roles: Set<Role>
+  }
+  Role: {
+    shape: class
+    -code: String
+    -name: String
+    -permissions: Set<Permission>
+    +hasPermission(code): boolean
+  }
+  Permission: {
+    shape: class
+    -code: String
+    -description: String
+  }
+  RoleCatalog: {
+    shape: class
+    +admin(): Role
+    +professor(): Role
+    +student(): Role
+    +forModule(module, canWrite): Role
+    +byCode(code): Optional<Role>
+  }
+  AccountInvitation: {
+    shape: class
+    -id: String
+    -email: String
+    -roleCode: String
+    -token: String
+    -expiresAt: OffsetDateTime
+    -acceptedAt: OffsetDateTime
+  }
+}
+
+# Cardinalités lues source -> cible. Le détail (champ clé) est dans le README.
+# --- institution ---
+institution.InstitutionConfig -> institution.OrganizationalUnit: "1..*"
+institution.InstitutionConfig -> institution.UnitTypeDefinition: "1..*"
+institution.UnitTypeDefinition -> institution.AttributeDefinition: "1..*"
+institution.OrganizationalUnit -> institution.OrganizationalUnit: "parentId"
+
+# --- people ---
+people.Person -> people.StudentProfile: "1..0..1"
+people.Person -> people.TeacherProfile: "1..0..1"
+
+# --- academic ---
+academic.AcademicProgram -> academic.ProgramVersion: "1..*"
+academic.ProgramVersion -> academic.ProgramVersionModule: "1..*"
+academic.StudentGroup -> academic.AcademicPeriod: "*..1"
+academic.StudentGroup -> institution.OrganizationalUnit: "owningUnitId"
+academic.ProgramEnrollment -> people.StudentProfile: "*..1"
+academic.ProgramEnrollment -> academic.ProgramVersion: "*..1"
+academic.GroupEnrollment -> people.StudentProfile: "*..1"
+academic.GroupEnrollment -> academic.StudentGroup: "*..1"
+academic.CourseOffering -> academic.Course: "*..1"
+academic.CourseOffering -> academic.AcademicPeriod: "*..1"
+academic.CourseOffering -> academic.StudentGroup: "*..*"
+academic.TeachingAssignment -> academic.CourseOffering: "*..1"
+academic.TeachingAssignment -> people.TeacherProfile: "*..1"
+academic.TeachingSession -> academic.CourseOffering: "*..1"
+academic.TeachingSession -> scheduling.Room: "*..1"
+
+# --- scheduling ---
+scheduling.Booking -> scheduling.BookingSlot: "1..*"
+scheduling.BookingSlot -> scheduling.Room: "salle"
+
+# --- assessment ---
+assessment.Assessment -> academic.Course: "*..1"
+assessment.Assessment -> academic.StudentGroup: "*..1"
+assessment.ExamSession -> assessment.Assessment: "*..1"
+assessment.ExamSession -> scheduling.Room: "*..1"
+assessment.ExamSession -> people.Person: "candidats/surveillants"
+assessment.Result -> assessment.Assessment: "*..1"
+assessment.Result -> assessment.ExamSession: "*..0..1"
+assessment.Result -> people.StudentProfile: "*..1"
+assessment.SeatAssignment -> assessment.ExamSession: "*..1"
+assessment.SeatAssignment -> people.Person: "*..1"
+
+# --- security ---
+security.UserAccount -> security.Role: "*..*"
+security.Role -> security.Permission: "1..*"
+security.RoleCatalog --> security.Role: "fabrique"
+security.AccountInvitation -> security.UserAccount: "crée (acceptation)"
+security.AccountInvitation -> security.Role: "roleCode"
