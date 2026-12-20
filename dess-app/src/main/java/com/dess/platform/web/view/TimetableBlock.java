@@ -14,6 +14,7 @@ public class TimetableBlock
     private final String heightPercent;
     private final String colorClass;
     private final String detailLabel;
+    private final String patternId;
 
     public TimetableBlock(String timeLabel, String label, boolean active)
     {
@@ -26,6 +27,7 @@ public class TimetableBlock
         this.heightPercent = "100";
         this.colorClass = "course-color-0";
         this.detailLabel = "";
+        this.patternId = "";
     }
 
     public TimetableBlock(LocalDate date, String timeLabel, String courseLabel,
@@ -40,11 +42,12 @@ public class TimetableBlock
         this.heightPercent = "100";
         this.colorClass = "course-color-0";
         this.detailLabel = "";
+        this.patternId = "";
     }
 
     public TimetableBlock(String timeLabel, String courseLabel, String roomLabel,
             String detailLabel, String topPercent, String heightPercent,
-            String colorClass)
+            String colorClass, String patternId)
     {
         this.date = null;
         this.timeLabel = timeLabel;
@@ -55,6 +58,7 @@ public class TimetableBlock
         this.topPercent = topPercent;
         this.heightPercent = heightPercent;
         this.colorClass = colorClass;
+        this.patternId = patternId == null ? "" : patternId;
     }
 
     public String getTimeLabel()
@@ -110,5 +114,10 @@ public class TimetableBlock
     public String getDetailLabel()
     {
         return detailLabel;
+    }
+
+    public String getPatternId()
+    {
+        return patternId;
     }
 }
