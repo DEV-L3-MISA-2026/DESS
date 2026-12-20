@@ -43,6 +43,8 @@ public final class ProfessorCoursesView implements PageView
         private final String course;
         private final String hierarchy;
         private final List<String> hierarchyParts;
+        private final String faculty;
+        private final String teachingUnit;
         private final List<String> groupLabels;
         private final String groups;
         private final String period;
@@ -50,8 +52,10 @@ public final class ProfessorCoursesView implements PageView
         private final String teachers;
         private final List<AssessmentLink> assessments;
 
+        /** hierarchyParts is Mention, Niveau, Parcours, in that order. */
         public CourseRow(String offeringId, String code, String title,
-                         List<String> hierarchyParts, List<String> groupLabels,
+                         List<String> hierarchyParts, String faculty,
+                         String teachingUnit, List<String> groupLabels,
                          String period, List<String> teacherNames,
                          List<AssessmentLink> assessments)
         {
@@ -63,6 +67,8 @@ public final class ProfessorCoursesView implements PageView
             this.hierarchyParts = hierarchyParts == null
                     ? List.of() : List.copyOf(hierarchyParts);
             this.hierarchy = String.join(" / ", this.hierarchyParts);
+            this.faculty = faculty == null ? "" : faculty;
+            this.teachingUnit = teachingUnit == null ? "" : teachingUnit;
             this.groupLabels = groupLabels == null
                     ? List.of() : List.copyOf(groupLabels);
             this.groups = String.join(", ", this.groupLabels);
@@ -84,10 +90,12 @@ public final class ProfessorCoursesView implements PageView
         public String getCourse() { return course; }
         public String getHierarchy() { return hierarchy; }
         public List<String> getHierarchyParts() { return hierarchyParts; }
-        public String getFaculty() { return part(1); }
-        public String getMention() { return part(2); }
-        public String getParcours() { return part(3); }
-        public String getLevel() { return part(4); }
+        public String getFaculty() { return faculty; }
+        public String getMention() { return part(0); }
+        public String getLevel() { return part(1); }
+        public String getParcours() { return part(2); }
+        /** UE parent de cet ECUE, vide hors université. */
+        public String getTeachingUnit() { return teachingUnit; }
         public List<String> getGroupLabels() { return groupLabels; }
         public String getGroups() { return groups; }
         public String getPeriod() { return period; }
@@ -97,12 +105,13 @@ public final class ProfessorCoursesView implements PageView
         public int getAssessmentCount() { return assessments.size(); }
         public String getSearchText()
         {
-            return (code + " " + title + " " + hierarchy + " " + groups
-                    + " " + teachers).toLowerCase(java.util.Locale.ROOT);
+            return (code + " " + title + " " + hierarchy + " " + teachingUnit
+                    + " " + groups + " " + teachers)
+                    .toLowerCase(java.util.Locale.ROOT);
         }
     }
 
-    /** Courses sharing one faculty, mention, parcours and level path. */
+    /** Courses sharing one mention, level and parcours path. */
     public static final class CourseGroup
     {
         private final List<String> hierarchyParts;
@@ -137,6 +146,7 @@ public final class ProfessorCoursesView implements PageView
         this.professorName = professorName;
         List<CourseRow> sorted = new ArrayList<>(courses);
         sorted.sort(Comparator.comparing(CourseRow::getHierarchy)
+                .thenComparing(CourseRow::getTeachingUnit)
                 .thenComparing(CourseRow::getCode)
                 .thenComparing(CourseRow::getTitle));
         this.courses = List.copyOf(sorted);

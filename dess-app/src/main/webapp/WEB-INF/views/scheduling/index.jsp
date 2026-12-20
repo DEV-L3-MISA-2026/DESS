@@ -61,166 +61,97 @@
 
 <c:if test="${page.section == 'rooms'}">
     <section class="panel" aria-labelledby="rooms-title">
-        <div class="panel-head">
-            <div>
-                <h2 class="section-title" id="rooms-title"><fmt:message key="scheduling.rooms"/></h2>
-                <p class="panel-note">
-                    <c:out value="${page.roomCountLabel}" />
-                </p>
+        <div class="panel-head"><div>
+            <h2 class="section-title" id="rooms-title"><fmt:message key="scheduling.rooms"/></h2>
+            <p class="panel-note">${page.roomTotal} <fmt:message key="scheduling.roomsCount"/></p>
+        </div></div>
+        <form method="get" action="${ctx}/app/scheduling" class="dess-exam-filters rooms-filters" data-auto-filter>
+            <input type="hidden" name="section" value="rooms">
+            <div class="field"><label for="room-q"><fmt:message key="scheduling.search"/></label>
+                <input id="room-q" name="q" type="search" value="<c:out value='${page.roomQuery}'/>" placeholder="Code ou nom"></div>
+            <div class="field"><label for="room-status"><fmt:message key="scheduling.status"/></label>
+                <select id="room-status" name="status">
+                    <option value=""><fmt:message key="scheduling.all"/></option>
+                    <option value="active" ${page.roomStatus == 'active' ? 'selected' : ''}><fmt:message key="scheduling.active"/></option>
+                    <option value="inactive" ${page.roomStatus == 'inactive' ? 'selected' : ''}><fmt:message key="scheduling.inactive"/></option>
+                </select></div>
+            <div class="field"><label for="room-min"><fmt:message key="scheduling.capacity"/></label>
+                <input id="room-min" name="minCapacity" type="number" min="1" value="<c:out value='${page.roomMinCapacity}'/>"></div>
+            <div class="field">
+                <c:set var="searchId" value="roomFilterUnit"/><c:set var="searchName" value="owningUnitId"/>
+                <c:set var="searchScope" value="units"/><c:set var="searchBase" value="${ctx}/api/search"/>
+                <c:set var="searchLabel"><fmt:message key="scheduling.roomUnit"/></c:set>
+                <c:set var="searchRequired" value=""/><c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+                <c:set var="searchValue" value="${page.roomUnitId}"/><c:set var="searchValueLabel" value="${page.roomUnitLabel}"/>
+                <c:set var="searchError" value=""/><c:set var="searchHint" value=""/><c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                <c:set var="searchClass" value=""/>
+                <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
             </div>
+            <div class="form-actions"><button class="btn btn-sm" type="submit"><fmt:message key="scheduling.filter"/></button></div>
+        </form>
+        <div class="dess-room-tiles">
+            <c:forEach var="room" items="${page.rooms}">
+                <a class="dess-room-tile" href="${ctx}/app/scheduling?section=room&amp;roomId=${room.id}" title="<c:out value='${room.code} - ${room.name} - ${room.unitLabel}'/>">
+                    <strong class="dess-room-tile-code"><c:out value="${room.code}"/></strong>
+                    <span class="dess-room-tile-name"><c:out value="${room.name}"/></span>
+                    <span class="dess-room-tile-capacity">${room.capacity} <fmt:message key="scheduling.usefulSeats"/></span>
+                    <span class="dess-room-tile-unit"><c:out value="${room.unitLabel}"/></span>
+                    <span class="badge dess-room-tile-badge ${room.active ? 'ok' : 'off'}"><fmt:message key="${room.active ? 'scheduling.active' : 'scheduling.inactive'}"/></span>
+                </a>
+            </c:forEach>
         </div>
+        <nav aria-label="Pagination" class="dess-pagination">
+            <c:if test="${page.roomPage gt 1}"><c:url var="roomsPrevUrl" value="/app/scheduling"><c:param name="section" value="rooms"/><c:param name="page" value="${page.roomPage - 1}"/><c:param name="q" value="${page.roomQuery}"/><c:param name="status" value="${page.roomStatus}"/><c:param name="minCapacity" value="${page.roomMinCapacity}"/><c:param name="owningUnitId" value="${page.roomUnitId}"/></c:url><a href="${roomsPrevUrl}"><fmt:message key="scheduling.previous"/></a></c:if>
+            <span>${page.roomPage} / ${page.roomTotalPages}</span>
+            <c:if test="${page.roomPage lt page.roomTotalPages}"><c:url var="roomsNextUrl" value="/app/scheduling"><c:param name="section" value="rooms"/><c:param name="page" value="${page.roomPage + 1}"/><c:param name="q" value="${page.roomQuery}"/><c:param name="status" value="${page.roomStatus}"/><c:param name="minCapacity" value="${page.roomMinCapacity}"/><c:param name="owningUnitId" value="${page.roomUnitId}"/></c:url><a href="${roomsNextUrl}"><fmt:message key="scheduling.next"/></a></c:if>
+        </nav>
+    </section>
+</c:if>
 
-        <c:choose>
-            <c:when test="${empty page.rooms}">
-                <c:set var="emptyState" value="${page.roomsEmpty}" />
-                <%@ include file="/WEB-INF/views/components/empty-state.jspf" %>
-            </c:when>
-            <c:otherwise>
-                <div class="table-wrap" tabindex="0" role="region" aria-label="<fmt:message key='scheduling.roomsLabel'/>">
-                    <table class="table-stack">
-                        <thead>
-                            <tr>
-                                <th scope="col"><fmt:message key="scheduling.code"/></th>
-                                <th scope="col"><fmt:message key="scheduling.name"/></th>
-                                <th scope="col"><fmt:message key="scheduling.capacity"/></th>
-                                <th scope="col"><fmt:message key="scheduling.nextBookings"/></th>
-                                <th scope="col"><fmt:message key="scheduling.status"/></th>
-                                <c:if test="${canWrite}">
-                                    <th scope="col"><fmt:message key="scheduling.actions"/></th>
-                                </c:if>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            <c:forEach var="room" items="${page.rooms}">
-                                <tr>
-                                    <td class="mono" data-label="<fmt:message key='scheduling.code'/>">
-                                        <c:out value="${room.code}" />
-                                    </td>
-                                    <td data-label="<fmt:message key='scheduling.name'/>">
-                                        <c:out value="${room.name}" />
-                                    </td>
-                                    <td data-label="<fmt:message key='scheduling.capacity'/>">
-                                        <c:out value="${room.capacity}" />
-                                        <span class="badge ${room.layoutConfigured ? 'ok' : 'off'}">
-                                            <c:choose><c:when test="${room.layoutConfigured}"><fmt:message key="scheduling.layoutConfigured"/></c:when>
-                                            <c:otherwise><fmt:message key="scheduling.layoutDefault"/></c:otherwise></c:choose>
-                                        </span>
-                                    </td>
-                                    <td data-label="<fmt:message key='scheduling.nextBookings'/>">
-                                        <c:choose>
-                                            <c:when test="${empty room.upcoming}">
-                                                <span class="muted"><fmt:message key="scheduling.noUpcomingBookings"/></span>
-                                            </c:when>
-                                            <c:otherwise>
-                                                <ul class="upcoming-list">
-                                                    <c:forEach var="next" items="${room.upcoming}">
-                                                        <li>
-                                                            <span class="upcoming-time mono"><c:out value="${next.timeLabel}"/></span>
-                                                            <span class="upcoming-detail"><c:out value="${next.detailLabel}"/></span>
-                                                            <c:if test="${next.inProgress}">
-                                                                <span class="badge info"><fmt:message key="scheduling.inProgress"/></span>
-                                                            </c:if>
-                                                        </li>
-                                                    </c:forEach>
-                                                </ul>
-                                            </c:otherwise>
-                                        </c:choose>
-                                    </td>
-                                    <td data-label="<fmt:message key='scheduling.status'/>">
-                                        <c:choose>
-                                            <c:when test="${room.active}">
-                                                <span class="badge ok"><fmt:message key="badge.active"/></span>
-                                            </c:when>
-                                            <c:otherwise>
-                                                <span class="badge off"><fmt:message key="badge.inactive"/></span>
-                                            </c:otherwise>
-                                        </c:choose>
-                                    </td>
-                                    <c:if test="${canWrite}">
-                                        <td data-label="<fmt:message key='scheduling.actions'/>">
-                                            <c:if test="${room.active}">
-                                                <form method="post" action="${ctx}/app/scheduling"
-                                                    class="inline-form">
-                                                    <input type="hidden" name="csrfToken"
-                                                        value="${csrfToken}">
-                                                    <input type="hidden" name="action" value="updateRoom">
-                                                    <input type="hidden" name="roomId" value="${room.id}">
-                                                    <input type="text" name="name"
-                                                        value="<c:out value='${room.name}'/>"
-                                                        aria-label="<fmt:message key='scheduling.roomNameLabel'/>">
-                                                    <input type="number" name="capacity"
-                                                        value="${room.capacity}" min="1"
-                                                        aria-label="<fmt:message key='scheduling.roomCapacityLabel'/>">
-                                                    <button type="submit" class="btn btn-sm"><fmt:message key="scheduling.update"/></button>
-                                                </form>
-                                                <details class="room-layout-details">
-                                                    <summary><fmt:message key="scheduling.layoutTitle"/></summary>
-                                                    <p class="hint"><fmt:message key="scheduling.layoutHint"/></p>
-                                                    <form method="post" action="${ctx}/app/scheduling" class="grid">
-                                                        <input type="hidden" name="csrfToken" value="${csrfToken}">
-                                                        <input type="hidden" name="action" value="updateRoomLayout">
-                                                        <input type="hidden" name="roomId" value="${room.id}">
-                                                        <div class="field">
-                                                            <label for="rowLengths-${room.id}"><fmt:message key="scheduling.rowLengths"/></label>
-                                                            <input id="rowLengths-${room.id}" name="rowLengths" type="text" required
-                                                                   value="<c:out value='${room.rowLengths}'/>"
-                                                                   placeholder="<fmt:message key='scheduling.rowLengthsPlaceholder'/>">
-                                                        </div>
-                                                        <div class="field">
-                                                            <label for="aisleAfter-${room.id}"><fmt:message key="scheduling.aisleAfter"/></label>
-                                                            <input id="aisleAfter-${room.id}" name="aisleAfterColumns" type="text"
-                                                                   value="<c:out value='${room.aisleAfterColumns}'/>"
-                                                                   placeholder="<fmt:message key='scheduling.aislePlaceholder'/>">
-                                                        </div>
-                                                        <div class="field">
-                                                            <label for="blockedSeats-${room.id}"><fmt:message key="scheduling.blockedSeats"/></label>
-                                                            <input id="blockedSeats-${room.id}" name="blockedSeats" type="text"
-                                                                   value="<c:out value='${room.blockedSeats}'/>"
-                                                                   placeholder="<fmt:message key='scheduling.blockedPlaceholder'/>">
-                                                        </div>
-                                                        <div class="form-actions">
-                                                            <button type="submit" class="btn btn-sm"><fmt:message key="scheduling.saveLayout"/></button>
-                                                        </div>
-                                                    </form>
-                                                    <c:if test="${room.layoutConfigured}">
-                                                        <form method="post" action="${ctx}/app/scheduling">
-                                                            <input type="hidden" name="csrfToken" value="${csrfToken}">
-                                                            <input type="hidden" name="action" value="clearRoomLayout">
-                                                            <input type="hidden" name="roomId" value="${room.id}">
-                                                            <button type="submit" class="btn btn-ghost btn-sm"><fmt:message key="scheduling.clearLayout"/></button>
-                                                        </form>
-                                                    </c:if>
-                                                </details>
-                                                <form method="post" action="${ctx}/app/scheduling"
-                                                    class="inline-form">
-                                                    <input type="hidden" name="csrfToken"
-                                                        value="${csrfToken}">
-                                                    <input type="hidden" name="action"
-                                                        value="deactivateRoom">
-                                                    <input type="hidden" name="roomId" value="${room.id}">
-                                                    <button type="submit" class="btn btn-danger btn-sm"><fmt:message key="scheduling.deactivate"/></button>
-                                                </form>
-                                            </c:if>
-                                            <c:if test="${not room.active}">
-                                                <form method="post" action="${ctx}/app/scheduling"
-                                                    class="inline-form">
-                                                    <input type="hidden" name="csrfToken"
-                                                        value="${csrfToken}">
-                                                    <input type="hidden" name="action"
-                                                        value="reactivateRoom">
-                                                    <input type="hidden" name="roomId" value="${room.id}">
-                                                    <button type="submit" class="btn btn-sm"><fmt:message key="scheduling.reactivate"/></button>
-                                                </form>
-                                            </c:if>
-                                        </td>
-                                    </c:if>
-                                </tr>
-                            </c:forEach>
-                        </tbody>
-                    </table>
+<c:if test="${page.section == 'room' and not empty page.detailRoom}">
+    <c:set var="room" value="${page.detailRoom}"/>
+    <section class="panel" aria-labelledby="room-detail-title">
+        <p><a href="${ctx}/app/scheduling?section=rooms"><fmt:message key="scheduling.allRooms"/></a></p>
+        <h2 class="section-title" id="room-detail-title"><c:out value="${room.code}"/> - <c:out value="${room.name}"/></h2>
+        <p>${room.capacity} <fmt:message key="scheduling.usefulSeats"/> · <c:out value="${room.unitLabel}"/> · <fmt:message key="${room.active ? 'scheduling.active' : 'scheduling.inactive'}"/></p>
+        <h3><fmt:message key="scheduling.upcoming"/></h3>
+        <ul><c:forEach var="next" items="${room.upcoming}">
+            <li><c:out value="${next.timeLabel}"/> <c:out value="${next.detailLabel}"/></li>
+        </c:forEach></ul>
+        <c:if test="${canWrite}">
+            <h3><fmt:message key="scheduling.edit"/></h3>
+            <form method="post" action="${ctx}/app/scheduling" class="grid">
+                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="action" value="updateRoom">
+                <input type="hidden" name="roomId" value="${room.id}">
+                <div class="field"><label for="detail-name"><fmt:message key="scheduling.name"/></label>
+                    <input id="detail-name" name="name" value="<c:out value='${room.name}'/>"></div>
+                <div class="field"><label for="detail-capacity"><fmt:message key="scheduling.capacity"/></label>
+                    <input id="detail-capacity" name="capacity" type="number" min="1" value="${room.capacity}" data-room-capacity></div>
+                <div class="field">
+                    <c:set var="searchId" value="detailRoomUnit"/><c:set var="searchName" value="owningUnitId"/>
+                    <c:set var="searchScope" value="units"/><c:set var="searchBase" value="${ctx}/api/search"/>
+                    <c:set var="searchLabel"><fmt:message key="scheduling.roomUnit"/></c:set>
+                    <c:set var="searchRequired" value=""/><c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+                    <c:set var="searchValue" value="${room.owningUnitId}"/><c:set var="searchValueLabel" value="${room.unitLabel}"/>
+                    <c:set var="searchError" value=""/><c:set var="searchHint" value=""/><c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                    <c:set var="searchClass" value=""/>
+                    <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
                 </div>
-            </c:otherwise>
-        </c:choose>
+                <h3><fmt:message key="scheduling.architecture"/></h3>
+                <c:set var="editorRowLengths" value="${room.rowLengths}"/>
+                <c:set var="editorAisles" value="${room.aisleAfterColumns}"/>
+                <c:set var="editorBlocked" value="${room.blockedSeats}"/><c:set var="editorCapacity" value="${room.capacity}"/>
+                <%@ include file="/WEB-INF/views/components/room-layout-editor.jspf" %>
+                <button class="btn" type="submit" onclick="return confirm('Enregistrer ?')"><fmt:message key="scheduling.save"/></button>
+            </form>
+            <form method="post" action="${ctx}/app/scheduling">
+                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="action" value="${room.active ? 'deactivateRoom' : 'reactivateRoom'}">
+                <input type="hidden" name="roomId" value="${room.id}">
+                <button class="btn btn-ghost" type="submit" onclick="return confirm('Confirmer ?')"><fmt:message key="${room.active ? 'scheduling.deactivate' : 'scheduling.reactivate'}"/></button>
+            </form>
+        </c:if>
     </section>
 </c:if>
 
@@ -271,7 +202,7 @@
                     </div>
                     <div class="field field-small">
                         <label for="roomCapacity"><fmt:message key="scheduling.capacity"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
-                        <input id="roomCapacity" name="capacity" type="number" min="1" step="1" required
+                        <input id="roomCapacity" name="capacity" type="number" min="1" step="1" required data-room-capacity
                             value="<c:out value='${page.roomForm.capacity}'/>" <c:if
                             test="${not empty page.roomErrors.roomCapacity}">aria-invalid="true"
                         aria-describedby="roomCapacity-error"</c:if>>
@@ -281,30 +212,35 @@
                             </p>
                         </c:if>
                     </div>
-                    <details class="room-layout-details span-2">
-                        <summary><fmt:message key="scheduling.layoutTitle"/></summary>
-                        <p class="hint"><fmt:message key="scheduling.layoutHint"/></p>
-                        <div class="grid">
-                            <div class="field">
-                                <label for="newRowLengths"><fmt:message key="scheduling.rowLengths"/></label>
-                                <input id="newRowLengths" name="rowLengths" type="text"
-                                       value="<c:out value='${page.roomForm.rowLengths}'/>"
-                                       placeholder="<fmt:message key='scheduling.rowLengthsPlaceholder'/>">
-                            </div>
-                            <div class="field">
-                                <label for="newAisleAfter"><fmt:message key="scheduling.aisleAfter"/></label>
-                                <input id="newAisleAfter" name="aisleAfterColumns" type="text"
-                                       value="<c:out value='${page.roomForm.aisleAfterColumns}'/>"
-                                       placeholder="<fmt:message key='scheduling.aislePlaceholder'/>">
-                            </div>
-                            <div class="field">
-                                <label for="newBlockedSeats"><fmt:message key="scheduling.blockedSeats"/></label>
-                                <input id="newBlockedSeats" name="blockedSeats" type="text"
-                                       value="<c:out value='${page.roomForm.blockedSeats}'/>"
-                                       placeholder="<fmt:message key='scheduling.blockedPlaceholder'/>">
-                            </div>
-                        </div>
-                    </details>
+                    <div class="field grow">
+                        <c:set var="searchId" value="newRoomUnit"/>
+                            <c:set var="searchName" value="owningUnitId"/>
+                            <c:set var="searchScope" value="units"/>
+                            <c:set var="searchBase" value="${ctx}/api/search"/>
+                            <c:set var="searchLabel"><fmt:message key="scheduling.roomUnit"/></c:set>
+                            <c:set var="searchRequired" value=""/>
+                            <c:set var="searchPlaceholder"><fmt:message key="searchSelect.searchPlaceholder"/></c:set>
+                            <c:set var="searchValue" value="${page.roomForm.owningUnitId}"/>
+                            <c:set var="searchValueLabel" value=""/>
+                            <c:set var="searchError" value=""/>
+                            <c:set var="searchHint"><fmt:message key="scheduling.roomUnitHint"/></c:set>
+                            <c:set var="searchClearLabel"><fmt:message key="searchSelect.clear"/></c:set>
+                            <c:set var="searchClass" value=""/>
+                            <%@ include file="/WEB-INF/views/components/search-select.jspf" %>
+                            <c:remove var="searchId"/><c:remove var="searchName"/>
+                            <c:remove var="searchScope"/><c:remove var="searchBase"/>
+                            <c:remove var="searchLabel"/><c:remove var="searchRequired"/>
+                            <c:remove var="searchPlaceholder"/><c:remove var="searchValue"/>
+                            <c:remove var="searchValueLabel"/><c:remove var="searchError"/>
+                            <c:remove var="searchHint"/><c:remove var="searchClearLabel"/>
+                            <c:remove var="searchClass"/>
+                    </div>
+                    <div class="span-2">
+                        <c:set var="editorRowLengths" value="${page.roomForm.rowLengths}"/>
+                        <c:set var="editorAisles" value="${page.roomForm.aisleAfterColumns}"/>
+                        <c:set var="editorBlocked" value="${page.roomForm.blockedSeats}"/><c:set var="editorCapacity" value="${page.roomForm.capacity}"/>
+                        <%@ include file="/WEB-INF/views/components/room-layout-editor.jspf" %>
+                    </div>
                     <div class="form-actions compact">
                         <button class="btn" type="submit"><fmt:message key="scheduling.addRoomAction"/></button>
                     </div>

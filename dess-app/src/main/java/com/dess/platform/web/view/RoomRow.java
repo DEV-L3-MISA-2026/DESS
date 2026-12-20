@@ -15,6 +15,8 @@ public final class RoomRow {
     private final String rowLengths;
     private final String aisleAfterColumns;
     private final String blockedSeats;
+    private String owningUnitId = "";
+    private String unitLabel = "";
 
     /**
      * @param code     room code
@@ -73,4 +75,12 @@ public final class RoomRow {
     public String getRowLengths() { return rowLengths; }
     public String getAisleAfterColumns() { return aisleAfterColumns; }
     public String getBlockedSeats() { return blockedSeats; }
+    public String getOwningUnitId() { return owningUnitId; }
+    public String getUnitLabel() { return unitLabel; }
+
+    public RoomRow withUnit(String owningUnitId, String unitLabel) {
+        this.owningUnitId = owningUnitId == null ? "" : owningUnitId;
+        this.unitLabel = unitLabel == null ? "" : unitLabel;
+        return this;
+    }
 }

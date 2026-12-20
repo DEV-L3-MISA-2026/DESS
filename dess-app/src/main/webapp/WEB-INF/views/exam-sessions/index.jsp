@@ -12,7 +12,6 @@
         </div>
     </div>
     <c:set var="contextSelector" value="true"/>
-    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
     <c:remove var="contextSelector"/>
     <nav aria-label="${examHubLabel}">
         <div class="menu-grid">

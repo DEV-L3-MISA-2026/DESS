@@ -1,6 +1,7 @@
 package com.dess.academic.infrastructure;
 
 import jakarta.persistence.*;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -19,15 +20,27 @@ public class CourseEntity {
     private boolean active;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
+    @Column(name = "teaching_unit_id")
+    private UUID teachingUnitId;
+    @Column(precision = 4, scale = 2)
+    private BigDecimal coefficient;
 
     protected CourseEntity() {}
 
     public CourseEntity(UUID id, String code, String title, boolean active, Instant createdAt) {
+        this(id, code, title, active, createdAt, null, null);
+    }
+
+    public CourseEntity(UUID id, String code, String title, boolean active,
+                        Instant createdAt, UUID teachingUnitId,
+                        BigDecimal coefficient) {
         this.id = id;
         this.code = code;
         this.title = title;
         this.active = active;
         this.createdAt = createdAt;
+        this.teachingUnitId = teachingUnitId;
+        this.coefficient = coefficient;
     }
 
     public UUID getId() { return id; }
@@ -35,4 +48,6 @@ public class CourseEntity {
     public String getTitle() { return title; }
     public boolean isActive() { return active; }
     public Instant getCreatedAt() { return createdAt; }
+    public UUID getTeachingUnitId() { return teachingUnitId; }
+    public BigDecimal getCoefficient() { return coefficient; }
 }

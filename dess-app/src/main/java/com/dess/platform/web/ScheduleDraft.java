@@ -26,13 +26,20 @@ import com.dess.shared.i18n.Messages;
 public final class ScheduleDraft
 {
     private String assessmentId;
+    private String sessionKind = "NORMAL";
     private String roomId;
     private String startsAt;
     private String endsAt;
     private final Set<Long> candidateIds = new LinkedHashSet<>();
     private final Set<Long> invigilatorIds = new LinkedHashSet<>();
+    private boolean sessionKindChosen;
     private boolean candidatesChosen;
     private boolean invigilatorsChosen;
+    private boolean placementChosen;
+    private String placementMode = "ASSIGNED";
+    private final java.util.Map<Long, Integer> placementSeats =
+            new java.util.LinkedHashMap<>();
+    private final java.util.List<Integer> blockedSeats = new java.util.ArrayList<>();
     private boolean slotChosen;
     private boolean endManuallyChanged;
     private Clock clock = Clock.system(ZoneId.of("Indian/Antananarivo"));
@@ -50,6 +57,18 @@ public final class ScheduleDraft
         return assessmentId;
     }
 
+    public String getSessionKind() { return sessionKind; }
+    public void setSessionKind(String value) {
+        sessionKind = "RETAKE".equals(value) ? "RETAKE" : "NORMAL";
+    }
+    /** Step 2 submitted: the session type was explicitly chosen. */
+    public void chooseSessionKind(String value) {
+        setSessionKind(value);
+        sessionKindChosen = true;
+        candidatesChosen = false;
+        candidateIds.clear();
+    }
+    public boolean hasSessionKindChoice() { return sessionKindChosen; }
     public String getRoomId()
     {
         return roomId;
@@ -132,6 +151,7 @@ public final class ScheduleDraft
                                      boolean endManual)
     {
         String rememberedRoom = room == null || room.isBlank() ? roomId : room;
+        boolean roomChanged = !java.util.Objects.equals(rememberedRoom, roomId);
         boolean same = java.util.Objects.equals(rememberedRoom, roomId)
                 && java.util.Objects.equals(start, startsAt)
                 && java.util.Objects.equals(end, endsAt);
@@ -142,6 +162,11 @@ public final class ScheduleDraft
         if (!same)
         {
             slotChosen = false;
+            placementChosen = false;
+            if (roomChanged)
+            {
+                placementSeats.clear();
+            }
             // Kept invigilators must be ranked and checked again for the
             // new room and time at step 4, never dropped silently.
             invigilatorsChosen = false;
@@ -203,7 +228,70 @@ public final class ScheduleDraft
         return candidatesChosen;
     }
 
-    /** True once step 4 was submitted, even with zero invigilators. */
+    public boolean hasPlacementChoice()
+    {
+        return placementChosen;
+    }
+
+    public String getPlacementMode()
+    {
+        return placementMode;
+    }
+
+    public java.util.Map<Long, Integer> getPlacementSeats()
+    {
+        return java.util.Map.copyOf(placementSeats);
+    }
+
+    public java.util.List<Integer> getBlockedSeats()
+    {
+        return java.util.List.copyOf(blockedSeats);
+    }
+
+    /**
+     * Step 4 places: free explicit, or every candidate seated, never on a
+     * blocked or already occupied shared-room seat.
+     */
+    public boolean setPlacement(PlacementForm.Proposal proposal,
+                                java.util.Set<Integer> occupiedSeats,
+                                Map<String, String> errors)
+    {
+        placementMode = proposal.mode().name();
+        placementSeats.clear();
+        placementSeats.putAll(proposal.seats());
+        blockedSeats.clear();
+        blockedSeats.addAll(proposal.blockedSeats());
+        if (proposal.mode() == com.dess.assessment.domain.PlacementMode.FREE)
+        {
+            placementChosen = true;
+            return true;
+        }
+        if (!placementSeats.keySet().containsAll(candidateIds))
+        {
+            errors.put("form", Messages.get("placement.allCandidates"));
+            placementChosen = false;
+            return false;
+        }
+        if (placementSeats.values().stream().anyMatch(seat ->
+                blockedSeats.contains(seat)
+                        || (occupiedSeats != null && occupiedSeats.contains(seat))))
+        {
+            errors.put("form", Messages.get("placement.seatTaken"));
+            placementChosen = false;
+            return false;
+        }
+        if (new java.util.HashSet<>(placementSeats.values()).size()
+                != placementSeats.size())
+        {
+            errors.put("form", Messages.get("placement.seatTaken"));
+            placementChosen = false;
+            return false;
+        }
+        placementChosen = true;
+        return true;
+    }
+
+    /** True once step 5 was submitted, even with zero invigilators. */
     public boolean hasInvigilatorsChoice()
     {
         return invigilatorsChosen;
@@ -234,6 +322,8 @@ public final class ScheduleDraft
             candidateIds.clear();
             invigilatorIds.clear();
             candidatesChosen = false;
+            sessionKindChosen = false;
+            sessionKind = "NORMAL";
             invigilatorsChosen = false;
             slotChosen = false;
             endManuallyChanged = false;

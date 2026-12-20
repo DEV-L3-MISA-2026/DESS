@@ -137,6 +137,10 @@ class SecurityFilterTest
                 "/app/professor/create-exam", "POST"));
         assertTrue(filter.estCheminProfesseur(
                 "/app/professor/request-session", "POST"));
+        assertTrue(filter.estCheminProfesseur(
+                "/api/search/rooms-available", "GET"));
+        assertFalse(filter.estCheminProfesseur(
+                "/api/search/rooms-available", "POST"));
         assertFalse(filter.estCheminProfesseur("/app/assessments", "POST"));
         assertFalse(filter.estCheminProfesseur(
                 "/app/exam-sessions/requests", "POST"));

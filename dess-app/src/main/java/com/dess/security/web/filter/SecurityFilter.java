@@ -261,6 +261,7 @@ public class SecurityFilter implements Filter
         {
             return path.equals("/app") || path.equals("/app/")
                     || path.equals("/app/index.jsp")
+                    || path.equals("/api/search/rooms-available")
                     || matchesArea(path, PROFESSOR_AREA);
         }
 

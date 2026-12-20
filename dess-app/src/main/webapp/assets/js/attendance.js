@@ -10,17 +10,61 @@
     if (!panel) return;
     var sessionId = panel.getAttribute("data-session-id");
 
-    // Manual search by name or registration number.
-    var search = panel.querySelector("[data-attendance-search]");
-    if (search) {
-        search.addEventListener("input", function () {
-            var query = search.value.trim().toLowerCase();
-            panel.querySelectorAll("[data-attendance-row]").forEach(function (row) {
-                row.hidden = !!query
-                    && row.getAttribute("data-search").indexOf(query) < 0;
-            });
+    // Hub: one section at a time, scan first.
+    var navButtons = panel.querySelectorAll("[data-attendance-nav]");
+    function showSection(name) {
+        panel.querySelectorAll("[data-attendance-section]").forEach(function (section) {
+            section.hidden = section.getAttribute("data-attendance-section") !== name;
+        });
+        navButtons.forEach(function (button) {
+            var current = button.getAttribute("data-attendance-nav") === name;
+            button.classList.toggle("btn-ghost", !current);
+            if (current) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
         });
     }
+    navButtons.forEach(function (button) {
+        button.addEventListener("click", function () {
+            showSection(button.getAttribute("data-attendance-nav"));
+        });
+    });
+    showSection("scan");
+
+    // Manual search and pagination, 10 candidates per page.
+    var search = panel.querySelector("[data-attendance-search]");
+    var pageIndex = 0;
+    var pageSize = 10;
+    function applyCallList() {
+        var query = search ? search.value.trim().toLowerCase() : "";
+        var rows = Array.from(panel.querySelectorAll("[data-attendance-row]"));
+        var matching = rows.filter(function (row) {
+            return !query || row.getAttribute("data-search").indexOf(query) >= 0;
+        });
+        var pages = Math.max(1, Math.ceil(matching.length / pageSize));
+        pageIndex = Math.min(pageIndex, pages - 1);
+        rows.forEach(function (row) { row.hidden = true; });
+        matching.slice(pageIndex * pageSize, pageIndex * pageSize + pageSize)
+            .forEach(function (row) { row.hidden = false; });
+        var status = panel.querySelector("[data-attendance-page-status]");
+        if (status) status.textContent = "Page " + (pageIndex + 1) + " sur " + pages
+            + " · " + matching.length + " candidats";
+        var prev = panel.querySelector("[data-attendance-prev]");
+        var next = panel.querySelector("[data-attendance-next]");
+        if (prev) prev.disabled = pageIndex === 0;
+        if (next) next.disabled = pageIndex >= pages - 1;
+    }
+    if (search) {
+        var timer = null;
+        search.addEventListener("input", function () {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(function () { pageIndex = 0; applyCallList(); }, 250);
+        });
+    }
+    var prevButton = panel.querySelector("[data-attendance-prev]");
+    var nextButton = panel.querySelector("[data-attendance-next]");
+    if (prevButton) prevButton.addEventListener("click", function () { pageIndex--; applyCallList(); });
+    if (nextButton) nextButton.addEventListener("click", function () { pageIndex++; applyCallList(); });
+    applyCallList();
 
     // Touch a student, then a free seat. Touching an occupied seat
     // swaps the two students on the server. Presence never changes.
@@ -38,12 +82,6 @@
             if (selectedNote && personSelect) {
                 selectedNote.textContent = personSelect.options[personSelect.selectedIndex].text;
             }
-        });
-    });
-    panel.querySelectorAll("[data-seat-number]").forEach(function (seat) {
-        seat.addEventListener("click", function () {
-            if (seatInput) seatInput.value = seat.getAttribute("data-seat-number");
-            if (seatForm) seatForm.submit();
         });
     });
 

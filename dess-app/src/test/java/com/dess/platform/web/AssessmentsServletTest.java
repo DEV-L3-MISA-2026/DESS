@@ -148,7 +148,7 @@ class AssessmentsServletTest
                     new HashMap<>(), new AtomicReference<>()), response.proxy());
 
             assertEquals(403, response.status);
-            assertTrue(response.error.contains("My courses"), response.error);
+            assertTrue(response.error.contains("Create an exam in their sidebar"), response.error);
             assertNull(response.redirect);
         }
         assertEquals(0, assessmentService.createCalls);
@@ -203,7 +203,7 @@ class AssessmentsServletTest
         assertEquals("Exam", view.getAssessments().get(0).getType());
         assertEquals("20.00", view.getAssessments().get(0).getMaximumScore());
         assertEquals("90 min", view.getAssessments().get(0).getDuration());
-        assertEquals("Active", view.getAssessments().get(0).getStatus().getLabel());
+        assertEquals("Available", view.getAssessments().get(0).getStatus().getLabel());
     }
 
     @Test
@@ -375,7 +375,7 @@ class AssessmentsServletTest
 
         assertEquals(1, assessmentService.deactivateCalls);
         assertEquals("/dess/app/assessments?type=EXAM", deactivated.redirect);
-        assertEquals("Inactive",
+        assertEquals("Archived",
                 getView(Map.of()).getAssessments().get(0).getStatus().getLabel());
         assertFalse(getView(Map.of()).getAssessments().get(0).isActive());
 
@@ -409,7 +409,7 @@ class AssessmentsServletTest
                     response.proxy());
 
             assertEquals(403, response.status);
-            assertTrue(response.error.contains("My courses"), response.error);
+            assertTrue(response.error.contains("Create an exam in their sidebar"), response.error);
         }
         assertEquals(1, getView(Map.of()).getAssessments().size());
     }
@@ -527,7 +527,8 @@ class AssessmentsServletTest
                 view.getAssessments().get(0).getStudentGroup());
         assertEquals(studentGroup.id().toString(),
                 view.getAssessments().get(0).getStudentGroupId());
-        assertEquals(1, view.getEditGroupOptions().size());
+        assertEquals(0, view.getEditGroupOptions().size(),
+                "group choices load by autocomplete, not all options");
         assertEquals(1, getView(Map.of("group", studentGroup.id().toString()))
                 .getAssessments().size());
         assertEquals(0, getView(Map.of("group", UUID.randomUUID().toString()))
@@ -546,8 +547,10 @@ class AssessmentsServletTest
         AssessmentsView view = getView(Map.of());
 
         String period = "2026-2027 " + PeriodRow.termLabel(PeriodType.SEMESTER, 1, null);
-        assertEquals("Licence 3 A \u00b7 " + period, view.getEditGroupOptions().get(0).getLabel());
-        assertEquals("Licence 3 A \u00b7 " + period, view.getGroupFilterOptions().get(0).getLabel());
+        assertTrue(view.getEditGroupOptions().isEmpty(),
+                "group choices load by autocomplete, not all options");
+        assertTrue(view.getGroupFilterOptions().isEmpty(),
+                "group filter loads by autocomplete, not all options");
     }
 
     @Test

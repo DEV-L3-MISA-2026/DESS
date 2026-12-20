@@ -25,18 +25,23 @@ Reset des seules lignes seed UA, après sauvegarde :
 
 ## Contenu
 
-- Université d'Antananarivo (modèle de test), Faculté des Sciences
-  (Mention Informatique, Génie Logiciel L1 à M2, Réseaux, Mathématiques,
-  Physique-Chimie), DEGS (Droit, Économie, Gestion), Médecine, Lettres
-  et Sciences Humaines, ENS, ESPA, ESSA.
-- Groupes de classe par niveau, étudiants fictifs inscrits programme et
-  groupe, cours UE par niveau, offres de cours.
+- Université d'Antananarivo (modèle de test). Hiérarchie : Université,
+  Faculté, Mention, Niveau, Parcours dans la mention à ce niveau, Groupe.
+  Exemple Mention Informatique : L1 et L2 communs, puis en L3 Parcours
+  Développement et Parcours Réseaux. Autres mentions : Mathématiques,
+  Physique-Chimie, Droit, Économie, Gestion, Médecine, Langues, Histoire,
+  Enseignement Secondaire, Génie Civil, Génie Électrique, Agriculture,
+  Élevage.
+- Groupes de classe par niveau et parcours, étudiants fictifs inscrits
+  programme et groupe, cours réalistes par parcours et niveau avec code
+  court, offres de cours.
 - Professeurs fictifs complets : Voary Rabe (Algorithmique,
   Développement web, Génie Logiciel), Jean Randria (Bases de données),
   un professeur par grande mention, co-enseignants, surveillances
   existantes, demandes de session seulement sur leurs cours.
-- Examens UE1 liés au groupe et à la hiérarchie, sessions actives avec
-  candidats éligibles, salles avec architecture.
+- Examens liés au groupe et à la hiérarchie, sessions actives avec
+  candidats éligibles, salles rattachées à leur faculté ou mention, avec
+  architecture.
 - Aina Solo inscrite programme, groupe L1 et cours, examens cohérents.
 
 ## Comptes

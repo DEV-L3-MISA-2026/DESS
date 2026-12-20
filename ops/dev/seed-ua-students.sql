@@ -1,4 +1,4 @@
--- Etudiants de test : 2 par groupe (sauf GL-L1 deja peuple), inscrits groupe + programme.
+-- Etudiants de test : 2 par groupe (sauf Informatique L1 Groupe 1 deja peuple), inscrits groupe + programme.
 -- Personnes 9200004+, programmes 9210001+, versions 9220001+, inscriptions 9230001+.
 
 BEGIN;

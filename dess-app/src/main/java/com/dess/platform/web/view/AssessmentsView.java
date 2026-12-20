@@ -32,6 +32,14 @@ public final class AssessmentsView implements PageView
     private final String filterCourse;
     private final String filterGroup;
     private String countLabel;
+    private String filterGroupLabel = "";
+    private String filterLevel = "";
+    private String filterSemester = "";
+    private String filterTeachingUnit = "";
+    private String filterTeachingUnitLabel = "";
+    private String filterUnit = "";
+    private String filterUnitLabel = "";
+    private String periodLabel = "";
     private int pageNumber = 1;
     private int pageCount = 1;
     private int totalCount;
@@ -212,6 +220,39 @@ public final class AssessmentsView implements PageView
     public String getFilterGroup()
     {
         return filterGroup;
+    }
+
+    public String getFilterLevel() { return filterLevel; }
+    public String getFilterSemester() { return filterSemester; }
+    public String getFilterTeachingUnit() { return filterTeachingUnit; }
+    public String getFilterTeachingUnitLabel() { return filterTeachingUnitLabel; }
+    public String getFilterUnit() { return filterUnit; }
+    public String getFilterUnitLabel() { return filterUnitLabel; }
+    public String getPeriodLabel() { return periodLabel; }
+    public AssessmentsView withExtraFilters(String level, String semester,
+            String teachingUnit, String teachingUnitLabel, String unit,
+            String unitLabel, String period)
+    {
+        this.filterLevel = level == null ? "" : level;
+        this.filterSemester = semester == null ? "" : semester;
+        this.filterTeachingUnit = teachingUnit == null ? "" : teachingUnit;
+        this.filterTeachingUnitLabel = teachingUnitLabel == null ? ""
+                : teachingUnitLabel;
+        this.filterUnit = unit == null ? "" : unit;
+        this.filterUnitLabel = unitLabel == null ? "" : unitLabel;
+        this.periodLabel = period == null ? "" : period;
+        return this;
+    }
+    public String getFilterGroupLabel()
+    {
+        return filterGroupLabel;
+    }
+
+    /** Selected group label for the search chip, the id stays posted. */
+    public AssessmentsView withFilterGroupLabel(String label)
+    {
+        this.filterGroupLabel = label == null ? "" : label;
+        return this;
     }
 
     public boolean isEditDialogOpen()

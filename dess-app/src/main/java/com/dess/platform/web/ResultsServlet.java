@@ -13,9 +13,7 @@ import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
-import com.dess.assessment.application.AssessmentHierarchyService;
 import com.dess.assessment.application.AssessmentService;
-import com.dess.institution.application.HierarchyService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.ResultService;
 import com.dess.assessment.domain.ExamSession;
@@ -70,10 +68,10 @@ public class ResultsServlet extends HttpServlet
     private PeopleService peopleService;
 
     @Inject
-    private HierarchyService unitHierarchyService;
+    private com.dess.academic.application.CourseService courseService;
 
     @Inject
-    private AssessmentHierarchyService assessmentHierarchyService;
+    private com.dess.assessment.application.AssessmentHierarchyService hierarchyService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -150,18 +148,39 @@ public class ResultsServlet extends HttpServlet
     private void showPage(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
-        String context = ExamContext.resolve(request, unitHierarchyService);
-        String scope = ExamContext.scopeOf(request);
-        java.util.Set<UUID> visibleAssessments = assessmentService.list()
-                .stream()
-                .filter(assessment -> ExamContext.assessmentVisible(
-                        assessment, context, scope,
-                        assessmentHierarchyService))
-                .map(assessment -> assessment.id())
-                .collect(Collectors.toSet());
         List<ExamSession> allSessions = examSessionService.findAll().stream()
-                .filter(session -> visibleAssessments
-                        .contains(session.assessmentId()))
+                .filter(session -> {
+                    var assessment = assessmentService.list().stream()
+                            .filter(a -> a.id().equals(session.assessmentId()))
+                            .findFirst().orElse(null);
+                    if (assessment == null)
+                    {
+                        return Web.param(request, "level").isBlank()
+                                && Web.param(request, "semester").isBlank()
+                                && Web.param(request, "teachingUnit").isBlank()
+                                && Web.param(request, "unit").isBlank()
+                                && Web.param(request, "course").isBlank();
+                    }
+                    if (!Web.param(request, "course").isBlank()
+                            && !assessment.courseId().toString()
+                                    .equals(Web.param(request, "course")))
+                    {
+                        return false;
+                    }
+                    var course = courseService == null ? null
+                            : courseService.list().stream()
+                                    .filter(c -> c.id().equals(assessment.courseId()))
+                                    .findFirst().orElse(null);
+                    return ExamListFilters.matches(assessment, course,
+                            courseService == null ? java.util.Map.of()
+                                    : courseService.teachingUnitsById(),
+                            hierarchyService == null ? List.of()
+                                    : hierarchyService.pathsForAssessment(assessment),
+                            Web.param(request, "level"),
+                            Web.param(request, "semester"),
+                            Web.param(request, "teachingUnit"),
+                            Web.param(request, "unit"));
+                })
                 .toList();
 
         Map<UUID, String> roomLabels = roomService.findAll().stream()

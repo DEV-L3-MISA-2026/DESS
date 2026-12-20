@@ -1,5 +1,7 @@
 package com.dess.platform.web.view;
 
+import java.util.List;
+
 import com.dess.shared.i18n.Messages;
 
 /**
@@ -8,6 +10,17 @@ import com.dess.shared.i18n.Messages;
  */
 public final class StudentQrView implements PageView
 {
+    /** Anonymous seat: number and position only, never a neighbour. */
+    public record SeatCell(int number, int row, int displayColumn,
+                           boolean mine, boolean blocked)
+    {
+        public int getNumber() { return number; }
+        public int getRow() { return row; }
+        public int getDisplayColumn() { return displayColumn; }
+        public boolean isMine() { return mine; }
+        public boolean isBlocked() { return blocked; }
+    }
+
     private final PageChrome chrome;
     private final String assessment;
     private final String course;
@@ -18,10 +31,21 @@ public final class StudentQrView implements PageView
     private final String qrSvg;
     private final String manualCode;
     private final String expiresLabel;
+    private final List<SeatCell> seats;
+    private final boolean freePlacement;
 
     public StudentQrView(String assessment, String course, String room,
                          String startsAt, String endsAt, String seatLabel,
                          String qrSvg, String manualCode, String expiresLabel)
+    {
+        this(assessment, course, room, startsAt, endsAt, seatLabel, qrSvg,
+                manualCode, expiresLabel, List.of(), false);
+    }
+
+    public StudentQrView(String assessment, String course, String room,
+                         String startsAt, String endsAt, String seatLabel,
+                         String qrSvg, String manualCode, String expiresLabel,
+                         List<SeatCell> seats, boolean freePlacement)
     {
         this.chrome = PageChrome.builder(Messages.get("attendance.student.title"),
                         Messages.get("student.context"), "student-exams",
@@ -38,6 +62,8 @@ public final class StudentQrView implements PageView
         this.qrSvg = qrSvg;
         this.manualCode = manualCode;
         this.expiresLabel = expiresLabel;
+        this.seats = List.copyOf(seats);
+        this.freePlacement = freePlacement;
     }
 
     @Override
@@ -51,4 +77,6 @@ public final class StudentQrView implements PageView
     public String getQrSvg() { return qrSvg; }
     public String getManualCode() { return manualCode; }
     public String getExpiresLabel() { return expiresLabel; }
+    public List<SeatCell> getSeats() { return seats; }
+    public boolean isFreePlacement() { return freePlacement; }
 }

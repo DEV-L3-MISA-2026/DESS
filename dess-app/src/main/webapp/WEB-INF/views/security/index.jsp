@@ -28,6 +28,14 @@
                 </c:forEach>
             </select>
         </div>
+        <div class="field">
+            <label for="group-invite-role"><fmt:message key="security.role"/></label>
+            <select id="group-invite-role" name="role" required>
+                <c:forEach var="role" items="${page.inviteRoles}">
+                    <option value="<c:out value='${role.value}'/>" ${role.selectedAttribute}><c:out value="${role.label}"/></option>
+                </c:forEach>
+            </select>
+        </div>
         <div class="form-actions span-2">
             <button type="submit" class="btn"><fmt:message key="security.sendGroupInvites"/></button>
         </div>

@@ -58,6 +58,9 @@ public final class AttendanceView implements PageView
     private final List<SeatCell> seats;
     private final List<String> history;
     private final String sharedLabel;
+    private boolean admin;
+    private boolean started = true;
+    private String notStartedLabel = "";
 
     public AttendanceView(String sessionId, String assessment, String course,
                           String room, String startsAt, String endsAt,
@@ -116,4 +119,25 @@ public final class AttendanceView implements PageView
     public List<SeatCell> getSeats() { return seats; }
     public List<String> getHistory() { return history; }
     public String getSharedLabel() { return sharedLabel; }
+    public boolean isAdmin() { return admin; }
+    public boolean isStarted() { return started; }
+    public String getNotStartedLabel() { return notStartedLabel; }
+    public String getFormAction()
+    {
+        return (admin ? "/app/exam-sessions/attendance?sessionId="
+                : "/app/professor/attendance?sessionId=") + sessionId;
+    }
+    public String getBackUrl()
+    {
+        return admin ? "/app/exam-sessions/detail?sessionId=" + sessionId
+                : "/app/professor/session?sessionId=" + sessionId;
+    }
+    public AttendanceView withAccess(boolean admin, boolean started,
+                                     String notStartedLabel)
+    {
+        this.admin = admin;
+        this.started = started;
+        this.notStartedLabel = notStartedLabel == null ? "" : notStartedLabel;
+        return this;
+    }
 }

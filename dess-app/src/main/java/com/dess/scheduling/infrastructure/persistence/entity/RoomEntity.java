@@ -38,6 +38,9 @@ public class RoomEntity
     @Column(name = "layout_blocked_seats", length = 2000)
     private String layoutBlockedSeats;
 
+    @Column(name = "owning_unit_id", length = 100)
+    private String owningUnitId;
+
     protected RoomEntity()
     {
     }
@@ -64,6 +67,7 @@ public class RoomEntity
     public String getLayoutRowLengths() { return layoutRowLengths; }
     public String getLayoutAisleAfterColumns() { return layoutAisleAfterColumns; }
     public String getLayoutBlockedSeats() { return layoutBlockedSeats; }
+    public String getOwningUnitId() { return owningUnitId; }
     public void setLayout(String rowLengths, String aisleAfterColumns, String blockedSeats)
     {
         this.layoutRowLengths = rowLengths;
@@ -74,12 +78,20 @@ public class RoomEntity
     public void update(String name, int capacity, boolean active)
     {
         update(name, capacity, active, layoutRowLengths, layoutAisleAfterColumns,
-                layoutBlockedSeats);
+                layoutBlockedSeats, owningUnitId);
     }
 
     public void update(String name, int capacity, boolean active,
                        String layoutRowLengths, String layoutAisleAfterColumns,
                        String layoutBlockedSeats)
+    {
+        update(name, capacity, active, layoutRowLengths, layoutAisleAfterColumns,
+                layoutBlockedSeats, owningUnitId);
+    }
+
+    public void update(String name, int capacity, boolean active,
+                       String layoutRowLengths, String layoutAisleAfterColumns,
+                       String layoutBlockedSeats, String owningUnitId)
     {
         this.name = name;
         this.capacity = capacity;
@@ -87,5 +99,6 @@ public class RoomEntity
         this.layoutRowLengths = layoutRowLengths;
         this.layoutAisleAfterColumns = layoutAisleAfterColumns;
         this.layoutBlockedSeats = layoutBlockedSeats;
+        this.owningUnitId = owningUnitId;
     }
 }

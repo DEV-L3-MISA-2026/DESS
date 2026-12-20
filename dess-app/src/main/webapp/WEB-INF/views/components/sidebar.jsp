@@ -90,6 +90,34 @@
                             <span class="dess-nav-label"><fmt:message key="nav.professorCourses"/></span>
                         </a>
                     </li>
+                    <li>
+                        <a class="dess-nav-link" href="${ctx}/app/professor/create-exam" data-tooltip="<fmt:message key='nav.professorCreateExam'/>"
+                           ${active == 'professor-create-exam' ? 'aria-current="page"' : ''}>
+                            <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                            <span class="dess-nav-label"><fmt:message key="nav.professorCreateExam"/></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dess-nav-link" href="${ctx}/app/professor/request-session" data-tooltip="<fmt:message key='nav.professorRequestSession'/>"
+                           ${active == 'professor-request-session' ? 'aria-current="page"' : ''}>
+                            <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18M12 13v6M9 16h6"/></svg>
+                            <span class="dess-nav-label"><fmt:message key="nav.professorRequestSession"/></span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dess-nav-link" href="${ctx}/app/professor/requests" data-tooltip="<fmt:message key='nav.professorRequests'/>"
+                           ${active == 'professor-requests' ? 'aria-current="page"' : ''}>
+                            <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                                 stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                 stroke-linejoin="round" aria-hidden="true">
+                                <path d="M4 4h16v16H4z"/>
+                                <path d="M8 9h8M8 13h5"/>
+                                <circle cx="17" cy="17" r="3"/>
+                                <path d="M17 15.5V17l1 .7"/>
+                            </svg>
+                            <span class="dess-nav-label"><fmt:message key="nav.professorRequests"/></span>
+                        </a>
+                    </li>
                     <c:if test="${sessionUser.hasRole('STUDENT')}">
                         <li>
                             <a class="dess-nav-link" href="${ctx}/app/student" data-tooltip="<fmt:message key='nav.studentOverview'/>"
@@ -281,6 +309,34 @@
                                         <path d="M8 7h7M8 11h5"/>
                                     </svg>
                                     <span class="dess-nav-label"><fmt:message key="nav.professorCourses"/></span>
+                                </a>
+                            </li>
+                            <li>
+                                        <a class="dess-nav-link" href="${ctx}/app/professor/create-exam" data-tooltip="<fmt:message key='nav.professorCreateExam'/>"
+                                   ${active == 'professor-create-exam' ? 'aria-current="page"' : ''}>
+                                    <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+                                    <span class="dess-nav-label"><fmt:message key="nav.professorCreateExam"/></span>
+                                </a>
+                            </li>
+                                    <li>
+                                        <a class="dess-nav-link" href="${ctx}/app/professor/request-session" data-tooltip="<fmt:message key='nav.professorRequestSession'/>"
+                                   ${active == 'professor-request-session' ? 'aria-current="page"' : ''}>
+                                    <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M8 2v4M16 2v4M3 9h18M12 13v6M9 16h6"/></svg>
+                                    <span class="dess-nav-label"><fmt:message key="nav.professorRequestSession"/></span>
+                                </a>
+                            </li>
+                            <li>
+                                <a class="dess-nav-link" href="${ctx}/app/professor/requests" data-tooltip="<fmt:message key='nav.professorRequests'/>"
+                                   ${active == 'professor-requests' ? 'aria-current="page"' : ''}>
+                                    <svg class="dess-nav-icon" viewBox="0 0 24 24" fill="none"
+                                         stroke="currentColor" stroke-width="1.7" stroke-linecap="round"
+                                         stroke-linejoin="round" aria-hidden="true">
+                                        <path d="M4 4h16v16H4z"/>
+                                        <path d="M8 9h8M8 13h5"/>
+                                        <circle cx="17" cy="17" r="3"/>
+                                        <path d="M17 15.5V17l1 .7"/>
+                                    </svg>
+                                    <span class="dess-nav-label"><fmt:message key="nav.professorRequests"/></span>
                                 </a>
                             </li>
                         </c:if>

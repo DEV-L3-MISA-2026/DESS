@@ -26,6 +26,24 @@ public final class SessionDetailView implements PageView
     private final List<Option> roomOptions;
     private final Map<String, String> errors;
     private final RoomAvailabilityPanel roomAvailability;
+    private String section = "hub";
+    private java.util.List<String> presenceRows = java.util.List.of();
+    private String presenceCounters = "";
+    private boolean presenceFinal;
+    public String getSection() { return section; }
+    public java.util.List<String> getPresenceRows() { return presenceRows; }
+    public String getPresenceCounters() { return presenceCounters; }
+    public boolean isPresenceFinal() { return presenceFinal; }
+    public SessionDetailView withSection(String section,
+            java.util.List<String> rows, String counters, boolean finalReport)
+    {
+        this.section = section == null ? "hub" : section;
+        this.presenceRows = rows == null ? java.util.List.of()
+                : java.util.List.copyOf(rows);
+        this.presenceCounters = counters == null ? "" : counters;
+        this.presenceFinal = finalReport;
+        return this;
+    }
 
     public SessionDetailView(String sessionId, String assessmentId, String assessmentTitle,
                              String courseLabel, String roomLabel, String startsAtLabel,
@@ -100,5 +118,10 @@ public final class SessionDetailView implements PageView
     public int getCandidateCount()
     {
         return (int) candidateOptions.stream().filter(Option::isSelected).count();
+    }
+    public int getInvigilatorCount()
+    {
+        return (int) invigilatorOptions.stream()
+                .filter(InvigilatorChoice::isSelected).count();
     }
 }

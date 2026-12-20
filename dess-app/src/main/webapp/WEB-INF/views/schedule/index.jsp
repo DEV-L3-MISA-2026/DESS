@@ -1,3 +1,4 @@
+<%@ page pageEncoding="UTF-8" %>
 <%@ taglib prefix="c" uri="jakarta.tags.core" %>
 <%@ taglib prefix="fn" uri="jakarta.tags.functions" %>
 <%@ include file="/WEB-INF/views/components/head.jspf" %>
@@ -6,7 +7,7 @@
 
 <nav aria-label="<fmt:message key='examSessions.wizardSteps'/>">
     <ol class="setup-steps">
-        <c:forEach var="item" items="${[1, 2, 3, 4, 5]}">
+        <c:forEach var="item" items="${[1, 2, 3, 4, 5, 6, 7]}">
             <li class="${item == page.step ? 'current' : item < page.step ? 'done' : ''}">
                 <c:choose>
                     <c:when test="${item < page.step}">
@@ -28,8 +29,7 @@
 <section class="panel" aria-labelledby="wizard-title">
     <h2 class="section-title" id="wizard-title"><c:out value="${page.stepTitle}"/></h2>
     <p class="panel-note"><c:out value="${page.countLabel}"/> - <fmt:message key="examSessions.localTimeNote"/></p>
-    <%@ include file="/WEB-INF/views/components/hierarchy-context.jspf" %>
-    <c:if test="${page.roomCapacity gt 0 and page.step == 3}">
+    <c:if test="${page.roomCapacity gt 0 and page.step == 4}">
         <p class="hint"><fmt:message key="examSessions.roomCapacityLine">
             <fmt:param value="${page.roomCapacity}"/><fmt:param value="${page.roomUsedCapacity}"/><fmt:param value="${page.roomFreeCapacity}"/>
         </fmt:message> <fmt:message key="examSessions.roomSharedNote"/></p>
@@ -79,17 +79,37 @@
                     <c:remove var="searchClearLabel"/>
                 </div>
                 <div class="form-actions span-2">
+                    <button class="btn" type="submit">Continuer vers le type de session</button>
+                </div>
+            </form>
+        </c:when>
+
+        <%-- Step 2: session type, exam known first, retake gate checked here --%>
+        <c:when test="${page.step == 2}">
+            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid" data-wizard-form>
+                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="currentStep" value="2">
+                <input type="hidden" name="action" value="next2">
+                <p class="hint">Examen : <strong><c:out value="${page.selectedAssessmentLabel}"/></strong></p>
+                <fieldset class="field span-2">
+                    <legend>Type de session</legend>
+                    <label class="checkbox"><input type="radio" name="sessionKind" value="NORMAL" ${page.form.sessionKind == 'RETAKE' ? '' : 'checked'}> Session normale</label>
+                    <label class="checkbox"><input type="radio" name="sessionKind" value="RETAKE" ${page.form.sessionKind == 'RETAKE' ? 'checked' : ''}> Session rattrapage</label>
+                    <p class="hint">Rattrapage : même examen, seulement après la session normale finie et les notes saisies, candidats en échec ou absents. La vérification se fait ici, avant les candidats.</p>
+                </fieldset>
+                <div class="form-actions span-2">
+                    <button class="btn btn-ghost" type="submit" name="action" value="back2" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
                     <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueCandidates"/></button>
                 </div>
             </form>
         </c:when>
 
-        <%-- Step 2: candidates, exact count before room choice --%>
-        <c:when test="${page.step == 2}">
+        <%-- Step 3: candidates, exact count before room choice --%>
+        <c:when test="${page.step == 3}">
             <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack" data-wizard-form>
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
-                <input type="hidden" name="currentStep" value="2">
-                <input type="hidden" name="action" value="next2">
+                <input type="hidden" name="currentStep" value="3">
+                <input type="hidden" name="action" value="next3">
                 <p class="hint"><fmt:message key="examSessions.wizardCandidatesHint"/></p>
                 <c:if test="${not empty page.errors.candidates}">
                     <p class="field-error"><c:out value="${page.errors.candidates}"/></p>
@@ -125,19 +145,19 @@
                     </c:otherwise>
                 </c:choose>
                 <div class="form-actions">
-                    <button class="btn btn-ghost" type="submit" name="action" value="back2" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
+                    <button class="btn btn-ghost" type="submit" name="action" value="back3" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
                     <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueRoom"/></button>
                 </div>
             </form>
         </c:when>
 
-        <%-- Step 3: date first, then ranked rooms for the exact candidate count --%>
-        <c:when test="${page.step == 3}">
+        <%-- Step 4: date first, then ranked rooms for the exact candidate count --%>
+        <c:when test="${page.step == 4}">
             <form method="post" action="${ctx}/app/exam-sessions/schedule" class="grid"
                   data-wizard-form data-wizard-slot data-duration-minutes="${page.durationMinutes}"
                   data-end-before-start="<fmt:message key='examSessions.endAfterStart'/>">
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
-                <input type="hidden" name="currentStep" value="3">
+                <input type="hidden" name="currentStep" value="4">
                 <div class="field">
                     <label for="wizardDateText" id="wizardDateLabel"><fmt:message key="examSessions.wizardDate"/> <span class="req" aria-hidden="true">*</span><span class="visually-hidden"> <fmt:message key="common.required"/></span></label>
                     <div class="date-picker" data-date-picker hidden>
@@ -234,18 +254,42 @@
                     <p class="field-error span-2"><c:out value="${page.errors.roomId}"/></p>
                 </c:if>
                 <div class="form-actions span-2">
-                    <button class="btn btn-ghost" type="submit" name="action" value="back3" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
-                    <button class="btn" type="submit" name="action" value="next3" data-room-confirm><fmt:message key="examSessions.wizardContinueInvigilators"/></button>
+                    <button class="btn btn-ghost" type="submit" name="action" value="back4" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
+                    <button class="btn" type="submit" name="action" value="next4" data-room-confirm>Continuer vers les places</button>
                 </div>
             </form>
         </c:when>
 
-        <%-- Step 4: invigilators ranked for the chosen room and time --%>
-        <c:when test="${page.step == 4}">
+        <%-- Step 5: places, after room and time, already seated locked --%>
+        <c:when test="${page.step == 5}">
             <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack" data-wizard-form>
                 <input type="hidden" name="csrfToken" value="${csrfToken}">
-                <input type="hidden" name="currentStep" value="4">
-                <input type="hidden" name="action" value="next4">
+                <input type="hidden" name="currentStep" value="5">
+                <input type="hidden" name="action" value="next5">
+                <c:if test="${not empty page.errors.form}">
+                    <p class="field-error"><c:out value="${page.errors.form}"/></p>
+                </c:if>
+                <c:set var="placementCandidates" value="${page.placementCandidates}"/>
+                <c:set var="placementOccupied" value="${page.placementOccupied}"/>
+                <c:set var="placementRemaining" value="${page.placementRemaining}"/>
+                <c:set var="placementModeValue" value="${page.placementMode}"/>
+                <c:set var="placementBlockedValue" value="${page.placementBlocked}"/>
+                <c:set var="placementSeats" value="${page.placementSeats}"/>
+                <c:set var="placementCapacity" value="${page.roomCapacity}"/>
+                <%@ include file="/WEB-INF/views/components/placement.jspf" %>
+                <div class="form-actions">
+                    <button class="btn btn-ghost" type="submit" name="action" value="back5" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
+                    <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueInvigilators"/></button>
+                </div>
+            </form>
+        </c:when>
+
+        <%-- Step 6: invigilators ranked for the chosen room and time --%>
+        <c:when test="${page.step == 6}">
+            <form method="post" action="${ctx}/app/exam-sessions/schedule" class="stack" data-wizard-form>
+                <input type="hidden" name="csrfToken" value="${csrfToken}">
+                <input type="hidden" name="currentStep" value="6">
+                <input type="hidden" name="action" value="next6">
                 <c:if test="${not empty page.contextLine}">
                     <p class="hint"><c:out value="${page.contextLine}"/></p>
                 </c:if>
@@ -282,13 +326,13 @@
                     </c:forEach>
                 </ul>
                 <div class="form-actions">
-                    <button class="btn btn-ghost" type="submit" name="action" value="back4" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
+                    <button class="btn btn-ghost" type="submit" name="action" value="back6" formnovalidate><fmt:message key="examSessions.wizardBack"/></button>
                     <button class="btn" type="submit"><fmt:message key="examSessions.wizardContinueReview"/></button>
                 </div>
             </form>
         </c:when>
 
-        <%-- Step 5: review --%>
+        <%-- Step 7: summary and review --%>
         <c:otherwise>
             <div class="flash info" role="status"><fmt:message key="examSessions.wizardNoHold"/></div>
             <ul class="import-list">
@@ -297,14 +341,14 @@
                 </c:forEach>
             </ul>
             <div class="form-actions">
-                <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=4"><fmt:message key="examSessions.wizardBack"/></a>
+                <a class="btn btn-ghost" href="${ctx}/app/exam-sessions/schedule?step=6"><fmt:message key="examSessions.wizardBack"/></a>
                 <form method="post" action="${ctx}/app/exam-sessions/schedule" class="inline"
                       onsubmit="return confirm('<fmt:message key="examSessions.confirmDiscard"/>');">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="cancel">
                     <button class="btn btn-ghost" type="submit"><fmt:message key="examSessions.wizardDiscard"/></button>
                 </form>
-                <form method="post" action="${ctx}/app/exam-sessions/schedule" class="inline">
+                <form method="post" action="${ctx}/app/exam-sessions/schedule">
                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                     <input type="hidden" name="action" value="create">
                     <button class="btn" type="submit" data-disable-on-submit><fmt:message key="examSessions.wizardSchedule"/></button>
@@ -749,10 +793,10 @@
 (function () {
     var confirm = document.querySelector("[data-room-confirm]");
     if (!confirm) return;
-    var radios = Array.prototype.slice.call(
-        document.querySelectorAll('input[type="radio"][name="roomId"]'));
     var hint = document.querySelector("[data-room-choice-hint]");
     function refresh() {
+        var radios = Array.prototype.slice.call(
+            document.querySelectorAll('input[type="radio"][name="roomId"]'));
         var chosen = radios.some(function (radio) { return radio.checked && !radio.disabled; });
         confirm.disabled = !chosen;
         if (hint) hint.hidden = chosen;
@@ -761,7 +805,7 @@
             if (card) card.classList.toggle("is-selected", radio.checked);
         });
     }
-    radios.forEach(function (radio) { radio.addEventListener("change", refresh); });
+    document.addEventListener("change", refresh);
     refresh();
 })();
 </script>

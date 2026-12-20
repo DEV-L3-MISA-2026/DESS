@@ -63,11 +63,13 @@ public class JpaCourseRepository implements CourseRepository {
 
     private CourseEntity toEntity(Course course) {
         return new CourseEntity(course.id(), course.code(), course.title(),
-                course.active(), course.createdAt());
+                course.active(), course.createdAt(), course.teachingUnitId(),
+                course.coefficient());
     }
 
     private Course toCourse(CourseEntity entity) {
         return new Course(entity.getId(), entity.getCode(), entity.getTitle(),
-                entity.isActive(), entity.getCreatedAt());
+                entity.isActive(), entity.getCreatedAt(),
+                entity.getTeachingUnitId(), entity.getCoefficient());
     }
 }
