@@ -366,7 +366,7 @@ class RolePermissionMatrixTest
     {
         List<String> codes = RoleCatalog.assignableCodes();
 
-        assertEquals(14, codes.size());
+        assertEquals(3, codes.size());
         for (String code : codes)
         {
             assertEquals(code, RoleCatalog.byCode(code).orElseThrow().code());
@@ -395,16 +395,24 @@ class RolePermissionMatrixTest
     }
 
     @Test
-    void assignableRolesExposeEveryModuleReaderAndEditor()
+    void assignableRolesAreOnlyTheThreeMainRoles()
     {
         Set<String> codes = RoleCatalog.assignableRoles().stream()
                 .map(Role::code)
                 .collect(java.util.stream.Collectors.toSet());
 
-        assertTrue(codes.contains("ACADEMIC_EDITOR"));
-        assertTrue(codes.contains("ACADEMIC_READER"));
-        assertTrue(codes.contains("ASSESSMENT_EDITOR"));
-        assertTrue(codes.contains("SECURITY_MANAGER"));
-        assertEquals(14, codes.size());
+        assertEquals(Set.of("STUDENT", "PROFESSOR", "ADMIN"), codes);
+    }
+
+    @Test
+    void existingModuleRolesStillResolveForStoredAccounts()
+    {
+        // Accounts already carrying a module role keep working: byCode is unchanged.
+        assertTrue(RoleCatalog.byCode("ACADEMIC_EDITOR").isPresent());
+        assertTrue(RoleCatalog.byCode("SECURITY_MANAGER").isPresent());
+        assertTrue(authzService.isPermitted(
+                new UserAccount("u-legacy", "legacy", "Legacy", "hash", true,
+                        Set.of(RoleCatalog.student(), RoleCatalog.forModule("academic", true))),
+                RoleCatalog.ACADEMIC_WRITE));
     }
 }

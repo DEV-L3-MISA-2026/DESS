@@ -45,6 +45,7 @@ class SecurityAccountActionsTest
     private MemoryAccounts accounts;
     private UserManagementServiceImpl service;
     private final Map<String, String> extraParams = new HashMap<>();
+    private String[] permissionValues;
 
     @BeforeEach
     void setUp() throws Exception
@@ -62,8 +63,9 @@ class SecurityAccountActionsTest
     @Test
     void administratorGivesAModuleRole() throws Exception
     {
-        Map<String, Object> session = post(admin(), "assignRoles", "p-1",
-                "PROFESSOR", "ACADEMIC_EDITOR");
+        permissionValues = new String[]{"ACADEMIC_EDITOR"};
+        extraParams.put("permissionMode", "custom");
+        Map<String, Object> session = post(admin(), "assignRoles", "p-1", "PROFESSOR");
 
         assertEquals(Set.of("PROFESSOR", "ACADEMIC_EDITOR"), codes("p-1"));
         assertEquals("success", session.get("flashKind"));
@@ -257,7 +259,7 @@ class SecurityAccountActionsTest
         return new UserAccount(id, username, username, "hash", active, Set.of(role));
     }
 
-    private static HttpServletRequest request(SessionUser user, String action, String accountId,
+    private HttpServletRequest request(SessionUser user, String action, String accountId,
                                               String[] roles, Map<String, Object> attributes,
                                               Map<String, String> extra)
     {
@@ -265,6 +267,10 @@ class SecurityAccountActionsTest
         Map<String, String> params = new HashMap<>(extra);
         params.put("action", action);
         params.put("accountId", accountId);
+        if (roles != null && roles.length > 0)
+        {
+            params.put("role", roles[0]);
+        }
         HttpSession session = (HttpSession) Proxy.newProxyInstance(
                 HttpSession.class.getClassLoader(),
                 new Class<?>[]{HttpSession.class},
@@ -284,7 +290,9 @@ class SecurityAccountActionsTest
                 (proxy, method, args) -> switch (method.getName())
                 {
                     case "getParameter" -> params.get(args[0]);
-                    case "getParameterValues" -> "role".equals(args[0]) ? roles : null;
+                    case "getParameterValues" -> "permission".equals(args[0])
+                            ? permissionValues
+                            : "role".equals(args[0]) ? roles : null;
                     case "getSession" -> session;
                     case "getContextPath" -> "/dess";
                     default -> null;

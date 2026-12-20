@@ -1,6 +1,9 @@
 package com.dess.platform.web;
 
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -17,11 +20,13 @@ import com.dess.assessment.application.AssessmentService;
 import com.dess.assessment.application.ExamSessionService;
 import com.dess.assessment.application.ResultService;
 import com.dess.assessment.domain.ExamSession;
+import com.dess.assessment.domain.Result;
 import com.dess.assessment.domain.ResultDelivery;
 import com.dess.assessment.domain.ResultDeliveryStatus;
 import com.dess.assessment.domain.ResultPublication;
 import com.dess.assessment.exception.AssessmentNotFoundException;
 import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
 import com.dess.platform.web.view.Badge;
 import com.dess.platform.web.view.DeliveryRow;
 import com.dess.platform.web.view.PublicationRow;
@@ -80,6 +85,12 @@ public class ResultsServlet extends HttpServlet
         if (!Web.requirePermission(request, response, authorizationService,
                 RoleCatalog.ASSESSMENT_READ))
         {
+            return;
+        }
+
+        if ("csv".equals(Web.param(request, "export")))
+        {
+            exportCsv(request, response);
             return;
         }
 
@@ -143,6 +154,76 @@ public class ResultsServlet extends HttpServlet
         }
 
         Web.redirect(request, response, LIST_PATH);
+    }
+
+    /**
+     * Downloads the results of one assessment as CSV (issue #114): UTF-8 with BOM,
+     * ';' separator documented here and in the export link label, one row per
+     * recorded result, absent/excused keep their status and an empty score.
+     */
+    private void exportCsv(HttpServletRequest request, HttpServletResponse response)
+            throws IOException
+    {
+        UUID assessmentId;
+        try
+        {
+            assessmentId = UUID.fromString(Web.param(request, "assessmentId"));
+        }
+        catch (IllegalArgumentException exception)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("validation.id.assessment.invalid"));
+            return;
+        }
+        if (assessmentService.list().stream().noneMatch(a -> a.id().equals(assessmentId)))
+        {
+            response.sendError(HttpServletResponse.SC_NOT_FOUND,
+                    Messages.get("error.assessmentNotFound"));
+            return;
+        }
+
+        Map<Long, StudentProfile> byId = peopleService == null ? Map.of()
+                : peopleService.listStudentsIncludingInactive().stream()
+                        .collect(Collectors.toMap(StudentProfile::personId, s -> s,
+                                (first, second) -> first));
+        List<Result> rows = new ArrayList<>(resultService.listByAssessment(assessmentId));
+        rows.sort(Comparator
+                .comparing((Result r) -> {
+                    StudentProfile s = byId.get(r.studentPersonId());
+                    return s == null ? "" : s.registrationNumber();
+                })
+                .thenComparing(r -> studentName(r.studentPersonId())));
+
+        response.setContentType("text/csv;charset=UTF-8");
+        response.setHeader("Content-Disposition", "attachment; filename=\"resultats.csv\"");
+        PrintWriter out = response.getWriter();
+        out.write('\uFEFF');
+        out.write("registration_number;last_name;first_name;status;score\n");
+        for (Result row : rows)
+        {
+            var person = peopleService == null ? null
+                    : peopleService.findById(row.studentPersonId()).orElse(null);
+            var profile = byId.get(row.studentPersonId());
+            out.write(csvEscape(profile == null ? "" : profile.registrationNumber()) + ";"
+                    + csvEscape(person == null ? "" : person.lastName()) + ";"
+                    + csvEscape(person == null ? "" : person.firstName()) + ";"
+                    + row.status().name() + ";"
+                    + (row.score() == null ? "" : row.score().toPlainString()) + "\n");
+        }
+        out.flush();
+    }
+
+    static String csvEscape(String value)
+    {
+        if (value == null)
+        {
+            return "";
+        }
+        if (value.contains(";") || value.contains("\"") || value.contains("\n") || value.contains("\r"))
+        {
+            return "\"" + value.replace("\"", "\"\"") + "\"";
+        }
+        return value;
     }
 
     private void showPage(HttpServletRequest request, HttpServletResponse response)

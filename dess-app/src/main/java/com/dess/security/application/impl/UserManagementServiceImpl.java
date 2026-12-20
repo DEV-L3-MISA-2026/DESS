@@ -232,20 +232,19 @@ public class UserManagementServiceImpl implements UserManagementService
 
     private static Set<Role> resolveRoles(Set<String> roleCodes)
     {
-        if (roleCodes == null || roleCodes.size() != 1)
+        if (roleCodes == null || roleCodes.isEmpty())
         {
-            throw new IllegalArgumentException("Choose exactly one role");
+            throw new IllegalArgumentException("Select at least one role");
         }
 
-        String code = roleCodes.iterator().next();
-        String normalizedCode = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
-        if (RoleCatalog.assignableCodes().stream().noneMatch(normalizedCode::equals))
-        {
-            throw new IllegalArgumentException("Unknown role: " + code);
-        }
-
-        return Set.of(RoleCatalog.byCode(normalizedCode).orElseThrow(() ->
-                new IllegalArgumentException("Unknown role: " + code)));
+        // A main role (STUDENT, PROFESSOR or ADMIN) plus optional supplementary
+        // module roles carrying per-module permissions. RoleCatalog.byCode
+        // resolves both kinds of code.
+        return roleCodes.stream()
+                .map(code -> RoleCatalog.byCode(code)
+                        .orElseThrow(() -> new IllegalArgumentException(
+                                "Unknown role: " + code)))
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     private static String requireText(String value, String message)

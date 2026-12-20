@@ -19,6 +19,9 @@ public final class StudentInputValidator
     public static final int MAX_EMAIL_LENGTH = 320;
     public static final int MAX_REGISTRATION_LENGTH = 30;
 
+    private static final Pattern REGISTRATION_PATTERN =
+            Pattern.compile("^[A-Za-z0-9_-]{3,30}$");
+
     private static final Pattern EMAIL_PATTERN =
             Pattern.compile("^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\\.[A-Za-z0-9-]+)*$");
 
@@ -74,6 +77,11 @@ public final class StudentInputValidator
         {
             errors.put("registrationNumber",
                     Messages.get("validation.registration.tooLong", MAX_REGISTRATION_LENGTH));
+        }
+        else if (!REGISTRATION_PATTERN.matcher(registrationNumber.trim()).matches())
+        {
+            errors.put("registrationNumber",
+                    Messages.get("validation.registration.format"));
         }
 
         if (!errors.isEmpty())

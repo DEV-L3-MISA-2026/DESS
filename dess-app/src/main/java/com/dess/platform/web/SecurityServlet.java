@@ -426,7 +426,8 @@ public class SecurityServlet extends HttpServlet
                         Badge.active(account.active()),
                         account.active(),
                         account.id().equals(currentId),
-                        roleChoices(account),
+                        mainRoleOf(account),
+                        supplementaryRolesOf(account),
                         account.scoped() ? scopeLabel(account.scopeUnitId()) : "",
                         !UserAccount.grantsAccountManagement(account.roles()),
                         unitOptions(account.scopeUnitId())))
@@ -460,8 +461,8 @@ public class SecurityServlet extends HttpServlet
             throws IOException
     {
         String id = Web.param(request, "accountId");
-        String[] checked = request.getParameterValues("role");
-        Set<String> codes = checked == null ? Set.of() : Set.of(checked);
+        // Main role from the select, plus supplementary module permissions in custom mode.
+        Set<String> codes = selectedRoleCodes(request, Web.param(request, "role"));
         UserAccount account = userManagementService.findById(id).orElse(null);
 
         if (account == null)
@@ -640,13 +641,31 @@ public class SecurityServlet extends HttpServlet
         return account.id().equals(Web.currentUser(request).getId());
     }
 
-    private static List<Option> roleChoices(UserAccount account)
+    /** The account's main role code (ADMIN, PROFESSOR or STUDENT), or empty when it has none. */
+    private static String mainRoleOf(UserAccount account)
     {
         Set<String> held = account.roles().stream().map(Role::code)
                 .collect(Collectors.toSet());
-        return RoleCatalog.assignableCodes().stream()
-                .map(code -> Option.of(code, roleLabel(code), held.contains(code)))
-                .toList();
+        if (held.contains(RoleCatalog.ADMIN))
+        {
+            return RoleCatalog.ADMIN;
+        }
+        if (held.contains(RoleCatalog.PROFESSOR))
+        {
+            return RoleCatalog.PROFESSOR;
+        }
+        return held.contains(RoleCatalog.STUDENT) ? RoleCatalog.STUDENT : "";
+    }
+
+    /** Module role codes beyond the main role, comma-separated for the manage form fragment. */
+    private static String supplementaryRolesOf(UserAccount account)
+    {
+        return account.roles().stream().map(Role::code)
+                .filter(code -> !code.equals(RoleCatalog.ADMIN)
+                        && !code.equals(RoleCatalog.PROFESSOR)
+                        && !code.equals(RoleCatalog.STUDENT))
+                .sorted()
+                .collect(Collectors.joining(","));
     }
 
     public void delete(HttpServletRequest request,HttpServletResponse response) throws IOException{

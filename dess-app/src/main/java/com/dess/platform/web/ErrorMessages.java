@@ -1,5 +1,6 @@
 package com.dess.platform.web;
 
+import com.dess.assessment.exception.ExamSessionOutsidePeriodException;
 import com.dess.scheduling.application.RoomCapacityExceededException;
 import com.dess.academic.exception.AcademicException;
 import com.dess.academic.exception.AlreadyLeftEnrollmentException;
@@ -119,6 +120,11 @@ public final class ErrorMessages
      */
     public static String of(Throwable failure)
     {
+        if (failure instanceof ExamSessionOutsidePeriodException outside)
+        {
+            return Messages.get("error.examSessionOutsidePeriod", outside.periodLabel(),
+                    outside.startsAt(), outside.endsAt());
+        }
         if (failure instanceof RoomCapacityExceededException tooSmall)
         {
             if (tooSmall.alreadyUsed() > 0)

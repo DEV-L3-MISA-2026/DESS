@@ -13,14 +13,16 @@ import java.util.Objects;
  * @param status active or inactive badge
  * @param active whether the account may sign in
  * @param self whether the row is the signed-in administrator's own account
- * @param roleChoices every assignable role, the account's roles selected
+ * @param mainRole the account's main role code (ADMIN, PROFESSOR or STUDENT), or empty when it has none
+ * @param supplementaryRoles module role codes beyond the main role, comma-separated
  * @param scopeName unit path the account is limited to (PPL-4), or empty for the whole
  *                  institution
  * @param scopeAllowed false for an account that manages accounts
  * @param scopeChoices units offered as a scope, the current one selected
  */
 public record AccountRow(String id, String username, String displayName, String roles,
-                         Badge status, boolean active, boolean self, List<Option> roleChoices,
+                         Badge status, boolean active, boolean self, String mainRole,
+                         String supplementaryRoles,
                          String scopeName, boolean scopeAllowed, List<Option> scopeChoices)
 {
     /**
@@ -33,7 +35,7 @@ public record AccountRow(String id, String username, String displayName, String 
      */
     public AccountRow(String username, String displayName, String roles, boolean active)
     {
-        this("", username, displayName, roles, Badge.active(active), active, false, List.of(),
+        this("", username, displayName, roles, Badge.active(active), active, false, "", "",
                 "", false, List.of());
     }
 
@@ -44,7 +46,8 @@ public record AccountRow(String id, String username, String displayName, String 
         Objects.requireNonNull(displayName, "displayName is required");
         Objects.requireNonNull(roles, "roles is required");
         Objects.requireNonNull(status, "status is required");
-        roleChoices = List.copyOf(roleChoices);
+        mainRole = mainRole == null ? "" : mainRole;
+        supplementaryRoles = supplementaryRoles == null ? "" : supplementaryRoles;
         scopeName = scopeName == null ? "" : scopeName;
         scopeChoices = List.copyOf(scopeChoices);
     }
@@ -110,8 +113,13 @@ public record AccountRow(String id, String username, String displayName, String 
         return self;
     }
 
-    public List<Option> getRoleChoices()
+    public String getMainRole()
     {
-        return roleChoices;
+        return mainRole;
+    }
+
+    public String getSupplementaryRoles()
+    {
+        return supplementaryRoles;
     }
 }

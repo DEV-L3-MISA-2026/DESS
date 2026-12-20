@@ -149,6 +149,7 @@
                     <fmt:message key="results.publish"/>
                 </button>
             </c:if>
+            <p><a class="btn btn-ghost" href="${ctx}/app/results?export=csv&amp;assessmentId=${publication.assessmentId}"><fmt:message key="results.exportCsv"/></a></p>
         </div>
     </c:forEach>
 </section>

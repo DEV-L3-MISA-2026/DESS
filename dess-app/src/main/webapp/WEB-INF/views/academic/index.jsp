@@ -151,6 +151,20 @@
                     <p class="field-error"><c:out value="${page.periodErrors.label}"/></p>
                 </c:if>
             </div>
+            <div class="field">
+                <label for="periodStart"><fmt:message key="academic.periodStart"/></label>
+                <input id="periodStart" name="startsAt" type="date"
+                       value="<c:out value='${page.periodForm.startsAt}'/>"
+                       <c:if test="${not empty page.periodErrors.startsAt}">aria-invalid="true" aria-describedby="periodStart-error"</c:if>>
+                <c:if test="${not empty page.periodErrors.startsAt}">
+                    <p class="field-error" id="periodStart-error"><c:out value="${page.periodErrors.startsAt}"/></p>
+                </c:if>
+            </div>
+            <div class="field">
+                <label for="periodEnd"><fmt:message key="academic.periodEnd"/></label>
+                <input id="periodEnd" name="endsAt" type="date"
+                       value="<c:out value='${page.periodForm.endsAt}'/>">
+            </div>
             <div class="form-actions compact">
                 <button class="btn" type="submit"><fmt:message key="academic.addPeriodAction"/></button>
             </div>

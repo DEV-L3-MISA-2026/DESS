@@ -129,6 +129,46 @@ class ModuleRolesAccessMatrixTest
         }
     }
 
+    @Test
+    void studentWithSecurityManagerOpensTheSecurityPageOnly() throws Exception
+    {
+        SessionUser studentManager = user(RoleCatalog.student(),
+                RoleCatalog.forModule("security", true));
+
+        assertEquals(200, status(studentManager, "/app/security", "GET"));
+        assertEquals(200, status(studentManager, "/app/security", "POST"));
+        assertEquals(403, status(studentManager, "/app/people", "POST"));
+        assertEquals(403, status(studentManager, "/app/academic", "POST"));
+    }
+
+    @Test
+    void professorWithSecurityManagerOpensTheSecurityPageOnly() throws Exception
+    {
+        SessionUser professorManager = user(RoleCatalog.professor(),
+                RoleCatalog.forModule("security", true));
+
+        assertEquals(200, status(professorManager, "/app/security", "GET"));
+        assertEquals(403, status(professorManager, "/app/people", "GET"));
+    }
+
+    @Test
+    void studentWithoutSupplementaryPermissionStaysOutOfTheSecurityPage() throws Exception
+    {
+        assertEquals(403, status(user(RoleCatalog.student()), "/app/security", "GET"));
+        assertEquals(403, status(user(RoleCatalog.professor()), "/app/security", "GET"));
+    }
+
+    @Test
+    void studentWithAcademicEditorWritesAcademicButNotPeople() throws Exception
+    {
+        SessionUser academicEditor = user(RoleCatalog.student(),
+                RoleCatalog.forModule("academic", true));
+
+        assertEquals(200, status(academicEditor, "/app/academic", "POST"));
+        assertEquals(403, status(academicEditor, "/app/people", "POST"));
+        assertEquals(403, status(academicEditor, "/app/security", "GET"));
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"institution", "people", "academic", "scheduling", "assessment"})
     void everyModuleRoleKeepsTheOverviewButNotTheStudentSpace(String module) throws Exception
@@ -183,6 +223,15 @@ class ModuleRolesAccessMatrixTest
                 (req, res) -> chainCalled.set(true));
 
         return chainCalled.get() ? 200 : status.get();
+    }
+
+    private static SessionUser user(Role role, Role... extraRoles)
+    {
+        java.util.Set<Role> roles = new java.util.LinkedHashSet<>();
+        roles.add(role);
+        roles.addAll(java.util.List.of(extraRoles));
+        return SessionUser.from(new UserAccount("u-multi", "multi", "Multi",
+                "hash", true, roles));
     }
 
     private static SessionUser user(Role role)

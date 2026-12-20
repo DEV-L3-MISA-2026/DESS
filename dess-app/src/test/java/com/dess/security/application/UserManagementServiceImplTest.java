@@ -190,20 +190,21 @@ class UserManagementServiceImplTest
     }
 
     @Test
-    void aProfessorCanBeLimitedToAUnitAndKeepsItThroughOtherChanges()
+    void aModuleEditorCanBeLimitedToAUnitAndKeepsItThroughOtherChanges()
     {
         UserAccount editor = service.create("faculty-editor", "editor-pass", "Faculty Editor",
-                Set.of(RoleCatalog.PROFESSOR));
+                Set.of("PEOPLE_EDITOR"));
 
         UserAccount scoped = service.assignScope(editor.id(), " unit-sciences ");
         service.updateProfile(editor.id(), "Faculty Editor (Sciences)");
         service.changePassword(editor.id(), "another-pass");
         service.setActive(editor.id(), false);
-        service.assignRoles(editor.id(), Set.of(RoleCatalog.STUDENT));
+        service.assignRoles(editor.id(), Set.of("PEOPLE_EDITOR", "ACADEMIC_EDITOR"));
 
         assertEquals("unit-sciences", scoped.scopeUnitId());
-        assertEquals("unit-sciences", service.findById(editor.id()).orElseThrow().scopeUnitId());
-        assertNull(service.assignScope(editor.id(), "").scopeUnitId());
+        assertEquals("unit-sciences", service.findById(editor.id()).orElseThrow().scopeUnitId(),
+                "every later change keeps the unit");
+        assertNull(service.assignScope(editor.id(), "").scopeUnitId(), "blank lifts the limit");
     }
 
     @Test
@@ -212,9 +213,9 @@ class UserManagementServiceImplTest
         UserAccount admin = service.create("admin-scope", "admin-pass", "Administrator",
                 Set.of(RoleCatalog.ADMIN));
         UserAccount manager = service.create("security-scope", "manager-pass", "Manager",
-                Set.of(RoleCatalog.ADMIN));
+                Set.of("SECURITY_MANAGER"));
         UserAccount editor = service.create("editor-scope", "editor-pass", "Editor",
-                Set.of(RoleCatalog.PROFESSOR));
+                Set.of("PEOPLE_EDITOR"));
         service.assignScope(editor.id(), "unit-sciences");
 
         assertThrows(ScopedAccountManagementException.class,
@@ -222,10 +223,10 @@ class UserManagementServiceImplTest
         assertThrows(ScopedAccountManagementException.class,
                 () -> service.assignScope(manager.id(), "unit-sciences"));
         assertThrows(ScopedAccountManagementException.class,
-                () -> service.assignRoles(editor.id(), Set.of(RoleCatalog.ADMIN)),
+                () -> service.assignRoles(editor.id(), Set.of("PEOPLE_EDITOR", RoleCatalog.ADMIN)),
                 "a limited account cannot become an administrator");
         assertNull(service.findById(admin.id()).orElseThrow().scopeUnitId());
-        assertEquals(Set.of(RoleCatalog.PROFESSOR), service.findById(editor.id()).orElseThrow()
+        assertEquals(Set.of("PEOPLE_EDITOR"), service.findById(editor.id()).orElseThrow()
                 .roles().stream().map(Role::code).collect(java.util.stream.Collectors.toSet()));
     }
 
