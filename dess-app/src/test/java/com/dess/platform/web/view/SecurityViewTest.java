@@ -1,14 +1,15 @@
 package com.dess.platform.web.view;
 
-import com.dess.security.domain.InvitationStatus;
-import com.dess.security.domain.RoleCatalog;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
+import com.dess.security.domain.InvitationStatus;
+import com.dess.security.domain.RoleCatalog;
 
 class SecurityViewTest
 {
@@ -59,15 +60,19 @@ class SecurityViewTest
     }
 
     @Test
-    void moduleRolesAreAvailableForAccountCreationAndInvitations()
+    void onlyTheThreeSupportedRolesAreAvailableForAccountCreationAndInvitations()
     {
         SecurityView view = new SecurityView(List.of(), List.of(), Map.of(), Map.of(),
                 Map.of(), Map.of(), null);
 
         assertTrue(view.getInviteRoles().stream()
-                .anyMatch(option -> "ACADEMIC_EDITOR".equals(option.getValue())));
+                .allMatch(option -> option.getValue().isBlank()
+                        || Set.of(RoleCatalog.ADMIN, RoleCatalog.PROFESSOR, RoleCatalog.STUDENT)
+                        .contains(option.getValue())));
         assertTrue(view.getAccountRoles().stream()
-                .anyMatch(option -> "ASSESSMENT_READER".equals(option.getValue())));
+                .allMatch(option -> option.getValue().isBlank()
+                        || Set.of(RoleCatalog.ADMIN, RoleCatalog.PROFESSOR, RoleCatalog.STUDENT)
+                        .contains(option.getValue())));
     }
 
     @Test

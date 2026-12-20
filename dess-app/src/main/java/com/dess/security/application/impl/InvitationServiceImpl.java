@@ -85,15 +85,12 @@ public class InvitationServiceImpl implements InvitationService
     }
 
     @Override
-    public boolean delete(String invitationId){
-        if(invitationId == null ){
+    public boolean delete(String invitationId)
+    {
+        if (invitationId == null)
+        {
             throw new IllegalArgumentException("Invitation not found");
         }
-
-        AccountInvitation invitation = invitations.findById(invitationId)
-                                        .orElseThrow(
-                                            () -> new IllegalArgumentException("Invitation not found")
-                                        );
         return invitations.delete(invitationId);
     }
     @Override
@@ -269,14 +266,20 @@ public class InvitationServiceImpl implements InvitationService
         Set<String> canonical = Arrays.stream(roleCode.split(","))
                 .map(String::trim)
                 .filter(code -> !code.isBlank())
-                .map(code -> RoleCatalog.byCode(code)
-                        .map(Role::code)
-                        .orElseThrow(() -> new IllegalArgumentException("Choose a valid role")))
+                .map(code -> {
+                    String normalized = code.toUpperCase(java.util.Locale.ROOT);
+                    if (!RoleCatalog.assignableCodes().contains(normalized))
+                    {
+                        throw new IllegalArgumentException("Choose a valid role");
+                    }
+                    return RoleCatalog.byCode(normalized).map(Role::code)
+                            .orElseThrow(() -> new IllegalArgumentException("Choose a valid role"));
+                })
                 .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
 
-        if (canonical.isEmpty())
+        if (canonical.size() != 1)
         {
-            throw new IllegalArgumentException("Choose a valid role");
+            throw new IllegalArgumentException("Choose exactly one valid role");
         }
         return String.join(",", canonical);
     }
