@@ -143,6 +143,24 @@ class AssessmentPagesMarkupTest
         assertTrue(professorRequests.contains("data-request-pagination"));
     }
 
+    @Test
+    void professorRequestChoosesCourseBeforeItsExams() throws IOException
+    {
+        String request = read("professor/request.jsp");
+        assertTrue(request.indexOf("1. Cours") < request.indexOf("2. Examen"));
+        assertTrue(request.contains("data-request-exam-hint"));
+        assertTrue(request.contains("item.offeringId===offeringId"));
+        assertTrue(request.contains("exam.value='';"));
+        assertTrue(request.contains("assessment.value='';"));
+        assertTrue(request.contains("exam.disabled=!offeringId"));
+        assertTrue(request.contains("data-request-continue"));
+        String admin = read("schedule/index.jsp");
+        assertTrue(admin.indexOf("1. Cours") < admin.indexOf("2. Examen"));
+        assertTrue(admin.contains("item.courseId===id"));
+        assertTrue(admin.contains("exam.value='';"));
+        assertTrue(admin.contains("exam.disabled=!id"));
+    }
+
     private static String read(String name) throws IOException
     {
         return Files.readString(VIEWS.resolve(name), StandardCharsets.UTF_8);

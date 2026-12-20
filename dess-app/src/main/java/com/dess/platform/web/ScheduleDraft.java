@@ -25,6 +25,7 @@ import com.dess.shared.i18n.Messages;
  */
 public final class ScheduleDraft
 {
+    private String courseId;
     private String assessmentId;
     private String sessionKind = "NORMAL";
     private String roomId;
@@ -50,6 +51,11 @@ public final class ScheduleDraft
     {
         this.clock = Objects.requireNonNull(clock, "clock is required");
         return this;
+    }
+
+    public String getCourseId()
+    {
+        return courseId;
     }
 
     public String getAssessmentId()
@@ -305,6 +311,45 @@ public final class ScheduleDraft
      * @param errors field errors to fill
      * @return true when stored
      */
+    /**
+     * Step 1, course first: the exam must belong to the chosen course.
+     * Changing the course clears the exam and everything after it.
+     */
+    public boolean setCourseAssessment(String course, String value,
+                                       Set<String> knownCourseIds,
+                                       Map<String, String> assessmentCourseIds,
+                                       Map<String, String> errors)
+    {
+        if (course == null || course.isBlank()
+                || !knownCourseIds.contains(course))
+        {
+            errors.put("courseId", "Choisissez d’abord un cours dans la liste.");
+            return false;
+        }
+        if (value == null || value.isBlank()
+                || !course.equals(assessmentCourseIds.get(value)))
+        {
+            errors.put("assessmentId",
+                    "Choisissez un examen rattaché au cours sélectionné.");
+            return false;
+        }
+        if (!course.equals(courseId))
+        {
+            assessmentId = null;
+        }
+        courseId = course;
+        return setAssessment(value, assessmentCourseIds.keySet(), errors);
+    }
+
+    /** Direct entry from an exam detail: course is derived from the exam. */
+    public boolean setAssessmentWithCourse(String course, String value,
+                                           Set<String> knownIds,
+                                           Map<String, String> errors)
+    {
+        courseId = course;
+        return setAssessment(value, knownIds, errors);
+    }
+
     public boolean setAssessment(String value, Set<String> knownIds,
                                  Map<String, String> errors)
     {
