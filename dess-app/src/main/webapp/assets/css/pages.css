@@ -2459,10 +2459,23 @@ img, svg { max-width: 100%; }
 }
 .plan-summary {
     margin: 0;
-    padding: var(--dess-space-3);
-    border-radius: var(--dess-radius-md);
-    background: var(--dess-blue-soft);
-    font-weight: var(--dess-font-weight-semibold);
+    padding-bottom: var(--dess-space-3);
+    border-bottom: var(--dess-border-width) solid var(--dess-border);
+}
+
+.plan-summary-title {
+    margin: 0;
+    color: #2a2722;
+    font-size: 1.625rem;
+    font-weight: 700;
+    line-height: 1.15;
+}
+
+.plan-summary-detail {
+    margin: var(--dess-space-1) 0 0;
+    color: #5b6472;
+    font-size: 0.9375rem;
+    line-height: 1.5;
 }
 .plan-teacher {
     margin: 0;

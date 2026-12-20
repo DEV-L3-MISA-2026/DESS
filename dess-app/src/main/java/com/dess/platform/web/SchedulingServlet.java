@@ -287,6 +287,7 @@ public class SchedulingServlet extends HttpServlet {
                 LocalDate day = LocalDate.parse(Web.param(request, "date"));
                 java.time.LocalTime startTime = java.time.LocalTime.parse(Web.param(request, "startsAt"));
                 java.time.LocalTime endTime = java.time.LocalTime.parse(Web.param(request, "endsAt"));
+                checkReasonableHours(startTime, endTime);
                 OffsetDateTime startsAt = Web.parseLocal(day.atTime(startTime).toString());
                 OffsetDateTime endsAt = Web.parseLocal(day.atTime(endTime).toString());
                 long teacherId = parseTeacherId(Web.param(request, "teacherId"));
@@ -326,8 +327,10 @@ public class SchedulingServlet extends HttpServlet {
                 }
                 Web.redirect(request, response, LIST_PATH + "?section=availability");
             } catch (RuntimeException exception) {
-                Web.flash(request, "error", Messages.get("scheduling.cannotPlan",
-                        refusalReason(exception)));
+                String reason = refusalReason(exception);
+                Web.flash(request, "error", reason.startsWith("Impossible")
+                        ? reason
+                        : Messages.get("scheduling.cannotPlan", reason));
                 // Send the entered values back so the form shows them again.
                 StringBuilder back = new StringBuilder(LIST_PATH + "?section=plan");
                 for (String field : PLAN_FIELDS) {
@@ -443,6 +446,18 @@ public class SchedulingServlet extends HttpServlet {
     }
 
     /** Adds one course to the timetable that repeats every week. */
+    /** A course runs in the day, at least one hour: 07:00 to 19:00. */
+    private void checkReasonableHours(java.time.LocalTime startTime,
+            java.time.LocalTime endTime) {
+        if (!endTime.isAfter(startTime)
+                || startTime.isBefore(java.time.LocalTime.of(7, 0))
+                || endTime.isAfter(java.time.LocalTime.of(19, 0))
+                || java.time.Duration.between(startTime, endTime).toMinutes() < 60) {
+            throw new IllegalArgumentException(
+                    Messages.get("scheduling.unreasonableHours"));
+        }
+    }
+
     private void planWeekly(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
         try {
@@ -451,9 +466,7 @@ public class SchedulingServlet extends HttpServlet {
             DayOfWeek dayOfWeek = DayOfWeek.valueOf(Web.param(request, "dayOfWeek"));
             java.time.LocalTime startTime = java.time.LocalTime.parse(Web.param(request, "startsAt"));
             java.time.LocalTime endTime = java.time.LocalTime.parse(Web.param(request, "endsAt"));
-            if (!endTime.isAfter(startTime)) {
-                throw new IllegalArgumentException("end must be after start");
-            }
+            checkReasonableHours(startTime, endTime);
             var assignments = teachingAssignmentService.findByOffering(offeringId);
             if (assignments.isEmpty()) {
                 Web.flash(request, "error", Messages.get("scheduling.weeklyNoTeacher"));
@@ -474,8 +487,10 @@ public class SchedulingServlet extends HttpServlet {
             Web.flash(request, "success", Messages.get("scheduling.weeklyPlanned"));
             Web.redirect(request, response, LIST_PATH + "?section=plan");
         } catch (RuntimeException exception) {
-            Web.flash(request, "error", Messages.get("scheduling.cannotPlan",
-                    refusalReason(exception)));
+            String reason = refusalReason(exception);
+            Web.flash(request, "error", reason.startsWith("Impossible")
+                    ? reason
+                    : Messages.get("scheduling.cannotPlan", reason));
             redirectBackToPlan(request, response);
         }
     }
@@ -1270,6 +1285,9 @@ public class SchedulingServlet extends HttpServlet {
         if (exception instanceof TeachingSessionConflictException conflictException
                 && conflictException.conflict().isPresent()) {
             return conflictSentence(conflictException.conflict().get());
+        }
+        if (Messages.get("scheduling.unreasonableHours").equals(exception.getMessage())) {
+            return exception.getMessage();
         }
         return ErrorMessages.of(exception);
     }
