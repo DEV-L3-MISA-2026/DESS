@@ -49,6 +49,7 @@ class SecurityGroupInviteTest
     private final List<String> invitedRoles = new ArrayList<>();
     private final List<String> invitedEmails = new ArrayList<>();
     private int mailCount;
+    private String[] permissionValues;
 
     @BeforeEach
     void setUp() throws Exception
@@ -83,6 +84,25 @@ class SecurityGroupInviteTest
 
         assertEquals("/dess/app/security", response.redirect);
         assertEquals(List.of("STUDENT", "STUDENT"), invitedRoles);
+        assertEquals(2, mailCount);
+    }
+
+    @Test
+    void customPermissionsApplyToTheWholeBatch() throws Exception
+    {
+        permissionValues = new String[]{"ACADEMIC_EDITOR", "PEOPLE_READER"};
+        Map<String, String> params = new HashMap<>();
+        params.put("action", "propagande");
+        params.put("groupId", GROUP_ID.toString());
+        params.put("role", "STUDENT");
+        params.put("permissionMode", "custom");
+        FakeResponse response = new FakeResponse();
+
+        servlet.doPost(request(params), response.proxy());
+
+        assertEquals("/dess/app/security", response.redirect);
+        assertEquals(List.of("STUDENT,ACADEMIC_EDITOR,PEOPLE_READER",
+                "STUDENT,ACADEMIC_EDITOR,PEOPLE_READER"), invitedRoles);
         assertEquals(2, mailCount);
     }
 
@@ -173,7 +193,7 @@ class SecurityGroupInviteTest
                 });
     }
 
-    private static HttpServletRequest request(Map<String, String> params)
+    private HttpServletRequest request(Map<String, String> params)
     {
         Map<String, Object> attributes = new HashMap<>();
         attributes.put(SessionUser.SESSION_ATTRIBUTE, SessionUser.from(
@@ -198,7 +218,7 @@ class SecurityGroupInviteTest
                 (proxy, method, args) -> switch (method.getName())
                 {
                     case "getParameter" -> params.get(args[0]);
-                    case "getParameterValues" -> null;
+                    case "getParameterValues" -> "permission".equals(args[0]) ? permissionValues : null;
                     case "getSession" -> session;
                     case "getContextPath" -> "/dess";
                     case "getScheme" -> "http";
