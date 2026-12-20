@@ -1,5 +1,8 @@
 package com.dess.security.application.impl;
 
+import com.dess.people.application.CreateStudentCommand;
+import com.dess.people.application.CreateTeacherCommand;
+import com.dess.people.application.PeopleService;
 import com.dess.security.application.LastAdministratorException;
 import com.dess.security.application.ScopedAccountManagementException;
 import com.dess.security.application.UserManagementService;
@@ -13,6 +16,7 @@ import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -29,13 +33,22 @@ public class UserManagementServiceImpl implements UserManagementService
 {
     private final UserAccountRepository repository;
     private final PasswordEncoder passwordEncoder;
+    private final PeopleService peopleService;
 
-    @Inject
     public UserManagementServiceImpl(UserAccountRepository repository,
                                      PasswordEncoder passwordEncoder)
     {
+        this(repository, passwordEncoder, null);
+    }
+
+    @Inject
+    public UserManagementServiceImpl(UserAccountRepository repository,
+                                     PasswordEncoder passwordEncoder,
+                                     PeopleService peopleService)
+    {
         this.repository = repository;
         this.passwordEncoder = passwordEncoder;
+        this.peopleService = peopleService;
     }
 
     @Override
@@ -87,6 +100,7 @@ public class UserManagementServiceImpl implements UserManagementService
                 roles);
 
         repository.save(account);
+        synchronizePeopleProfile(account);
         return account;
     }
 
@@ -237,5 +251,59 @@ public class UserManagementServiceImpl implements UserManagementService
             throw new IllegalArgumentException(message);
         }
         return value.trim();
+    }
+
+    private void synchronizePeopleProfile(UserAccount account)
+    {
+        if (peopleService == null)
+        {
+            return;
+        }
+
+        String email = account.username().trim().toLowerCase(Locale.ROOT);
+        if (peopleService.findByEmail(email).isPresent())
+        {
+            return;
+        }
+
+        String[] names = account.displayName().trim().split("\\s+", 2);
+        String firstName = names[0];
+        String lastName = names.length == 2 ? names[1] : names[0];
+        firstName = limitName(firstName, 100);
+        lastName = limitName(lastName, 100);
+
+        boolean student = account.roles().stream()
+                .anyMatch(role -> RoleCatalog.STUDENT.equals(role.code()));
+        boolean professor = account.roles().stream()
+                .anyMatch(role -> RoleCatalog.PROFESSOR.equals(role.code()));
+
+        try
+        {
+            if (professor)
+            {
+                peopleService.createTeacher(new CreateTeacherCommand(
+                        email, lastName, firstName, "À définir"));
+            }
+            else if (student)
+            {
+                String registrationNumber = "SEC-" + UUID.randomUUID().toString()
+                        .replace("-", "")
+                        .substring(0, 16)
+                        .toUpperCase(Locale.ROOT);
+                peopleService.createStudent(new CreateStudentCommand(
+                        email, lastName, firstName, registrationNumber));
+            }
+        }
+        catch (RuntimeException ignored)
+        {
+            // Account creation remains successful. An administrator can repair or complete
+            // the People record later from the People page.
+        }
+    }
+
+    private static String limitName(String value, int maximum)
+    {
+        String trimmed = value.trim();
+        return trimmed.length() <= maximum ? trimmed : trimmed.substring(0, maximum).trim();
     }
 }

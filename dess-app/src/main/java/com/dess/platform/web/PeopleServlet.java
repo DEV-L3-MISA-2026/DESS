@@ -30,6 +30,10 @@ import com.dess.platform.web.view.PersonRow;
 import com.dess.platform.web.view.TeacherRow;
 import com.dess.platform.web.view.Views;
 import com.dess.security.application.AuthorizationService;
+import com.dess.security.application.InvitationService;
+import com.dess.security.application.SendMailService;
+import com.dess.security.domain.AccountInvitation;
+import com.dess.security.domain.EmailMessage;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.web.SessionUser;
 import com.dess.shared.application.PageResult;
@@ -87,6 +91,12 @@ public class PeopleServlet extends HttpServlet
 
     @Inject
     private HierarchyService hierarchyService;
+
+    @Inject
+    private InvitationService invitationService;
+
+    @Inject
+    private SendMailService sendMailService;
 
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
@@ -189,6 +199,8 @@ public class PeopleServlet extends HttpServlet
                 // PPL-4: a limited account creates the student straight into one of its classes.
                 unitScopeService.createStudentInGroup(command, scopedGroup, scope);
             }
+
+            invitePersonAccount(request, form.get("email"), RoleCatalog.STUDENT);
 
             Web.flash(request, "success", Messages.get("people.created",
                     form.get("firstName") + " " + form.get("lastName"),
@@ -650,7 +662,8 @@ public class PeopleServlet extends HttpServlet
             CreateTeacherCommand command = new CreateTeacherCommand(
                     form.get("email"), form.get("lastName"), form.get("firstName"),
                     form.get("academicRank"));
-            TeacherProfile profile = peopleService.createTeacher(command);
+            peopleService.createTeacher(command);
+            invitePersonAccount(request, form.get("email"), RoleCatalog.PROFESSOR);
             Web.flash(request, "success", Messages.get("people.teacherCreated",
                     form.get("firstName") + " " + form.get("lastName")));
             Web.redirect(request, response, LIST_PATH + "?section=teachers");
@@ -765,6 +778,45 @@ public class PeopleServlet extends HttpServlet
             Map<String, String> errors = Web.errors();
             errors.put("form", ErrorMessages.of(exception));
             renderWithErrors(request, response, Web.form(), errors);
+        }
+    }
+
+    private void invitePersonAccount(HttpServletRequest request, String email, String roleCode)
+    {
+        if (invitationService == null || sendMailService == null)
+        {
+            return;
+        }
+
+        try
+        {
+            AccountInvitation invitation = invitationService.invite(
+                    email,
+                    roleCode,
+                    Web.currentUser(request).getUsername());
+
+            String scheme = request.getScheme();
+            int port = request.getServerPort();
+            boolean defaultPort = ("http".equals(scheme) && port == 80)
+                    || ("https".equals(scheme) && port == 443);
+            String authority = request.getServerName()
+                    + (defaultPort ? "" : ":" + port);
+            String link = scheme + "://" + authority
+                    + request.getContextPath() + "/join?token=" + invitation.token();
+
+            EmailMessage message = new EmailMessage(
+                    invitation.email(),
+                    Messages.get("security.inviteMailSubject"),
+                    Messages.get("security.inviteMailBody", link));
+
+            if (!sendMailService.sendEmail(message))
+            {
+                Web.flash(request, "warning", Messages.get("security.mailFailed"));
+            }
+        }
+        catch (IllegalArgumentException exception)
+        {
+            Web.flash(request, "warning", exception.getMessage());
         }
     }
 }

@@ -18,7 +18,6 @@
             <div class="panel-head">
                 <div>
                     <h2 class="section-title" id="invite-title"><fmt:message key="security.inviteTitle"/></h2>
-                    <p class="panel-note"><fmt:message key="security.inviteNote"/></p>
                 </div>
             </div>
             <c:if test="${not empty page.inviteErrors.form}">
@@ -54,13 +53,12 @@
                     <div class="field span-2">
                         <label for="invite-scope"><fmt:message key="security.scope"/></label>
                         <select id="invite-scope" name="scopeUnitId"
-                                aria-describedby="invite-scope-hint<c:if test='${not empty page.inviteErrors["invite-scope"]}'> invite-scope-error</c:if>"
+                            <c:if test="${not empty page.inviteErrors['invite-scope']}">aria-describedby="invite-scope-error"</c:if>
                                 <c:if test="${not empty page.inviteErrors['invite-scope']}">aria-invalid="true"</c:if>>
                             <c:forEach var="unit" items="${page.inviteScopes}">
                                 <option value="<c:out value='${unit.value}'/>" ${unit.selectedAttribute}><c:out value="${unit.label}"/></option>
                             </c:forEach>
                         </select>
-                        <p class="hint" id="invite-scope-hint"><fmt:message key="security.scopeHint"/></p>
                         <c:if test="${not empty page.inviteErrors['invite-scope']}">
                             <p class="field-error" id="invite-scope-error"><c:out value="${page.inviteErrors['invite-scope']}"/></p>
                         </c:if>
@@ -73,7 +71,6 @@
                         <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
                     </div>
                     <div class="security-permissions-drawer" data-permissions-drawer>
-                        <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
                         <c:set var="permissionPrefix" value="invite"/>
                         <c:set var="checkedPermissions" value=""/>
                         <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
@@ -89,7 +86,6 @@
             <div class="panel-head">
                 <div>
                     <h2 class="section-title" id="group-invite-title"><fmt:message key="security.groupInviteTitle"/></h2>
-                    <p class="panel-note"><fmt:message key="security.groupInviteNote"/></p>
                 </div>
             </div>
             <form method="post" action="${ctx}/app/security" class="grid">
@@ -115,12 +111,11 @@
                 <c:if test="${fn:length(page.groupInviteScopes) > 1}">
                     <div class="field span-2">
                         <label for="group-invite-scope"><fmt:message key="security.scope"/></label>
-                        <select id="group-invite-scope" name="scopeUnitId" aria-describedby="group-invite-scope-hint">
+                        <select id="group-invite-scope" name="scopeUnitId">
                             <c:forEach var="unit" items="${page.groupInviteScopes}">
                                 <option value="<c:out value='${unit.value}'/>" ${unit.selectedAttribute}><c:out value="${unit.label}"/></option>
                             </c:forEach>
                         </select>
-                        <p class="hint" id="group-invite-scope-hint"><fmt:message key="security.scopeHint"/></p>
                     </div>
                 </c:if>
                 <fieldset class="span-2 security-permission-fieldset">
@@ -130,7 +125,6 @@
                         <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
                     </div>
                     <div class="security-permissions-drawer" data-permissions-drawer>
-                        <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
                         <c:set var="permissionPrefix" value="group-invite"/>
                         <c:set var="checkedPermissions" value=""/>
                         <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
@@ -215,15 +209,11 @@
                                                         <label><input type="radio" name="permissionMode" value="custom" ${account.supplementaryRoles != '' ? 'checked' : ''}> <span><fmt:message key="security.permissionCustom"/></span></label>
                                                     </div>
                                                     <div class="security-permissions-drawer" data-permissions-drawer>
-                                                        <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
                                                         <c:set var="permissionPrefix" value="manage-${account.id}"/>
                                                         <c:set var="checkedPermissions" value="${account.supplementaryRoles}"/>
                                                         <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>
                                                     </div>
                                                 </fieldset>
-                                                <c:if test="${account.self}">
-                                                    <p class="hint"><fmt:message key="security.selfHint"/></p>
-                                                </c:if>
                                             </form>
                                             <c:choose>
                                                 <c:when test="${account.scopeAllowed and fn:length(account.scopeChoices) > 1}">
@@ -234,8 +224,7 @@
                                                         <div class="security-inline-row">
                                                             <div class="field grow">
                                                                 <label for="scope-<c:out value='${account.id}'/>"><fmt:message key="security.scope"/></label>
-                                                                <select id="scope-<c:out value='${account.id}'/>" name="scopeUnitId"
-                                                                        aria-describedby="scope-hint-<c:out value='${account.id}'/>">
+                                                                <select id="scope-<c:out value='${account.id}'/>" name="scopeUnitId">
                                                                     <c:forEach var="unit" items="${account.scopeChoices}">
                                                                         <option value="<c:out value='${unit.value}'/>" ${unit.selectedAttribute}><c:out value="${unit.label}"/></option>
                                                                     </c:forEach>
@@ -243,11 +232,7 @@
                                                             </div>
                                                             <button type="submit" class="btn btn-sm"><fmt:message key="security.saveScope"/></button>
                                                         </div>
-                                                        <p class="hint" id="scope-hint-<c:out value='${account.id}'/>"><fmt:message key="security.scopeHint"/></p>
                                                     </form>
-                                                </c:when>
-                                                <c:when test="${not account.scopeAllowed}">
-                                                    <p class="hint"><fmt:message key="security.scopeManagerHint"/></p>
                                                 </c:when>
                                             </c:choose>
                                             <c:if test="${not account.self}">
@@ -390,7 +375,6 @@
                         <label><input type="radio" name="permissionMode" value="custom"> <span><fmt:message key="security.permissionCustom"/></span></label>
                     </div>
                     <div class="security-permissions-drawer" data-permissions-drawer>
-                        <p class="panel-note"><fmt:message key="security.permissionCustomHint"/></p>
                         <c:set var="permissionPrefix" value="account-create"/>
                         <c:set var="checkedPermissions" value=""/>
                         <%@ include file="/WEB-INF/views/security/role-permissions.jspf" %>

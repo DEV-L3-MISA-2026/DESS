@@ -1,8 +1,5 @@
 package com.dess.platform.web;
 
-import com.dess.platform.web.view.SecurityView;
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -15,6 +12,9 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
+import com.dess.platform.web.view.SecurityView;
 
 /**
  * @brief Keeps the fixes from the December shell audit (SH-2) in place.
@@ -51,6 +51,19 @@ class ShellAuditFixesTest
                 Map.of(), null);
         assertEquals(1, view.getAccountRoles().stream().filter(o -> o.getValue().isEmpty()).count());
         assertEquals(1, view.getInviteRoles().stream().filter(o -> o.getValue().isEmpty()).count());
+    }
+
+    @Test
+    void securityPageDoesNotRenderExplanatoryHelperCopy() throws IOException
+    {
+        String page = read(VIEWS.resolve("security/index.jsp"));
+
+        for (String helperKey : List.of("security.inviteNote", "security.groupInviteNote",
+                "security.permissionCustomHint", "security.scopeHint", "security.selfHint",
+                "security.scopeManagerHint"))
+        {
+            assertFalse(page.contains(helperKey), helperKey);
+        }
     }
 
     @Test
