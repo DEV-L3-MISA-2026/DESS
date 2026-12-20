@@ -85,16 +85,16 @@ public class InvitationServiceImpl implements InvitationService
     }
 
     @Override
-    public boolean delete(String invitationId){
-        if(invitationId == null ){
+    public boolean delete(String invitationId)
+    {
+        if (invitationId == null)
+        {
             throw new IllegalArgumentException("Invitation not found");
         }
 
         AccountInvitation invitation = invitations.findById(invitationId)
-                                        .orElseThrow(
-                                            () -> new IllegalArgumentException("Invitation not found")
-                                        );
-        return invitations.delete(invitationId);
+                .orElseThrow(() -> new IllegalArgumentException("Invitation not found"));
+        return invitations.delete(invitation.id());
     }
     @Override
     public Optional<AccountInvitation> findByToken(String token)
@@ -266,6 +266,10 @@ public class InvitationServiceImpl implements InvitationService
             throw new IllegalArgumentException("Choose a valid role");
         }
 
+        // One main role (STUDENT, PROFESSOR or ADMIN) may carry supplementary
+        // per-module permissions, stored as extra module role codes such as
+        // ACADEMIC_EDITOR. RoleCatalog.byCode resolves both kinds; invented
+        // codes such as ACADEMIC_ADMIN stay unknown and are refused.
         Set<String> canonical = Arrays.stream(roleCode.split(","))
                 .map(String::trim)
                 .filter(code -> !code.isBlank())

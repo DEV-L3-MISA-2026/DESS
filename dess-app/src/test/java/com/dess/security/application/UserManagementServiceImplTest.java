@@ -1,14 +1,7 @@
 package com.dess.security.application;
 
-import com.dess.security.application.impl.UserManagementServiceImpl;
-import com.dess.security.domain.Role;
-import com.dess.security.domain.RoleCatalog;
-import com.dess.security.domain.UserAccount;
-import com.dess.security.infrastructure.password.Pbkdf2PasswordEncoder;
-import com.dess.security.infrastructure.persistence.InMemoryUserAccountRepository;
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.Test;
-
+import java.lang.reflect.Proxy;
+import java.util.Optional;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -17,6 +10,20 @@ import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+
+import com.dess.people.application.CreateStudentCommand;
+import com.dess.people.application.CreateTeacherCommand;
+import com.dess.people.application.PeopleService;
+import com.dess.people.domain.StudentProfile;
+import com.dess.people.domain.TeacherProfile;
+import com.dess.security.application.impl.UserManagementServiceImpl;
+import com.dess.security.domain.Role;
+import com.dess.security.domain.RoleCatalog;
+import com.dess.security.domain.UserAccount;
+import com.dess.security.infrastructure.password.Pbkdf2PasswordEncoder;
+import com.dess.security.infrastructure.persistence.InMemoryUserAccountRepository;
 
 /**
  * Unit tests for account management.
@@ -221,5 +228,62 @@ class UserManagementServiceImplTest
         assertNull(service.findById(admin.id()).orElseThrow().scopeUnitId());
         assertEquals(Set.of("PEOPLE_EDITOR"), service.findById(editor.id()).orElseThrow()
                 .roles().stream().map(Role::code).collect(java.util.stream.Collectors.toSet()));
+    }
+
+    @Test
+    void creatingAProfessorAccountCreatesATeacherPerson()
+    {
+        final CreateTeacherCommand[] created = new CreateTeacherCommand[1];
+        PeopleService people = (PeopleService) Proxy.newProxyInstance(
+                PeopleService.class.getClassLoader(),
+                new Class<?>[]{PeopleService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "findByEmail" -> Optional.empty();
+                    case "createTeacher" -> {
+                        created[0] = (CreateTeacherCommand) args[0];
+                        yield new TeacherProfile(101L, created[0].academicRank());
+                    }
+                    default -> null;
+                });
+
+        Pbkdf2PasswordEncoder encoder = new Pbkdf2PasswordEncoder();
+        UserManagementServiceImpl serviceWithPeople =
+                new UserManagementServiceImpl(repository, encoder, people);
+
+        serviceWithPeople.create(" PROF@DESS.ORG ", "prof-pass", "Ada Lovelace",
+                Set.of(RoleCatalog.PROFESSOR));
+
+        assertEquals("Ada Lovelace", created[0].firstName() + " " + created[0].lastName());
+        assertEquals("À définir", created[0].academicRank());
+        assertEquals("prof@dess.org", created[0].email());
+    }
+
+    @Test
+    void creatingAStudentAccountCreatesAStudentPerson()
+    {
+        final CreateStudentCommand[] created = new CreateStudentCommand[1];
+        PeopleService people = (PeopleService) Proxy.newProxyInstance(
+                PeopleService.class.getClassLoader(),
+                new Class<?>[]{PeopleService.class},
+                (proxy, method, args) -> switch (method.getName())
+                {
+                    case "findByEmail" -> Optional.empty();
+                    case "createStudent" -> {
+                        created[0] = (CreateStudentCommand) args[0];
+                        yield new StudentProfile(102L, created[0].registrationNumber());
+                    }
+                    default -> null;
+                });
+
+        Pbkdf2PasswordEncoder encoder = new Pbkdf2PasswordEncoder();
+        UserManagementServiceImpl serviceWithPeople =
+                new UserManagementServiceImpl(repository, encoder, people);
+
+        serviceWithPeople.create("student@dess.org", "student-pass", "Alan Turing",
+                Set.of(RoleCatalog.STUDENT));
+
+        assertTrue(created[0].registrationNumber().startsWith("SEC-"));
+        assertEquals("student@dess.org", created[0].email());
     }
 }

@@ -19,7 +19,11 @@ import com.dess.people.domain.StudentProfile;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.people.exception.PersonNotFoundException;
 import com.dess.platform.web.view.PeopleView;
+import com.dess.security.application.InvitationService;
+import com.dess.security.application.SendMailService;
 import com.dess.security.application.impl.AuthorizationServiceImpl;
+import com.dess.security.domain.AccountInvitation;
+import com.dess.security.domain.EmailMessage;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
@@ -34,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import java.lang.reflect.Field;
 import java.lang.reflect.Proxy;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -267,6 +272,83 @@ class PeopleServletTest
         assertEquals(List.of("SCI-1"), createdInClass);
     }
 
+    @Test
+    void creatingATeacherCreatesAProfessorInvitation() throws Exception
+    {
+        final String[] invited = new String[2];
+        final EmailMessage[] sentMessage = new EmailMessage[1];
+
+        InvitationService invitations = (InvitationService) Proxy.newProxyInstance(
+                InvitationService.class.getClassLoader(),
+                new Class<?>[]{InvitationService.class},
+                (proxy, method, args) -> {
+                    if ("invite".equals(method.getName()) && args.length == 3)
+                    {
+                        invited[0] = (String) args[0];
+                        invited[1] = (String) args[1];
+                        OffsetDateTime now = OffsetDateTime.parse("2026-12-20T12:00:00Z");
+                        return new AccountInvitation("inv-1", invited[0], invited[1], "admin",
+                                "0123456789abcdef", now, now.plusDays(7), null, null, null);
+                    }
+                    return null;
+                });
+        setField(servlet, "invitationService", invitations);
+        setField(servlet, "sendMailService", (SendMailService) (EmailMessage message) -> {
+            sentMessage[0] = message;
+            return true;
+        });
+
+        FakeResponse response = new FakeResponse();
+        servlet.doPost(request(admin(), Map.of(
+                "section", "teachers",
+                "firstName", "Grace",
+                "lastName", "Hopper",
+                "email", "grace@example.org",
+                "academicRank", "Professeure"), new HashMap<>()), response.proxy());
+
+        assertEquals(302, response.status);
+        assertEquals("grace@example.org", invited[0]);
+        assertEquals(RoleCatalog.PROFESSOR, invited[1]);
+        assertEquals("grace@example.org", sentMessage[0].destinataire());
+        assertTrue(sentMessage[0].contenuHtml().contains(
+            "http://localhost:8080/dess/join?token=0123456789abcdef"));
+    }
+
+    @Test
+    void creatingAStudentCreatesAStudentInvitation() throws Exception
+    {
+        final String[] invited = new String[2];
+
+        InvitationService invitations = (InvitationService) Proxy.newProxyInstance(
+                InvitationService.class.getClassLoader(),
+                new Class<?>[]{InvitationService.class},
+                (proxy, method, args) -> {
+                    if ("invite".equals(method.getName()) && args.length == 3)
+                    {
+                        invited[0] = (String) args[0];
+                        invited[1] = (String) args[1];
+                        OffsetDateTime now = OffsetDateTime.parse("2026-12-20T12:00:00Z");
+                        return new AccountInvitation("inv-2", invited[0], invited[1], "admin",
+                                "abcdef0123456789", now, now.plusDays(7), null, null, null);
+                    }
+                    return null;
+                });
+        setField(servlet, "invitationService", invitations);
+        setField(servlet, "sendMailService", (SendMailService) (EmailMessage message) -> true);
+
+        FakeResponse response = new FakeResponse();
+        servlet.doPost(request(admin(), Map.of(
+                "section", "students",
+                "firstName", "Ada",
+                "lastName", "Lovelace",
+                "email", "ada@example.org",
+                "registrationNumber", "REG-2026-001"), new HashMap<>()), response.proxy());
+
+        assertEquals(302, response.status);
+        assertEquals("ada@example.org", invited[0]);
+        assertEquals(RoleCatalog.STUDENT, invited[1]);
+    }
+
     private static Map<String, String> with(Map<String, String> base, String key, String value)
     {
         Map<String, String> copy = new HashMap<>(base);
@@ -405,10 +487,13 @@ class PeopleServletTest
                     case "getSession" -> session;
                     case "getAttribute" -> attributes.get(args[0]);
                     case "setAttribute" -> attributes.put((String) args[0], args[1]);
-                    case "getContextPath" -> "";
+                    case "getContextPath" -> "/dess";
                     case "getRequestDispatcher" -> Proxy.newProxyInstance(
                             RequestDispatcher.class.getClassLoader(),
                             new Class<?>[]{RequestDispatcher.class}, (d, m, a) -> null);
+                    case "getScheme" -> "http";
+                    case "getServerPort" -> 8080;
+                    case "getServerName" -> "localhost";
                     default -> null;
                 });
     }
