@@ -51,6 +51,12 @@ public final class EligibilityPresentation
                     Messages.get("eligibility.reason.noActiveProgramEnrollment");
             case NO_OFFERING_ENROLLMENT ->
                     Messages.get("eligibility.reason.noOfferingEnrollment");
+            case NO_GROUP_ASSIGNED ->
+                    Messages.get("eligibility.reason.noGroupAssigned");
+            case NOT_IN_ASSIGNED_GROUP ->
+                    Messages.get("eligibility.reason.notInAssignedGroup");
+            case NOT_RETAKE_CANDIDATE ->
+                    Messages.get("eligibility.reason.notRetakeCandidate");
         };
     }
 

@@ -549,8 +549,14 @@ public class StudentDashboardServlet extends HttpServlet
                         : Messages.get("results.noScore"))
                 : ResultPresentation.scoreLabel(result, assessment.maximumScore());
 
+        boolean valid = assessment != null
+                && result.status() == ResultStatus.SCORED
+                && result.score() != null
+                && result.score().multiply(java.math.BigDecimal.valueOf(2))
+                        .compareTo(assessment.maximumScore()) >= 0;
         return new StudentResultRow(title, course, type, score,
                 ResultPresentation.statusBadge(result.status()),
+                valid ? "V" : "NV",
                 Web.moment(result.updatedAt()));
     }
 

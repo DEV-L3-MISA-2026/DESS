@@ -26,5 +26,14 @@ public enum EligibilityReason
      * offering enrollment to check yet. It exists now so the code is
      * stable when the check is added.
      */
-    NO_OFFERING_ENROLLMENT
+    NO_OFFERING_ENROLLMENT,
+
+    /** The assessment has no class group assigned yet. */
+    NO_GROUP_ASSIGNED,
+
+    /** The student is not a current member of the assigned class group. */
+    NOT_IN_ASSIGNED_GROUP,
+
+    /** The student validated the original assessment, so no retake. */
+    NOT_RETAKE_CANDIDATE
 }

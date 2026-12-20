@@ -345,7 +345,8 @@ class ImportIntegrationTest
         var assessments = new AssessmentServiceImpl(assessmentRepository,
                 new JpaResultRepository(entityManager), courses);
         var eligibility = new EligibilityServiceImpl(assessmentRepository, people,
-                programEnrollments, offerings, new CoursePrerequisiteServiceImpl(
+                groupEnrollments, new JpaResultRepository(entityManager),
+                new CoursePrerequisiteServiceImpl(
                         new JpaCoursePrerequisiteRepository(entityManager), courseRepository));
         var results = new ResultServiceImpl(new JpaResultRepository(entityManager),
                 assessmentRepository, eligibility, new JpaResultCorrectionRepository(entityManager),

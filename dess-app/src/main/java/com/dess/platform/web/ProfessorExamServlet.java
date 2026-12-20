@@ -928,7 +928,9 @@ public class ProfessorExamServlet extends HttpServlet
             String period = periodService.listAll().stream()
                     .filter(item -> item.id() != null
                             && item.id() == offering.academicPeriodId())
-                    .map(item -> item.academicYear() + " - " + item.label())
+                    .map(item -> item.label() == null || item.label().isBlank()
+                                    ? item.academicYear()
+                                    : item.academicYear() + " - " + item.label())
                     .findFirst().orElse(String.valueOf(offering.academicPeriodId()));
             List<String> teacherNames = teachingAssignmentService
                     .findByOffering(offering.id()).stream()

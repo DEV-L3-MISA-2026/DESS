@@ -8,7 +8,6 @@
     <div class="professor-courses-head">
         <div>
             <p class="panel-note"><c:out value="${page.professorName}"/></p>
-            <p class="panel-note"><fmt:message key="professor.courses.hint"/></p>
         </div>
     </div>
 
@@ -195,7 +194,6 @@
 <section class="professor-requests" aria-labelledby="professor-requests-title">
     <div class="professor-requests-head">
         <h2 class="section-title" id="professor-requests-title"><fmt:message key="professor.requests.title"/></h2>
-        <p class="panel-note"><fmt:message key="professor.requests.hint"/></p>
     </div>
     <c:choose>
         <c:when test="${empty page.requests}">

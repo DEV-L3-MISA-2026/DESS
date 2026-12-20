@@ -168,13 +168,20 @@ public class ResultsServlet extends HttpServlet
                 .collect(Collectors.toMap(room -> room.id(),
                         room -> room.code() + " - " + room.name()));
 
-        // Results belong to an assessment, not to a session. Count once per
-        // assessment so two sessions of the same assessment share the number.
         Map<UUID, Integer> recordedByAssessment = allSessions.stream()
                 .map(ExamSession::assessmentId)
                 .distinct()
                 .collect(Collectors.toMap(id -> id,
                         id -> resultService.listByAssessment(id).size()));
+        // Session progress counts only results recorded for that session,
+        // so an old empty session never shows another session's results.
+        Map<UUID, Integer> recordedBySession = allSessions.stream()
+                .collect(Collectors.toMap(ExamSession::id, session ->
+                        (int) resultService.listByAssessment(session.assessmentId()).stream()
+                                .filter(result -> session.id().equals(result.examSessionId())
+                                        && session.candidatePersonIds()
+                                                .contains(result.studentPersonId()))
+                                .count()));
 
         Map<UUID, String> assessmentLabels =
                 AssessmentPresentation.labels(assessmentService.list());
@@ -183,7 +190,7 @@ public class ResultsServlet extends HttpServlet
                 .map(session -> {
                     ResultProgress progress = ResultProgress.of(
                             session.candidatePersonIds().size(),
-                            recordedByAssessment.get(session.assessmentId()));
+                            recordedBySession.getOrDefault(session.id(), 0));
                     return new ResultRow(
                             AssessmentPresentation.label(session.assessmentId(),
                                     assessmentLabels),
@@ -208,7 +215,8 @@ public class ResultsServlet extends HttpServlet
                 .toList();
 
         ResultsView view = new ResultsView(sessions, publications,
-                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE));
+                Web.canWrite(request, authorizationService, RoleCatalog.ASSESSMENT_WRITE),
+                Web.currentUser(request).hasRole(RoleCatalog.PROFESSOR));
 
         Views.render(request, response, view);
     }

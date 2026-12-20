@@ -27,6 +27,7 @@
                         <th scope="col"><fmt:message key="student.column.type"/></th>
                         <th scope="col"><fmt:message key="student.column.score"/></th>
                         <th scope="col"><fmt:message key="student.column.status"/></th>
+                        <th scope="col"><fmt:message key="student.column.validity"/></th>
                         <th scope="col"><fmt:message key="student.column.updated"/></th>
                     </tr>
                     </thead>
@@ -37,10 +38,8 @@
                             <td data-label="<fmt:message key='student.column.course'/>"><c:out value="${result.course}"/></td>
                             <td data-label="<fmt:message key='student.column.type'/>"><c:out value="${result.type}"/></td>
                             <td class="mono" data-label="<fmt:message key='student.column.score'/>"><c:out value="${result.score}"/></td>
-                            <td data-label="<fmt:message key='student.column.status'/>">
-                                <c:set var="badge" value="${result.status}"/>
-                                <%@ include file="/WEB-INF/views/components/status-badge.jspf" %>
-                            </td>
+                            <td data-label="<fmt:message key='student.column.status'/>"><c:out value="${result.status.label}"/></td>
+                            <td class="mono" data-label="<fmt:message key='student.column.validity'/>"><c:out value="${result.validity}"/></td>
                             <td class="mono" data-label="<fmt:message key='student.column.updated'/>"><c:out value="${result.updatedAt}"/></td>
                         </tr>
                     </c:forEach>

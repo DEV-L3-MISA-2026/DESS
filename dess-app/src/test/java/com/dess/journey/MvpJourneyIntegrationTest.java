@@ -308,8 +308,8 @@ class MvpJourneyIntegrationTest
             assessments = new AssessmentServiceImpl(assessmentRepository,
                     new JpaResultRepository(entityManager), courses);
             eligibility = new EligibilityServiceImpl(
-                    assessmentRepository, people, programEnrollments, offerings,
-                    coursePrerequisites);
+                    assessmentRepository, people, groupEnrollments,
+                    new JpaResultRepository(entityManager), coursePrerequisites);
             results = new ResultServiceImpl(new JpaResultRepository(entityManager),
                     assessmentRepository, eligibility,
                     new JpaResultCorrectionRepository(entityManager),
