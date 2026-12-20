@@ -1,26 +1,24 @@
 package com.dess.platform.web.view;
 
-import java.util.List;
-
 import com.dess.shared.i18n.Messages;
 
 /**
  * Entry hub of the exam section.
  *
- * <p>Cards open the assessment list in reading and correction mode, the
- * session scheduling, the sessions list and the results. Professor session
- * requests waiting for a decision are shown directly in this page, in the
- * scope of the signed in account, with no separate sidebar entry.</p>
+ * <p>Navigation only. Each card opens its dedicated page: assessments,
+ * session scheduling, sessions, pending requests and results. The hub
+ * carries only the pending count for the red badge, never the request
+ * list itself.</p>
  */
 public final class ExamSessionsView implements PageView
 {
     private final PageChrome chrome;
     private final boolean showRequests;
-    private final List<SessionRequestRow> pendingRequests;
+    private final int pendingCount;
     private final String pendingCountLabel;
 
     public ExamSessionsView(boolean canWrite, boolean showRequests,
-                            List<SessionRequestRow> pendingRequests)
+                            int pendingCount)
     {
         this.chrome = PageChrome.builder(Messages.get("examSessions.title"),
                         Messages.get("examSessions.context"), "examinations",
@@ -31,16 +29,16 @@ public final class ExamSessionsView implements PageView
                 .writable(canWrite)
                 .build();
         this.showRequests = showRequests;
-        this.pendingRequests = List.copyOf(pendingRequests);
-        this.pendingCountLabel = Messages.count(this.pendingRequests.size(),
+        this.pendingCount = Math.max(0, pendingCount);
+        this.pendingCountLabel = Messages.count(this.pendingCount,
                 "sessionRequests.pendingCount.one",
                 "sessionRequests.pendingCount.many");
     }
 
-    /** Hub without the requests section, kept for existing callers. */
+    /** Hub without the requests card, kept for existing callers. */
     public ExamSessionsView(boolean canWrite)
     {
-        this(canWrite, false, List.of());
+        this(canWrite, false, 0);
     }
 
     @Override
@@ -54,14 +52,9 @@ public final class ExamSessionsView implements PageView
         return showRequests;
     }
 
-    public List<SessionRequestRow> getPendingRequests()
-    {
-        return pendingRequests;
-    }
-
     public int getPendingCount()
     {
-        return pendingRequests.size();
+        return pendingCount;
     }
 
     public String getPendingCountLabel()

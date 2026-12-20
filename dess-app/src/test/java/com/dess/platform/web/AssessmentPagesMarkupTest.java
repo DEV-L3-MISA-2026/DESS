@@ -111,7 +111,12 @@ class AssessmentPagesMarkupTest
         assertTrue(assessments.contains("assessments.professorCreationNote"));
         assertTrue(assessments.contains("updateAssessment"));
         assertTrue(hub.contains("sessionRequests.pendingTitle"));
-        assertTrue(hub.contains("page.pendingRequests"));
+        assertTrue(hub.contains("/app/exam-sessions/requests"));
+        assertFalse(hub.contains("page.pendingRequests"), hub);
+        assertFalse(hub.contains("<table"), hub);
+        String requests = read("exam-sessions/requests.jsp");
+        assertTrue(requests.contains("pending-request-card"));
+        assertFalse(requests.contains("<table"), requests);
         assertTrue(courses.contains("/app/professor/create-exam?offeringId="));
         assertTrue(courses.contains("professor.createExam.action"));
         assertTrue(courses.contains("professor.requests.title"));

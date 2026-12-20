@@ -230,6 +230,21 @@ understandable.
 - Keep existing results valid when an assessment is deactivated. Do not allow
   the maximum score to be lowered below an existing result.
 
+### Exams hub and pending requests
+
+- Limit what one page does. The exams hub is navigation only: airy cards
+  to assessments, session scheduling, sessions, pending requests and
+  results, each opening its dedicated page. No list, table, form or
+  business section is stacked under the hub cards.
+- The pending requests card carries a red count badge for requests in
+  the signed in account scope. It opens a dedicated pending requests
+  page, never a sidebar entry and never a section under the hub.
+- The pending requests page has one job: list pending professor session
+  requests as airy cards, professor, exam, hierarchy, local schedule,
+  room and status, then open the requested session detail. No table.
+- Approval or disapproval with a reason happens only in the requested
+  session detail, with the information needed for that decision.
+
 ### Exam sessions
 
 - Identify the assessment, date, start and end time, room, supervisors, and

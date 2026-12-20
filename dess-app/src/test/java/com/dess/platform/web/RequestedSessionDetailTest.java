@@ -41,6 +41,7 @@ import com.dess.people.application.PeopleService;
 import com.dess.people.domain.Person;
 import com.dess.people.domain.TeacherProfile;
 import com.dess.platform.web.view.ExamDetailView;
+import com.dess.platform.web.view.PendingSessionRequestsView;
 import com.dess.platform.web.view.RequestedSessionDetailView;
 import com.dess.scheduling.application.BookingService;
 import com.dess.scheduling.application.RoomService;
@@ -52,8 +53,8 @@ import com.dess.security.web.SessionUser;
 
 /**
  * Approval and disapproval live in the requested session detail, reached
- * from the assessment detail sessions list. The old requests address only
- * redirects and cannot decide anything.
+ * from the dedicated pending requests page or the assessment detail. The
+ * requests page only lists cards and cannot decide anything.
  */
 class RequestedSessionDetailTest
 {
@@ -282,9 +283,19 @@ class RequestedSessionDetailTest
     }
 
     @Test
-    void legacyRequestsAddressOnlyRedirects() throws Exception
+    void dedicatedRequestsPageListsOnlyPendingInScopeAndCannotDecide()
+            throws Exception
     {
         ExamSessionRequestsServlet servlet = new ExamSessionRequestsServlet();
+        setField(servlet, "authorizationService",
+                new AuthorizationServiceImpl());
+        setField(servlet, "requestService", requestService());
+        setField(servlet, "peopleService", peopleService());
+        setField(servlet, "assessmentService", assessmentService());
+        setField(servlet, "courseService", courseService());
+        setField(servlet, "hierarchyService", hierarchyService());
+        setField(servlet, "roomService", roomService());
+
         Exchange withId = new Exchange(editor(true));
         withId.parameters.put("requestId",
                 new String[] {pendingIn.id().toString()});
@@ -292,9 +303,15 @@ class RequestedSessionDetailTest
         assertEquals("/dess-app/app/exam-sessions/detail?requestId="
                 + pendingIn.id(), withId.redirect.get());
 
-        Exchange withoutId = new Exchange(editor(true));
-        servlet.doGet(withoutId.request(), withoutId.response());
-        assertEquals("/dess-app/app/exam-sessions", withoutId.redirect.get());
+        Exchange page = new Exchange(editor(true));
+        servlet.doGet(page.request(), page.response());
+        PendingSessionRequestsView view = (PendingSessionRequestsView)
+                page.attributes.get("page");
+        assertEquals(1, view.getPendingCount());
+        assertEquals(pendingIn.id().toString(),
+                view.getPendingRequests().get(0).getId());
+        assertEquals("/WEB-INF/views/exam-sessions/requests.jsp",
+                page.forward.get());
 
         Exchange post = new Exchange(editor(true));
         post.parameters.put("requestId",

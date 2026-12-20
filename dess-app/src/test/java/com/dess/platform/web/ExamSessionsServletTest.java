@@ -46,15 +46,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ExamSessionsServletTest
 {
     @Test
-    void hubShowsOnlyPendingRequestsInScopeToAnEditor() throws Exception
+    void hubCountsOnlyPendingRequestsInScopeForAnEditor() throws Exception
     {
         ExamSessionsView view = get(editor(true));
 
         assertTrue(view.isShowRequests());
         assertEquals(1, view.getPendingCount());
         assertEquals("1 pending request", view.getPendingCountLabel());
-        assertEquals("Web exam", view.getPendingRequests().get(0).getAssessment());
-        assertTrue(view.getPendingRequests().get(0).isPending());
+        assertEquals("1 pending request", view.getPendingCountLabel());
     }
 
     @Test
@@ -63,7 +62,7 @@ class ExamSessionsServletTest
         ExamSessionsView view = get(editor(false));
 
         assertFalse(view.isShowRequests());
-        assertTrue(view.getPendingRequests().isEmpty());
+        assertEquals(0, view.getPendingCount());
     }
 
     private ExamSessionsView get(SessionUser user) throws Exception
@@ -95,26 +94,6 @@ class ExamSessionsServletTest
                                             ((ExamSessionRequest) args[0]).id());
                             default -> null;
                         }));
-        setField(servlet, "peopleService", proxy(PeopleService.class,
-                (proxy, method, args) -> "findById".equals(method.getName())
-                        ? Optional.of(new Person(10L, "prof@example.com",
-                                "Rabe", "Jean", true))
-                        : null));
-        setField(servlet, "assessmentService", proxy(AssessmentService.class,
-                (proxy, method, args) -> "get".equals(method.getName())
-                        ? assessment : null));
-        setField(servlet, "courseService", proxy(CourseService.class,
-                (proxy, method, args) -> "list".equals(method.getName())
-                        ? List.of(course) : null));
-        setField(servlet, "hierarchyService",
-                proxy(AssessmentHierarchyService.class,
-                        (proxy, method, args) -> "pathsForCourse"
-                                .equals(method.getName())
-                                || "pathsForAssessment"
-                                .equals(method.getName()) ? List.of() : null));
-        setField(servlet, "roomService", proxy(RoomService.class,
-                (proxy, method, args) -> "findById".equals(method.getName())
-                        ? Optional.of(room) : null));
 
         Map<String, Object> attributes = new HashMap<>();
         AtomicReference<String> forward = new AtomicReference<>();

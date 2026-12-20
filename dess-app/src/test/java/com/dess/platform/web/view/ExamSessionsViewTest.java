@@ -4,7 +4,6 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -31,19 +30,13 @@ class ExamSessionsViewTest
     }
 
     @Test
-    void hubCarriesPendingRequestsWithCount()
+    void hubCarriesOnlyPendingCountForBadge()
     {
-        SessionRequestRow row = new SessionRequestRow("r-1", "Jean Rabe",
-                "WEB101 - Web", "Web exam", "Faculty / Mention / Programme",
-                "R101", "2027-01-12 08:00", "2027-01-12 09:00", 12,
-                "Aina", "Jean Rabe", Badge.of("warn", "Pending"), "", "",
-                true);
-        ExamSessionsView view = new ExamSessionsView(true, true, List.of(row));
+        ExamSessionsView view = new ExamSessionsView(true, true, 1);
 
         assertTrue(view.isShowRequests());
         assertEquals(1, view.getPendingCount());
         assertEquals("1 pending request", view.getPendingCountLabel());
-        assertEquals("Web exam", view.getPendingRequests().get(0).getAssessment());
     }
 
     @Test
@@ -56,7 +49,7 @@ class ExamSessionsViewTest
     }
 
     @Test
-    void hubPendingCardCarriesRedBadgeCountAndAnchor() throws Exception
+    void hubIsNavigationOnlyAndPendingCardOpensDedicatedPage() throws Exception
     {
         String hub = Files.readString(Path.of(
                 "src/main/webapp/WEB-INF/views/exam-sessions/index.jsp"));
@@ -64,13 +57,22 @@ class ExamSessionsViewTest
                 "src/main/webapp/assets/css/pages.css"));
 
         assertTrue(hub.contains("menu-card-pending"));
-        assertTrue(hub.contains("href=\"#pending-requests\""));
+        assertTrue(hub.contains(
+                "href=\"${ctx}/app/exam-sessions/requests\""));
         assertTrue(hub.contains("${page.pendingCount > 0}"));
         assertTrue(hub.contains("menu-card-badge"));
         assertTrue(hub.contains("${page.pendingCountLabel}"));
-        assertTrue(hub.contains("id=\"pending-requests\""));
+        assertFalse(hub.contains("id=\"pending-requests\""));
+        assertFalse(hub.contains("page.pendingRequests"));
+        assertFalse(hub.contains("<table"));
+        assertFalse(hub.contains("<form"));
+        String requests = Files.readString(Path.of(
+                "src/main/webapp/WEB-INF/views/exam-sessions/requests.jsp"));
+        assertTrue(requests.contains("pending-request-card"));
+        assertTrue(requests.contains("sessionRequests.backToHub"));
+        assertFalse(requests.contains("<table"));
         assertTrue(css.contains("background: var(--dess-danger-strong)"));
         assertEquals("0 pending requests",
-                new ExamSessionsView(true, true, List.of()).getPendingCountLabel());
+                new ExamSessionsView(true, true, 0).getPendingCountLabel());
     }
 }
