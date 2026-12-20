@@ -1,5 +1,12 @@
 package com.dess.academic.application.impl;
 
+import java.util.HashSet;
+import java.util.List;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
 import com.dess.academic.application.GroupEnrollmentService;
 import com.dess.academic.application.StudentGroupService;
 import com.dess.academic.application.UnitScopeService;
@@ -9,16 +16,10 @@ import com.dess.academic.exception.OutsideUnitScopeException;
 import com.dess.institution.application.HierarchyService;
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.PeopleService;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
 import jakarta.transaction.Transactional;
-
-import java.util.HashSet;
-import java.util.List;
-import java.util.Objects;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Unit scope checks (task PPL-4) on top of the group tree (GRP-3) and the institution tree.
@@ -129,8 +130,7 @@ public class UnitScopeServiceImpl implements UnitScopeService
     }
 
     @Override
-    public long createStudentInGroup(CreateStudentCommand command, UUID groupId,
-                                     String scopeUnitId)
+    public long createStudentInGroup(CreateStudentCommand command, UUID groupId,String scopeUnitId)
     {
         StudentGroup group = groupId == null ? null : groups.findById(groupId).orElse(null);
         if (group == null || !unitInScope(group.owningUnitId(), scopeUnitId))

@@ -100,14 +100,14 @@ class InvitationServiceImplTest
     @Test
         void aPermissionOnlyRoleCannotBeInvited()
     {
-                assertThrows(IllegalArgumentException.class,
-                                () -> service.invite("bob@example.org", "ACADEMIC_EDITOR", ADMIN));
+        assertThrows(IllegalArgumentException.class,
+                () -> service.invite("bob@example.org", "ACADEMIC_EDITOR", ADMIN));
     }
 
     @Test
     void theUnitOfTheInvitationBecomesTheScopeOfTheAccount()
     {
-        AccountInvitation invitation = service.invite("fac@example.org", "PEOPLE_EDITOR", ADMIN,
+        AccountInvitation invitation = service.invite("fac@example.org", RoleCatalog.PROFESSOR, ADMIN,
                 "unit-sciences");
 
         UserAccount account = service.accept(invitation.token(), "Faculty", "secret123");

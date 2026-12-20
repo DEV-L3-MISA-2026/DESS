@@ -120,7 +120,16 @@ public final class RoleCatalog
         };
 
         String suffix = "security".equals(normalized) ? "MANAGER" : (canWrite ? "EDITOR" : "READER");
-        String capitalized = Character.toUpperCase(normalized.charAt(0)) + normalized.substring(1);
+        String capitalized = switch (normalized)
+        {
+            case "institution" -> "Institution";
+            case "people" -> "People";
+            case "academic" -> "Academic";
+            case "scheduling" -> "Scheduling";
+            case "assessment" -> "Assessment";
+            case "security" -> "Security";
+            default -> throw new IllegalArgumentException("Unknown module: " + module);
+        };
         return new Role(normalized.toUpperCase(java.util.Locale.ROOT) + "_" + suffix, capitalized + " "
                 + ("security".equals(normalized) ? "Manager" : (canWrite ? "Editor" : "Reader")),
                 permissions);

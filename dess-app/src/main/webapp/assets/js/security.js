@@ -77,29 +77,4 @@
             });
         });
     });
-
-    document.querySelectorAll('.security-permission-modes').forEach(function (modeGroup) {
-        var fieldset = modeGroup.closest('fieldset');
-        if (!fieldset) {
-            return;
-        }
-
-        var checkboxes = fieldset.querySelectorAll('input[name="permission"]');
-
-        function syncPermissions() {
-            var custom = modeGroup.querySelector('input[value="custom"]');
-            var enabled = custom && custom.checked;
-            checkboxes.forEach(function (checkbox) {
-                checkbox.disabled = !enabled;
-                if (!enabled) {
-                    checkbox.checked = false;
-                }
-            });
-        }
-
-        modeGroup.querySelectorAll('input[name="permissionMode"]').forEach(function (radio) {
-            radio.addEventListener('change', syncPermissions);
-        });
-        syncPermissions();
-    });
 })();

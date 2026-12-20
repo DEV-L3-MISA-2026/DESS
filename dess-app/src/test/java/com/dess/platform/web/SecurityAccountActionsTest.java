@@ -264,6 +264,10 @@ class SecurityAccountActionsTest
         Map<String, String> params = new HashMap<>(extra);
         params.put("action", action);
         params.put("accountId", accountId);
+        if (roles != null && roles.length == 1)
+        {
+            params.put("role", roles[0]);
+        }
         HttpSession session = (HttpSession) Proxy.newProxyInstance(
                 HttpSession.class.getClassLoader(),
                 new Class<?>[]{HttpSession.class},

@@ -379,8 +379,7 @@ class RolePermissionMatrixTest
     @Test
     void role_module_personnalise_resout_les_permissions_d_ecriture()
     {
-        Role academicEditor = RoleCatalog.byCode("ACADEMIC_EDITOR")
-                .orElseThrow();
+        Role academicEditor = RoleCatalog.forModule("academic", true);
 
         assertTrue(authzService.isPermitted(
                 new UserAccount("u-custom", "custom", "Compte personnalisé", "hash", true,
