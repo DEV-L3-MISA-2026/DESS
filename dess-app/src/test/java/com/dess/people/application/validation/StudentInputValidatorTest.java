@@ -73,4 +73,23 @@ class StudentInputValidatorTest
         assertEquals("Enter the registration number.",
                 empty.getFieldErrors().get("registrationNumber"));
     }
+
+    @Test
+    void acceptsExistingRegistrationNumberShapes()
+    {
+        assertDoesNotThrow(() -> StudentInputValidator.validateRegistrationNumber("REG-101"));
+        assertDoesNotThrow(() -> StudentInputValidator.validateRegistrationNumber("9200001"));
+        assertDoesNotThrow(() -> StudentInputValidator.validateRegistrationNumber("STD_2026_001"));
+    }
+
+    @Test
+    void rejectsAMalformedRegistrationNumberWithAnExample()
+    {
+        for (String bad : new String[]{"AB", "REG 101", "REG@101", "REG.101"}) {
+            StudentValidationException exception = assertThrows(StudentValidationException.class,
+                    () -> StudentInputValidator.validateRegistrationNumber(bad));
+            assertEquals("Use 3 to 30 characters: letters, digits, '-' or '_', for example REG-101.",
+                    exception.getFieldErrors().get("registrationNumber"), bad);
+        }
+    }
 }

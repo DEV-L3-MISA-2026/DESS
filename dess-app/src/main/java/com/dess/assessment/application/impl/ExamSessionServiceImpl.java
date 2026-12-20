@@ -40,6 +40,9 @@ import com.dess.scheduling.domain.ResourceRef;
 import com.dess.scheduling.domain.ResourceType;
 import com.dess.scheduling.domain.Room;
 import com.dess.scheduling.domain.RoomLayout;
+import com.dess.academic.application.CourseOfferingService;
+import com.dess.academic.application.PeriodService;
+import com.dess.assessment.exception.ExamSessionOutsidePeriodException;
 
 /**
  * @brief Application service of the assessment module.
@@ -61,6 +64,13 @@ public class ExamSessionServiceImpl implements ExamSessionService
     private final AssessmentRepository assessments;
     private final RetakeSessionValidator retakeValidator;
     private final boolean enforceCandidates;
+
+    /** Academic lookups for the period check (issue #106); null in legacy tests. */
+    @Inject
+    private PeriodService periods;
+
+    @Inject
+    private CourseOfferingService offerings;
 
     @Inject
     public ExamSessionServiceImpl(ExamSessionRepository repository,
@@ -167,6 +177,7 @@ public class ExamSessionServiceImpl implements ExamSessionService
                 .withInvigilators(invigilatorPersonIds == null ? List.of() : invigilatorPersonIds)
                 .withClientRequestId(clientRequestId)
                 .withKind(kind == null ? ExamSessionKind.NORMAL : kind);
+        requireWithinPeriod(session);
         requireEligibleCandidates(session.assessmentId(),
                 session.candidatePersonIds());
         if (session.kind() == ExamSessionKind.RETAKE)
@@ -183,6 +194,55 @@ public class ExamSessionServiceImpl implements ExamSessionService
         requireCombinedCapacity(session, session.candidatePersonIds().size());
         reserve(session, session.invigilatorPersonIds());
         return repository.save(session);
+    }
+
+    /**
+     * A session must lie inside its academic period when that period has dates
+     * (issue #106). The period is deduced from the offerings of the assessment's
+     * course (restricted to its group when the assessment names one). Periods
+     * without dates yet stay unchecked, for backward compatibility.
+     */
+    private void requireWithinPeriod(ExamSession session)
+    {
+        if (periods == null || offerings == null || assessments == null)
+        {
+            return;
+        }
+        var assessment = assessments.findById(session.assessmentId()).orElse(null);
+        if (assessment == null)
+        {
+            return;
+        }
+        var courseOfferings = offerings.findByCourse(assessment.courseId());
+        if (assessment.studentGroupId() != null)
+        {
+            courseOfferings = courseOfferings.stream()
+                    .filter(offering -> offering.groupIds() != null
+                            && offering.groupIds().contains(assessment.studentGroupId()))
+                    .toList();
+        }
+        var bounded = courseOfferings.stream()
+                .flatMap(offering -> periods.listAll().stream()
+                        .filter(period -> period.id() != null
+                                && period.id().equals(offering.academicPeriodId())
+                                && period.startsAt() != null))
+                .distinct()
+                .toList();
+        if (bounded.isEmpty())
+        {
+            return;
+        }
+        java.time.LocalDate startDay = session.startsAt().toLocalDate();
+        java.time.LocalDate endDay = session.endsAt().toLocalDate();
+        boolean inside = bounded.stream().anyMatch(period ->
+                !startDay.isBefore(period.startsAt()) && !endDay.isAfter(period.endsAt()));
+        if (!inside)
+        {
+            var period = bounded.get(0);
+            String label = period.label() != null ? period.label()
+                    : period.academicYear() + " term " + period.term();
+            throw new ExamSessionOutsidePeriodException(label, period.startsAt(), period.endsAt());
+        }
     }
 
     /**

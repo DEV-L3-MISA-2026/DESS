@@ -2,6 +2,7 @@ package com.dess.academic.application;
 
 import com.dess.academic.domain.AcademicPeriod;
 import com.dess.academic.domain.PeriodType;
+import java.time.LocalDate;
 
 /**
  * Données de création d'une période académique.
@@ -12,17 +13,29 @@ import com.dess.academic.domain.PeriodType;
  * @param periodCount number of periods in the year
  * @param label optional custom label
  * @param owningUnitId identifier of the institution unit the period belongs to
+ * @param startsAt       first day of the period, or {@code null}
+ * @param endsAt         last day of the period, or {@code null} together with startsAt
  */
 public record CreatePeriodCommand(String academicYear, int term, PeriodType type,
-                                  int periodCount, String label, String owningUnitId)
+                                  int periodCount, String label, String owningUnitId,
+                                  LocalDate startsAt, LocalDate endsAt)
 {
     public CreatePeriodCommand
     {
         AcademicPeriod period = new AcademicPeriod(null, academicYear, term, type,
-                periodCount, label, owningUnitId);
+                periodCount, label, owningUnitId, startsAt, endsAt);
         academicYear = period.academicYear();
         label = period.label();
         owningUnitId = period.owningUnitId();
+        startsAt = period.startsAt();
+        endsAt = period.endsAt();
+    }
+
+    /** Creates a period command without dates. */
+    public CreatePeriodCommand(String academicYear, int term, PeriodType type,
+                               int periodCount, String label, String owningUnitId)
+    {
+        this(academicYear, term, type, periodCount, label, owningUnitId, null, null);
     }
 
     /**
@@ -49,7 +62,8 @@ public record CreatePeriodCommand(String academicYear, int term, PeriodType type
      */
     public CreatePeriodCommand withOwningUnitId(String unitId)
     {
-        return new CreatePeriodCommand(academicYear, term, type, periodCount, label, unitId);
+        return new CreatePeriodCommand(academicYear, term, type, periodCount, label, unitId,
+                startsAt, endsAt);
     }
 
     /**
