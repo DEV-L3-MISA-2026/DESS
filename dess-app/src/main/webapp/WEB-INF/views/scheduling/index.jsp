@@ -532,7 +532,7 @@
                         <select id="planOffering" name="offeringId" required>
                             <option value=""></option>
                             <c:forEach var="offering" items="${page.offerings}">
-                                <option value="${offering.id}" data-teacher="<c:out value='${offering.teacherName}'/>"<c:if test="${offering.id == page.planForm.offeringId}"> selected</c:if>>
+                                <option value="${offering.id}" data-teacher="<c:out value='${offering.teacherName}'/>"<c:if test="${offering.id == page.planForm.offeringId or offering.id == param.offeringId}"> selected</c:if>>
                                     <c:out value="${offering.label}" />
                                 </option>
                             </c:forEach>
@@ -644,6 +644,12 @@
                         document.getElementById('planSummaryDetail').textContent = parts.join(' · ');
                         summary.hidden = !label;
                     }
+                    offering.addEventListener('change', function () {
+                        var url = new URL(window.location.href);
+                        url.searchParams.set('section', 'plan');
+                        if (offering.value) url.searchParams.set('offeringId', offering.value);
+                        window.location.href = url.toString();
+                    });
                     form.addEventListener('change', refresh);
                     form.addEventListener('input', refresh);
                     refresh();
