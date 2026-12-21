@@ -329,9 +329,16 @@ public class ResultEntryServlet extends HttpServlet
                 .anyMatch(other -> assessment.id().equals(other.retakeOf()));
         if (complete && hasNonValidated && !retakeExists)
         {
-            assessmentService.createRetake(new CreateRetakeCommand(assessment.id(),
-                    "Rattrapage " + assessment.title(), assessment.type(),
-                    assessment.maximumScore(), assessment.durationMinutes()));
+            try
+            {
+                assessmentService.createRetake(new CreateRetakeCommand(assessment.id(),
+                        "Rattrapage " + assessment.title(), assessment.type(),
+                        assessment.maximumScore(), assessment.durationMinutes()));
+            }
+            catch (IllegalArgumentException refused)
+            {
+                // Retake is now a session of the same exam: saved grades stay valid.
+            }
         }
     }
 
