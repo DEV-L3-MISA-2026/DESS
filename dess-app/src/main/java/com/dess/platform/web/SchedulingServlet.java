@@ -943,7 +943,15 @@ public class SchedulingServlet extends HttpServlet {
                     List<TimetableBlock> blocks = new ArrayList<>(
                             byDay.getOrDefault(day, List.of()));
                     if (i < weeklyDays.size()) {
-                        blocks.addAll(weeklyDays.get(i).getBlocks());
+                        for (TimetableBlock weekly : weeklyDays.get(i).getBlocks()) {
+                            boolean duplicate = blocks.stream().anyMatch(block ->
+                                    block.getCourseLabel().equals(weekly.getCourseLabel())
+                                    && block.getTimeLabel().equals(weekly.getTimeLabel())
+                                    && block.getRoomLabel().equals(weekly.getRoomLabel()));
+                            if (!duplicate) {
+                                blocks.add(weekly);
+                            }
+                        }
                     }
                     timetableDays.add(new TimetableDay(day.format(dayFormat), blocks));
                 }
