@@ -1,14 +1,13 @@
 package com.dess.platform.web.view;
 
-import com.dess.security.domain.InvitationStatus;
-import com.dess.security.domain.RoleCatalog;
-import org.junit.jupiter.api.Test;
-
 import java.util.List;
 import java.util.Map;
-
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
+
+import com.dess.security.domain.InvitationStatus;
+import com.dess.security.domain.RoleCatalog;
 
 class SecurityViewTest
 {

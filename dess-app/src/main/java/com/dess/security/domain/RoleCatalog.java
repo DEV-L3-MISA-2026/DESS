@@ -1,6 +1,5 @@
 package com.dess.security.domain;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -125,7 +124,16 @@ public final class RoleCatalog
         };
 
         String suffix = "security".equals(normalized) ? "MANAGER" : (canWrite ? "EDITOR" : "READER");
-        String capitalized = Character.toUpperCase(normalized.charAt(0)) + normalized.substring(1);
+        String capitalized = switch (normalized)
+        {
+            case "institution" -> "Institution";
+            case "people" -> "People";
+            case "academic" -> "Academic";
+            case "scheduling" -> "Scheduling";
+            case "assessment" -> "Assessment";
+            case "security" -> "Security";
+            default -> throw new IllegalArgumentException("Unknown module: " + module);
+        };
         return new Role(normalized.toUpperCase(java.util.Locale.ROOT) + "_" + suffix, capitalized + " "
                 + ("security".equals(normalized) ? "Manager" : (canWrite ? "Editor" : "Reader")),
                 permissions);
@@ -183,7 +191,9 @@ public final class RoleCatalog
     /**
      * Reads a module role code such as {@code ACADEMIC_EDITOR}. Only the exact codes that
      * {@link #forModule(String, boolean)} produces are accepted, so {@code SECURITY_READER}
-     * or {@code ACADEMIC_ADMIN} stay unknown.
+     * or {@code ACADEMIC_ADMIN} stay unknown. Module roles are no longer offered as main
+     * roles, but stay resolvable: they carry the supplementary per-module permissions of
+     * an account or an invitation stored with a main role.
      */
     private static Optional<Role> moduleRole(String code)
     {

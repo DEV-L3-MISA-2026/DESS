@@ -1,5 +1,11 @@
 package com.dess.security.application.impl;
 
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+
 import com.dess.people.application.CreateStudentCommand;
 import com.dess.people.application.CreateTeacherCommand;
 import com.dess.people.application.PeopleService;
@@ -12,15 +18,9 @@ import com.dess.security.domain.Role;
 import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.domain.UserAccountRepository;
+
 import jakarta.enterprise.context.ApplicationScoped;
 import jakarta.inject.Inject;
-
-import java.util.List;
-import java.util.Locale;
-import java.util.Optional;
-import java.util.Set;
-import java.util.UUID;
-import java.util.stream.Collectors;
 
 /**
  * Creates and manages accounts.
@@ -237,11 +237,14 @@ public class UserManagementServiceImpl implements UserManagementService
             throw new IllegalArgumentException("Select at least one role");
         }
 
+        // A main role (STUDENT, PROFESSOR or ADMIN) plus optional supplementary
+        // module roles carrying per-module permissions. RoleCatalog.byCode
+        // resolves both kinds of code.
         return roleCodes.stream()
                 .map(code -> RoleCatalog.byCode(code)
                         .orElseThrow(() -> new IllegalArgumentException(
                                 "Unknown role: " + code)))
-                .collect(Collectors.toUnmodifiableSet());
+                .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     private static String requireText(String value, String message)

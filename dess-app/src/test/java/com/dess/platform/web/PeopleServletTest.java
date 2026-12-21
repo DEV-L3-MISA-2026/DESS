@@ -311,7 +311,7 @@ class PeopleServletTest
         assertEquals(RoleCatalog.PROFESSOR, invited[1]);
         assertEquals("grace@example.org", sentMessage[0].destinataire());
         assertTrue(sentMessage[0].contenuHtml().contains(
-                "http://localhost:8080/dess/join?token=0123456789abcdef"));
+            "http://localhost:8080/dess/join?token=0123456789abcdef"));
     }
 
     @Test
