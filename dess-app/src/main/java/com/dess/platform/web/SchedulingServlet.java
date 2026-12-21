@@ -1139,7 +1139,19 @@ public class SchedulingServlet extends HttpServlet {
                             offeringLabel(offering, periodLabels), teacherName));
                 }
             }
-            timetableDays = weeklyTimetableDays(Set.of(), 0, null, allRooms);
+            String previewOfferingId = Web.param(request, "offeringId");
+            Set<UUID> previewGroups = null;
+            if (previewOfferingId != null && !previewOfferingId.isBlank()) {
+                try {
+                    previewGroups = courseOfferingService
+                            .findById(UUID.fromString(previewOfferingId))
+                            .map(offering -> Set.copyOf(offering.groupIds()))
+                            .orElse(Set.of());
+                } catch (IllegalArgumentException exception) {
+                    previewGroups = Set.of();
+                }
+            }
+            timetableDays = weeklyTimetableDays(previewGroups, 0, null, allRooms);
         }
 
         SchedulingView view = new SchedulingView(rooms, bookings,
@@ -1258,7 +1270,7 @@ public class SchedulingServlet extends HttpServlet {
                     : roomId != null
                             ? TimetablePresentation.patternsForRoom(dayPatterns, roomId,
                                     offerings, courses, roomsById, detailByOffering)
-                            : groupIds.isEmpty()
+                            : groupIds == null
                                     ? TimetablePresentation.patternsAll(dayPatterns,
                                             offerings, courses, roomsById, detailByOffering)
                                     : TimetablePresentation.patternsForGroups(dayPatterns,
