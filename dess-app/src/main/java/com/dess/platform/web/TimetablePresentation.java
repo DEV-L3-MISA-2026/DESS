@@ -184,9 +184,19 @@ final class TimetablePresentation
                 ? Messages.get("assessments.unknownCourse")
                 : course.title();
         String roomLabel = room == null ? Messages.get("results.unknownRoom") : room.code();
+        int start = Math.max(session.startsAt().getHour() * 60
+                + session.startsAt().getMinute(), 7 * 60);
+        int end = Math.min(session.endsAt().getHour() * 60
+                + session.endsAt().getMinute(), 19 * 60);
+        String top = String.format(java.util.Locale.US, "%.2f",
+                (start - 7 * 60) * 100.0 / 720);
+        String height = String.format(java.util.Locale.US, "%.2f",
+                Math.max(end - start, 30) * 100.0 / 720);
+        String color = "course-color-"
+                + Math.floorMod(courseLabel.hashCode(), 6);
         return new TimetableBlock(
                 session.startsAt().toLocalDate(),
                 session.startsAt().format(TIME) + " - " + session.endsAt().format(TIME),
-                courseLabel, roomLabel, !session.isCancelled());
+                courseLabel, roomLabel, !session.isCancelled(), top, height, color);
     }
 }

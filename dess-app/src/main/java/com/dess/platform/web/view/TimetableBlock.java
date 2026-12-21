@@ -61,6 +61,22 @@ public class TimetableBlock
         this.patternId = patternId == null ? "" : patternId;
     }
 
+    public TimetableBlock(LocalDate date, String timeLabel, String courseLabel,
+            String roomLabel, boolean active, String topPercent,
+            String heightPercent, String colorClass)
+    {
+        this.date = date;
+        this.timeLabel = timeLabel;
+        this.courseLabel = courseLabel;
+        this.roomLabel = roomLabel;
+        this.statusLabel = active ? "ACTIVE" : "CANCELLED";
+        this.topPercent = topPercent;
+        this.heightPercent = heightPercent;
+        this.colorClass = colorClass;
+        this.detailLabel = "";
+        this.patternId = "";
+    }
+
     public String getTimeLabel()
     {
         return timeLabel;
