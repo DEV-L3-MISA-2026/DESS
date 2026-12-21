@@ -23,8 +23,8 @@ import jakarta.servlet.http.HttpSession;
  * Exige un utilisateur connecté pour les pages de l'application et l'API REST.
  *
  * <p>Les appels API reçoivent des erreurs JSON ; les requêtes du navigateur sont redirigées vers
- * la page de connexion avec un chemin de retour sécurisé. La zone de sécurité exige également le
- * rôle administrateur, et toute modification de la structure de l'établissement nécessite la
+ * la page de connexion avec un chemin de retour sécurisé. Chaque module exige la permission
+ * correspondante, et toute modification de la structure de l'établissement nécessite la
  * permission {@code institution:write}.</p>
  */
 public class SecurityFilter implements Filter
@@ -89,13 +89,8 @@ public class SecurityFilter implements Filter
             return;
         }
 
-        // The student and professor roles are read-only spaces. A
-        // non-administrator student may only open the student pages, and a
-        // non-administrator professor only the professor exam pages, plus
-        // signing out or changing their own password. Every administrative
-        // route, including the full people list, stays refused even though
-        // those roles carry the broad read permissions used by the service
-        // layer. An account holding both roles may open both spaces.
+        // Student and professor accounts keep their role-specific spaces, but
+        // every module route is also available when its required permission is held.
         if (isRestricted(user))
         {
             String method = request.getMethod();
@@ -167,6 +162,10 @@ public class SecurityFilter implements Filter
         {
             return readOnly ? RoleCatalog.PEOPLE_READ : RoleCatalog.PEOPLE_WRITE;
         }
+        if (matchesArea(path, "/app/institution"))
+        {
+            return readOnly ? RoleCatalog.INSTITUTION_READ : RoleCatalog.INSTITUTION_WRITE;
+        }
         if (matchesArea(path, "/app/academic"))
         {
             return readOnly ? RoleCatalog.ACADEMIC_READ : RoleCatalog.ACADEMIC_WRITE;
@@ -213,37 +212,16 @@ public class SecurityFilter implements Filter
         return user.hasRole(RoleCatalog.PROFESSOR) && !user.isAdmin();
     }
 
-    /**
-     * A restricted account stays in its space, unless a supplementary permission
-     * (granted beyond its main role) opens that exact administrative route:
-     * e.g. a STUDENT or PROFESSOR account given {@code security:manage} through
-     * a module role may open {@code /app/security}, and nothing else changes.
-     */
     private boolean allowedForRestricted(SessionUser user, String path, String method)
     {
         return estCheminRestreint(user, path, method)
-                || opensBySupplementaryPermission(user, path, method);
+                || opensByPermission(user, path, method);
     }
 
-    private boolean opensBySupplementaryPermission(SessionUser user, String path, String method)
+    private boolean opensByPermission(SessionUser user, String path, String method)
     {
         String required = requiredPermission(path, method);
-        return required != null && user.isPermitted(required)
-                && !mainRolePermissions(user).contains(required);
-    }
-
-    private static java.util.Set<String> mainRolePermissions(SessionUser user)
-    {
-        java.util.Set<String> codes = new java.util.HashSet<>();
-        if (user.hasRole(RoleCatalog.STUDENT))
-        {
-            RoleCatalog.student().permissions().forEach(p -> codes.add(p.code()));
-        }
-        if (user.hasRole(RoleCatalog.PROFESSOR))
-        {
-            RoleCatalog.professor().permissions().forEach(p -> codes.add(p.code()));
-        }
-        return codes;
+        return required != null && user.isPermitted(required);
     }
 
     private static boolean isRestricted(SessionUser user)

@@ -10,10 +10,9 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
-
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -24,9 +23,9 @@ import com.dess.security.domain.RoleCatalog;
 import com.dess.security.domain.UserAccount;
 import com.dess.security.web.SessionUser;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertTrue;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 
 /**
  * @brief QUA-1: drives the real {@link SecurityFilter} with every module role and checks
@@ -130,14 +129,19 @@ class ModuleRolesAccessMatrixTest
     }
 
     @Test
-    void studentWithSecurityManagerOpensTheSecurityPageOnly() throws Exception
+    void studentWithSecurityManagerOpensEveryModuleGrantedByItsRoles() throws Exception
     {
         SessionUser studentManager = user(RoleCatalog.student(),
                 RoleCatalog.forModule("security", true));
 
         assertEquals(200, status(studentManager, "/app/security", "GET"));
         assertEquals(200, status(studentManager, "/app/security", "POST"));
+        assertEquals(200, status(studentManager, "/", "GET"));
+        assertEquals(200, status(studentManager, "/app/academic", "GET"));
+        assertEquals(200, status(studentManager, "/app/scheduling", "GET"));
+        assertEquals(200, status(studentManager, "/app/exam-sessions", "GET"));
         assertEquals(403, status(studentManager, "/app/people", "POST"));
+        assertEquals(403, status(studentManager, "/app/people", "GET"));
         assertEquals(403, status(studentManager, "/app/academic", "POST"));
     }
 
@@ -148,14 +152,28 @@ class ModuleRolesAccessMatrixTest
                 RoleCatalog.forModule("security", true));
 
         assertEquals(200, status(professorManager, "/app/security", "GET"));
-        assertEquals(403, status(professorManager, "/app/people", "GET"));
+        assertEquals(200, status(professorManager, "/app/people", "GET"));
+        assertEquals(403, status(professorManager, "/app/people", "POST"));
     }
 
     @Test
     void studentWithoutSupplementaryPermissionStaysOutOfTheSecurityPage() throws Exception
     {
-        assertEquals(403, status(user(RoleCatalog.student()), "/app/security", "GET"));
+        SessionUser student = user(RoleCatalog.student());
+        assertEquals(403, status(student, "/app/security", "GET"));
+        assertEquals(200, status(student, "/app/academic", "GET"));
+        assertEquals(403, status(student, "/app/academic", "POST"));
         assertEquals(403, status(user(RoleCatalog.professor()), "/app/security", "GET"));
+    }
+
+    @Test
+    void studentWithPeopleReadPermissionCanOpenPeopleReadOnly() throws Exception
+    {
+        SessionUser studentReader = user(RoleCatalog.student(),
+                RoleCatalog.forModule("people", false));
+
+        assertEquals(200, status(studentReader, "/app/people", "GET"));
+        assertEquals(403, status(studentReader, "/app/people", "POST"));
     }
 
     @Test

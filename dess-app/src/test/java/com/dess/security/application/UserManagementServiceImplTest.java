@@ -281,7 +281,7 @@ class UserManagementServiceImplTest
                 new UserManagementServiceImpl(repository, encoder, people);
 
         serviceWithPeople.create("student@dess.org", "student-pass", "Alan Turing",
-                Set.of(RoleCatalog.STUDENT));
+                Set.of(RoleCatalog.STUDENT, "ACADEMIC_EDITOR"));
 
         assertTrue(created[0].registrationNumber().startsWith("SEC-"));
         assertEquals("student@dess.org", created[0].email());

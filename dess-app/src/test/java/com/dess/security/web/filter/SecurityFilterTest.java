@@ -345,7 +345,7 @@ class SecurityFilterTest
     }
 
     @Test
-    void studentOnlyAccountCanUseOnlyTheStudentSpace() throws Exception
+    void studentCanUseItsPersonalSpaceAndEveryGrantedReadModule() throws Exception
     {
         SessionUser student = student();
 
@@ -355,6 +355,10 @@ class SecurityFilterTest
         assertAllowed(student, "/dess-app/app/student/schedule", "/dess-app", "GET");
         assertAllowed(student, "/dess-app/app/student/exams", "/dess-app", "GET");
         assertAllowed(student, "/dess-app/app/student/results", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/app/institution", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/app/academic", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/app/scheduling", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/app/results", "/dess-app", "GET");
         assertAllowed(student, "/dess-app/logout", "/dess-app", "POST");
         assertAllowed(student, "/dess-app/api/auth/logout", "/dess-app", "POST");
         assertAllowed(student, "/dess-app/api/auth/password", "/dess-app", "POST");
@@ -362,7 +366,7 @@ class SecurityFilterTest
     }
 
     @Test
-    void studentOnlyAccountIsRefusedOnAdministrativeRoutes() throws Exception
+    void studentCanOnlyWriteModulesForWhichItHasWritePermission() throws Exception
     {
         SessionUser student = student();
 
@@ -370,18 +374,16 @@ class SecurityFilterTest
         assertForbidden(student, "/dess-app/app/security", "/dess-app", "POST");
         assertForbidden(student, "/dess-app/app/people", "/dess-app", "GET");
         assertForbidden(student, "/dess-app/app/people", "/dess-app", "POST");
-        assertForbidden(student, "/dess-app/app/academic", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/academic", "/dess-app", "POST");
         assertForbidden(student, "/dess-app/app/academic/groups", "/dess-app", "POST");
-        assertForbidden(student, "/dess-app/app/scheduling", "/dess-app", "GET");
-        assertForbidden(student, "/dess-app/app/assessments", "/dess-app", "GET");
-        assertForbidden(student, "/dess-app/app/exam-sessions", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/scheduling", "/dess-app", "POST");
+        assertForbidden(student, "/dess-app/app/assessments", "/dess-app", "POST");
+        assertForbidden(student, "/dess-app/app/exam-sessions", "/dess-app", "POST");
         assertForbidden(student, "/dess-app/app/exam-sessions/schedule", "/dess-app", "POST");
-        assertForbidden(student, "/dess-app/app/results", "/dess-app", "GET");
-        // ASM-1: the averages page lists every student of a program.
-        assertForbidden(student, "/dess-app/app/results/averages", "/dess-app", "GET");
+        assertForbidden(student, "/dess-app/app/results", "/dess-app", "POST");
         assertForbidden(student, "/dess-app/api/search/students", "/dess-app", "GET");
-        assertForbidden(student, "/dess-app/", "/dess-app", "GET");
-        assertForbidden(student, "/dess-app/index.jsp", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/", "/dess-app", "GET");
+        assertAllowed(student, "/dess-app/index.jsp", "/dess-app", "GET");
         assertForbidden(student, "/dess-app/app/student-extra", "/dess-app", "GET");
         assertForbidden(student, "/dess-app/app/student", "/dess-app", "POST");
         assertForbidden(student, "/dess-app/logout", "/dess-app", "GET");
@@ -411,19 +413,22 @@ class SecurityFilterTest
     }
 
     @Test
-    void professorOnlyAccountIsRefusedOnAdministrativeRoutes() throws Exception
+    void professorCanUseModulesGrantedByItsRole() throws Exception
     {
         SessionUser professor = professor();
 
         assertForbidden(professor, "/dess-app/app/security", "/dess-app", "GET");
-        assertForbidden(professor, "/dess-app/app/people", "/dess-app", "GET");
-        assertForbidden(professor, "/dess-app/app/academic", "/dess-app", "GET");
-        assertForbidden(professor, "/dess-app/app/scheduling", "/dess-app", "GET");
-        assertForbidden(professor, "/dess-app/app/assessments", "/dess-app", "GET");
-        assertForbidden(professor, "/dess-app/app/exam-sessions", "/dess-app", "GET");
-        assertForbidden(professor, "/dess-app/app/exam-sessions/seating", "/dess-app", "GET");
-        assertForbidden(professor, "/dess-app/app/results", "/dess-app", "GET");
-        assertForbidden(professor, "/dess-app/app/results", "/dess-app", "POST");
+        assertAllowed(professor, "/dess-app/app/people", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/people", "/dess-app", "POST");
+        assertAllowed(professor, "/dess-app/app/academic", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/academic", "/dess-app", "POST");
+        assertAllowed(professor, "/dess-app/app/scheduling", "/dess-app", "GET");
+        assertForbidden(professor, "/dess-app/app/scheduling", "/dess-app", "POST");
+        assertAllowed(professor, "/dess-app/app/assessments", "/dess-app", "GET");
+        assertAllowed(professor, "/dess-app/app/exam-sessions", "/dess-app", "GET");
+        assertAllowed(professor, "/dess-app/app/exam-sessions/seating", "/dess-app", "GET");
+        assertAllowed(professor, "/dess-app/app/results", "/dess-app", "GET");
+        assertAllowed(professor, "/dess-app/app/results", "/dess-app", "POST");
         assertForbidden(professor, "/dess-app/app/student", "/dess-app", "GET");
         assertForbidden(professor, "/dess-app/api/search/students", "/dess-app", "GET");
         assertForbidden(professor, "/dess-app/app/professor", "/dess-app", "POST");

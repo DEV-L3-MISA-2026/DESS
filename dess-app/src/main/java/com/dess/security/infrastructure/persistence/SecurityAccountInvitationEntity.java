@@ -27,7 +27,7 @@ public class SecurityAccountInvitationEntity
     @Column(nullable = false, length = 255)
     private String email;
 
-    @Column(name = "role_code", nullable = false, length = 50)
+    @Column(name = "role_code", nullable = false, length = 500)
     private String roleCode;
 
     @Column(name = "invited_by", nullable = false, length = 100)

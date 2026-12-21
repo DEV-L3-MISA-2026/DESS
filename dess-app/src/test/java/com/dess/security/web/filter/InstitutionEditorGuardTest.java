@@ -40,15 +40,19 @@ class InstitutionEditorGuardTest
     private final SecurityFilter filter = new SecurityFilter();
 
     @Test
-    void professorCannotReadTheEditorOrDownloadTheXml() throws Exception
+    void professorCanReadEditorAndCannotDownloadTheXml() throws Exception
     {
-        for (String path : List.of("/", "/index.jsp", "/export.jsp"))
+        for (String path : List.of("/", "/index.jsp"))
         {
             Outcome outcome = run(RoleCatalog.professor(), "GET", path, path);
 
-            assertFalse(outcome.passed, "GET " + path + " must stay in the professor exam space");
-            assertEquals(HttpServletResponse.SC_FORBIDDEN, outcome.status, "GET " + path);
+            assertTrue(outcome.passed, "GET " + path + " is allowed by institution:read");
+            assertEquals(0, outcome.status, "GET " + path);
         }
+
+        Outcome export = run(RoleCatalog.professor(), "GET", "/export.jsp", "/export.jsp");
+        assertFalse(export.passed, "GET /export.jsp must stay forbidden");
+        assertEquals(HttpServletResponse.SC_FORBIDDEN, export.status, "GET /export.jsp");
     }
 
     @Test
@@ -100,12 +104,11 @@ class InstitutionEditorGuardTest
     @Test
     void otherApplicationAreasKeepTheirOwnChecks() throws Exception
     {
-        // A non-administrator professor is restricted to the professor exam
-        // space: even reading the full people list is refused, and a write
-        // needs PEOPLE_WRITE, which only an administrator has here.
+        // Professor holds PEOPLE_READ so GET /app/people is allowed, while writes
+        // need PEOPLE_WRITE and remain forbidden with 403.
         Outcome read = run(RoleCatalog.professor(), "GET", "/app/people", "/app/people");
-        assertFalse(read.passed);
-        assertEquals(HttpServletResponse.SC_FORBIDDEN, read.status);
+        assertTrue(read.passed);
+        assertEquals(0, read.status);
 
         Outcome write = run(RoleCatalog.professor(), "POST", "/app/people", "/app/people");
         assertFalse(write.passed);

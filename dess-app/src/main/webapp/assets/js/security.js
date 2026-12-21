@@ -84,11 +84,15 @@
             return;
         }
 
+        var drawer = fieldset.querySelector('[data-permissions-drawer]');
         var checkboxes = fieldset.querySelectorAll('input[name="permission"]');
 
         function syncPermissions() {
             var custom = modeGroup.querySelector('input[value="custom"]');
             var enabled = custom && custom.checked;
+            if (drawer) {
+                drawer.hidden = !enabled;
+            }
             checkboxes.forEach(function (checkbox) {
                 checkbox.disabled = !enabled;
                 if (!enabled) {

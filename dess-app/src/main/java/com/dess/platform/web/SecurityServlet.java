@@ -163,10 +163,29 @@ public class SecurityServlet extends HttpServlet
                 role.toUpperCase(java.util.Locale.ROOT)))
         {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST,
-                    "The selected role is invalid.");
+                    Messages.get("security.chooseRoleError"));
             return;
         }
-        String roleCode = selectedRoleCode(request, role);
+
+        Set<String> roleCodes = selectedRoleCodes(request, role);
+        String roleCode = String.join(",", roleCodes);
+        String scope = Web.param(request, "scopeUnitId").trim();
+        if (!scope.isEmpty() && unitName(scope) == null)
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("security.scopeUnknown"));
+            return;
+        }
+        Set<Role> resolvedRoles = roleCodes.stream()
+                .map(RoleCatalog::byCode)
+                .flatMap(java.util.Optional::stream)
+                .collect(Collectors.toSet());
+        if (!scope.isEmpty() && UserAccount.grantsAccountManagement(resolvedRoles))
+        {
+            response.sendError(HttpServletResponse.SC_BAD_REQUEST,
+                    Messages.get("security.scopeNotForManagers"));
+            return;
+        }
 
         StudentGroup group = studentGroupService.findById(groupId)
                 .orElse(null);
@@ -202,19 +221,11 @@ public class SecurityServlet extends HttpServlet
                 AccountInvitation invitation = invitationService.invite(
                         person.email(),
                         roleCode,
-                        Web.currentUser(request).getUsername());
+                        Web.currentUser(request).getUsername(),
+                        scope);
 
                 invitationCount++;
-                String link = joinUrl(request, invitation.token());
-                EmailMessage message = new EmailMessage(
-                        invitation.email(),
-                        "Votre invitation à DESS",
-                        "<p>Bonjour,</p>"
-                                + "<p>Vous êtes invité à créer votre compte DESS.</p>"
-                                + "<p><a href=\"" + link
-                                + "\">Créer mon compte</a></p>");
-
-                if (sendMailService.sendEmail(message))
+                if (sendInvitationEmail(request, invitation))
                 {
                     mailCount++;
                 }
@@ -293,14 +304,7 @@ public class SecurityServlet extends HttpServlet
             AccountInvitation invitation = invitationService.invite(
                     form.get("email"), selectedRoleCode(request, form.get("role")),
                     Web.currentUser(request).getUsername(), scope);
-            String link = joinUrl(request, invitation.token());
-
-            EmailMessage message = new EmailMessage(
-                    invitation.email(),
-                    Messages.get("security.inviteMailSubject"),
-                    Messages.get("security.inviteMailBody", link));
-
-            if (sendMailService.sendEmail(message))
+            if (sendInvitationEmail(request, invitation))
             {
                 Web.flash(request, "success",
                         Messages.get("security.mailSent", invitation.email()));
@@ -445,10 +449,21 @@ public class SecurityServlet extends HttpServlet
 
         SecurityView view = new SecurityView(accounts, invitations, inviteForm, inviteErrors,
                 accountForm, accountErrors, newInvite, studentGroupService.listAll())
-                .withInviteScopes(unitOptions(inviteForm.getOrDefault("scopeUnitId", "")));
+                .withInviteScopes(unitOptions(inviteForm.getOrDefault("scopeUnitId", "")))
+                .withGroupInviteScopes(unitOptions(""));
 
         response.setHeader("Cache-Control", "no-store");
         Views.render(request, response, view);
+    }
+
+    private boolean sendInvitationEmail(HttpServletRequest request, AccountInvitation invitation)
+    {
+        String link = joinUrl(request, invitation.token());
+        EmailMessage message = new EmailMessage(
+                invitation.email(),
+                Messages.get("security.inviteMailSubject"),
+                Messages.get("security.inviteMailBody", link));
+        return sendMailService.sendEmail(message);
     }
 
     /**

@@ -15,6 +15,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import java.util.stream.Collectors;
 
 import com.dess.academic.application.CourseOfferingService;
@@ -90,6 +92,9 @@ import jakarta.servlet.http.HttpServletResponse;
 @WebServlet(urlPatterns = {"/app/professor", "/app/professor/*"})
 public class ProfessorExamServlet extends HttpServlet
 {
+    private static final Logger LOGGER =
+            Logger.getLogger(ProfessorExamServlet.class.getName());
+
     @Inject
     private PeopleService peopleService;
 
@@ -192,6 +197,7 @@ public class ProfessorExamServlet extends HttpServlet
         }
         catch (RuntimeException exception)
         {
+            LOGGER.log(Level.SEVERE, "Failed to render professor space", exception);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
             Views.render(request, response, new ProfessorMessageView(
                     Messages.get("professor.error.title"),
@@ -1020,10 +1026,11 @@ public class ProfessorExamServlet extends HttpServlet
             {
                 continue;
             }
-            var path = offering.groupIds().stream()
-                    .flatMap(groupId -> hierarchyService
-                            .pathsForCourse(course.id(), groupId).stream())
-                    .findFirst().orElse(null);
+            var path = hierarchyService == null ? null
+                    : offering.groupIds().stream()
+                            .flatMap(groupId -> hierarchyService
+                                    .pathsForCourse(course.id(), groupId).stream())
+                            .findFirst().orElse(null);
             List<String> hierarchyParts = mentionLevelParcours(path);
             String faculty = path == null ? "" : path.units().stream()
                     .filter(unit -> "FACULTE".equals(unit.typeCode()))
@@ -1180,9 +1187,10 @@ public class ProfessorExamServlet extends HttpServlet
         Course course = courseService.list().stream()
                 .filter(item -> item.id().equals(offering.courseId()))
                 .findFirst().orElse(null);
-        String hierarchy = hierarchyService.pathsForAssessment(assessment).stream()
-                .map(AssessmentHierarchyService.Path::label)
-                .distinct().collect(Collectors.joining(" ; "));
+        String hierarchy = hierarchyService == null ? ""
+                : hierarchyService.pathsForAssessment(assessment).stream()
+                        .map(AssessmentHierarchyService.Path::label)
+                        .distinct().collect(Collectors.joining(" ; "));
         List<Long> eligibleIds = peopleService.listStudents().stream()
                 .map(student -> student.personId())
                 .filter(id -> eligibilityService.check(assessmentId, id).eligible())

@@ -147,8 +147,13 @@ public class InvitationServiceImpl implements InvitationService
         }
 
         String scope = scopeUnitId == null || scopeUnitId.isBlank() ? null : scopeUnitId.trim();
-        if (scope != null && UserAccount.grantsAccountManagement(
-                RoleCatalog.byCode(role).map(Set::of).orElse(Set.of())))
+        Set<Role> resolvedRoles = Arrays.stream(role.split(","))
+                .map(String::trim)
+                .filter(code -> !code.isBlank())
+                .map(RoleCatalog::byCode)
+                .flatMap(Optional::stream)
+                .collect(java.util.stream.Collectors.toSet());
+        if (scope != null && UserAccount.grantsAccountManagement(resolvedRoles))
         {
             throw new ScopedAccountManagementException();
         }

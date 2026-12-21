@@ -1,7 +1,5 @@
 package com.dess.platform.web.view;
 
-import org.junit.jupiter.api.Test;
-
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -11,6 +9,7 @@ import java.util.regex.Pattern;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import org.junit.jupiter.api.Test;
 
 /**
  * @brief Keeps the parts of the sidebar that the compact rail needs.
@@ -43,7 +42,8 @@ class SidebarMarkupTest
     @Test
     void everyNavigationLinkKeepsATooltipAndAHiddenLabel() throws IOException
     {
-        String sidebar = Files.readString(SIDEBAR);
+        String sidebar = Files.readString(SIDEBAR) + Files.readString(
+            SIDEBAR.resolveSibling("permission-navigation.jspf"));
         Matcher link = Pattern.compile("<a class=\"dess-nav-link\".*?</a>", Pattern.DOTALL)
                 .matcher(sidebar);
         int links = 0;
@@ -68,6 +68,23 @@ class SidebarMarkupTest
         assertFalse(sidebar.contains("/app/exam-sessions/requests"), sidebar);
         assertFalse(sidebar.contains("nav.sessionRequests"), sidebar);
         assertTrue(sidebar.contains("/app/professor/courses"), sidebar);
+    }
+
+    @Test
+    void restrictedUsersSeeEveryModuleGrantedByPermission() throws IOException
+    {
+        String sidebar = Files.readString(SIDEBAR);
+        String permissionNavigation = Files.readString(SIDEBAR.resolveSibling(
+                "permission-navigation.jspf"));
+
+        assertTrue(sidebar.contains("${studentOnly or professorOnly}"), sidebar);
+        assertTrue(sidebar.contains("permission-navigation.jspf"), sidebar);
+        for (String permission : new String[]{"institution:read", "people:read",
+                "academic:read", "scheduling:read", "assessment:read", "security:manage"})
+        {
+            assertTrue(permissionNavigation.contains("isPermitted('" + permission + "')"),
+                    permission);
+        }
     }
 
     private static int count(String text, String part)
