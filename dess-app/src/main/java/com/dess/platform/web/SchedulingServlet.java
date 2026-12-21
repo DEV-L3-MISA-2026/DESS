@@ -1454,6 +1454,9 @@ public class SchedulingServlet extends HttpServlet {
         for (StudentGroup group : groupsByUnit.getOrDefault(unitId, List.of())) {
             collected.add(group.id());
         }
+        for (OrganizationalUnit child : hierarchyService.getChildren(unitId)) {
+            collectGroupIds(child.id(), groupsByUnit, collected);
+        }
     }
 
     private void renderError(HttpServletRequest request, HttpServletResponse response,
