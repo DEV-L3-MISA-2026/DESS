@@ -77,6 +77,11 @@ public class AssessmentsServlet extends HttpServlet
     @Inject
     private AssessmentHierarchyService hierarchyService;
 
+    /**
+     * @brief Renders the assessment list page after checking assessment:read, exposing flash messages and applying the type, course and group filters.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -93,6 +98,11 @@ public class AssessmentsServlet extends HttpServlet
                 Web.param(request, "group"));
     }
 
+    /**
+     * @brief Dispatches assessment write actions (update, deactivate, reactivate) after checking assessment:write, refusing assessment creation actions with 403.
+     * @param request HTTP request carrying the action and form fields
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -123,6 +133,11 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Updates an assessment through AssessmentService; flashes success and redirects to the list, or re-renders the edit form with field errors, or sends 400/404.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void updateAssessment(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -195,6 +210,12 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Deactivates or reactivates an assessment through AssessmentService; flashes success and redirects to the list, or sends 400 for an unknown id or 404 when missing.
+     * @param request HTTP request carrying assessmentId
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param reactivate true to reactivate, false to deactivate
+     */
     private void changeActive(HttpServletRequest request, HttpServletResponse response,
                               boolean reactivate)
             throws ServletException, IOException
@@ -267,6 +288,11 @@ public class AssessmentsServlet extends HttpServlet
         return failure.getMessage() != null && failure.getMessage().startsWith(reason);
     }
 
+    /**
+     * @brief Parses a UUID from text, returning null for a blank or malformed value without recording an error.
+     * @param value raw identifier text
+     * @return the parsed UUID, or null when blank or malformed
+     */
     private static UUID parseAssessmentId(String value)
     {
         if (value == null || value.isBlank())
@@ -284,6 +310,11 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Redirects to the assessment list preserving the return filters, or back to the exam session page when returnTo is "exam".
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void redirectToList(HttpServletRequest request,
                                 HttpServletResponse response) throws IOException
     {
@@ -319,6 +350,13 @@ public class AssessmentsServlet extends HttpServlet
         Web.redirect(request, response, path.toString());
     }
 
+    /**
+     * @brief Parses the required course UUID, putting a localized error on the given field when the value is blank or malformed.
+     * @param value raw course identifier text
+     * @param errors mutable field-error map to fill
+     * @param field error key of the form field
+     * @return the parsed UUID, or null on error
+     */
     private static UUID parseCourseId(String value, Map<String, String> errors,
                                       String field)
     {
@@ -358,6 +396,13 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses the required assessment type, putting a localized error on the given field when the value is blank or unknown.
+     * @param value raw type text
+     * @param errors mutable field-error map to fill
+     * @param field error key of the form field
+     * @return the parsed type, or null on error
+     */
     private static AssessmentType parseType(String value, Map<String, String> errors,
                                             String field)
     {
@@ -378,6 +423,13 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses the maximum score enforcing a positive value with at most two decimals and at most 9999.99, putting an error on the field otherwise.
+     * @param value raw maximum score text
+     * @param errors mutable field-error map to fill
+     * @param field error key of the form field
+     * @return the parsed score, or null on error
+     */
     private static BigDecimal parseMaximumScore(String value,
                                                 Map<String, String> errors,
                                                 String field)
@@ -418,6 +470,13 @@ public class AssessmentsServlet extends HttpServlet
         return score;
     }
 
+    /**
+     * @brief Parses the positive duration in minutes, putting an error on the given field and returning null otherwise.
+     * @param value raw duration text
+     * @param errors mutable field-error map to fill
+     * @param field error key of the form field
+     * @return the parsed duration, or null on error
+     */
     private static Integer parseDuration(String value, Map<String, String> errors,
                                          String field)
     {
@@ -444,6 +503,16 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Builds the filtered, paginated assessment rows with course, group and hierarchy labels and renders the AssessmentsView.
+     * @param request HTTP request carrying the page and extra level, semester, teaching unit and unit filters
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param editForm edit-dialog values to redisplay after an error
+     * @param editErrors edit-dialog field errors to display
+     * @param filterType type filter text, blank for all
+     * @param filterCourse course identifier filter text, blank for all
+     * @param filterGroup group identifier filter text, blank for all
+     */
     private void showPage(HttpServletRequest request, HttpServletResponse response,
                           Map<String, String> editForm,
                           Map<String, String> editErrors,
@@ -623,6 +692,14 @@ public class AssessmentsServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Builds the eligibility link for an assessment, preserving the current list filters as return parameters.
+     * @param assessmentId assessment identifier
+     * @param filterType current type filter text
+     * @param filterCourse current course filter text
+     * @param filterGroup current group filter text
+     * @return the eligibility URL path
+     */
     private static String eligibilityHref(UUID assessmentId, String filterType,
                                           String filterCourse, String filterGroup)
     {
@@ -646,6 +723,11 @@ public class AssessmentsServlet extends HttpServlet
         return path.toString();
     }
 
+    /**
+     * @brief Parses the type filter text, returning null for a blank or unknown value.
+     * @param value raw type filter text
+     * @return the parsed type, or null
+     */
     private static AssessmentType parseFilterType(String value)
     {
         if (value.isBlank())
@@ -663,6 +745,11 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses a UUID filter text (course or group), returning null for a blank or malformed value.
+     * @param value raw UUID filter text
+     * @return the parsed UUID, or null
+     */
     private static UUID parseFilterCourse(String value)
     {
         if (value.isBlank())
@@ -680,6 +767,12 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Looks up the label for a UUID text, returning an empty string for a blank, malformed or unknown identifier.
+     * @param labels map from UUID to label
+     * @param rawId raw UUID text
+     * @return the label, or an empty string
+     */
     private static String labelFor(Map<UUID, String> labels, String rawId)
     {
         if (rawId == null || rawId.isBlank())
@@ -697,6 +790,11 @@ public class AssessmentsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Returns the display label for a course through CatalogLabels.
+     * @param course course to label
+     * @return the course label
+     */
     private static String courseLabel(Course course)
     {
         return CatalogLabels.course(course);
@@ -734,6 +832,13 @@ public class AssessmentsServlet extends HttpServlet
         return String.join(" / ", names);
     }
 
+    /**
+     * @brief Sets status 400 and re-renders the list page with the submitted edit form preserved and its errors shown.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param editForm submitted edit values to preserve
+     * @param editErrors edit field errors to display
+     */
     private void renderEditError(HttpServletRequest request,
                                  HttpServletResponse response,
                                  Map<String, String> editForm,

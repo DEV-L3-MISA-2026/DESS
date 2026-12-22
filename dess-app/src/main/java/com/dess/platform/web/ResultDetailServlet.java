@@ -50,6 +50,11 @@ public class ResultDetailServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Handles GET for one result: requires assessment read permission, validates the result id, and renders the stored result with its correction trail read-only.
+     * @param request current request, used for the id parameter
+     * @param response current response
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -144,6 +149,11 @@ public class ResultDetailServlet extends HttpServlet
                         StudentProfile::registrationNumber, (first, second) -> first));
     }
 
+    /**
+     * @brief Resolves a student person id to a trimmed display name, falling back to a person message carrying the id.
+     * @param studentPersonId person id of the student
+     * @return the display name or the fallback message
+     */
     private String studentName(long studentPersonId)
     {
         return peopleService.findById(studentPersonId)

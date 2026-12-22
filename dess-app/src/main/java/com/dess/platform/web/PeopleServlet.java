@@ -99,6 +99,11 @@ public class PeopleServlet extends HttpServlet
     @Inject
     private SendMailService sendMailService;
 
+    /**
+     * @brief Renders the people page after checking people:read and exposing flash messages, with an empty form.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -113,6 +118,11 @@ public class PeopleServlet extends HttpServlet
         showPage(request, response, Web.form(), Map.of());
     }
 
+    /**
+     * @brief Handles people submissions after checking people:write: forbids out-of-scope actions for limited accounts, then routes teacher and student create, update, activation and enrollment actions, re-rendering with errors or flashing success and redirecting.
+     * @param request HTTP request carrying section, action and form fields
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -246,6 +256,13 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Renders the paged students section (filtered to the account's unit when limited) or the teachers section, with group labels and enrollment options, through Views.render.
+     * @param request HTTP request carrying query, section, includeInactive and page parameters
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param form form values to redisplay after an error
+     * @param errors field errors to display
+     */
     private void showPage(HttpServletRequest request, HttpServletResponse response,
                           Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
@@ -386,6 +403,11 @@ public class PeopleServlet extends HttpServlet
         return String.join(" › ", names);
     }
 
+    /**
+     * @brief Reads the requested page number, clamped to the range 1 to 100000 and defaulting to 1 when unreadable.
+     * @param request HTTP request carrying parameters and session
+     * @return the requested page number
+     */
     private static int pageNumber(HttpServletRequest request)
     {
         try
@@ -399,6 +421,11 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Enrolls a student in a group for the group's academic period after checking academic:write; flashes the outcome and redirects to the students section.
+     * @param request HTTP request carrying studentId and groupId
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void enrollGroup(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -486,11 +513,20 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Sends a 403 error telling a limited account that the action is outside its unit.
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private static void forbidOutsideScope(HttpServletResponse response) throws IOException
     {
         response.sendError(HttpServletResponse.SC_FORBIDDEN, Messages.get("people.scopeForbidden"));
     }
 
+    /**
+     * @brief Parses a group UUID from trimmed text, returning null for a blank or malformed value.
+     * @param value raw group identifier text
+     * @return the parsed UUID, or null
+     */
     private static UUID parseGroup(String value)
     {
         try
@@ -518,6 +554,13 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Sets status 400 and re-renders the people page with the submitted form preserved and its errors shown.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param form submitted form values to preserve
+     * @param errors field errors to display
+     */
     private void renderWithErrors(HttpServletRequest request, HttpServletResponse response,
                                   Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
@@ -526,6 +569,11 @@ public class PeopleServlet extends HttpServlet
         showPage(request, response, form, errors);
     }
 
+    /**
+     * @brief Adds a required-field error for each blank first name, last name, email and registration number in the form.
+     * @param form submitted student form fields
+     * @param errors mutable field-error map to fill
+     */
     private static void addRequiredErrors(Map<String, String> form, Map<String, String> errors)
     {
         if (form.get("firstName").isBlank())
@@ -546,6 +594,12 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Updates a student from the form; flashes success and redirects on success, or re-renders the page with field errors on validation or duplicate-email failure.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param form submitted student fields
+     */
     private void updateStudent(HttpServletRequest request, HttpServletResponse response,
                                Map<String, String> form)
             throws ServletException, IOException
@@ -589,6 +643,11 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Deactivates the student named by the id parameter; flashes success and redirects, or re-renders the page with an error for a malformed id or service failure.
+     * @param request HTTP request carrying the student id
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void deactivateStudent(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -613,6 +672,11 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Reactivates the student named by the id parameter; flashes success and redirects, or re-renders the page with an error for a malformed id or service failure.
+     * @param request HTTP request carrying the student id
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void reactivateStudent(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -637,6 +701,13 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Routes a teacher-section submission to update, deactivation or reactivation, or creates the teacher and invites their professor account; flashes success and redirects, or re-renders with errors.
+     * @param request HTTP request carrying the action and teacher fields
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param form submitted teacher form fields
+     * @param errors mutable field-error map to fill
+     */
     private void handleTeacherPost(HttpServletRequest request, HttpServletResponse response,
                                    Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
@@ -691,6 +762,12 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Updates a teacher from the form; flashes success and redirects to the teachers section, or re-renders the page with field errors on failure.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param form submitted teacher fields
+     */
     private void updateTeacher(HttpServletRequest request, HttpServletResponse response,
                                Map<String, String> form)
             throws ServletException, IOException
@@ -734,6 +811,11 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Deactivates the teacher named by the id parameter; flashes success and redirects to the teachers section, or re-renders the page with an error.
+     * @param request HTTP request carrying the teacher id
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void deactivateTeacher(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -758,6 +840,11 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Reactivates the teacher named by the id parameter; flashes success and redirects to the teachers section, or re-renders the page with an error.
+     * @param request HTTP request carrying the teacher id
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void reactivateTeacher(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -782,6 +869,12 @@ public class PeopleServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Best-effort invitation of a person's login account: creates the invitation and emails its join link, flashing a warning on failure and doing nothing when the invitation or mail service is unavailable.
+     * @param request HTTP request providing the inviting user and join URL basis
+     * @param email invited email address
+     * @param roleCode role code granted to the new account
+     */
     private void invitePersonAccount(HttpServletRequest request, String email, String roleCode)
     {
         if (invitationService == null || sendMailService == null)

@@ -40,6 +40,13 @@ public class SetupAccountServlet extends HttpServlet
     @Inject
     private UserManagementService userManagementService;
 
+    /**
+     * @brief Redirects to login when the first account already exists, otherwise renders the setup form prefilled with the default admin username.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -55,6 +62,13 @@ public class SetupAccountServlet extends HttpServlet
         render(request, response, form, Map.of(), HttpServletResponse.SC_OK);
     }
 
+    /**
+     * @brief Validates the setup form, creates the ADMIN account, establishes the session and redirects to institution setup, re-rendering the form with errors on failure.
+     * @param request current request, carrying username, display name and password fields
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -134,11 +148,25 @@ public class SetupAccountServlet extends HttpServlet
         Web.redirect(request, response, INSTITUTION_SETUP_PATH);
     }
 
+    /**
+     * @brief Returns whether any user account already exists, which closes the public setup page.
+     * @return true when the account list is not empty
+     */
     private boolean setupDone()
     {
         return !userManagementService.findAll().isEmpty();
     }
 
+    /**
+     * @brief Sets the status and no-store header, exposes form and errors as attributes, and forwards to the setup view.
+     * @param request current request
+     * @param response current response
+     * @param form form values to preserve in the view
+     * @param errors validation errors to show in the view
+     * @param status HTTP status to set on the response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void render(HttpServletRequest request, HttpServletResponse response,
                         Map<String, String> form, Map<String, String> errors, int status)
             throws ServletException, IOException

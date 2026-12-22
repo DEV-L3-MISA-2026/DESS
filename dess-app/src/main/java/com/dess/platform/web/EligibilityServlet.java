@@ -79,6 +79,13 @@ public class EligibilityServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Renders the eligibility page of one assessment after the assessment read check, listing eligible and ineligible students.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -194,6 +201,11 @@ public class EligibilityServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Returns the label of a course, or the unknown-course message.
+     * @param courseId id of the course
+     * @return the course label, or the unknown-course message when not found
+     */
     private String courseLabel(UUID courseId)
     {
         try
@@ -211,6 +223,11 @@ public class EligibilityServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Returns the full name of a student person.
+     * @param studentPersonId id of the student person
+     * @return the person's name, or a fallback label with the id when unknown
+     */
     private String studentName(long studentPersonId)
     {
         return peopleService.findById(studentPersonId)
@@ -219,6 +236,11 @@ public class EligibilityServlet extends HttpServlet
                 .orElse(Messages.get("results.entry.person", studentPersonId));
     }
 
+    /**
+     * @brief Builds the assessments path keeping the return filters.
+     * @param request current request
+     * @return the assessments path with type, course and group filters when present
+     */
     private static String backHref(HttpServletRequest request)
     {
         String filterType = Web.param(request, "returnType");

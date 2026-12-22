@@ -21,6 +21,12 @@ public class LanguageServlet extends HttpServlet
 {
     private static final int ONE_YEAR_SECONDS = 365 * 24 * 60 * 60;
 
+    /**
+     * @brief Stores the requested locale in the session and a one-year cookie when it is valid,
+     *        then redirects to the safe local return path.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws IOException

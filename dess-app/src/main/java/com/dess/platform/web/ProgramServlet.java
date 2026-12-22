@@ -93,6 +93,11 @@ public class ProgramServlet extends HttpServlet
     @Inject
     private PeriodService periodService;
 
+    /**
+     * @brief Handles GET for the program detail page: requires academic read permission, exposes flash, and renders the detail for the requested program and version.
+     * @param request current request, used for programId and versionId parameters
+     * @param response current response
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -122,6 +127,11 @@ public class ProgramServlet extends HttpServlet
                 HttpServletResponse.SC_OK);
     }
 
+    /**
+     * @brief Handles POST for the program detail page: requires academic write permission and dispatches the action parameter to the version, curriculum and enrollment handlers.
+     * @param request current request with the submitted action and form
+     * @param response current response
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -159,6 +169,12 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Validates the version code and chosen period, creates the version through the program service, then flashes success and redirects to it; re-renders with errors on failure.
+     * @param request current request with code and periodId form values
+     * @param response current response
+     * @param programId program receiving the new version
+     */
     private void createVersion(HttpServletRequest request, HttpServletResponse response,
                                long programId) throws ServletException, IOException
     {
@@ -207,6 +223,13 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Applies a version status action through the program service, flashes the outcome, and redirects back to the detail page in both cases.
+     * @param request current request carrying versionId
+     * @param response current response
+     * @param programId program owning the version, used in the redirect
+     * @param action status action name such as activateVersion
+     */
     private void changeVersionStatus(HttpServletRequest request, HttpServletResponse response,
                                      long programId, String action)
             throws ServletException, IOException
@@ -242,6 +265,12 @@ public class ProgramServlet extends HttpServlet
                 + "&versionId=" + versionId);
     }
 
+    /**
+     * @brief Validates student and enrollment dates, enrolls the student through the enrollment service, then flashes success and redirects; re-renders with errors on failure.
+     * @param request current request with the enrollment form
+     * @param response current response
+     * @param programId program owning the target version
+     */
     private void enroll(HttpServletRequest request, HttpServletResponse response,
                         long programId) throws ServletException, IOException
     {
@@ -283,6 +312,12 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Validates the credit range form and saves it through the curriculum service, then flashes success and redirects; re-renders with errors on failure.
+     * @param request current request with minCredits and maxCredits values
+     * @param response current response
+     * @param programId program owning the target version
+     */
     private void setCreditRange(HttpServletRequest request, HttpServletResponse response,
                                 long programId) throws ServletException, IOException
     {
@@ -321,6 +356,12 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Validates the course and credits form, adds the module through the curriculum service, then flashes success and redirects; re-renders with errors on failure.
+     * @param request current request with courseId and credits values
+     * @param response current response
+     * @param programId program owning the target version
+     */
     private void addModule(HttpServletRequest request, HttpServletResponse response,
                            long programId) throws ServletException, IOException
     {
@@ -355,6 +396,12 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Removes a module from the version through the curriculum service, flashes the outcome, and redirects back to the detail page.
+     * @param request current request carrying versionId and courseId
+     * @param response current response
+     * @param programId program owning the version, used in the redirect
+     */
     private void removeModule(HttpServletRequest request, HttpServletResponse response,
                               long programId) throws ServletException, IOException
     {
@@ -381,6 +428,16 @@ public class ProgramServlet extends HttpServlet
                 + "&versionId=" + versionId);
     }
 
+    /**
+     * @brief Re-renders the detail page with status 400, routing the submitted form and errors to the form matching the failed action.
+     * @param request current request
+     * @param response current response
+     * @param programId program to display
+     * @param versionId version to reopen, may be null for createVersion
+     * @param action name of the POST action that failed
+     * @param form submitted values of the failed form
+     * @param errors field errors of the failed form
+     */
     private void renderError(HttpServletRequest request, HttpServletResponse response,
                              long programId, Long versionId, String action,
                              Map<String, String> form, Map<String, String> errors)
@@ -412,6 +469,22 @@ public class ProgramServlet extends HttpServlet
                 HttpServletResponse.SC_BAD_REQUEST);
     }
 
+    /**
+     * @brief Loads the program, its versions, modules, enrollments and form options, and renders the detail view with the given forms, errors and status.
+     * @param request current request
+     * @param response current response
+     * @param programId program to display
+     * @param versionId version to open, or null for the newest version
+     * @param versionForm values for the create-version form
+     * @param versionErrors errors for the create-version form
+     * @param creditForm values for the credit range form
+     * @param creditErrors errors for the credit range form
+     * @param moduleForm values for the add-module form
+     * @param moduleErrors errors for the add-module form
+     * @param enrollForm values for the enroll form
+     * @param enrollErrors errors for the enroll form
+     * @param status HTTP status to set before rendering
+     */
     private void render(HttpServletRequest request, HttpServletResponse response,
                         long programId, Long versionId,
                         Map<String, String> versionForm, Map<String, String> versionErrors,
@@ -541,6 +614,12 @@ public class ProgramServlet extends HttpServlet
         return labels;
     }
 
+    /**
+     * @brief Builds period select options from period labels, with a placeholder option and the selected period marked.
+     * @param labels period labels by period id
+     * @param selected selected period id as text, may be blank
+     * @return the period options
+     */
     private static List<Option> periodOptions(Map<Long, String> labels, String selected)
     {
         List<Option> options = new ArrayList<>();
@@ -551,6 +630,12 @@ public class ProgramServlet extends HttpServlet
         return options;
     }
 
+    /**
+     * @brief Parses the required positive programId request parameter.
+     * @param request current request carrying programId
+     * @return the parsed program id
+     * @throws IllegalArgumentException when programId is missing, invalid or not positive
+     */
     private long programId(HttpServletRequest request)
     {
         Long programId = parseLongQuietly(Web.param(request, "programId"));
@@ -561,6 +646,12 @@ public class ProgramServlet extends HttpServlet
         return programId;
     }
 
+    /**
+     * @brief Parses the optional versionId request parameter, returning null when it is blank.
+     * @param request current request carrying versionId
+     * @return the parsed version id, or null when blank
+     * @throws IllegalArgumentException when a non-blank versionId is invalid or not positive
+     */
     private Long optionalVersionId(HttpServletRequest request)
     {
         String value = Web.param(request, "versionId");
@@ -576,6 +667,12 @@ public class ProgramServlet extends HttpServlet
         return versionId;
     }
 
+    /**
+     * @brief Parses the required positive versionId request parameter.
+     * @param request current request carrying versionId
+     * @return the parsed version id
+     * @throws IllegalArgumentException when versionId is missing, invalid or not positive
+     */
     private long requiredVersionId(HttpServletRequest request)
     {
         Long versionId = parseLongQuietly(Web.param(request, "versionId"));
@@ -586,6 +683,12 @@ public class ProgramServlet extends HttpServlet
         return versionId;
     }
 
+    /**
+     * @brief Parses a positive student id, recording an error and returning null when the value is invalid.
+     * @param value submitted student id text
+     * @param errors field error map to fill on invalid input
+     * @return the parsed student id, or null
+     */
     private Long parseStudentId(String value, Map<String, String> errors)
     {
         Long studentId = parseLongQuietly(value);
@@ -597,6 +700,14 @@ public class ProgramServlet extends HttpServlet
         return studentId;
     }
 
+    /**
+     * @brief Parses an ISO date value, allowing a blank end date, and recording an error for blank required or unparseable dates.
+     * @param value submitted date text
+     * @param field form field name used as the error key
+     * @param errors field error map to fill on invalid input
+     * @param messageKey message key for the field error
+     * @return the parsed date, or null when blank or invalid
+     */
     private LocalDate parseDate(String value, String field, Map<String, String> errors,
                                 String messageKey)
     {
@@ -620,6 +731,12 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses a course UUID, recording an error and returning null when the value is blank or invalid.
+     * @param value submitted course id text
+     * @param errors field error map to fill on invalid input
+     * @return the parsed course id, or null
+     */
     private UUID parseCourseId(String value, Map<String, String> errors)
     {
         if (value == null || value.isBlank())
@@ -638,6 +755,15 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses a credits value, rejecting negative values and zero when required, and recording any error in the error map.
+     * @param value submitted credits text
+     * @param field form field name used as the error key
+     * @param errors field error map to fill on invalid input
+     * @param messageKey message key for the field error
+     * @param required whether a blank or zero value is an error
+     * @return the parsed credits, or null when blank or invalid
+     */
     private Integer parseCredits(String value, String field, Map<String, String> errors,
                                  String messageKey, boolean required)
     {
@@ -666,6 +792,11 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses a long value, returning null instead of throwing when the text is not a number.
+     * @param value text to parse, may be null
+     * @return the parsed long, or null
+     */
     private Long parseLongQuietly(String value)
     {
         try
@@ -678,6 +809,11 @@ public class ProgramServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Returns localized prerequisite labels with their minimum grades for a course.
+     * @param courseId course whose prerequisites are listed
+     * @return the prerequisite labels
+     */
     private List<String> prerequisites(UUID courseId)
     {
         return prerequisiteService.listForCourse(courseId).stream()
@@ -687,11 +823,21 @@ public class ProgramServlet extends HttpServlet
                 .toList();
     }
 
+    /**
+     * @brief Formats a grade decimal without trailing zeros.
+     * @param grade grade value to format
+     * @return the plain decimal text
+     */
     private static String formatGrade(BigDecimal grade)
     {
         return grade.stripTrailingZeros().toPlainString();
     }
 
+    /**
+     * @brief Resolves a student person id to a last-name first-name display name, falling back to the id.
+     * @param studentId person id of the student
+     * @return the display name or the id as text
+     */
     private String studentName(long studentId)
     {
         Optional<Person> person = peopleService.findById(studentId);

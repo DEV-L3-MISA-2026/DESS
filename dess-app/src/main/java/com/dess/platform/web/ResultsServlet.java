@@ -78,6 +78,12 @@ public class ResultsServlet extends HttpServlet
     @Inject
     private com.dess.assessment.application.AssessmentHierarchyService hierarchyService;
 
+    /**
+     * @brief Exports the results as CSV when export=csv is requested, otherwise exposes the
+     *        flash message and renders the results page.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -98,6 +104,12 @@ public class ResultsServlet extends HttpServlet
         showPage(request, response);
     }
 
+    /**
+     * @brief Dispatches the publish action to result publication and rejects any other action
+     *        with a bad request error.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -122,6 +134,12 @@ public class ResultsServlet extends HttpServlet
                 Messages.get("error.unknownAction"));
     }
 
+    /**
+     * @brief Publishes the results of the requested assessment, flashing a success or error
+     *        message and redirecting back to the results list.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     private void publishResults(HttpServletRequest request, HttpServletResponse response)
             throws IOException
     {
@@ -213,6 +231,12 @@ public class ResultsServlet extends HttpServlet
         out.flush();
     }
 
+    /**
+     * @brief Escapes a CSV field by quoting it and doubling embedded quotes when it contains a
+     *        separator, quote, or line break.
+     * @param value field value to escape
+     * @return the escaped field, empty for null
+     */
     static String csvEscape(String value)
     {
         if (value == null)
@@ -226,6 +250,12 @@ public class ResultsServlet extends HttpServlet
         return value;
     }
 
+    /**
+     * @brief Builds the filtered session rows with recorded-result progress and the publication
+     *        rows, then renders the results view.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     private void showPage(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -321,11 +351,22 @@ public class ResultsServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Returns the distinct assessment ids of the given sessions in encounter order.
+     * @param sessions exam sessions to collect ids from
+     * @return the distinct assessment ids
+     */
     private static List<UUID> distinctAssessmentIds(List<ExamSession> sessions)
     {
         return sessions.stream().map(ExamSession::assessmentId).distinct().toList();
     }
 
+    /**
+     * @brief Returns the full name of a student person, or a localized fallback carrying the
+     *        person id when no name is stored.
+     * @param studentPersonId student person to name
+     * @return the full name, or the fallback text
+     */
     private String studentName(long studentPersonId)
     {
         String fallback = Messages.get("results.entry.person", studentPersonId);
@@ -339,6 +380,15 @@ public class ResultsServlet extends HttpServlet
                 .orElse(fallback);
     }
 
+    /**
+     * @brief Builds one publication row with its status badge, delivery history rows, and sent,
+     *        failed, and pending counts for an assessment.
+     * @param assessmentId assessment to build the row for
+     * @param assessmentLabels assessment id to display label map
+     * @param resultCount results recorded for the assessment
+     * @param candidateCount distinct candidates of its sessions
+     * @return the publication row for the assessment
+     */
     private PublicationRow publicationRow(UUID assessmentId, Map<UUID, String> assessmentLabels,
                                           int resultCount, int candidateCount)
     {
@@ -377,6 +427,11 @@ public class ResultsServlet extends HttpServlet
                 publication != null, badge, rows, summary, resultCount, candidateCount);
     }
 
+    /**
+     * @brief Returns the localized label for a result delivery status.
+     * @param status delivery status to label
+     * @return the localized status label
+     */
     private static String deliveryLabel(ResultDeliveryStatus status)
     {
         return switch (status)

@@ -143,6 +143,13 @@ public class SchedulingServlet extends HttpServlet {
     @Inject
     private GroupEnrollmentService groupEnrollmentService;
 
+    /**
+     * @brief Handles GET on the scheduling page after the scheduling read check, rendering the requested section.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -166,6 +173,13 @@ public class SchedulingServlet extends HttpServlet {
 
     }
 
+    /**
+     * @brief Handles POST on the scheduling page, dispatching room, booking and planning actions after the required permission check.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException {
@@ -499,6 +513,11 @@ public class SchedulingServlet extends HttpServlet {
         return trimmed;
     }
 
+    /**
+     * @brief Returns the display label of an institution unit, prefixed by its parent name when known.
+     * @param unitId id of the unit, possibly null
+     * @return parent and unit names, or empty when unknown
+     */
     private String unitLabel(String unitId) {
         if (unitId == null || hierarchyService == null) {
             return "";
@@ -516,6 +535,11 @@ public class SchedulingServlet extends HttpServlet {
         }
     }
 
+    /**
+     * @brief Parses the room layout fields of the request.
+     * @param request current request
+     * @return the configured room layout
+     */
     private RoomLayout parseLayout(HttpServletRequest request) {
         return RoomLayout.configured(
                 RoomLayout.parseRowLengths(Web.param(request, "rowLengths")),
@@ -559,6 +583,12 @@ public class SchedulingServlet extends HttpServlet {
         }
     }
 
+    /**
+     * @brief Creates a weekly teaching pattern after hour, capacity and conflict checks, flashing the outcome and redirecting.
+     * @param request current request
+     * @param response current response
+     * @throws IOException when the redirect cannot be written
+     */
     private void planWeekly(HttpServletRequest request, HttpServletResponse response)
             throws IOException {
         try {
@@ -597,6 +627,12 @@ public class SchedulingServlet extends HttpServlet {
         }
     }
 
+    /**
+     * @brief Redirects back to the plan section keeping the entered plan values in the query string.
+     * @param request current request
+     * @param response current response
+     * @throws IOException when the redirect cannot be written
+     */
     private void redirectBackToPlan(HttpServletRequest request,
             HttpServletResponse response) throws IOException {
         StringBuilder back = new StringBuilder(LIST_PATH + "?section=plan");
@@ -669,6 +705,13 @@ public class SchedulingServlet extends HttpServlet {
         return scopedRooms(roomService.findAll(), scope, unitScopeService);
     }
 
+    /**
+     * @brief Filters rooms to those visible within a unit scope.
+     * @param rooms rooms to filter
+     * @param scopeUnitId id of the scope unit, null for no scope
+     * @param scopes service deciding whether a unit is in scope
+     * @return the visible rooms, or all rooms when no scope applies
+     */
     static List<Room> scopedRooms(List<Room> rooms, String scopeUnitId, UnitScopeService scopes)
     {
         if (scopeUnitId == null || scopes == null)
@@ -681,6 +724,21 @@ public class SchedulingServlet extends HttpServlet {
                 .toList();
     }
 
+    /**
+     * @brief Renders the scheduling view of the requested section with rooms, bookings, timetable, availability and plan data.
+     * @param request current request
+     * @param response current response
+     * @param roomForm submitted room form values
+     * @param roomErrors room form validation errors
+     * @param section section to render
+     * @param groupId selected group id, if any
+     * @param unitId selected unit id, if any
+     * @param selectId selected tree node id, if any
+     * @param roomId selected room id, if any
+     * @param teacherId selected teacher id, if any
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void render(HttpServletRequest request, HttpServletResponse response,
             Map<String, String> roomForm, Map<String, String> roomErrors,
             String section, String groupId, String unitId, String selectId, String roomId,
@@ -1348,6 +1406,12 @@ public class SchedulingServlet extends HttpServlet {
                         && startsAt.toLocalTime().isBefore(pattern.endTime()));
     }
 
+    /**
+     * @brief Builds the availability section URL for a day and optional room.
+     * @param roomId selected room id, possibly blank
+     * @param day day to show
+     * @return the availability URL
+     */
     static String availabilityUrl(String roomId, LocalDate day) {
         String url = "?section=availability&day=" + day;
         if (roomId != null && !roomId.isBlank()) {
@@ -1365,6 +1429,10 @@ public class SchedulingServlet extends HttpServlet {
         }
         return CatalogLabels.offering(course, groupNames, periodLabels.get(offering.academicPeriodId()));
 }
+    /**
+     * @brief Loads a row for every teacher.
+     * @return teacher rows with name, email, rank and active flag
+     */
     private List<TeacherRow> teacherRows() {
         return peopleService.listTeachers().stream()
                 .flatMap(profile -> peopleService.findById(profile.personId()).stream()
@@ -1374,6 +1442,11 @@ public class SchedulingServlet extends HttpServlet {
                 .toList();
     }
 
+    /**
+     * @brief Parses a teacher id parameter.
+     * @param value raw parameter value, possibly blank
+     * @return the positive id, or 0 when blank, invalid or non-positive
+     */
     static long parseTeacherId(String value) {
         if (value == null || value.isBlank()) {
             return 0;
@@ -1386,6 +1459,12 @@ public class SchedulingServlet extends HttpServlet {
         }
     }
 
+    /**
+     * @brief Returns the course title of a session booking, caching by session id.
+     * @param booking booking to label
+     * @param cache course titles by teaching session id
+     * @return the course title, or empty for non-session bookings or unknown courses
+     */
     private String courseLabel(Booking booking, Map<UUID, String> cache) {
         if (!"SESSION".equals(booking.ownerType())) {
             return "";
@@ -1397,6 +1476,10 @@ public class SchedulingServlet extends HttpServlet {
                 .orElse(""));
     }
 
+    /**
+     * @brief Groups the active student groups by owning unit across all periods.
+     * @return active groups by owning unit id
+     */
     private Map<String, List<StudentGroup>> groupsByUnit() {
         Map<String, List<StudentGroup>> groupsByUnit = new HashMap<>();
         for (var period : periodService.listAll()) {
@@ -1430,6 +1513,12 @@ public class SchedulingServlet extends HttpServlet {
         }
     }
 
+    /**
+     * @brief Builds a timetable tree node for a unit with its children and classes, recursively.
+     * @param unit unit of the node
+     * @param groupsByUnit active groups by owning unit id
+     * @return the tree node of the unit subtree
+     */
     private TreeNode buildNode(OrganizationalUnit unit,
             Map<String, List<StudentGroup>> groupsByUnit) {
         List<TreeNode> children = new ArrayList<>();
@@ -1448,6 +1537,12 @@ public class SchedulingServlet extends HttpServlet {
                 leaf ? "unit=" + unit.id() : "select=" + unit.id(), hasGroups, children);
     }
 
+    /**
+     * @brief Collects the group ids of a unit and, recursively, of its child units.
+     * @param unitId id of the unit to collect from
+     * @param groupsByUnit active groups by owning unit id
+     * @param collected group ids collected so far, completed in place
+     */
     private void collectGroupIds(String unitId,
             Map<String, List<StudentGroup>> groupsByUnit,
             Set<UUID> collected) {
@@ -1459,6 +1554,15 @@ public class SchedulingServlet extends HttpServlet {
         }
     }
 
+    /**
+     * @brief Re-renders the add-room section with status 400, keeping the submitted room form.
+     * @param request current request
+     * @param response current response
+     * @param form submitted room form values
+     * @param errors validation errors
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderError(HttpServletRequest request, HttpServletResponse response,
             Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException {
@@ -1482,6 +1586,11 @@ public class SchedulingServlet extends HttpServlet {
         return ErrorMessages.of(exception);
     }
 
+    /**
+     * @brief Formats a booking conflict as a sentence for the reader.
+     * @param conflict the detected booking conflict
+     * @return a sentence naming the resource, its time range and the occupying course
+     */
     private String conflictSentence(BookingConflict conflict) {
         DateTimeFormatter day = DateTimeFormatter.ISO_LOCAL_DATE;
         DateTimeFormatter time = DateTimeFormatter.ofPattern("HH:mm");
@@ -1499,6 +1608,11 @@ public class SchedulingServlet extends HttpServlet {
                 BookingPresentation.ownerLabel(conflict.ownerType()));
     }
 
+    /**
+     * @brief Returns the display name of the resource involved in a conflict.
+     * @param conflict the detected booking conflict
+     * @return the teacher's name for teacher conflicts, otherwise the resource name
+     */
     private String conflictName(BookingConflict conflict) {
         if (conflict.kind() == BookingConflict.Kind.TEACHER) {
             try {

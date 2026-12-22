@@ -86,6 +86,11 @@ public class SecurityServlet extends HttpServlet
     @Inject
     private HierarchyService hierarchyService;
 
+    /**
+     * @brief Exposes flash messages and renders the security page with empty invitation and account forms.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -94,6 +99,11 @@ public class SecurityServlet extends HttpServlet
         render(request, response, Web.form(), Map.of(), Web.form(), Map.of());
     }
 
+    /**
+     * @brief Dispatches account-administration actions after checking security:manage; unknown actions get 400.
+     * @param request HTTP request carrying the action and form fields
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -127,6 +137,11 @@ public class SecurityServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Batch-invites every active enrolled student of a group: creates an invitation and sends its email per person, flashes sent, unsent and skipped counts, then redirects to the list; sends 400 for an invalid group, role or scope.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void propagande(HttpServletRequest request,
                             HttpServletResponse response)
             throws ServletException, IOException
@@ -263,6 +278,11 @@ public class SecurityServlet extends HttpServlet
         Web.redirect(request, response, LIST_PATH);
     }
 
+    /**
+     * @brief Validates email, role and scope, creates an invitation, emails its join link, flashes the result and redirects with the invitation id; re-renders with errors on failure.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void invite(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -327,6 +347,11 @@ public class SecurityServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Revokes the invitation named by invitationId, flashes the outcome and redirects to the list; sends 400 when the identifier is blank.
+     * @param request HTTP request carrying invitationId
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void revoke(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -352,6 +377,11 @@ public class SecurityServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Creates an account through UserManagementService; flashes success and redirects, or re-renders the page with username, display name, password and role field errors.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void createAccount(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -411,6 +441,15 @@ public class SecurityServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Builds the account and invitation rows, including a freshly created pending invitation, sets Cache-Control to no-store and renders the SecurityView.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param inviteForm invitation form values to redisplay
+     * @param inviteErrors invitation form errors to display
+     * @param accountForm account form values to redisplay
+     * @param accountErrors account form errors to display
+     */
     private void render(HttpServletRequest request, HttpServletResponse response,
                         Map<String, String> inviteForm, Map<String, String> inviteErrors,
                         Map<String, String> accountForm, Map<String, String> accountErrors)
@@ -456,6 +495,12 @@ public class SecurityServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Sends the invitation email containing the join link for the invitation token through SendMailService.
+     * @param request HTTP request used to build the absolute join URL
+     * @param invitation invitation whose email address and token are used
+     * @return true when the email was sent
+     */
     private boolean sendInvitationEmail(HttpServletRequest request, AccountInvitation invitation)
     {
         String link = joinUrl(request, invitation.token());
@@ -651,6 +696,12 @@ public class SecurityServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Checks whether the given account is the signed-in user of the request.
+     * @param request HTTP request carrying parameters and session
+     * @param account account to compare with the current user
+     * @return true when both identifiers match
+     */
     private static boolean isSelf(HttpServletRequest request, UserAccount account)
     {
         return account.id().equals(Web.currentUser(request).getId());
@@ -683,12 +734,26 @@ public class SecurityServlet extends HttpServlet
                 .collect(Collectors.joining(","));
     }
 
+    /**
+     * @brief Deletes the invitation named by invitationId and redirects to the security list page.
+     * @param request HTTP request carrying invitationId
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     public void delete(HttpServletRequest request,HttpServletResponse response) throws IOException{
         String invitationId = Web.param(request,"invitationId");
         invitationService.delete(invitationId);
 
         response.sendRedirect(request.getContextPath() + "/app/security");
     }
+    /**
+     * @brief Sets status 400 and re-renders the security page preserving both forms and their errors.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param inviteForm invitation form values to preserve
+     * @param inviteErrors invitation form errors to display
+     * @param accountForm account form values to preserve
+     * @param accountErrors account form errors to display
+     */
     private void renderError(HttpServletRequest request, HttpServletResponse response,
                              Map<String, String> inviteForm, Map<String, String> inviteErrors,
                              Map<String, String> accountForm, Map<String, String> accountErrors)
@@ -698,6 +763,13 @@ public class SecurityServlet extends HttpServlet
         render(request, response, inviteForm, inviteErrors, accountForm, accountErrors);
     }
 
+    /**
+     * @brief Maps an invitation to its display row with role and scope label, formatted dates, status at the given time and join URL.
+     * @param request HTTP request used to build the join URL
+     * @param invitation invitation to map
+     * @param now reference time for status and dates
+     * @return the invitation display row
+     */
     private InvitationRow toRow(HttpServletRequest request,
                                 AccountInvitation invitation, OffsetDateTime now)
     {
@@ -715,11 +787,22 @@ public class SecurityServlet extends HttpServlet
                 joinUrl(request, invitation.token()));
     }
 
+    /**
+     * @brief Returns the localized display label for a role code through RoleLabels.
+     * @param roleCode role code to label
+     * @return the role label
+     */
     private static String roleLabel(String roleCode)
     {
         return RoleLabels.of(roleCode);
     }
 
+    /**
+     * @brief Builds the absolute join URL for a token from the request scheme, host, port and context path, omitting default ports.
+     * @param request HTTP request carrying parameters and session
+     * @param token invitation token
+     * @return the absolute join URL
+     */
     private static String joinUrl(HttpServletRequest request, String token)
     {
         String scheme = request.getScheme();
@@ -733,6 +816,12 @@ public class SecurityServlet extends HttpServlet
                 + "/join?token=" + token;
     }
 
+    /**
+     * @brief Collects the selected role codes: the uppercased base role plus, in custom mode, every resolvable permission checkbox value.
+     * @param request HTTP request carrying permissionMode and permission parameters
+     * @param baseRole main role from the select, may be blank or null
+     * @return the ordered set of selected role codes
+     */
     private static Set<String> selectedRoleCodes(HttpServletRequest request, String baseRole)
     {
         Set<String> roleCodes = new LinkedHashSet<>();
@@ -759,11 +848,23 @@ public class SecurityServlet extends HttpServlet
         return roleCodes;
     }
 
+    /**
+     * @brief Joins the selected role codes with commas for storage in an invitation or account form.
+     * @param request HTTP request carrying permissionMode and permission parameters
+     * @param baseRole main role from the select, may be blank or null
+     * @return the comma-joined role codes
+     */
     private static String selectedRoleCode(HttpServletRequest request, String baseRole)
     {
         return String.join(",", selectedRoleCodes(request, baseRole));
     }
 
+    /**
+     * @brief Activates or deactivates the account named by accountId, flashes the outcome and redirects to the list; sends 400 when the identifier is blank.
+     * @param request HTTP request carrying accountId
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param active true to activate, false to deactivate
+     */
     private void setAccountActive(HttpServletRequest request,
                                   HttpServletResponse response,
                                   boolean active)
@@ -791,6 +892,11 @@ public class SecurityServlet extends HttpServlet
         Web.redirect(request, response, LIST_PATH);
     }
 
+    /**
+     * @brief Deletes the account named by accountId, flashes the outcome and redirects to the list; sends 400 when the identifier is blank.
+     * @param request HTTP request carrying accountId
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void deleteAccount(HttpServletRequest request,
                                HttpServletResponse response)
             throws IOException

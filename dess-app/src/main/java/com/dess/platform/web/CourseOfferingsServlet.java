@@ -60,6 +60,13 @@ public class CourseOfferingsServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Handles GET on the offerings page after the academic read check, rendering the detail or the list view.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -83,6 +90,13 @@ public class CourseOfferingsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Renders the offerings list of the selected period, or a 400 error when the period id is invalid.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderList(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -153,6 +167,13 @@ public class CourseOfferingsServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Renders the detail view of one offering with its teaching sessions, or a 400 or 404 error.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderDetail(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -212,6 +233,11 @@ public class CourseOfferingsServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Resolves a room id to its code and name label.
+     * @param roomId id of the room
+     * @return code and name of the room, or the id when unknown
+     */
     private String resolveRoomLabel(UUID roomId)
     {
         return roomService.findById(roomId)

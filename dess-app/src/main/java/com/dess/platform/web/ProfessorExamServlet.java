@@ -147,6 +147,11 @@ public class ProfessorExamServlet extends HttpServlet
     @Inject
     private PeriodService periodService;
 
+    /**
+     * @brief Handles GET in the professor space: checks the professor role, resolves the professor identity, and renders the section view for the path, or a message view when the profile is missing or rendering fails.
+     * @param request current request, used for the session user, flash exposure and path info
+     * @param response current response, used for rendered views and error statuses
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -205,6 +210,11 @@ public class ProfessorExamServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Maps the servlet path info to a professor section name, defaulting an empty or root path to home.
+     * @param pathInfo servlet path info, may be null
+     * @return the section name, or null for an unknown path
+     */
     private static String section(String pathInfo)
     {
         if (pathInfo == null || pathInfo.isEmpty() || "/".equals(pathInfo))
@@ -222,6 +232,11 @@ public class ProfessorExamServlet extends HttpServlet
         };
     }
 
+    /**
+     * @brief Resolves the signed-in user to a professor identity by email and teacher profile, without creating any profile.
+     * @param user signed-in user whose username is treated as the email
+     * @return the professor identity, or null when no teacher person matches
+     */
     private ProfessorIdentity resolveProfessor(SessionUser user)
     {
         try
@@ -241,6 +256,12 @@ public class ProfessorExamServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Renders the professor home view listing invigilated sessions, upcoming first and then past sessions most recent first.
+     * @param request current request
+     * @param response current response
+     * @param identity resolved professor identity
+     */
     private void renderHome(HttpServletRequest request, HttpServletResponse response,
                             ProfessorIdentity identity) throws ServletException, IOException
     {
@@ -269,6 +290,12 @@ public class ProfessorExamServlet extends HttpServlet
         Views.render(request, response, new ProfessorExamsView(identity.name(), rows));
     }
 
+    /**
+     * @brief Renders one invigilated session detail with candidates, invigilators and seating, refusing a session the professor does not invigilate.
+     * @param request current request, used for the sessionId parameter
+     * @param response current response
+     * @param identity resolved professor identity
+     */
     private void renderSession(HttpServletRequest request, HttpServletResponse response,
                                ProfessorIdentity identity) throws ServletException, IOException
     {
@@ -350,6 +377,12 @@ public class ProfessorExamServlet extends HttpServlet
                 .withSessionId(sessionId.toString()));
     }
 
+    /**
+     * @brief Builds the home-list display row for one exam session from the loaded context.
+     * @param session exam session to display
+     * @param context loaded assessments, rooms and courses by id
+     * @return the display row for the session
+     */
     private ProfessorExamRow examRow(ExamSession session, Context context)
     {
         Assessment assessment = context.assessments().get(session.assessmentId());
@@ -366,11 +399,21 @@ public class ProfessorExamServlet extends HttpServlet
                 publicationBadge(resultService.publicationFor(session.assessmentId())));
     }
 
+    /**
+     * @brief Returns the cancelled or confirmed booking badge for a session.
+     * @param session exam session to badge
+     * @return the status badge
+     */
     private static Badge statusBadge(ExamSession session)
     {
         return session.isCancelled() ? Badge.booking(false) : Badge.confirmed();
     }
 
+    /**
+     * @brief Returns the published or not-published badge for a result publication lookup.
+     * @param publication optional publication for the assessment
+     * @return the publication badge
+     */
     private static Badge publicationBadge(Optional<ResultPublication> publication)
     {
         return publication.isPresent()
@@ -378,6 +421,11 @@ public class ProfessorExamServlet extends HttpServlet
                 : Badge.of("warn", Messages.get("professor.publication.notPublished"));
     }
 
+    /**
+     * @brief Returns the room code and name label, or the unknown-room message when the room is missing.
+     * @param room room to label, may be null
+     * @return the room label
+     */
     private static String roomLabel(Room room)
     {
         return room == null
@@ -385,6 +433,12 @@ public class ProfessorExamServlet extends HttpServlet
                 : room.code() + " - " + room.name();
     }
 
+    /**
+     * @brief Returns the course code and title label for an assessment, or the unknown-course message when either is missing.
+     * @param context loaded assessments, rooms and courses by id
+     * @param assessment assessment to label, may be null
+     * @return the course label
+     */
     private static String courseLabel(Context context, Assessment assessment)
     {
         if (assessment == null)
@@ -397,6 +451,10 @@ public class ProfessorExamServlet extends HttpServlet
                 : course.code() + " - " + course.title();
     }
 
+    /**
+     * @brief Loads assessments, rooms and courses keyed by id for use by the render methods.
+     * @return a context snapshot of the three maps
+     */
     private Context loadContext()
     {
         Map<UUID, Assessment> assessments = assessmentService.list().stream()
@@ -412,6 +470,11 @@ public class ProfessorExamServlet extends HttpServlet
     }
 
 
+    /**
+     * @brief Handles POST for create-exam and request-session: re-renders the request form for check/propose actions, creates a session request and redirects with a flash on submit, and re-renders with an error on failure.
+     * @param request current request, used for the session user, path info and form parameters
+     * @param response current response, used for rendered forms, redirects and error statuses
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -509,6 +572,12 @@ public class ProfessorExamServlet extends HttpServlet
     {
     }
 
+    /**
+     * @brief Builds request form values from parameters, overriding room and times from a proposal encoded in the action when present.
+     * @param request current request with form parameters
+     * @param action submitted action value, may encode an applied proposal
+     * @return the form values for re-rendering the request page
+     */
     private RequestForm requestForm(HttpServletRequest request, String action)
     {
         String startsAt = Web.param(request, "startsAt");
@@ -530,6 +599,12 @@ public class ProfessorExamServlet extends HttpServlet
                 personIds(request, "invigilatorIds"));
     }
 
+    /**
+     * @brief Parses all values of a multi-value parameter as person ids.
+     * @param request current request
+     * @param name parameter name carrying the ids
+     * @return the parsed ids in parameter order, empty when the parameter is absent
+     */
     private static List<Long> personIds(HttpServletRequest request, String name)
     {
         String[] values = request.getParameterValues(name);
@@ -573,6 +648,11 @@ public class ProfessorExamServlet extends HttpServlet
         return course == null ? null : new TaughtCourse(offering, course);
     }
 
+    /**
+     * @brief Collects the deduplicated offering and course pairs this professor teaches, sorted by ECUE label.
+     * @param identity resolved professor identity
+     * @return the taught courses
+     */
     private List<TaughtCourse> taughtCourses(ProfessorIdentity identity)
     {
         List<TaughtCourse> taught = new ArrayList<>();
@@ -590,6 +670,12 @@ public class ProfessorExamServlet extends HttpServlet
         return taught;
     }
 
+    /**
+     * @brief Builds select options for the courses this professor teaches, marking the selected offering.
+     * @param identity resolved professor identity
+     * @param selectedOfferingId offering to mark selected, may be null
+     * @return the course options
+     */
     private List<Option> taughtCourseOptions(ProfessorIdentity identity,
                                              UUID selectedOfferingId)
     {
@@ -600,11 +686,22 @@ public class ProfessorExamServlet extends HttpServlet
                 .toList();
     }
 
+    /**
+     * @brief Builds select options for assessable exams in the courses this professor teaches, with no offering preselected.
+     * @param identity resolved professor identity
+     * @return the exam options
+     */
     private List<Option> taughtExamOptions(ProfessorIdentity identity)
     {
         return taughtExamOptions(identity, null);
     }
 
+    /**
+     * @brief Builds select options for active non-retake assessments of taught courses and groups, optionally restricted to one offering.
+     * @param identity resolved professor identity
+     * @param selectedOfferingId offering to restrict to, or null for all taught offerings
+     * @return the sorted exam options
+     */
     private List<Option> taughtExamOptions(ProfessorIdentity identity,
                                            UUID selectedOfferingId)
     {
@@ -632,6 +729,12 @@ public class ProfessorExamServlet extends HttpServlet
         return options;
     }
 
+    /**
+     * @brief Resolves a retakeOf identifier to the original non-retake assessment matching the taught course and group, or null.
+     * @param taught taught offering and course the original must belong to
+     * @param retakeOf identifier of the original assessment, may be blank
+     * @return the original assessment, or null when it does not match
+     */
     private Assessment retakeOriginal(TaughtCourse taught, String retakeOf)
     {
         if (retakeOf == null || retakeOf.isBlank())
@@ -657,6 +760,12 @@ public class ProfessorExamServlet extends HttpServlet
         return original;
     }
 
+    /**
+     * @brief Returns hierarchy paths for a taught course and group restricted to the taught offering.
+     * @param taught taught offering and course
+     * @param groupId group to restrict paths to, or null for all groups of the offering
+     * @return the matching hierarchy paths, empty when the hierarchy service is unavailable
+     */
     private List<AssessmentHierarchyService.Path> taughtPaths(TaughtCourse taught,
                                                               UUID groupId)
     {
@@ -670,6 +779,14 @@ public class ProfessorExamServlet extends HttpServlet
                 .toList();
     }
 
+    /**
+     * @brief Renders the create-exam form with defaults or submitted values, redirecting a retake original to the request-session page and refusing an untaught offering.
+     * @param request current request, used for offeringId and retakeOf parameters
+     * @param response current response
+     * @param identity resolved professor identity
+     * @param submitted previously submitted form values to redisplay, may be empty
+     * @param submittedErrors previously computed field errors to redisplay, may be empty
+     */
     private void renderCreateExam(HttpServletRequest request,
                                   HttpServletResponse response,
                                   ProfessorIdentity identity,
@@ -794,6 +911,12 @@ public class ProfessorExamServlet extends HttpServlet
         return unit == null ? label : label + " (" + unit.label() + ")";
     }
 
+    /**
+     * @brief Returns a group label with its code and name plus the hierarchy path when one exists.
+     * @param taught taught offering and course owning the group
+     * @param groupId group to label
+     * @return the group label
+     */
     private String groupLabel(TaughtCourse taught, UUID groupId)
     {
         String group = studentGroupService.findById(groupId)
@@ -805,6 +928,11 @@ public class ProfessorExamServlet extends HttpServlet
         return path.isBlank() ? group : group + " : " + path;
     }
 
+    /**
+     * @brief Maps an assessment type code to its localized label, defaulting to exam.
+     * @param type assessment type code, may be null
+     * @return the localized type label
+     */
     private static String typeLabel(String type)
     {
         return switch (type == null ? "" : type)
@@ -815,6 +943,11 @@ public class ProfessorExamServlet extends HttpServlet
         };
     }
 
+    /**
+     * @brief Parses a UUID value, returning null for blank or invalid input instead of throwing.
+     * @param value text to parse, may be null
+     * @return the parsed UUID, or null
+     */
     private static UUID parseUuid(String value)
     {
         try
@@ -827,6 +960,12 @@ public class ProfessorExamServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Validates and creates an assessment for a taught course; re-renders the form with errors on failure, or flashes success and redirects to courses, redirecting retakes to request-session.
+     * @param request current request with the submitted exam form
+     * @param response current response
+     * @param identity resolved professor identity
+     */
     private void createExam(HttpServletRequest request,
                             HttpServletResponse response,
                             ProfessorIdentity identity)
@@ -938,6 +1077,12 @@ public class ProfessorExamServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses and validates a maximum score, recording any field error in the error map.
+     * @param value submitted maximum score text
+     * @param errors field error map to fill on invalid input
+     * @return the parsed score, or null when invalid
+     */
     private static BigDecimal parseMaximumScore(String value,
                                                 Map<String, String> errors)
     {
@@ -979,6 +1124,12 @@ public class ProfessorExamServlet extends HttpServlet
         return score;
     }
 
+    /**
+     * @brief Parses and validates a positive duration in minutes, recording any field error in the error map.
+     * @param value submitted duration text
+     * @param errors field error map to fill on invalid input
+     * @return the parsed duration, or null when invalid
+     */
     private static Integer parseDuration(String value, Map<String, String> errors)
     {
         if (value == null || value.isBlank())
@@ -1005,6 +1156,12 @@ public class ProfessorExamServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Renders the professor courses view listing taught offerings with hierarchy, faculty, unit, groups, period, teachers and assessment links, plus pending requests.
+     * @param request current request
+     * @param response current response
+     * @param identity resolved professor identity
+     */
     private void renderCourses(HttpServletRequest request, HttpServletResponse response,
                                ProfessorIdentity identity)
             throws ServletException, IOException
@@ -1079,6 +1236,12 @@ public class ProfessorExamServlet extends HttpServlet
                 courses, professorRequests(identity)));
     }
 
+    /**
+     * @brief Renders the professor requests view listing this professor's session requests.
+     * @param request current request
+     * @param response current response
+     * @param identity resolved professor identity
+     */
     private void renderRequests(HttpServletRequest request,
                                 HttpServletResponse response,
                                 ProfessorIdentity identity)
@@ -1088,6 +1251,11 @@ public class ProfessorExamServlet extends HttpServlet
                 professorRequests(identity)));
     }
 
+    /**
+     * @brief Maps this professor's session requests to presentation rows.
+     * @param identity resolved professor identity
+     * @return the request rows
+     */
     private List<SessionRequestRow> professorRequests(ProfessorIdentity identity)
     {
         return requestService.findByProfessor(identity.personId()).stream()
@@ -1120,6 +1288,15 @@ public class ProfessorExamServlet extends HttpServlet
         return names.subList(Math.max(0, names.size() - 3), names.size());
     }
 
+    /**
+     * @brief Renders the session request form for a taught offering and assessment, or a selection placeholder when no exam is chosen yet, with candidates, invigilators and the room availability panel.
+     * @param request current request, used for offeringId, assessmentId and sessionKind parameters
+     * @param response current response
+     * @param identity resolved professor identity
+     * @param form submitted form values to redisplay, or null for defaults
+     * @param error error message to show on the form, may be empty
+     * @param forceProposals whether the room panel must produce placement proposals
+     */
     private void renderRequest(HttpServletRequest request, HttpServletResponse response,
                                ProfessorIdentity identity, RequestForm form, String error,
                                boolean forceProposals)
@@ -1284,6 +1461,10 @@ public class ProfessorExamServlet extends HttpServlet
                 unitHierarchyService, null, false, null);
     }
 
+    /**
+     * @brief Computes the default session start as 08:00 on the next weekday in the institution zone, formatted for a local datetime input.
+     * @return the formatted default start value
+     */
     private static String defaultStartInput()
     {
         LocalDate day = LocalDate.now(Web.INSTITUTION_ZONE).plusDays(1);

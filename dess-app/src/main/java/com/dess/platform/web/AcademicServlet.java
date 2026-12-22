@@ -64,6 +64,11 @@ public class AcademicServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Renders the academic catalogue page after checking academic:read and exposing flash messages, with empty period, program and course forms.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -81,6 +86,11 @@ public class AcademicServlet extends HttpServlet
                 Web.form(), Map.of());
     }
 
+    /**
+     * @brief Dispatches catalogue write actions (create course, period or program; activate or deactivate program) after checking academic:write; unknown actions get 400.
+     * @param request HTTP request carrying the action and form fields
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -107,6 +117,11 @@ public class AcademicServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Creates a course with a generated unique CRS code from its title; flashes success and redirects to the courses section, or re-renders the course form with errors.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void createCourse(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -147,6 +162,11 @@ public class AcademicServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Validates type, term, period count and optional dates, then creates the period; flashes success and redirects to the periods section, or re-renders the period form with errors.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void createPeriod(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -267,6 +287,11 @@ public class AcademicServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Creates a program linked to the selected periods; flashes success and redirects to the programs section, or re-renders the program form with errors.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void createProgram(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -325,6 +350,12 @@ public class AcademicServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Activates or deactivates the program named by programId, flashes the outcome and redirects to the programs section; sends 400 for a malformed or non-positive identifier.
+     * @param request HTTP request carrying programId
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param activate true to activate, false to deactivate
+     */
     private void changeProgramStatus(HttpServletRequest request, HttpServletResponse response,
                                      boolean activate)
             throws ServletException, IOException
@@ -362,6 +393,12 @@ public class AcademicServlet extends HttpServlet
         Web.redirect(request, response, LIST_PATH + "#programs");
     }
 
+    /**
+     * @brief Returns the localized message for a key, falling back to the given text when the bundle entry is missing.
+     * @param key message bundle key
+     * @param fallback text returned when the key is missing
+     * @return the localized message or the fallback
+     */
     private String programStatusMessage(String key, String fallback)
     {
         try
@@ -374,6 +411,17 @@ public class AcademicServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Builds the period, program and course rows, including owning-unit names, and renders the AcademicView.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param periodForm period form values to redisplay
+     * @param periodErrors period form errors to display
+     * @param programForm program form values to redisplay
+     * @param programErrors program form errors to display
+     * @param courseForm course form values to redisplay
+     * @param courseErrors course form errors to display
+     */
     private void render(HttpServletRequest request, HttpServletResponse response,
                         Map<String, String> periodForm, Map<String, String> periodErrors,
                         Map<String, String> programForm, Map<String, String> programErrors,
@@ -404,6 +452,11 @@ public class AcademicServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Returns the institution unit name for an identifier, or null for a blank, unknown or unconfigured unit.
+     * @param unitId institution unit identifier, may be blank
+     * @return the unit name, or null
+     */
     private String owningUnitName(String unitId)
     {
         if (unitId == null || unitId.isBlank())
@@ -423,6 +476,14 @@ public class AcademicServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Sets status 400 and re-renders the catalogue keeping only the named form's values and errors, the other forms empty.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param formName which form failed: period, program or course
+     * @param form submitted values of the failing form
+     * @param errors errors of the failing form to display
+     */
     private void renderError(HttpServletRequest request, HttpServletResponse response,
                              String formName, Map<String, String> form,
                              Map<String, String> errors)

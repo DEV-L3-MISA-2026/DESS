@@ -18,6 +18,12 @@ import java.io.IOException;
 @WebServlet("/logout")
 public class LogoutServlet extends HttpServlet
 {
+    /**
+     * @brief Invalidates the current HTTP session when present, then redirects to the login page with the logout flag.
+     * @param request current request, carrying the session to invalidate
+     * @param response current response
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws IOException
@@ -32,6 +38,12 @@ public class LogoutServlet extends HttpServlet
         response.sendRedirect(request.getContextPath() + "/login?logout=1");
     }
 
+    /**
+     * @brief Rejects GET logout with a 405 post-only error so a link or image cannot end the session.
+     * @param request current request
+     * @param response current response
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws IOException

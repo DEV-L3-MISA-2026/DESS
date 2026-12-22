@@ -57,6 +57,11 @@ public class ExamSessionRequestsServlet extends HttpServlet
     @Inject
     private RoomService roomService;
 
+    /**
+     * @brief Handles GET for pending requests: redirects a requestId link to the session detail, otherwise requires assessment write permission and renders the pending in-scope requests matching the course and hierarchy filters.
+     * @param request current request with requestId and filter parameters
+     * @param response current response
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -108,6 +113,11 @@ public class ExamSessionRequestsServlet extends HttpServlet
         Views.render(request, response, new PendingSessionRequestsView(pending));
     }
 
+    /**
+     * @brief Refuses POST on this page with 403, since approval and refusal happen on the requested session detail.
+     * @param request current request
+     * @param response current response
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException

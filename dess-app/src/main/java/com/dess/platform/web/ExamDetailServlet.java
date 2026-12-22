@@ -54,6 +54,13 @@ public class ExamDetailServlet extends HttpServlet
     @Inject private ExamSessionRequestService requestService;
     @Inject private AssessmentHierarchyService hierarchyService;
 
+    /**
+     * @brief Renders the exam detail page with the assessment's sessions and its pending requests in scope, after the assessment read check.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -142,6 +149,11 @@ public class ExamDetailServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Returns the label of an assessment's course.
+     * @param assessment assessment whose course is labelled
+     * @return code and title of the course, or empty when unknown
+     */
     private String courseLabel(Assessment assessment)
     {
         if (courseService == null)
@@ -154,6 +166,11 @@ public class ExamDetailServlet extends HttpServlet
                 .findFirst().orElse("");
     }
 
+    /**
+     * @brief Returns the full name of a person.
+     * @param personId id of the person
+     * @return the person's name, or a fallback candidate label with the id when unknown
+     */
     private String personName(long personId)
     {
         return peopleService.findById(personId)

@@ -57,6 +57,13 @@ public class SetupServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Handles GET on the setup page after the institution write check, clearing the draft on restart and rendering the current step.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -74,6 +81,13 @@ public class SetupServlet extends HttpServlet
         render(request, response, step(request, draft(request)), Map.of(), Map.of(), List.of());
     }
 
+    /**
+     * @brief Handles POST on the setup page after the institution write check, applying the requested wizard action to the session draft.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -220,6 +234,12 @@ public class SetupServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Loads a bundled example template into the draft, flashing an error when the template is unknown or unreadable.
+     * @param request current request
+     * @param response current response
+     * @param draft session draft to fill
+     */
     private void useTemplate(HttpServletRequest request, SetupDraft draft)
     {
         String template = Web.param(request, "template");
@@ -246,6 +266,17 @@ public class SetupServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Redirects to the target step when there are no errors, otherwise re-renders the current step with status 400.
+     * @param request current request
+     * @param response current response
+     * @param current step to re-render on errors
+     * @param target redirect path when valid
+     * @param form submitted form values
+     * @param errors validation errors
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void next(HttpServletRequest request, HttpServletResponse response, int current, String target,
                       Map<String, String> form, Map<String, String> errors) throws ServletException, IOException
     {
@@ -259,6 +290,17 @@ public class SetupServlet extends HttpServlet
         render(request, response, current, form, errors, List.of());
     }
 
+    /**
+     * @brief Renders the setup wizard view for a step with the draft data, form values, errors and problems.
+     * @param request current request
+     * @param response current response
+     * @param step wizard step to render
+     * @param form submitted form values
+     * @param errors validation errors
+     * @param problems validation problems to list
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void render(HttpServletRequest request, HttpServletResponse response, int step,
                         Map<String, String> form, Map<String, String> errors, List<String> problems)
             throws ServletException, IOException
@@ -277,6 +319,12 @@ public class SetupServlet extends HttpServlet
                                                       templates, form, errors, problems));
     }
 
+    /**
+     * @brief Computes the wizard step to show, clamped to the valid range and held at step 1 until the info is filled.
+     * @param request current request
+     * @param draft session draft
+     * @return the step to render, between 1 and the last step
+     */
     private int step(HttpServletRequest request, SetupDraft draft)
     {
         int step;
@@ -296,6 +344,11 @@ public class SetupServlet extends HttpServlet
         return draft.hasInfo() ? step : 1;
     }
 
+    /**
+     * @brief Returns the session draft, creating a fresh create or edit draft when none exists or the stored one is stale.
+     * @param request current request
+     * @return the draft stored in the session
+     */
     private SetupDraft draft(HttpServletRequest request)
     {
         HttpSession session = request.getSession();
@@ -312,11 +365,20 @@ public class SetupServlet extends HttpServlet
         return draft;
     }
 
+    /**
+     * @brief Builds the URL of the structure step panel of a unit type.
+     * @param typeCode code of the unit type
+     * @return the setup path filtered on the type panel
+     */
     private static String typeLink(String typeCode)
     {
         return PATH + "?step=2&type=" + Web.urlEncode(typeCode) + "#panel";
     }
 
+    /**
+     * @brief Lists the bundled example templates offered as starting points.
+     * @return template file names by message key, in display order
+     */
     private static Map<String, String> templates()
     {
         Map<String, String> templates = new LinkedHashMap<>();

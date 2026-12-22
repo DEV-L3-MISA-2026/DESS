@@ -48,6 +48,11 @@ public class SeatingServlet extends HttpServlet
     @Inject private StudentGroupService studentGroupService;
     @Inject private AuthorizationService authorizationService;
 
+    /**
+     * @brief Renders the seating page after checking assessment:read and exposing flash messages, with an empty seat form.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -61,6 +66,11 @@ public class SeatingServlet extends HttpServlet
         showPage(request, response, Web.form(), Map.of());
     }
 
+    /**
+     * @brief Dispatches seating write actions (assign, remove, swap, automatic preview/apply/clear) after checking assessment:write; unknown actions get 400.
+     * @param request HTTP request carrying the action and seat form fields
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -85,6 +95,11 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Assigns a seat number to a candidate through ExamSessionService; flashes success and redirects to the plan, or re-renders the page with a form error.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void assignSeat(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -112,6 +127,11 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Removes a candidate's seat through ExamSessionService; flashes success and redirects to the plan, or re-renders the page with a form error.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void removeSeat(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -137,6 +157,11 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Swaps the seats of two candidates through ExamSessionService; flashes success and redirects to the plan, or re-renders the page with a form error.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void swapSeats(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -165,6 +190,11 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Redirects to the seating GET page carrying the preview mode and redo flag as query parameters, without changing any seat.
+     * @param request HTTP request carrying sessionId, mode and redoAutomatic
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void previewAuto(HttpServletRequest request, HttpServletResponse response)
             throws IOException
     {
@@ -176,6 +206,11 @@ public class SeatingServlet extends HttpServlet
                 + "&previewRedo=" + redo);
     }
 
+    /**
+     * @brief Applies automatic seating for the session and its shared-room sessions in the chosen mode; flashes success and redirects, or re-renders with a form error.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void applyAuto(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -203,6 +238,11 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Clears the automatic seats of a session through ExamSessionService; flashes success and redirects to the plan, or re-renders with a form error.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void clearAuto(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -227,6 +267,13 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Loads the session and builds the shared-room seating plan, including preview proposals when requested, then renders the SeatingView; sends 404 for an unknown session.
+     * @param request HTTP request carrying sessionId and optional preview parameters
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param seatForm seat form values to redisplay after an error
+     * @param seatErrors seat form errors to display
+     */
     private void showPage(HttpServletRequest request, HttpServletResponse response,
                           Map<String, String> seatForm, Map<String, String> seatErrors)
             throws ServletException, IOException
@@ -292,12 +339,21 @@ public class SeatingServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Creates a SeatingPlanBuilder wired with the people, group enrollment and student group services.
+     * @return a new plan builder instance
+     */
     private SeatingPlanBuilder planBuilder()
     {
         return new SeatingPlanBuilder(peopleService, groupEnrollmentService,
                 studentGroupService);
     }
 
+    /**
+     * @brief Builds the automatic-assignment candidate list for the shared sessions using assessment labels and the plan builder.
+     * @param shared overlapping sessions sharing one room
+     * @return candidates for automatic seat assignment
+     */
     private List<SeatAutoAssigner.Candidate> autoCandidates(List<ExamSession> shared)
     {
         Map<UUID, Assessment> assessments = new HashMap<>();
@@ -310,6 +366,13 @@ public class SeatingServlet extends HttpServlet
 
     private record CandidateRef(UUID sessionId, long personId) { }
 
+    /**
+     * @brief Resolves the candidate reference from the composite candidateKey when present, otherwise from the separate sessionId and personId fields, recording errors on failure.
+     * @param form submitted seat form fields
+     * @param sessionId fallback session identifier when no key is given
+     * @param errors mutable form-error map to fill
+     * @return the candidate reference, or null when invalid
+     */
     private CandidateRef parseCandidate(Map<String, String> form, UUID sessionId,
                                         Map<String, String> errors)
     {
@@ -323,6 +386,12 @@ public class SeatingServlet extends HttpServlet
                 : new CandidateRef(sessionId, personId);
     }
 
+    /**
+     * @brief Parses a composite candidate key of the form session UUID colon person id, recording a form error and returning null otherwise.
+     * @param value raw composite candidate key text
+     * @param errors mutable form-error map to fill
+     * @return the candidate reference, or null on error
+     */
     private CandidateRef parseCandidateKey(String value, Map<String, String> errors)
     {
         if (value == null || value.isBlank() || !value.contains(":"))
@@ -343,6 +412,12 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses the automatic-assignment mode, recording a form error and returning null for an unknown value.
+     * @param value raw mode text
+     * @param errors mutable form-error map to fill
+     * @return the parsed mode, or null on error
+     */
     private SeatAutoAssigner.Mode parseMode(String value, Map<String, String> errors)
     {
         try
@@ -356,12 +431,24 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Redirects to the seating GET page of the given session.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param sessionId session whose plan is shown
+     */
     private void redirectPlan(HttpServletRequest request, HttpServletResponse response,
                               UUID sessionId) throws IOException
     {
         Web.redirect(request, response, "/app/exam-sessions/seating?sessionId=" + sessionId);
     }
 
+    /**
+     * @brief Parses the sessionId request parameter, sending 400 and returning null when it is missing or malformed.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @return the parsed session UUID, or null on error
+     */
     private UUID parseSessionId(HttpServletRequest request, HttpServletResponse response)
             throws IOException
     {
@@ -384,6 +471,13 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses a person identifier, putting an error on the given field and returning null for a blank or non-numeric value.
+     * @param value raw person identifier text
+     * @param errors mutable field-error map to fill
+     * @param field error key of the form field
+     * @return the parsed identifier, or null on error
+     */
     private Long parsePersonId(String value, Map<String, String> errors, String field)
     {
         if (value == null || value.isBlank())
@@ -402,6 +496,13 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses a positive seat number, putting an error on the given field and returning null for a blank, non-numeric or non-positive value.
+     * @param value raw seat number text
+     * @param errors mutable field-error map to fill
+     * @param field error key of the form field
+     * @return the parsed seat number, or null on error
+     */
     private Integer parseSeatNumber(String value, Map<String, String> errors, String field)
     {
         if (value == null || value.isBlank())
@@ -426,6 +527,13 @@ public class SeatingServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Sets status 400 and re-renders the seating page with the seat form preserved and its errors shown.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @param seatForm submitted seat values to preserve
+     * @param seatErrors seat form errors to display
+     */
     private void renderError(HttpServletRequest request, HttpServletResponse response,
                              Map<String, String> seatForm, Map<String, String> seatErrors)
             throws ServletException, IOException

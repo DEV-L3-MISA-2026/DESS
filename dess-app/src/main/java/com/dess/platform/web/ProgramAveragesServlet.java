@@ -55,6 +55,11 @@ public class ProgramAveragesServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Renders the program averages for the chosen version after checking assessment:read, with version options and rows sorted by student name; sends 404 for an unknown version.
+     * @param request HTTP request carrying the chosen programVersionId
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -96,6 +101,11 @@ public class ProgramAveragesServlet extends HttpServlet
                 canWrite, retakeOptions(rule), chosen));
     }
 
+    /**
+     * @brief Updates the program's retake rule after checking assessment:write and validating the version and rule; flashes the outcome and redirects back to the averages page, or sends 404 for an unknown version.
+     * @param request HTTP request carrying programVersionId and retakeRule
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -167,6 +177,11 @@ public class ProgramAveragesServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Builds the version dropdown options: a placeholder followed by every program version, programs sorted by name, with the chosen version selected.
+     * @param chosen selected version identifier, or null
+     * @return the dropdown options
+     */
     private List<Option> versionOptions(Long chosen)
     {
         List<Option> options = new ArrayList<>();
@@ -185,6 +200,11 @@ public class ProgramAveragesServlet extends HttpServlet
         return options;
     }
 
+    /**
+     * @brief Returns the trimmed full name of a person, or a localized fallback containing the person identifier when the person is missing or the name is blank.
+     * @param personId person identifier
+     * @return the display name
+     */
     private String studentName(long personId)
     {
         return peopleService.findById(personId)

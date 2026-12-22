@@ -29,6 +29,13 @@ public class LoginServlet extends HttpServlet
     @Inject
     private AuthenticationService authenticationService;
 
+    /**
+     * @brief Redirects an already signed-in user to the application home, otherwise forwards the login view with the validated next path and username and joined or logout flags.
+     * @param request current request, carrying next, username, joined and logout parameters
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -46,6 +53,13 @@ public class LoginServlet extends HttpServlet
         request.getRequestDispatcher(LOGIN_VIEW).forward(request, response);
     }
 
+    /**
+     * @brief Authenticates the submitted credentials, establishes the session and redirects to the validated next path on success, otherwise forwards the login view with an error and matching status.
+     * @param request current request, carrying username, password and next parameters
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -78,6 +92,15 @@ public class LoginServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Sets the status and error attribute, then forwards to the login view.
+     * @param request current request
+     * @param response current response
+     * @param status HTTP status to set on the response
+     * @param message localized error message to show
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void showError(HttpServletRequest request, HttpServletResponse response,
                            int status, String message) throws ServletException, IOException
     {
@@ -86,6 +109,11 @@ public class LoginServlet extends HttpServlet
         request.getRequestDispatcher(LOGIN_VIEW).forward(request, response);
     }
 
+    /**
+     * @brief Returns the SessionUser stored in the existing HTTP session, or null when there is no session or user.
+     * @param request request whose existing session is inspected
+     * @return signed-in user, or null
+     */
     private static SessionUser currentUser(HttpServletRequest request)
     {
         HttpSession session = request.getSession(false);
@@ -120,6 +148,11 @@ public class LoginServlet extends HttpServlet
         return next;
     }
 
+    /**
+     * @brief Returns the trimmed value, or null when the value is null.
+     * @param value string to trim, may be null
+     * @return trimmed string, or null
+     */
     private static String trim(String value)
     {
         return value == null ? null : value.trim();

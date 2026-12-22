@@ -34,6 +34,11 @@ public class TimetableConstraintsServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Handles GET for the constraints download: requires scheduling read permission, exports constraints for the from-to range as a JSON attachment, and refuses invalid dates or ranges with 400.
+     * @param request current request, used for from and to date parameters
+     * @param response current response receiving the JSON download
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -80,6 +85,13 @@ public class TimetableConstraintsServlet extends HttpServlet
         response.getWriter().write(TimetableConstraintsJson.serialize(constraints));
     }
 
+    /**
+     * @brief Parses a trimmed ISO date value, or returns the fallback when the value is blank.
+     * @param value submitted date text, may be blank
+     * @param fallback date to use when the value is blank
+     * @return the parsed or fallback date
+     * @throws java.time.format.DateTimeParseException when a non-blank value is not an ISO date
+     */
     private static LocalDate date(String value, LocalDate fallback)
     {
         return value == null || value.isBlank() ? fallback : LocalDate.parse(value.trim());

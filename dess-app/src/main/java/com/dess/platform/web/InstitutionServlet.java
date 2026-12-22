@@ -49,6 +49,12 @@ public class InstitutionServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Renders the institution page for the requested unit or add form after checking the
+     *        read permission.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -61,6 +67,13 @@ public class InstitutionServlet extends HttpServlet
         render(request, response, request.getParameter("unit"), request.getParameter("add"), Map.of(), null);
     }
 
+    /**
+     * @brief Handles the reset, add, update, and delete unit actions with a success flash and
+     *        redirect, or re-renders the page with an error when validation or the institution
+     *        service refuses.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -149,6 +162,16 @@ public class InstitutionServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Builds the ready or not-ready institution view for the requested unit and form
+     *        error, exposes the flash message, and renders it.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     * @param unitId unit to select, or null
+     * @param add parent for the add form, or null
+     * @param form form values to show again
+     * @param error error text to show, or null
+     */
     private void render(HttpServletRequest request, HttpServletResponse response, String unitId, String add,
                         Map<String, String> form, String error) throws ServletException, IOException
     {

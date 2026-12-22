@@ -88,6 +88,13 @@ public class AttendanceServlet extends HttpServlet
     @Inject
     private com.dess.assessment.application.AssessmentHierarchyService hierarchyService;
 
+    /**
+     * @brief Exposes flash, authorizes the session invigilator or admin, then writes live counters as JSON when format is counters and otherwise renders the attendance view.
+     * @param request current request, carrying sessionId and format
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -115,6 +122,13 @@ public class AttendanceServlet extends HttpServlet
         render(request, response, context);
     }
 
+    /**
+     * @brief Authorizes the session, dispatches the scan, code, manual, mode, seat, clearSeat or close action, flashes the outcome or error, and redirects back to the attendance page.
+     * @param request current request, carrying action and form fields
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -191,6 +205,12 @@ public class AttendanceServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Marks a person manually with the submitted status and reason through the attendance service and flashes a success message.
+     * @param request current request, carrying personId, status and reason
+     * @param context authorized session and user context
+     * @param now timestamp recorded for the mark
+     */
     private void manual(HttpServletRequest request, Context context, OffsetDateTime now)
     {
         long personId = Long.parseLong(Web.param(request, "personId"));
@@ -203,6 +223,12 @@ public class AttendanceServlet extends HttpServlet
                 personName(personId), statusLabel(status), time(record.markedAt())));
     }
 
+    /**
+     * @brief Changes the actual seat of a person to the submitted seat number and flashes a success message.
+     * @param request current request, carrying personId and seatNumber
+     * @param context authorized session and user context
+     * @param now timestamp recorded for the change
+     */
     private void seat(HttpServletRequest request, Context context, OffsetDateTime now)
     {
         long personId = Long.parseLong(Web.param(request, "personId"));
@@ -213,6 +239,12 @@ public class AttendanceServlet extends HttpServlet
                 personName(personId), seatNumber));
     }
 
+    /**
+     * @brief Closes attendance only when confirmClose is on, flashing an error when unconfirmed and a success message with the copies count after closing.
+     * @param request current request, carrying the confirmClose flag
+     * @param context authorized session and user context
+     * @param now timestamp recorded for the closure
+     */
     private void close(HttpServletRequest request, Context context, OffsetDateTime now)
     {
         if (!"on".equals(Web.param(request, "confirmClose")))
@@ -226,6 +258,12 @@ public class AttendanceServlet extends HttpServlet
                 attendanceService.counters(context.session().id()).copies()));
     }
 
+    /**
+     * @brief Flashes the localized success or error message matching the mark outcome kind, naming the target session exam and seat where relevant.
+     * @param request current request receiving the flash message
+     * @param context authorized context used as fallback session
+     * @param outcome result of a scan or code marking
+     */
     private void flashOutcome(HttpServletRequest request, Context context,
                               AttendanceService.MarkOutcome outcome)
     {
@@ -270,6 +308,12 @@ public class AttendanceServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Returns the localized sentence describing free placement or the proposed seat of the person in the target session.
+     * @param target session that accepted the mark, which may differ from the scanned session
+     * @param personId marked person id
+     * @return seat sentence for the flash message
+     */
     private String seatSentence(ExamSession target, long personId)
     {
         AttendanceSessionState state = attendanceService.state(target.id());
@@ -282,6 +326,14 @@ public class AttendanceServlet extends HttpServlet
                 : Messages.get("attendance.result.seat", seat);
     }
 
+    /**
+     * @brief Builds the attendance view with candidates, seat cells, history, counters and access flags for the authorized context and renders it.
+     * @param request current request
+     * @param response current response
+     * @param context authorized session and user context
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void render(HttpServletRequest request, HttpServletResponse response,
                         Context context) throws ServletException, IOException
     {
@@ -372,6 +424,14 @@ public class AttendanceServlet extends HttpServlet
                                 Web.moment(session.startsAt()))));
     }
 
+    /**
+     * @brief Builds seat cells for the room layout, marking blocked seats, occupied seats across shared-room sessions, and free seats.
+     * @param session current session, used for the fallback layout capacity
+     * @param shared sessions sharing the room
+     * @param room room providing the layout, may be null
+     * @param labels assessment labels by session id for shared sessions
+     * @return seat cells in layout order
+     */
     private List<AttendanceView.SeatCell> seatCells(ExamSession session,
                                                     List<ExamSession> shared,
                                                     Room room,
@@ -431,6 +491,11 @@ public class AttendanceServlet extends HttpServlet
         return cells;
     }
 
+    /**
+     * @brief Formats one attendance history entry as a single line with time, action, person, status and seat changes, reason and actor when present.
+     * @param entry history entry to format
+     * @return single-line history text
+     */
     private String historyLine(AttendanceHistoryEntry entry)
     {
         StringBuilder line = new StringBuilder(Web.moment(entry.createdAt()));
@@ -469,6 +534,13 @@ public class AttendanceServlet extends HttpServlet
         return line.toString();
     }
 
+    /**
+     * @brief Resolves the session id and returns the authorized context for an admin in scope or the session invigilator, or sends an error response and returns null.
+     * @param request current request, carrying sessionId and the signed-in user
+     * @param response response used for error sends
+     * @return authorized context, or null when an error was already sent
+     * @throws IOException when the response cannot be written
+     */
     private Context authorize(HttpServletRequest request,
                               HttpServletResponse response) throws IOException
     {
@@ -541,6 +613,12 @@ public class AttendanceServlet extends HttpServlet
         return new Context(user, person.get().id(), session, false);
     }
 
+    /**
+     * @brief Returns true when the admin has no scope restriction, otherwise only when the user scope unit lies on the assessment hierarchy paths.
+     * @param user signed-in admin user
+     * @param session session whose assessment hierarchy is checked
+     * @return whether the session is within the admin scope
+     */
     private boolean adminInScope(SessionUser user, ExamSession session)
     {
         String scope = user.getScopeUnitId();
@@ -560,6 +638,11 @@ public class AttendanceServlet extends HttpServlet
                 .anyMatch(unit -> scope.equals(unit.id()));
     }
 
+    /**
+     * @brief Returns the person full name, or a localized candidate placeholder when the person is missing or the name is blank.
+     * @param personId person id to look up
+     * @return trimmed full name, or the candidate placeholder
+     */
     private String personName(long personId)
     {
         return peopleService.findById(personId)
@@ -568,6 +651,12 @@ public class AttendanceServlet extends HttpServlet
                 .orElse(Messages.get("seating.candidate", ""));
     }
 
+    /**
+     * @brief Returns the candidate group label from the seating plan for the session, falling back to the course or assessment label when no group is found.
+     * @param session session whose seating plan is searched
+     * @param personId candidate person id
+     * @return group, course or assessment label
+     */
     private String groupLabel(ExamSession session, long personId)
     {
         Map<UUID, Assessment> assessments = assessmentService.list().stream()
@@ -597,6 +686,11 @@ public class AttendanceServlet extends HttpServlet
                 });
     }
 
+    /**
+     * @brief Returns the title of the session assessment, or the localized unknown-assessment label when it cannot be found.
+     * @param session session whose assessment is titled
+     * @return assessment title, or the unknown-assessment label
+     */
     private String assessmentTitle(ExamSession session)
     {
         return assessmentService.list().stream()
@@ -606,6 +700,12 @@ public class AttendanceServlet extends HttpServlet
                 .orElse(Messages.get("student.unknownAssessment"));
     }
 
+    /**
+     * @brief Returns the proposed seat number of the person in the session seating list, or null when none is assigned.
+     * @param sessionId session whose seating list is searched
+     * @param personId person whose seat is looked up
+     * @return proposed seat number, or null
+     */
     private Integer proposedSeat(UUID sessionId, long personId)
     {
         return examSessionService.seatingList(sessionId).stream()
@@ -614,6 +714,12 @@ public class AttendanceServlet extends HttpServlet
                 .findFirst().orElse(null);
     }
 
+    /**
+     * @brief Returns the code and title label of the assessment course from the map, or the unknown-course label when the assessment or course is missing.
+     * @param courses courses by id
+     * @param assessment assessment whose course is labelled, may be null
+     * @return course label, or the unknown-course label
+     */
     private static String courseLabel(Map<UUID, Course> courses, Assessment assessment)
     {
         if (assessment == null)
@@ -625,6 +731,11 @@ public class AttendanceServlet extends HttpServlet
                 : course.code() + " - " + course.title();
     }
 
+    /**
+     * @brief Returns the localized label for the attendance status.
+     * @param status status to label
+     * @return localized status label
+     */
     private static String statusLabel(AttendanceStatus status)
     {
         return switch (status)
@@ -635,6 +746,11 @@ public class AttendanceServlet extends HttpServlet
         };
     }
 
+    /**
+     * @brief Formats the timestamp in the institution zone as HH:mm.
+     * @param value timestamp to format
+     * @return HH:mm time string
+     */
     private static String time(OffsetDateTime value)
     {
         return value.atZoneSameInstant(Web.INSTITUTION_ZONE)

@@ -103,6 +103,13 @@ public class StudentGroupsServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Handles GET on the groups page after the academic read check, rendering the groups list, members or offers view by action.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -125,6 +132,13 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Handles POST on the groups page after the academic write check, dispatching the requested action.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -152,6 +166,13 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Renders the groups list view with owning unit, period and parent group options.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderGroups(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -178,6 +199,13 @@ public class StudentGroupsServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Renders the members view of one group and period, or a 400 error when an id is missing or invalid.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderMembers(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -323,6 +351,13 @@ public class StudentGroupsServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Creates a group from the validated form, flashing success and redirecting, or re-rendering with errors.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void createGroup(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -418,6 +453,13 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Enrolls a student in a group, flashing success and redirecting to the members view, or re-rendering with errors.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void enroll(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -466,6 +508,13 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Ends a student's enrollment in a group, flashing success and redirecting to the members view, or re-rendering with errors.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void leave(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -504,6 +553,13 @@ public class StudentGroupsServlet extends HttpServlet
                 + groupId + "&periodId=" + periodId + "#members");
     }
 
+    /**
+     * @brief Creates an offering with a teacher for the group, flashing success and redirecting to the offers view, or re-rendering with errors.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void createOffering(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -560,6 +616,13 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Assigns a teacher to an offering, flashing success and redirecting to the offers view, or re-rendering with errors.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void assignTeacher(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -604,6 +667,13 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Removes a teacher from an offering, flashing success and redirecting to the offers view, or re-rendering with errors.
+     * @param request current request
+     * @param response current response
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void removeTeacher(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -648,6 +718,15 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Re-renders the groups view with status 400, keeping the submitted form values and errors.
+     * @param request current request
+     * @param response current response
+     * @param form submitted form values
+     * @param errors validation errors
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderGroupError(HttpServletRequest request, HttpServletResponse response,
                                   Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
@@ -668,6 +747,17 @@ public class StudentGroupsServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Re-renders the members view with status 400 and the submitted values, or the groups view when group or period is unknown.
+     * @param request current request
+     * @param response current response
+     * @param groupId group whose members are shown
+     * @param periodId period of the membership
+     * @param form submitted form values
+     * @param errors validation errors
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderMemberError(HttpServletRequest request, HttpServletResponse response,
                                    UUID groupId, long periodId,
                                    Map<String, String> form, Map<String, String> errors)
@@ -692,6 +782,15 @@ public class StudentGroupsServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Re-renders the offers view with status 400, keeping the offering form values and errors.
+     * @param request current request
+     * @param response current response
+     * @param form submitted offering form values
+     * @param errors validation errors
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderOfferingError(HttpServletRequest request, HttpServletResponse response,
                                      Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
@@ -700,6 +799,15 @@ public class StudentGroupsServlet extends HttpServlet
         renderOffers(request, response, form, errors, Web.form(), Web.errors());
     }
 
+    /**
+     * @brief Re-renders the offers view with status 400, keeping the assignment form values and errors.
+     * @param request current request
+     * @param response current response
+     * @param form submitted assignment form values
+     * @param errors validation errors
+     * @throws ServletException when rendering or forwarding fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderAssignmentError(HttpServletRequest request, HttpServletResponse response,
                                        Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
@@ -708,6 +816,10 @@ public class StudentGroupsServlet extends HttpServlet
         renderOffers(request, response, Web.form(), Web.errors(), form, errors);
     }
 
+    /**
+     * @brief Loads a row for every group, ordered by period and hierarchy.
+     * @return the group rows for all periods
+     */
     private List<GroupRow> loadGroups()
     {
         List<GroupRow> rows = new ArrayList<>();
@@ -737,6 +849,10 @@ public class StudentGroupsServlet extends HttpServlet
         return rows;
     }
 
+    /**
+     * @brief Collects teacher profiles by person id, inactive teachers included.
+     * @return teacher profiles by person id
+     */
     private Map<Long, TeacherProfile> teacherProfiles()
     {
         Map<Long, TeacherProfile> profiles = new HashMap<>();
@@ -749,6 +865,12 @@ public class StudentGroupsServlet extends HttpServlet
         return profiles;
     }
 
+    /**
+     * @brief Builds the teacher row of an assignment with the person's name and academic rank.
+     * @param assignment teacher assignment to display
+     * @param profiles teacher profiles by person id
+     * @return the teacher row, named by id when the person is unknown
+     */
     private GroupOfferTeacherRow teacherRow(TeachingAssignment assignment,
                                             Map<Long, TeacherProfile> profiles)
     {
@@ -762,6 +884,11 @@ public class StudentGroupsServlet extends HttpServlet
                 profile == null ? "" : profile.academicRank());
     }
 
+    /**
+     * @brief Returns the display label of a teacher.
+     * @param teacherId id of the teacher person
+     * @return the teacher's full name, or '#' followed by the id when unknown
+     */
     private String teacherLabel(long teacherId)
     {
         return peopleService.findById(teacherId)
@@ -769,6 +896,12 @@ public class StudentGroupsServlet extends HttpServlet
                 .orElse("#" + teacherId);
     }
 
+    /**
+     * @brief Builds the period select options with an empty choice first.
+     * @param periods periods to offer
+     * @param selected id of the period to mark selected, 0 for none
+     * @return the period options, marking the selected period
+     */
     private static List<Option> periodOptions(List<AcademicPeriod> periods, long selected)
     {
         List<Option> options = new ArrayList<>();
@@ -924,6 +1057,12 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Generates a unique group code from the name within the period.
+     * @param name group name the code is derived from
+     * @param periodId period the group belongs to
+     * @return a GRP-prefixed code unused in the period
+     */
     private String generateGroupCode(String name, long periodId)
     {
         Set<String> existingCodes = new HashSet<>();
@@ -934,6 +1073,13 @@ public class StudentGroupsServlet extends HttpServlet
         return Web.generateCode(name, existingCodes, "GRP");
     }
 
+    /**
+     * @brief Builds the group select options labelled with their period.
+     * @param groups groups to offer
+     * @param periods periods used for the labels
+     * @param selected id of the group to mark selected, null for none
+     * @return the group options, marking the selected group
+     */
     private static List<Option> groupOptions(List<StudentGroup> groups,
                                              List<AcademicPeriod> periods, UUID selected)
     {
@@ -960,6 +1106,12 @@ public class StudentGroupsServlet extends HttpServlet
         return options;
     }
 
+    /**
+     * @brief Builds the course select options for active courses.
+     * @param courses courses to offer
+     * @param selected id of the course to mark selected
+     * @return the course options, marking the selected course
+     */
     private static List<Option> courseOptions(List<Course> courses, String selected)
     {
         List<Option> options = new ArrayList<>();
@@ -980,6 +1132,12 @@ public class StudentGroupsServlet extends HttpServlet
         return options;
     }
 
+    /**
+     * @brief Builds the teacher select options for active teachers sorted by name.
+     * @param profiles teacher profiles by person id
+     * @param selected id of the teacher to mark selected
+     * @return the teacher options, marking the selected teacher
+     */
     private List<Option> teacherOptions(Map<Long, TeacherProfile> profiles, String selected)
     {
         List<Option> options = new ArrayList<>();
@@ -1010,12 +1168,25 @@ public class StudentGroupsServlet extends HttpServlet
         return options;
     }
 
+    /**
+     * @brief Returns the offers view path of a group.
+     * @param group group whose offers are shown
+     * @return the path with the group and its period
+     */
     private static String offersPath(StudentGroup group)
     {
         return PATH + "?action=offers&groupId=" + group.id()
                 + "&periodId=" + group.academicPeriodId();
     }
 
+    /**
+     * @brief Parses an optional UUID request parameter.
+     * @param request current request
+     * @param response current response
+     * @param name name of the request parameter
+     * @return the parsed UUID, or null when blank or invalid after a 400 error is sent
+     * @throws IOException when the error response cannot be written
+     */
     private static UUID parseOptionalUuid(HttpServletRequest request,
                                           HttpServletResponse response, String name)
             throws IOException
@@ -1038,6 +1209,14 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses an optional long request parameter.
+     * @param request current request
+     * @param response current response
+     * @param name name of the request parameter
+     * @return the parsed value, 0 when blank, or -1 after a 400 error is sent when invalid
+     * @throws IOException when the error response cannot be written
+     */
     private static long parseOptionalLong(HttpServletRequest request,
                                           HttpServletResponse response, String name)
             throws IOException
@@ -1060,6 +1239,11 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Reads the group id of a submitted form.
+     * @param form submitted form values
+     * @return the parsed group id, or null when missing or malformed
+     */
     private static UUID groupIdOrNull(Map<String, String> form)
     {
         try
@@ -1072,6 +1256,11 @@ public class StudentGroupsServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Reads the period id of a submitted form.
+     * @param form submitted form values
+     * @return the parsed period id, or 0 when missing or malformed
+     */
     private static long periodIdOrZero(Map<String, String> form)
     {
         try

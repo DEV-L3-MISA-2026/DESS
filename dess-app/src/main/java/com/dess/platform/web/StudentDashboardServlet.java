@@ -143,6 +143,13 @@ public class StudentDashboardServlet extends HttpServlet
     @Inject
     private AttendanceTokenService attendanceTokenService;
 
+    /**
+     * @brief Exposes flash, requires the STUDENT role and a linked student profile, then renders the section named by the path, with message or error views on failure.
+     * @param request current request, carrying the path info and session user
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -201,6 +208,11 @@ public class StudentDashboardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Maps the request path info to a student section name, defaulting an empty or root path to dashboard and unknown paths to null.
+     * @param pathInfo servlet path info, may be null or empty
+     * @return section name, or null when the path is unknown
+     */
     private static String section(String pathInfo)
     {
         if (pathInfo == null || pathInfo.isEmpty() || "/".equals(pathInfo))
@@ -219,6 +231,11 @@ public class StudentDashboardServlet extends HttpServlet
         };
     }
 
+    /**
+     * @brief Resolves the student person linked to the signed-in user email, with registration number, or returns null when no student profile is linked.
+     * @param user signed-in user whose username is the email
+     * @return identity of the linked student, or null
+     */
     private StudentIdentity resolveStudent(SessionUser user)
     {
         try
@@ -246,6 +263,14 @@ public class StudentDashboardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Renders the dashboard view with counts and the next upcoming teaching sessions and exams, cancelled exams included, limited per list.
+     * @param request current request
+     * @param response current response
+     * @param identity resolved student identity, scoping every query
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderDashboard(HttpServletRequest request, HttpServletResponse response,
                                  StudentIdentity identity) throws ServletException, IOException
     {
@@ -278,6 +303,14 @@ public class StudentDashboardServlet extends HttpServlet
                 upcomingExams));
     }
 
+    /**
+     * @brief Renders the academic view with the student program, group and course rows.
+     * @param request current request
+     * @param response current response
+     * @param identity resolved student identity, scoping every query
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderAcademic(HttpServletRequest request, HttpServletResponse response,
                                 StudentIdentity identity) throws ServletException, IOException
     {
@@ -300,6 +333,14 @@ public class StudentDashboardServlet extends HttpServlet
         Views.render(request, response, new StudentAcademicView(programs, groups, courses));
     }
 
+    /**
+     * @brief Renders the schedule view with all teaching session rows sorted by start and id.
+     * @param request current request
+     * @param response current response
+     * @param identity resolved student identity, scoping every query
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderSchedule(HttpServletRequest request, HttpServletResponse response,
                                 StudentIdentity identity) throws ServletException, IOException
     {
@@ -313,6 +354,14 @@ public class StudentDashboardServlet extends HttpServlet
         Views.render(request, response, new StudentScheduleView(sessions));
     }
 
+    /**
+     * @brief Renders the exams view with the student exam rows sorted by start and id.
+     * @param request current request
+     * @param response current response
+     * @param identity resolved student identity, scoping every query
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderExams(HttpServletRequest request, HttpServletResponse response,
                              StudentIdentity identity) throws ServletException, IOException
     {
@@ -406,6 +455,14 @@ public class StudentDashboardServlet extends HttpServlet
                 anonymousSeats, freePlacement));
     }
 
+    /**
+     * @brief Renders the results view with published result rows sorted by newest update first.
+     * @param request current request
+     * @param response current response
+     * @param identity resolved student identity, scoping every query
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void renderResults(HttpServletRequest request, HttpServletResponse response,
                                StudentIdentity identity) throws ServletException, IOException
     {
@@ -419,6 +476,11 @@ public class StudentDashboardServlet extends HttpServlet
         Views.render(request, response, new StudentResultsView(results));
     }
 
+    /**
+     * @brief Loads every email-scoped student datum (groups, periods, offerings, exams, own seats, published results and programs) into one snapshot.
+     * @param identity resolved student identity
+     * @return snapshot of the student data
+     */
     private StudentData loadData(StudentIdentity identity)
     {
         List<GroupEnrollment> groupEnrollments =
@@ -509,6 +571,12 @@ public class StudentDashboardServlet extends HttpServlet
                 seatBySession, results, programEnrollments, versionsById, programsById);
     }
 
+    /**
+     * @brief Builds a teaching session row with course, room and cancelled or confirmed badge.
+     * @param stored teaching session to display
+     * @param data loaded student data used for lookups
+     * @return row view model for the session
+     */
     private StudentSessionRow sessionRow(TeachingSession stored, StudentData data)
     {
         CourseOffering offering = data.offering(stored.courseOfferingId());
@@ -527,6 +595,12 @@ public class StudentDashboardServlet extends HttpServlet
                 Web.moment(stored.endsAt()), course, roomLabel, status);
     }
 
+    /**
+     * @brief Builds an exam row with assessment, type, course, room, own seat label and cancelled or confirmed badge.
+     * @param session exam session to display
+     * @param data loaded student data used for lookups
+     * @return row view model for the exam
+     */
     private StudentExamRow examRow(ExamSession session, StudentData data)
     {
         Assessment assessment = data.assessmentsById().get(session.assessmentId());
@@ -556,6 +630,12 @@ public class StudentDashboardServlet extends HttpServlet
                 seatLabel, status, session.id().toString());
     }
 
+    /**
+     * @brief Builds a result row with score label, status badge and V or NV validity flag computed from the assessment maximum score.
+     * @param result result to display
+     * @param data loaded student data used for lookups
+     * @return row view model for the result
+     */
     private StudentResultRow resultRow(Result result, StudentData data)
     {
         Assessment assessment = data.assessmentsById().get(result.assessmentId());
@@ -585,6 +665,12 @@ public class StudentDashboardServlet extends HttpServlet
                 Web.moment(result.updatedAt()));
     }
 
+    /**
+     * @brief Builds a program row with program and version labels, enrollment dates and status badge.
+     * @param enrollment program enrollment to display
+     * @param data loaded student data used for lookups
+     * @return row view model for the program enrollment
+     */
     private StudentProgramRow programRow(ProgramEnrollment enrollment, StudentData data)
     {
         ProgramVersion version = data.versionsById().get(enrollment.programVersionId());
@@ -606,6 +692,12 @@ public class StudentDashboardServlet extends HttpServlet
                 status);
     }
 
+    /**
+     * @brief Builds a group row with group code and name, period label and enrollment moment.
+     * @param enrollment group enrollment to display
+     * @param data loaded student data used for lookups
+     * @return row view model for the group enrollment
+     */
     private StudentGroupRow groupRow(GroupEnrollment enrollment, StudentData data)
     {
         StudentGroup group = data.groupsById().get(enrollment.groupId());
@@ -618,6 +710,12 @@ public class StudentDashboardServlet extends HttpServlet
                         ZoneOffset.UTC)));
     }
 
+    /**
+     * @brief Builds a course row with course code and title, period label and sorted group codes of the offering.
+     * @param offering course offering to display
+     * @param data loaded student data used for lookups
+     * @return row view model for the course offering
+     */
     private StudentCourseRow courseRow(CourseOffering offering, StudentData data)
     {
         Course course = data.course(offering.courseId());
@@ -636,6 +734,11 @@ public class StudentDashboardServlet extends HttpServlet
                 groupCodes);
     }
 
+    /**
+     * @brief Returns the code and title label of the course, or the unknown-course label when the course is null.
+     * @param course course to label, may be null
+     * @return course label, or the unknown-course label
+     */
     private static String courseLabel(Course course)
     {
         return course == null
@@ -643,6 +746,11 @@ public class StudentDashboardServlet extends HttpServlet
                 : course.code() + " - " + course.title();
     }
 
+    /**
+     * @brief Returns the academic year plus term label of the period, or the unknown-period label when the period is null.
+     * @param period period to label, may be null
+     * @return period label, or the unknown-period label
+     */
     private static String periodLabel(AcademicPeriod period)
     {
         if (period == null)
@@ -675,11 +783,21 @@ public class StudentDashboardServlet extends HttpServlet
             Map<Long, ProgramVersion> versionsById,
             Map<Long, AcademicProgram> programsById)
     {
+        /**
+         * @brief Returns the course with the given id from the snapshot map, or null when absent.
+         * @param id course id to look up
+         * @return course, or null when absent
+         */
         Course course(UUID id)
         {
             return coursesById.get(id);
         }
 
+        /**
+         * @brief Returns the offering with the given id from the snapshot list, or null when absent.
+         * @param id offering id to look up
+         * @return offering, or null when absent
+         */
         CourseOffering offering(UUID id)
         {
             return offerings.stream()

@@ -71,6 +71,11 @@ public class SessionListServlet extends HttpServlet
     @Inject
     private com.dess.academic.application.PeriodService periodService;
 
+    /**
+     * @brief Handles GET for the exam session list: requires assessment read permission, exposes flash, and renders the filtered list page.
+     * @param request current request with filter parameters
+     * @param response current response
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -85,6 +90,11 @@ public class SessionListServlet extends HttpServlet
         showPage(request, response, Map.of());
     }
 
+    /**
+     * @brief Handles POST for the session list: requires assessment write permission and dispatches the cancelSession action, refusing unknown actions.
+     * @param request current request with the submitted action
+     * @param response current response
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -107,6 +117,11 @@ public class SessionListServlet extends HttpServlet
                 Messages.get("error.unknownAction"));
     }
 
+    /**
+     * @brief Cancels the session named by the form through the exam session service, flashes the outcome naming the session, and redirects to the list; re-renders the list with errors on invalid input.
+     * @param request current request with the sessionId form value
+     * @param response current response
+     */
     private void cancelSession(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -142,6 +157,12 @@ public class SessionListServlet extends HttpServlet
         Web.redirect(request, response, LIST_PATH);
     }
 
+    /**
+     * @brief Loads, filters, sorts and paginates all exam sessions by the request filters and renders the session list view.
+     * @param request current request carrying query and filter parameters
+     * @param response current response
+     * @param cancelErrors errors from a failed cancellation to display, may be empty
+     */
     private void showPage(HttpServletRequest request, HttpServletResponse response,
                           Map<String, String> cancelErrors)
             throws ServletException, IOException
@@ -332,6 +353,16 @@ public class SessionListServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Builds the list display row for one session from the assessment and label lookup maps.
+     * @param session exam session to display
+     * @param assessmentById assessments keyed by id
+     * @param assessmentLabels assessment labels keyed by assessment id
+     * @param courseLabels course labels keyed by course id
+     * @param roomLabels room labels keyed by room id
+     * @param hierarchyLabels hierarchy labels keyed by assessment id
+     * @return the display row for the session
+     */
     private ManagedSessionRow row(ExamSession session, Map<UUID, Assessment> assessmentById,
                                   Map<UUID, String> assessmentLabels,
                                   Map<UUID, String> courseLabels,
@@ -355,6 +386,16 @@ public class SessionListServlet extends HttpServlet
                 hierarchyLabels.getOrDefault(session.assessmentId(), ""));
     }
 
+    /**
+     * @brief Builds the lowercase searchable text for a session from its assessment, course, hierarchy, room and invigilators.
+     * @param session exam session to index
+     * @param assessmentById assessments keyed by id
+     * @param assessmentLabels assessment labels keyed by assessment id
+     * @param courseLabels course labels keyed by course id
+     * @param roomLabels room labels keyed by room id
+     * @param hierarchyLabels hierarchy labels keyed by assessment id
+     * @return the lowercase search text
+     */
     private String searchable(ExamSession session, Map<UUID, Assessment> assessmentById,
                               Map<UUID, String> assessmentLabels,
                               Map<UUID, String> courseLabels,
@@ -390,6 +431,11 @@ public class SessionListServlet extends HttpServlet
                         && text.toLowerCase(Locale.ROOT).contains(wanted));
     }
 
+    /**
+     * @brief Resolves a person id to a trimmed first and last name, falling back to an empty candidate label.
+     * @param personId person to name
+     * @return the display name
+     */
     private String personName(long personId)
     {
         return peopleService.findById(personId)

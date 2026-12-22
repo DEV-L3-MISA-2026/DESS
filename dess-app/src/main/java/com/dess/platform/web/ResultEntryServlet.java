@@ -104,6 +104,12 @@ public class ResultEntryServlet extends HttpServlet
     @Inject
     private TeachingAssignmentService teachingAssignmentService;
 
+    /**
+     * @brief Renders the result entry page for the responsible professor, downloads the CSV
+     *        template when requested, and refuses other users with a forbidden error.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -136,6 +142,13 @@ public class ResultEntryServlet extends HttpServlet
         renderPage(request, response, context, Map.of(), Map.of(), null, null, null);
     }
 
+    /**
+     * @brief Saves the submitted result rows in one batch, delegating sheet imports to the
+     *        import flow and redirecting with a flash on full success or re-rendering with row
+     *        errors otherwise.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -342,6 +355,12 @@ public class ResultEntryServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Writes the candidates of the session as a semicolon CSV template with registration
+     *        numbers, names, and any existing marks into the response.
+     * @param response HTTP response to write to
+     * @param context loaded session, assessment, and room label
+     */
     private void downloadTemplate(HttpServletResponse response, EntryContext context)
             throws IOException
     {
@@ -369,6 +388,14 @@ public class ResultEntryServlet extends HttpServlet
         response.getOutputStream().write(content);
     }
 
+    /**
+     * @brief Loads the exam session, its assessment, and room label from the sessionId
+     *        parameter, sending a client error and returning null when the session or
+     *        assessment is missing, invalid, cancelled, or unknown.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     * @return the loaded context, or null after an error was sent
+     */
     private EntryContext loadContext(HttpServletRequest request, HttpServletResponse response)
             throws IOException
     {
@@ -426,6 +453,18 @@ public class ResultEntryServlet extends HttpServlet
         return new EntryContext(session, assessment, roomLabel);
     }
 
+    /**
+     * @brief Builds one entry row per candidate with eligibility, existing or submitted values,
+     *        and batch errors, then renders the result entry view.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     * @param context loaded session, assessment, and room label
+     * @param statusValues submitted status values by student, empty on a fresh page
+     * @param scoreValues submitted score values by student, empty on a fresh page
+     * @param outcome batch save outcome with per-row errors, or null
+     * @param sheetReport sheet import report to show, or null
+     * @param sheetError sheet import error text to show, or null
+     */
     private void renderPage(HttpServletRequest request, HttpServletResponse response,
                             EntryContext context, Map<Long, String> statusValues,
                             Map<Long, String> scoreValues,
@@ -527,6 +566,12 @@ public class ResultEntryServlet extends HttpServlet
                         StudentProfile::registrationNumber, (first, second) -> first));
     }
 
+    /**
+     * @brief Returns the full name of a student person, or a localized fallback carrying the
+     *        person id when no name is stored.
+     * @param studentPersonId student person to name
+     * @return the full name, or the fallback text
+     */
     private String studentName(long studentPersonId)
     {
         return peopleService.findById(studentPersonId)
@@ -535,6 +580,13 @@ public class ResultEntryServlet extends HttpServlet
                 .orElse(Messages.get("results.entry.person", studentPersonId));
     }
 
+    /**
+     * @brief Returns the localized reason a candidate is not eligible, falling back to a
+     *        generic ineligible message when no specific reason exists.
+     * @param eligibility eligibility result to explain
+     * @param studentPersonId student the reason is about
+     * @return the localized ineligibility reason
+     */
     private static String eligibilityReason(EligibilityService.Eligibility eligibility,
                                             long studentPersonId)
     {
@@ -544,6 +596,13 @@ public class ResultEntryServlet extends HttpServlet
                 : Messages.get("results.entry.notEligible", reasons);
     }
 
+    /**
+     * @brief Builds the status options for a row, including a blank not-entered option when
+     *        allowed and marking the selected status.
+     * @param selected status to mark selected, or null
+     * @param allowBlank whether a blank not-entered option is offered
+     * @return the selectable status options
+     */
     private static List<Option> statusOptions(ResultStatus selected, boolean allowBlank)
     {
         List<Option> options = new ArrayList<>();
@@ -564,6 +623,12 @@ public class ResultEntryServlet extends HttpServlet
         return options;
     }
 
+    /**
+     * @brief Parses a submitted status name into a ResultStatus, returning null for blank or
+     *        unknown values.
+     * @param value submitted status text
+     * @return the parsed status, or null
+     */
     private static ResultStatus parseStatus(String value)
     {
         if (value == null || value.isBlank())
@@ -580,6 +645,12 @@ public class ResultEntryServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Formats the session label from the assessment title, room, and start and end
+     *        moments.
+     * @param context loaded session, assessment, and room label
+     * @return the formatted session label
+     */
     private static String sessionLabel(EntryContext context)
     {
         return Messages.get("results.entry.sessionLabel",
@@ -588,6 +659,12 @@ public class ResultEntryServlet extends HttpServlet
                 Web.moment(context.session().endsAt()));
     }
 
+    /**
+     * @brief Returns the success flash text reporting how many rows were saved, or that nothing
+     *        was saved.
+     * @param outcome batch save outcome
+     * @return the localized saved-count message
+     */
     private static String savedMessage(ResultEntryBatch.Outcome outcome)
     {
         int saved = outcome.saved().size();

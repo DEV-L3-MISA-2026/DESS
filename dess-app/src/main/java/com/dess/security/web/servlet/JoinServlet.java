@@ -41,6 +41,13 @@ public class JoinServlet extends HttpServlet
     @Inject
     private InvitationService invitationService;
 
+    /**
+     * @brief Shows the join page for the token parameter with an empty form, delegating invalid or expired tokens to the unavailable view in show.
+     * @param request current request, carrying the token parameter
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -49,6 +56,13 @@ public class JoinServlet extends HttpServlet
                 Web.form(), Map.of(), HttpServletResponse.SC_OK);
     }
 
+    /**
+     * @brief Validates display name and password, accepts the invitation to create the account and redirects to login with the joined flag, otherwise re-renders the form or unavailable view.
+     * @param request current request, carrying token, display name and password fields
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -130,6 +144,17 @@ public class JoinServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Looks up the invitation by token and renders the join form when it is pending, or the unavailable view when it is unknown, blank or no longer pending.
+     * @param request current request
+     * @param response current response
+     * @param token invitation token, may be blank
+     * @param form form values to preserve in the view
+     * @param errors validation errors to show in the view
+     * @param status initial HTTP status, replaced by 410 when the invitation is not pending
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void show(HttpServletRequest request, HttpServletResponse response,
                       String token, Map<String, String> form,
                       Map<String, String> errors, int status)
@@ -164,6 +189,16 @@ public class JoinServlet extends HttpServlet
         render(request, response, view, status);
     }
 
+    /**
+     * @brief Renders the unavailable join view with the reason for a missing invitation or the invitation status, at the given status.
+     * @param request current request
+     * @param response current response
+     * @param token token echoed in the view
+     * @param invitation known invitation, or null when the token is unknown
+     * @param status HTTP status to set on the response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void showUnavailable(HttpServletRequest request, HttpServletResponse response,
                                  String token, AccountInvitation invitation, int status)
             throws ServletException, IOException
@@ -174,6 +209,15 @@ public class JoinServlet extends HttpServlet
         render(request, response, JoinView.unavailable(token, reason), status);
     }
 
+    /**
+     * @brief Sets the status and no-store header, exposes the page model, and forwards to the join view.
+     * @param request current request
+     * @param response current response
+     * @param view page model to expose
+     * @param status HTTP status to set on the response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void render(HttpServletRequest request, HttpServletResponse response,
                         JoinView view, int status)
             throws ServletException, IOException
@@ -184,6 +228,11 @@ public class JoinServlet extends HttpServlet
         request.getRequestDispatcher(JOIN_VIEW).forward(request, response);
     }
 
+    /**
+     * @brief Returns the localized unavailable reason matching the current invitation status.
+     * @param invitation invitation whose status determines the reason
+     * @return localized reason message
+     */
     private static String reason(AccountInvitation invitation)
     {
         return switch (invitation.status(now()))
@@ -195,11 +244,20 @@ public class JoinServlet extends HttpServlet
         };
     }
 
+    /**
+     * @brief Returns the localized label of the invitation role code.
+     * @param roleCode role code from the invitation
+     * @return localized role label
+     */
     private static String roleLabel(String roleCode)
     {
         return RoleLabels.of(roleCode);
     }
 
+    /**
+     * @brief Returns the current UTC timestamp used for invitation pending and status checks.
+     * @return current UTC time
+     */
     private static OffsetDateTime now()
     {
         return OffsetDateTime.now(ZoneOffset.UTC);

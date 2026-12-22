@@ -76,6 +76,13 @@ public class SessionDetailServlet extends HttpServlet
     @Inject private HierarchyService unitHierarchyService;
     @Inject private com.dess.assessment.application.AttendanceService attendanceService;
 
+    /**
+     * @brief Checks ASSESSMENT_READ permission, exposes flash, then renders the requested-session view when requestId is present and otherwise the session detail page.
+     * @param request current request, carrying requestId or sessionId
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -94,6 +101,13 @@ public class SessionDetailServlet extends HttpServlet
         showPage(request, response, Map.of(), null, false, "");
     }
 
+    /**
+     * @brief Checks ASSESSMENT_WRITE permission, dispatches the submitted action (candidates, invigilators, reschedule, cancel), flashes success and redirects to the detail page, re-rendering it with errors on conflict or invalid input.
+     * @param request current request, carrying action and session form fields
+     * @param response current response
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -199,6 +213,14 @@ public class SessionDetailServlet extends HttpServlet
     {
     }
 
+    /**
+     * @brief Dispatches a requested-session POST: approval checks render the requested view, approve and reject flash and redirect, and failures re-render the requested view with an error.
+     * @param request current request, carrying requestId and approval form fields
+     * @param response current response
+     * @param action submitted action whose verb before the colon selects the branch
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void handleRequestedPost(HttpServletRequest request,
                                      HttpServletResponse response,
                                      String action)
@@ -259,6 +281,12 @@ public class SessionDetailServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Returns the RequestForm parsed from the request, or null when parsing fails.
+     * @param request current request, carrying the approval form fields
+     * @param action submitted action, which may encode proposal values after a colon
+     * @return parsed form, or null on parse failure
+     */
     private RequestForm safeRequestForm(HttpServletRequest request, String action)
     {
         try
@@ -271,6 +299,12 @@ public class SessionDetailServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Builds a RequestForm from request parameters, overriding room and times from an applyApprovalProposal action suffix when present.
+     * @param request current request, carrying requestId, times, room and invigilators
+     * @param action submitted action, possibly encoding room, start and end after a colon
+     * @return form values taken from the request
+     */
     private RequestForm requestForm(HttpServletRequest request, String action)
     {
         String startsAt = Web.param(request, "startsAt");
@@ -291,6 +325,12 @@ public class SessionDetailServlet extends HttpServlet
                 roomId, personIds(request, "invigilatorIds"));
     }
 
+    /**
+     * @brief Parses every value of the named request parameter as a long person id.
+     * @param request request holding the multi-value parameter
+     * @param name parameter name to parse
+     * @return parsed ids in parameter order, empty when the parameter is absent
+     */
     private static List<Long> personIds(HttpServletRequest request, String name)
     {
         String[] values = request.getParameterValues(name);
@@ -305,6 +345,16 @@ public class SessionDetailServlet extends HttpServlet
         return ids;
     }
 
+    /**
+     * @brief Requires ASSESSMENT_WRITE and an in-scope requested session, then renders the requested-session detail view with its room availability panel and placement data.
+     * @param request current request, carrying requestId and the user scope
+     * @param response current response
+     * @param form optional submitted values overriding the stored request, may be null
+     * @param error error message to show in the view, may be empty
+     * @param forceProposals whether room proposals are forced visible in the panel
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void showRequested(HttpServletRequest request,
                                HttpServletResponse response,
                                RequestForm form, String error,
@@ -407,6 +457,17 @@ public class SessionDetailServlet extends HttpServlet
                         selected.proposedSeats()));
     }
 
+    /**
+     * @brief Loads the session and its candidate, invigilator, room and presence data, then renders the session detail page view.
+     * @param request current request, carrying sessionId, section and presence filters
+     * @param response current response
+     * @param errors validation errors to show in the view
+     * @param form optional submitted reschedule values overriding the session values
+     * @param forceProposals whether room proposals are forced visible in the panel
+     * @param notice notice to attach to the room availability panel, may be empty
+     * @throws ServletException when forwarding to the view fails
+     * @throws IOException when the response cannot be written
+     */
     private void showPage(HttpServletRequest request, HttpServletResponse response,
                           Map<String, String> errors, Map<String, String> form,
                           boolean forceProposals, String notice)
@@ -535,6 +596,17 @@ public class SessionDetailServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Builds the room availability panel for the proposed times, or a waiting panel when the times are invalid or unparseable.
+     * @param request current request, carrying user scope and room scope
+     * @param session exam session being rescheduled
+     * @param startsInput proposed start as local input text
+     * @param endsInput proposed end as local input text
+     * @param selectedRoom room id selected in the form
+     * @param forceProposals whether room proposals are forced visible in the panel
+     * @param notice notice to attach to the panel, may be empty
+     * @return availability panel for the range, or a waiting panel
+     */
     private RoomAvailabilityPanel roomAvailabilityPanel(HttpServletRequest request,
                                                         ExamSession session,
                                                         String startsInput,
@@ -596,6 +668,13 @@ public class SessionDetailServlet extends HttpServlet
                 existingRoomId);
     }
 
+    /**
+     * @brief Throws when the room is outside the visible hierarchy scope for the given session.
+     * @param request current request, carrying the user scope
+     * @param session session whose assessment hierarchy defines the scope
+     * @param roomId room to check against the scope
+     * @throws IllegalArgumentException when the room is outside the visible scope
+     */
     private void requireRoomInScope(HttpServletRequest request,
                                     ExamSession session, UUID roomId)
     {
@@ -608,6 +687,13 @@ public class SessionDetailServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Throws when the room is outside the visible hierarchy scope for the given requested session.
+     * @param request current request, carrying the user scope
+     * @param pending requested session whose assessment hierarchy defines the scope
+     * @param roomId room to check against the scope
+     * @throws IllegalArgumentException when the room is outside the visible scope
+     */
     private void requireRoomInScope(HttpServletRequest request,
                                     ExamSessionRequest pending, UUID roomId)
     {
@@ -620,6 +706,11 @@ public class SessionDetailServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Collects the roomId, startsAt and endsAt values from the request into a form map.
+     * @param request current request, carrying the reschedule fields
+     * @return map with roomId, startsAt and endsAt from the request
+     */
     private Map<String, String> rescheduleForm(HttpServletRequest request)
     {
         Map<String, String> form = new java.util.LinkedHashMap<>();
@@ -629,6 +720,11 @@ public class SessionDetailServlet extends HttpServlet
         return form;
     }
 
+    /**
+     * @brief Returns a form error when the proposed start is not before the end or the times are unparseable, and an empty map when the range is valid.
+     * @param form form map holding startsAt and endsAt values
+     * @return map with a form error entry, or empty when the range is valid
+     */
     private Map<String, String> rangeErrors(Map<String, String> form)
     {
         try
@@ -661,12 +757,23 @@ public class SessionDetailServlet extends HttpServlet
         return form;
     }
 
+    /**
+     * @brief Returns the exam session with the given id.
+     * @param sessionId id of the session to load
+     * @return the found session
+     * @throws IllegalArgumentException when no session has this id
+     */
     private ExamSession requireSession(UUID sessionId)
     {
         return examSessionService.findById(sessionId)
                 .orElseThrow(() -> new IllegalArgumentException("unknown session"));
     }
 
+    /**
+     * @brief Computes the eligible student ids for the session assessment from all students.
+     * @param session session whose assessment determines eligibility
+     * @return eligible student person ids
+     */
     private Set<Long> eligibleIds(ExamSession session)
     {
         List<Long> studentIds = peopleService.listStudents().stream()
@@ -674,6 +781,12 @@ public class SessionDetailServlet extends HttpServlet
         return Set.copyOf(eligibilityService.eligibleStudents(session.assessmentId(), studentIds));
     }
 
+    /**
+     * @brief Parses the distinct long ids from a checked multi-value request parameter.
+     * @param request request holding the checked values
+     * @param name parameter name to parse, such as candidateId or invigilatorId
+     * @return distinct parsed ids, empty when the parameter is absent
+     */
     private List<Long> checked(HttpServletRequest request, String name)
     {
         String[] values = request.getParameterValues(name);
@@ -684,6 +797,11 @@ public class SessionDetailServlet extends HttpServlet
         return Arrays.stream(values).map(Long::parseLong).distinct().toList();
     }
 
+    /**
+     * @brief Returns the code and title label of the assessment course, or empty when the assessment or course is unavailable.
+     * @param assessment assessment whose course is labelled, may be null
+     * @return course label, or empty string
+     */
     private String courseLabel(Assessment assessment)
     {
         if (assessment == null || courseService == null)
@@ -696,6 +814,11 @@ public class SessionDetailServlet extends HttpServlet
                 .findFirst().orElse("");
     }
 
+    /**
+     * @brief Returns the code and name label of the student first group enrollment, or empty when unavailable.
+     * @param personId student person id to look up
+     * @return group label, or empty string
+     */
     private String groupLabel(long personId)
     {
         if (groupEnrollmentService == null || studentGroupService == null)
@@ -707,6 +830,11 @@ public class SessionDetailServlet extends HttpServlet
                 .map(group -> group.code() + " - " + group.name()).orElse("");
     }
 
+    /**
+     * @brief Returns the person full name, or a localized candidate placeholder when the person is missing or the name is blank.
+     * @param personId person id to look up
+     * @return trimmed full name, or the candidate placeholder
+     */
     private String personName(long personId)
     {
         return peopleService.findById(personId)

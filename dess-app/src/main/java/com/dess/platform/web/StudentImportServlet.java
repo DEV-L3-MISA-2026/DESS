@@ -46,6 +46,11 @@ public class StudentImportServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Handles GET for the import page: requires people write permission, downloads the CSV template when requested, otherwise renders the empty import form.
+     * @param request current request, used for the download parameter
+     * @param response current response
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -67,6 +72,11 @@ public class StudentImportServlet extends HttpServlet
         Views.render(request, response, new StudentImportView(null, null));
     }
 
+    /**
+     * @brief Handles POST for the import page: requires people write permission, reads the uploaded file, checks it or imports it depending on mode, and renders the report or the failure message.
+     * @param request current request with the uploaded file and mode parameter
+     * @param response current response
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -133,6 +143,14 @@ public class StudentImportServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Sets the HTTP status and renders the import view with the given report or error.
+     * @param request current request
+     * @param response current response
+     * @param status HTTP status to set before rendering
+     * @param report import report to show, may be null
+     * @param error error message to show, may be null
+     */
     private static void render(HttpServletRequest request, HttpServletResponse response,
                                int status, StudentImportReport report, String error)
             throws ServletException, IOException

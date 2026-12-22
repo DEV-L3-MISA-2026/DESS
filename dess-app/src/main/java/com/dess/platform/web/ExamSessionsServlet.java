@@ -37,6 +37,12 @@ public class ExamSessionsServlet extends HttpServlet
     @Inject
     private ExamSessionRequestService requestService;
 
+    /**
+     * @brief Renders the exam hub with the write flag and, for writers, the count of pending
+     *        professor requests visible in the account hierarchy scope.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException

@@ -55,6 +55,11 @@ public class SessionCandidatesServlet extends HttpServlet
     @Inject
     private AuthorizationService authorizationService;
 
+    /**
+     * @brief Shows the eligible candidates of one exam session after checking assessment:read and exposing flash messages.
+     * @param request HTTP request carrying sessionId
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -69,6 +74,11 @@ public class SessionCandidatesServlet extends HttpServlet
         showPage(request, response);
     }
 
+    /**
+     * @brief Loads the session, builds the eligible candidate options with registration-number labels and renders the read-only SessionCandidatesView; sends 400 for a missing or malformed session id and 404 for an unknown session.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     */
     private void showPage(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
     {
@@ -119,6 +129,12 @@ public class SessionCandidatesServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Builds the candidate label from the person's name plus registration number in parentheses, falling back to localized candidate text when the person is missing.
+     * @param personId person identifier
+     * @param registrationNumber registration number text, may be null
+     * @return the candidate label
+     */
     private String candidateLabel(long personId, String registrationNumber)
     {
         String suffix = registrationNumber == null ? "" : " (" + registrationNumber + ")";
@@ -128,6 +144,12 @@ public class SessionCandidatesServlet extends HttpServlet
                         ? "" : registrationNumber).trim());
     }
 
+    /**
+     * @brief Parses the sessionId request parameter, sending 400 and returning null when it is missing or malformed.
+     * @param request HTTP request carrying parameters and session
+     * @param response HTTP response receiving the rendered view, error or redirect
+     * @return the parsed session UUID, or null on error
+     */
     private UUID parseSessionId(HttpServletRequest request, HttpServletResponse response)
             throws IOException
     {

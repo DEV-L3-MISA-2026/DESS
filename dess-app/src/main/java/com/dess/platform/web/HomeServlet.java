@@ -55,6 +55,12 @@ public class HomeServlet extends HttpServlet
     @Inject
     private InstitutionService institutionService;
 
+    /**
+     * @brief Redirects professor-only, student-only, and unfinished-setup users to their own
+     *        spaces, otherwise renders the dashboard with live counts from the module services.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException

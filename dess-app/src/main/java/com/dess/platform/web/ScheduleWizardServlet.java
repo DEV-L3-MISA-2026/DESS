@@ -108,6 +108,13 @@ public class ScheduleWizardServlet extends HttpServlet
     private com.dess.assessment.application.impl.RetakeSessionValidator
             retakeValidator;
 
+    /**
+     * @brief Renders the wizard step for the current draft, applying any course or assessment
+     *        preselection from the request parameters and re-rendering step 1 with errors when
+     *        the preselection is refused.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doGet(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -160,6 +167,13 @@ public class ScheduleWizardServlet extends HttpServlet
         render(request, response, step(request, draft), Web.form(), Map.of());
     }
 
+    /**
+     * @brief Dispatches the posted wizard action, saves the current step into the session
+     *        draft, and renders the target step, the redirect after creation or cancellation,
+     *        or a bad request for an unknown action.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     */
     @Override
     protected void doPost(HttpServletRequest request, HttpServletResponse response)
             throws ServletException, IOException
@@ -433,6 +447,12 @@ public class ScheduleWizardServlet extends HttpServlet
         return true;
     }
 
+    /**
+     * @brief Reads and clamps the currentStep request parameter to the wizard range 1 to 7,
+     *        defaulting to step 1 when it is not a number.
+     * @param request current HTTP request
+     * @return the clamped current step, between 1 and 7
+     */
     private static int currentStep(HttpServletRequest request)
     {
         try
@@ -446,6 +466,12 @@ public class ScheduleWizardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Parses the target step encoded after the colon in a goto action and clamps it to 1
+     *        to 7, defaulting to step 1 on failure.
+     * @param action submitted action string containing the goto target
+     * @return the clamped target step, between 1 and 7
+     */
     private static int gotoTarget(String action)
     {
         try
@@ -459,6 +485,14 @@ public class ScheduleWizardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Creates the exam session from the completed draft and redirects with a success
+     *        flash to the sessions list, or re-renders the step where the failure must be fixed
+     *        when creation is refused.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     * @param draft completed wizard draft held in the session
+     */
     private void create(HttpServletRequest request, HttpServletResponse response,
                         ScheduleDraft draft)
             throws ServletException, IOException
@@ -552,6 +586,15 @@ public class ScheduleWizardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Renders a wizard step without forced room proposals or a notice by delegating to
+     *        the full render method.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     * @param step wizard step to render
+     * @param form form values to show again
+     * @param errors validation errors to show
+     */
     private void render(HttpServletRequest request, HttpServletResponse response, int step,
                         Map<String, String> form, Map<String, String> errors)
             throws ServletException, IOException
@@ -559,6 +602,17 @@ public class ScheduleWizardServlet extends HttpServlet
         render(request, response, step, form, errors, false, "");
     }
 
+    /**
+     * @brief Builds the wizard view for the step, filling effective form values from the draft,
+     *        and renders it through Views.
+     * @param request current HTTP request
+     * @param response HTTP response to write to
+     * @param step wizard step to render
+     * @param form form values to show again
+     * @param errors validation errors to show
+     * @param forceProposals whether alternative room proposals must be shown
+     * @param notice notice text to show on the room panel
+     */
     private void render(HttpServletRequest request, HttpServletResponse response, int step,
                         Map<String, String> form, Map<String, String> errors,
                         boolean forceProposals, String notice)
@@ -673,6 +727,17 @@ public class ScheduleWizardServlet extends HttpServlet
         Views.render(request, response, view);
     }
 
+    /**
+     * @brief Builds the room availability panel for step 4 from the scoped rooms and the exact
+     *        candidate count, or a waiting panel when the step or the time range is not usable.
+     * @param request current HTTP request
+     * @param draft wizard draft held in the session
+     * @param step current wizard step
+     * @param form submitted room and time values
+     * @param forceProposals whether alternative room proposals must be shown
+     * @param notice extra notice text for the panel
+     * @return the availability panel to display, or a waiting panel
+     */
     private RoomAvailabilityPanel roomAvailabilityPanel(HttpServletRequest request,
                                                         ScheduleDraft draft, int step,
                                                         Map<String, String> form,
@@ -738,6 +803,12 @@ public class ScheduleWizardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Adds a start-required or end-after-start error to the map when the submitted time
+     *        range is missing, unparseable, or inverted.
+     * @param form submitted form values containing startsAt and endsAt
+     * @param errors error map to fill
+     */
     private void validateRange(Map<String, String> form, Map<String, String> errors)
     {
         try
@@ -771,11 +842,23 @@ public class ScheduleWizardServlet extends HttpServlet
         return filled;
     }
 
+    /**
+     * @brief Returns whether the value is null or blank.
+     * @param value value to test
+     * @return true when the value is null or blank
+     */
     private static boolean blank(String value)
     {
         return value == null || value.isBlank();
     }
 
+    /**
+     * @brief Returns the candidate options for step 3 and no options for every other step.
+     * @param request current HTTP request
+     * @param draft wizard draft held in the session
+     * @param step current wizard step
+     * @return the options for the step
+     */
     private List<Option> options(HttpServletRequest request, ScheduleDraft draft, int step)
     {
         return switch (step)
@@ -785,16 +868,34 @@ public class ScheduleWizardServlet extends HttpServlet
         };
     }
 
+    /**
+     * @brief Returns the label of the draft assessment, or an empty string when no assessment
+     *        is chosen yet.
+     * @param draft wizard draft held in the session
+     * @return the assessment label, or an empty string
+     */
     private String selectedAssessmentLabel(ScheduleDraft draft)
     {
         return draft.hasAssessment() ? assessmentLabel(draft) : "";
     }
 
+    /**
+     * @brief Returns the label of the draft room, or an empty string when no room is chosen
+     *        yet.
+     * @param draft wizard draft held in the session
+     * @return the room label, or an empty string
+     */
     private String selectedRoomLabel(ScheduleDraft draft)
     {
         return draft.getRoomId() == null ? "" : roomLabel(draft);
     }
 
+    /**
+     * @brief Builds the candidate options for the eligible students, sorted by group and name
+     *        and marked selected when already in the draft.
+     * @param draft wizard draft held in the session
+     * @return the selectable candidate options
+     */
     private List<Option> candidateOptions(ScheduleDraft draft)
     {
         List<Long> studentIds = peopleService.listStudents().stream()
@@ -815,6 +916,13 @@ public class ScheduleWizardServlet extends HttpServlet
                 .toList();
     }
 
+    /**
+     * @brief Returns the ranked invigilator choices for the draft room and slot at step 6, or
+     *        an empty list outside that step or without a slot.
+     * @param draft wizard draft held in the session
+     * @param step current wizard step
+     * @return the ranked invigilator choices, or an empty list
+     */
     private List<InvigilatorChoice> invigilatorChoices(ScheduleDraft draft, int step)
     {
         if (step != 6 || !draft.hasSlot())
@@ -929,6 +1037,12 @@ public class ScheduleWizardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Returns the display label of the draft assessment, or a dash when no assessment is
+     *        chosen.
+     * @param draft wizard draft held in the session
+     * @return the assessment label, or a dash
+     */
     private String assessmentLabel(ScheduleDraft draft)
     {
         if (!draft.hasAssessment())
@@ -941,6 +1055,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 AssessmentPresentation.labels(assessmentService.list()));
     }
 
+    /**
+     * @brief Returns the display label of the draft room with its capacity, or a placeholder
+     *        when no room is chosen or found.
+     * @param draft wizard draft held in the session
+     * @return the room label, or a placeholder
+     */
     private String roomLabel(ScheduleDraft draft)
     {
         if (draft.getRoomId() == null)
@@ -953,6 +1073,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 .orElse(Messages.get("examSessions.unknownRoom"));
     }
 
+    /**
+     * @brief Joins the names of the given people for display, or returns the localized none
+     *        text for an empty list.
+     * @param personIds person ids to name
+     * @return the joined names, or the none text
+     */
     private String names(List<Long> personIds)
     {
         if (personIds.isEmpty())
@@ -965,6 +1091,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 .collect(Collectors.joining(", "));
     }
 
+    /**
+     * @brief Returns the full name of a person, or a localized fallback carrying the person id
+     *        when no name is stored.
+     * @param personId person to name
+     * @return the full name, or the fallback text
+     */
     private String personName(long personId)
     {
         return peopleService.findById(personId)
@@ -973,6 +1105,10 @@ public class ScheduleWizardServlet extends HttpServlet
                 .orElse(Messages.get("seating.candidate", personId));
     }
 
+    /**
+     * @brief Returns the active non-retake assessments offered in the wizard.
+     * @return the active non-retake assessments
+     */
     private List<Assessment> activeAssessments()
     {
         return assessmentService.list().stream()
@@ -981,6 +1117,10 @@ public class ScheduleWizardServlet extends HttpServlet
                 .toList();
     }
 
+    /**
+     * @brief Returns the ids of the active non-retake assessments as strings.
+     * @return the assessment ids as strings
+     */
     private Set<String> assessmentIds()
     {
         return activeAssessments().stream()
@@ -988,6 +1128,11 @@ public class ScheduleWizardServlet extends HttpServlet
                 .collect(Collectors.toSet());
     }
 
+    /**
+     * @brief Returns the distinct course ids that have at least one active non-retake
+     *        assessment.
+     * @return the course ids linked to an active non-retake assessment
+     */
     private Set<String> courseIds()
     {
         return activeAssessments().stream()
@@ -995,6 +1140,10 @@ public class ScheduleWizardServlet extends HttpServlet
                 .collect(Collectors.toSet());
     }
 
+    /**
+     * @brief Returns a map from each active non-retake assessment id to its course id.
+     * @return the assessment to course mapping
+     */
     private Map<String, String> assessmentCourseIds()
     {
         return activeAssessments().stream().collect(Collectors.toMap(
@@ -1003,6 +1152,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 (first, second) -> first));
     }
 
+    /**
+     * @brief Builds sorted course options limited to courses that have an active non-retake
+     *        assessment, marking the selected course.
+     * @param selectedCourseId course id to mark selected
+     * @return the selectable course options
+     */
     private List<Option> courseOptions(String selectedCourseId)
     {
         Set<String> withExams = courseIds();
@@ -1017,6 +1172,11 @@ public class ScheduleWizardServlet extends HttpServlet
                 .toList();
     }
 
+    /**
+     * @brief Builds title-sorted exam options for the active non-retake assessments, encoding
+     *        course and assessment ids in each value.
+     * @return the selectable exam options
+     */
     private List<Option> examOptions()
     {
         return activeAssessments().stream()
@@ -1030,6 +1190,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 .toList();
     }
 
+    /**
+     * @brief Returns the label of the selected course option, or an empty string when none is
+     *        selected.
+     * @param courseId course id to look up
+     * @return the selected course label, or an empty string
+     */
     private String selectedCourseLabel(String courseId)
     {
         return courseOptions(courseId).stream()
@@ -1037,6 +1203,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 .findFirst().orElse("");
     }
 
+    /**
+     * @brief Returns the label of the given assessment with its duration, or an empty string
+     *        when it is not an active non-retake assessment.
+     * @param assessmentId assessment id to look up
+     * @return the assessment label, or an empty string
+     */
     private String selectedExamOptionLabel(String assessmentId)
     {
         return activeAssessments().stream()
@@ -1072,6 +1244,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 draft.getRoomId());
     }
 
+    /**
+     * @brief Returns the ids of the rooms visible for this exam under the hierarchy scope.
+     * @param request current HTTP request
+     * @param draft wizard draft held in the session
+     * @return the visible room ids as strings
+     */
     private Set<String> roomIds(HttpServletRequest request, ScheduleDraft draft)
     {
         return roomScope(request, draft).rooms().stream()
@@ -1079,6 +1257,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 .collect(Collectors.toSet());
     }
 
+    /**
+     * @brief Returns the eligible candidate ids for the draft assessment, using the retake
+     *        candidate list for a retake session.
+     * @param draft wizard draft held in the session
+     * @return the eligible candidate person ids
+     */
     private Set<Long> eligibleIds(ScheduleDraft draft)
     {
         if ("RETAKE".equals(draft.getSessionKind()) && retakeValidator != null
@@ -1095,6 +1279,10 @@ public class ScheduleWizardServlet extends HttpServlet
                 UUID.fromString(draft.getAssessmentId()), studentIds));
     }
 
+    /**
+     * @brief Returns the person ids of all teachers.
+     * @return the teacher person ids
+     */
     private Set<Long> teacherIds()
     {
         return peopleService.listTeachers().stream()
@@ -1102,6 +1290,13 @@ public class ScheduleWizardServlet extends HttpServlet
                 .collect(Collectors.toSet());
     }
 
+    /**
+     * @brief Returns the submitted values for a multi-value parameter, or an empty list when
+     *        none was submitted.
+     * @param request current HTTP request
+     * @param name request parameter name
+     * @return the submitted values, or an empty list
+     */
     private static List<String> checked(HttpServletRequest request, String name)
     {
         String[] values = request.getParameterValues(name);
@@ -1140,6 +1335,13 @@ public class ScheduleWizardServlet extends HttpServlet
         return false;
     }
 
+    /**
+     * @brief Checks whether the draft room is free for the draft slot and candidate count,
+     *        recording a conflict message in the errors map when it is not.
+     * @param draft wizard draft held in the session
+     * @param errors error map to fill
+     * @return true when the room is free or the check does not apply
+     */
     private boolean roomFreeForSlot(ScheduleDraft draft, Map<String, String> errors)
     {
         if (bookingService == null)
@@ -1165,6 +1367,14 @@ public class ScheduleWizardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Describes the active booking that overlaps the given room slot in reader language,
+     *        or a generic conflict message when none is found.
+     * @param roomId conflicting room
+     * @param startsAt start of the checked slot
+     * @param endsAt end of the checked slot
+     * @return the localized conflict description
+     */
     private String describeRoomConflict(UUID roomId, OffsetDateTime startsAt,
                                         OffsetDateTime endsAt)
     {
@@ -1189,6 +1399,13 @@ public class ScheduleWizardServlet extends HttpServlet
                 conflict.ownerType());
     }
 
+    /**
+     * @brief Checks whether the already used seats plus the draft candidates fit the room
+     *        capacity, recording an error when they do not.
+     * @param draft wizard draft held in the session
+     * @param errors error map to fill
+     * @return true when the candidates fit or the check does not apply
+     */
     private boolean capacityFits(ScheduleDraft draft, Map<String, String> errors)
     {
         if (draft.getRoomId() == null || bookingService == null)
@@ -1211,6 +1428,13 @@ public class ScheduleWizardServlet extends HttpServlet
         return false;
     }
 
+    /**
+     * @brief Checks every draft invigilator for a booking conflict in the draft room and slot,
+     *        recording the first conflict in the errors map.
+     * @param draft wizard draft held in the session
+     * @param errors error map to fill
+     * @return true when every invigilator is free or the check does not apply
+     */
     private boolean invigilatorsFree(ScheduleDraft draft, Map<String, String> errors)
     {
         if (bookingService == null || draft.getRoomId() == null)
@@ -1237,6 +1461,15 @@ public class ScheduleWizardServlet extends HttpServlet
         return true;
     }
 
+    /**
+     * @brief Finds the first active booking with an overlapping person slot for the given
+     *        person, excluding the exam session booking for the same room.
+     * @param personId person to check
+     * @param startsAt start of the checked slot
+     * @param endsAt end of the checked slot
+     * @param roomId draft room, or null
+     * @return the conflicting booking, or null when none is found
+     */
     private Booking findPersonConflict(long personId, OffsetDateTime startsAt,
                                        OffsetDateTime endsAt, UUID roomId)
     {
@@ -1297,6 +1530,12 @@ public class ScheduleWizardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Returns the official duration in minutes of the draft assessment, or zero when no
+     *        assessment is chosen or found.
+     * @param draft wizard draft held in the session
+     * @return the official duration in minutes, or zero
+     */
     private int durationMinutes(ScheduleDraft draft)
     {
         if (!draft.hasAssessment())
@@ -1308,6 +1547,14 @@ public class ScheduleWizardServlet extends HttpServlet
                 .mapToInt(Assessment::durationMinutes).findFirst().orElse(0);
     }
 
+    /**
+     * @brief Returns a warning when the chosen range differs from the official exam duration,
+     *        or an empty string when it matches or cannot be computed.
+     * @param draft wizard draft held in the session
+     * @param step current wizard step
+     * @param form submitted form values
+     * @return the warning text, or an empty string
+     */
     private String durationWarning(ScheduleDraft draft, int step,
                                    Map<String, String> form)
     {
@@ -1333,6 +1580,12 @@ public class ScheduleWizardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Returns the code and name of the first group the person is enrolled in, or an
+     *        empty string when there is none.
+     * @param personId person to look up
+     * @return the group label, or an empty string
+     */
     private String groupLabel(long personId)
     {
         if (groupEnrollmentService == null || studentGroupService == null)
@@ -1364,6 +1617,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 Web.moment(endsAt), owner);
     }
 
+    /**
+     * @brief Returns the wizard draft stored in the session, creating and storing a new draft
+     *        when none exists yet.
+     * @param request current HTTP request
+     * @return the session draft
+     */
     private ScheduleDraft draft(HttpServletRequest request)
     {
         var session = request.getSession();
@@ -1379,6 +1638,13 @@ public class ScheduleWizardServlet extends HttpServlet
         return created;
     }
 
+    /**
+     * @brief Returns the requested wizard step clamped to the highest step accessible with the
+     *        current draft, defaulting to step 1 when the parameter is not a number.
+     * @param request current HTTP request
+     * @param draft wizard draft held in the session
+     * @return the accessible step number, between 1 and 7
+     */
     private int step(HttpServletRequest request, ScheduleDraft draft)
     {
         int wanted;
@@ -1478,6 +1744,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 .collect(java.util.stream.Collectors.toSet());
     }
 
+    /**
+     * @brief Returns the seats already assigned in the draft room at the draft time, or an
+     *        empty list when the draft slot is incomplete or the lookup fails.
+     * @param draft wizard draft held in the session
+     * @return the occupied seat assignments, or an empty list
+     */
     private List<com.dess.assessment.domain.SeatAssignment> occupiedSeats(
             ScheduleDraft draft)
     {
@@ -1499,6 +1771,12 @@ public class ScheduleWizardServlet extends HttpServlet
         }
     }
 
+    /**
+     * @brief Formats each occupied seat in the draft room and slot as a localized label with
+     *        the seated person name.
+     * @param draft wizard draft held in the session
+     * @return the occupied seat labels
+     */
     private List<String> occupiedSeatLabels(ScheduleDraft draft)
     {
         return occupiedSeats(draft).stream()
@@ -1507,6 +1785,12 @@ public class ScheduleWizardServlet extends HttpServlet
                 .toList();
     }
 
+    /**
+     * @brief Returns the localized title of a wizard step, defaulting to the review step title
+     *        for unknown steps.
+     * @param step wizard step number
+     * @return the localized step title
+     */
     private static String title(int step)
     {
         return switch (step)
